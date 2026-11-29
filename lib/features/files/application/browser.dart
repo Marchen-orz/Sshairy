@@ -279,6 +279,9 @@ class FileBrowser extends ChangeNotifier {
     }
   }
 
+  /// Ignore automatic reads still in flight without disturbing a manual load.
+  void discardQuietLoads() => _loads++;
+
   /// A [quiet] read stays in the background until it finds a change.
   Future<void> refresh({bool quiet = false}) => _load(path, _generation, keepSelection: true, quiet: quiet);
 

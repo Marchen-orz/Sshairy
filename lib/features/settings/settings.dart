@@ -367,6 +367,7 @@ abstract final class SettingKeys {
 
   /// The files panel beside every terminal tab; where it docks and how big it is are separate.
   static const showFiles = BoolSetting('showFiles', false);
+  static const followTerminalDirectory = BoolSetting('followTerminalDirectory', true, agentExposed: false);
 
   /// Seconds between monitor samples; the panel offers 1, 2, 3, 5 and 10.
   static const monitorInterval = IntSetting('monitorInterval', 3, 1, 10);
@@ -482,6 +483,7 @@ abstract final class SettingKeys {
     hostOrder,
     showMonitor,
     showFiles,
+    followTerminalDirectory,
     monitorInterval,
     monitorWidth,
     filesDock,

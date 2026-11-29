@@ -357,6 +357,7 @@
   "forward": "Forward",
   "up": "Up",
   "refresh": "Refresh",
+  "followTerminalDirectory": "Follow terminal directory",
   "filter": "Filter",
   "bookmarks": "Bookmarks",
   "addBookmark": "Bookmark this folder",

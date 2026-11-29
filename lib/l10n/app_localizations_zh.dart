@@ -1059,6 +1059,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get refresh => '刷新';
 
   @override
+  String get followTerminalDirectory => '跟随终端目录';
+
+  @override
   String get filter => '筛选';
 
   @override

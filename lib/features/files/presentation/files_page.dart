@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../design/controls.dart';
 import '../../../design/popup.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
@@ -161,6 +162,9 @@ class _SideFilesPanelState extends ConsumerState<SideFilesPanel> {
     showHidden: ref.read(settingsProvider).get(SettingKeys.showHidden),
   );
 
+  static final _followSetting = settingsProvider.select((s) => s.get(SettingKeys.followTerminalDirectory));
+  bool get _followEnabled => ref.read(_followSetting);
+
   String? _lastDirectory;
 
   /// Where the terminal went while the browser could not follow yet.
@@ -168,13 +172,32 @@ class _SideFilesPanelState extends ConsumerState<SideFilesPanel> {
   Timer? _idleTimer;
   var _generation = 0;
 
+  void _attachFollowListeners() {
+    widget.directory?.addListener(_follow);
+    widget.listing?.addListener(_listingChanged);
+  }
+
+  void _detachFollowListeners() {
+    widget.directory?.removeListener(_follow);
+    widget.listing?.removeListener(_listingChanged);
+  }
+
   @override
   void initState() {
     super.initState();
-    if (widget.active) {
-      widget.directory?.addListener(_follow);
-      widget.listing?.addListener(_listingChanged);
-    }
+    if (widget.active && _followEnabled) _attachFollowListeners();
+    ref.listenManual(_followSetting, (_, enabled) {
+      if (enabled) {
+        if (!widget.active) return;
+        _attachFollowListeners();
+        _follow();
+        _listingChanged();
+      } else {
+        if (widget.active) _detachFollowListeners();
+        _lastDirectory = _wanted = null;
+        _browser.discardQuietLoads();
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && widget.active) _activate();
     });
@@ -187,10 +210,12 @@ class _SideFilesPanelState extends ConsumerState<SideFilesPanel> {
     final directoryChanged = !identical(old.directory, widget.directory);
     final listingChanged = !identical(old.listing, widget.listing);
     final hostChanged = old.host?.id != widget.host?.id || old.location?.id != widget.location?.id;
-    if (old.active && (!widget.active || directoryChanged)) old.directory?.removeListener(_follow);
-    if (old.active && (!widget.active || listingChanged)) old.listing?.removeListener(_listingChanged);
-    if (widget.active && (!old.active || directoryChanged)) widget.directory?.addListener(_follow);
-    if (widget.active && (!old.active || listingChanged)) widget.listing?.addListener(_listingChanged);
+    if (_followEnabled) {
+      if (old.active && (!widget.active || directoryChanged)) old.directory?.removeListener(_follow);
+      if (old.active && (!widget.active || listingChanged)) old.listing?.removeListener(_listingChanged);
+      if (widget.active && (!old.active || directoryChanged)) widget.directory?.addListener(_follow);
+      if (widget.active && (!old.active || listingChanged)) widget.listing?.addListener(_listingChanged);
+    }
     if (old.active != widget.active || hostChanged) _generation++;
     if (directoryChanged || hostChanged) {
       _lastDirectory = null;
@@ -219,16 +244,17 @@ class _SideFilesPanelState extends ConsumerState<SideFilesPanel> {
     final gen = _generation;
     final prompts = _ActivePrompts(DialogPrompts(context), () => mounted && widget.active && gen == _generation);
     final location = widget.location;
+    final initialPath = _followEnabled ? widget.directory?.value : null;
     if (location != null) {
       if (_browser.location?.id != location.id || (_browser.status == BrowserStatus.idle && !_browser.suspended)) {
         _wanted = null;
-        await _browser.openLocation(location, at: widget.directory?.value);
+        await _browser.openLocation(location, at: initialPath);
       } else {
         await _browser.resume(prompts);
       }
     } else if (_browser.host?.id != widget.host?.id || (_browser.status == BrowserStatus.idle && !_browser.suspended)) {
       _wanted = null;
-      await _browser.open(widget.host, prompts, at: widget.directory?.value);
+      await _browser.open(widget.host, prompts, at: initialPath);
     } else {
       await _browser.resume(prompts);
     }
@@ -238,10 +264,7 @@ class _SideFilesPanelState extends ConsumerState<SideFilesPanel> {
   @override
   void dispose() {
     _idleTimer?.cancel();
-    if (widget.active) {
-      widget.directory?.removeListener(_follow);
-      widget.listing?.removeListener(_listingChanged);
-    }
+    _detachFollowListeners();
     _browser.dispose();
     super.dispose();
   }
@@ -255,7 +278,7 @@ class _SideFilesPanelState extends ConsumerState<SideFilesPanel> {
   }
 
   void _follow() {
-    if (!mounted || !widget.active) return;
+    if (!mounted || !widget.active || !_followEnabled) return;
     final to = widget.directory?.value;
     // Directory probes clear the value while checking, even if the shell never moved.
     if (to == null) return;
@@ -279,7 +302,18 @@ class _SideFilesPanelState extends ConsumerState<SideFilesPanel> {
     child: FilePane(
       browser: _browser,
       sidebar: widget.tree ? DirectoryTree(browser: _browser) : null,
-      toolbarActions: widget.toolbarActions,
+      toolbarActions: [
+        if (widget.directory != null)
+          AppIconToggle(
+            size: 28,
+            icon: const Icon(Icons.sync_alt, size: 16),
+            tooltip: AppLocalizations.of(context).followTerminalDirectory,
+            value: ref.watch(_followSetting),
+            onChanged: (enabled) =>
+                ref.read(settingsProvider.notifier).set(SettingKeys.followTerminalDirectory, enabled),
+          ),
+        ...widget.toolbarActions,
+      ],
     ),
   );
 }

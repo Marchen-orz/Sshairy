@@ -515,7 +515,18 @@ class _FilePaneState extends ConsumerState<FilePane> {
           enabled: marked || paths.length < Bookmarks.maxPerHost,
         ),
         if (paths.isNotEmpty) const AppMenuDivider(),
-        for (final path in paths) AppMenuItem(value: () => b.go(path), label: path, checked: path == b.path),
+        for (final path in paths)
+          AppMenuItem(
+            value: () => b.go(path),
+            label: path,
+            tooltip: path,
+            glyph: path == b.path
+                ? Semantics(
+                    selected: true,
+                    child: Icon(Icons.check, size: 15, color: Theme.of(context).colorScheme.primary),
+                  )
+                : null,
+          ),
       ],
     );
   }

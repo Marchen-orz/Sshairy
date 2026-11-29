@@ -1110,6 +1110,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refresh => 'Refresh';
 
   @override
+  String get followTerminalDirectory => 'Follow terminal directory';
+
+  @override
   String get filter => 'Filter';
 
   @override

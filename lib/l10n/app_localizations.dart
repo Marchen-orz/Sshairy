@@ -2066,6 +2066,12 @@ abstract class AppLocalizations {
   /// **'Refresh'**
   String get refresh;
 
+  /// No description provided for @followTerminalDirectory.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow terminal directory'**
+  String get followTerminalDirectory;
+
   /// No description provided for @filter.
   ///
   /// In en, this message translates to:

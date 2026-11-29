@@ -341,6 +341,7 @@
   "forward": "前进",
   "up": "上级目录",
   "refresh": "刷新",
+  "followTerminalDirectory": "跟随终端目录",
   "filter": "筛选",
   "bookmarks": "书签",
   "addBookmark": "收藏当前目录",

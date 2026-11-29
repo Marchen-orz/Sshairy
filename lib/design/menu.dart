@@ -16,6 +16,7 @@ class AppMenuItem<T> extends AppMenuEntry<T> {
     this.enabled = true,
     this.checked,
     this.destructive = false,
+    this.tooltip,
   });
 
   final T value;
@@ -25,6 +26,7 @@ class AppMenuItem<T> extends AppMenuEntry<T> {
   /// A drawn icon in place of [icon], sized and coloured by the surrounding [IconTheme].
   final Widget? glyph;
   final bool enabled, destructive;
+  final String? tooltip;
 
   /// Non-null reserves a check column; true shows the mark.
   final bool? checked;
@@ -65,6 +67,23 @@ class _MenuList<T> extends StatelessWidget {
   final List<AppMenuEntry<T>> items;
   final double minWidth;
 
+  Widget _label(AppMenuItem<T> item, BuildContext context) {
+    final text = Text(
+      item.label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: !item.enabled
+            ? BrandPalette.of(context).textMuted
+            : item.destructive
+            ? Theme.of(context).colorScheme.error
+            : null,
+      ),
+    );
+    final tooltip = item.tooltip;
+    return tooltip == null ? text : Tooltip(message: tooltip, excludeFromSemantics: true, child: text);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -88,52 +107,31 @@ class _MenuList<T> extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(vertical: Space.xs),
                         child: Divider(color: scheme.outlineVariant.withValues(alpha: .7)),
                       ),
-                      AppMenuItem(
-                        :final value,
-                        :final label,
-                        :final icon,
-                        :final glyph,
-                        :final enabled,
-                        :final checked,
-                      ) =>
-                        Opacity(
-                          opacity: enabled ? 1 : .4,
-                          child: PopupRow(
-                            autofocus: i == first,
-                            onTap: enabled ? () => Navigator.pop(context, (value,)) : null,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (checks)
-                                  SizedBox(
-                                    width: 22,
-                                    child: checked == true
-                                        ? Icon(
-                                            Icons.check,
-                                            size: 15,
-                                            color: enabled ? scheme.primary : BrandPalette.of(context).textMuted,
-                                          )
-                                        : null,
-                                  ),
-                                if (icons)
-                                  SizedBox(
-                                    width: 24,
-                                    child: glyph != null
-                                        ? IconTheme(
-                                            data: IconThemeData(
-                                              size: 16,
-                                              color: !enabled
-                                                  ? BrandPalette.of(context).textMuted
-                                                  : entry.destructive
-                                                  ? scheme.error
-                                                  : scheme.onSurfaceVariant,
-                                            ),
-                                            child: Center(child: glyph),
-                                          )
-                                        : icon == null
-                                        ? null
-                                        : Icon(
-                                            icon,
+                      AppMenuItem(:final value, :final icon, :final glyph, :final enabled, :final checked) => Opacity(
+                        opacity: enabled ? 1 : .4,
+                        child: PopupRow(
+                          autofocus: i == first,
+                          onTap: enabled ? () => Navigator.pop(context, (value,)) : null,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (checks)
+                                SizedBox(
+                                  width: 22,
+                                  child: checked == true
+                                      ? Icon(
+                                          Icons.check,
+                                          size: 15,
+                                          color: enabled ? scheme.primary : BrandPalette.of(context).textMuted,
+                                        )
+                                      : null,
+                                ),
+                              if (icons)
+                                SizedBox(
+                                  width: 24,
+                                  child: glyph != null
+                                      ? IconTheme(
+                                          data: IconThemeData(
                                             size: 16,
                                             color: !enabled
                                                 ? BrandPalette.of(context).textMuted
@@ -141,25 +139,25 @@ class _MenuList<T> extends StatelessWidget {
                                                 ? scheme.error
                                                 : scheme.onSurfaceVariant,
                                           ),
-                                  ),
-                                Flexible(
-                                  child: Text(
-                                    label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: !enabled
-                                          ? BrandPalette.of(context).textMuted
-                                          : entry.destructive
-                                          ? scheme.error
-                                          : null,
-                                    ),
-                                  ),
+                                          child: Center(child: glyph),
+                                        )
+                                      : icon == null
+                                      ? null
+                                      : Icon(
+                                          icon,
+                                          size: 16,
+                                          color: !enabled
+                                              ? BrandPalette.of(context).textMuted
+                                              : entry.destructive
+                                              ? scheme.error
+                                              : scheme.onSurfaceVariant,
+                                        ),
                                 ),
-                              ],
-                            ),
+                              Flexible(child: _label(entry, context)),
+                            ],
                           ),
                         ),
+                      ),
                     },
                 ],
               ),

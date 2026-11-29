@@ -270,11 +270,13 @@ class AppIconToggle extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.alert = false,
+    this.size = 40,
   });
 
   final Widget icon;
   final String tooltip;
   final bool value, alert;
+  final double size;
   final ValueChanged<bool>? onChanged;
 
   static const _grey = ColorFilter.matrix([
@@ -305,8 +307,8 @@ class AppIconToggle extends StatelessWidget {
           onTap: enabled ? () => onChanged!(!value) : null,
           builder: (context, hovered, focused) => AnimatedContainer(
             duration: Motion.of(context, Motion.quick),
-            width: 40,
-            height: 40,
+            width: size,
+            height: size,
             decoration: BoxDecoration(
               color: value ? scheme.surfaceContainerHighest : scheme.surface,
               borderRadius: BorderRadius.circular(Radii.control),
