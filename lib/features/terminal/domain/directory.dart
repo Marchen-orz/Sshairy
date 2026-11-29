@@ -7,8 +7,7 @@ const directoryVariable = 'LC_SSHAIRY_SESSION';
 final _token = RegExp(r'^[0-9a-f]{16}$');
 
 /// The login shell is the session leader with a terminal whose parent lacks the marker (tmux panes and daemons
-/// inherit it but fail one of the two). A shell in the terminal's foreground group that carries the marker, such
-/// as a nested bash, comes second and wins.
+/// inherit it but fail one of the two). Only report a marked shell that owns the foreground process group.
 const _script = r'''cd /proc 2>/dev/null || exit 0
 ids=" $(grep -lzsx "VARIABLE=TOKEN" [0-9]*/environ | cut -d/ -f1 | tr "\n" " ")"
 for p in $ids; do
@@ -16,9 +15,11 @@ for p in $ids; do
   set -- ${s##*) }
   [ "$4" = "$p" ] && [ "$5" != 0 ] || continue
   case "$ids" in *" $2 "*) continue;; esac
-  readlink $p/cwd
   f=$6
-  [ "$f" != "$p" ] || exit 0
+  if [ "$f" = "$p" ]; then
+    readlink $p/cwd
+    exit 0
+  fi
   case "$ids" in *" $f "*) ;; *) exit 0;; esac
   case $(cat $f/comm 2>/dev/null) in
     bash|zsh|fish|sh|dash|ksh|mksh|ash|tcsh|csh) readlink $f/cwd;;

@@ -250,8 +250,7 @@ class _SideFilesPanelState extends ConsumerState<SideFilesPanel> {
   /// [_follow], while this re-reads whatever the panel shows when it is still the shell's directory.
   void _listingChanged() {
     if (!mounted || !widget.active || _browser.loading) return;
-    final to = widget.directory?.value ?? _lastDirectory;
-    if (to != null && to != _browser.path) return;
+    if (widget.directory?.value != _browser.path) return;
     _browser.refresh(quiet: true);
   }
 
