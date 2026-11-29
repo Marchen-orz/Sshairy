@@ -8,6 +8,7 @@ import '../../connections/api.dart';
 import '../../hosts/api.dart';
 import '../../settings/api.dart';
 import '../adapters/terminal_session.dart';
+import '../adapters/zmodem_files.dart';
 import '../domain/command_assistance.dart';
 import '../domain/terminal_target.dart';
 import 'local_terminal.dart';
@@ -55,6 +56,7 @@ class TerminalSessions extends Notifier<Map<SessionId, TerminalSession>> {
       ref.read(connectionManagerProvider),
       autoConnect: autoConnect,
       authorizeInitialConnection: authorizeInitialConnection,
+      zmodemFiles: const SystemZModemFiles(),
       scrollback: ref.read(settingsProvider).get(SettingKeys.scrollback),
       autoReconnect: () => ref.read(settingsProvider).get(SettingKeys.autoReconnect),
       snippets: () => ref.read(terminalSnippetsProvider),
@@ -78,6 +80,7 @@ class TerminalSessions extends Notifier<Map<SessionId, TerminalSession>> {
       directory: directory,
       label: label,
       autoConnect: autoConnect,
+      zmodemFiles: const SystemZModemFiles(),
       scrollback: ref.read(settingsProvider).get(SettingKeys.scrollback),
       snippets: () => ref.read(terminalSnippetsProvider),
     );
@@ -98,6 +101,7 @@ class TerminalSessions extends Notifier<Map<SessionId, TerminalSession>> {
       target,
       openChannel,
       autoConnect: autoConnect,
+      zmodemFiles: const SystemZModemFiles(),
       scrollback: ref.read(settingsProvider).get(SettingKeys.scrollback),
       snippets: () => ref.read(terminalSnippetsProvider),
       linkedFiles: files,

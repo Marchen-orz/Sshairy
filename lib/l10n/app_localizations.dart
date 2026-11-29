@@ -2096,6 +2096,42 @@ abstract class AppLocalizations {
   /// **'ZMODEM (sz/rz) is not supported yet, so the transfer was cancelled. Use the file panel instead.'**
   String get zmodemUnsupported;
 
+  /// No description provided for @zmodemReceiving.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving {name}'**
+  String zmodemReceiving(Object name);
+
+  /// No description provided for @zmodemSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending {name}'**
+  String zmodemSending(Object name);
+
+  /// No description provided for @zmodemSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to {path}'**
+  String zmodemSaved(Object path);
+
+  /// No description provided for @zmodemSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent {name}'**
+  String zmodemSent(Object name);
+
+  /// No description provided for @zmodemCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer cancelled'**
+  String get zmodemCancelled;
+
+  /// No description provided for @zmodemFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'ZMODEM transfer failed'**
+  String get zmodemFailed;
+
   /// No description provided for @editPath.
   ///
   /// In en, this message translates to:

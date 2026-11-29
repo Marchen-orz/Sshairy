@@ -882,7 +882,7 @@ packages:
     source: hosted
     version: "3.1.4"
   zmodem:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: zmodem
       sha256: "3b7e5b29f3a7d8aee472029b05165a68438eff2f3f7766edf13daba1e297adbf"

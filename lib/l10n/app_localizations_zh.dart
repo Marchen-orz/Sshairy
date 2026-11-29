@@ -1074,6 +1074,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get zmodemUnsupported => '暂不支持 ZMODEM（sz/rz），已取消本次传输，请改用文件面板。';
 
   @override
+  String zmodemReceiving(Object name) {
+    return '正在接收 $name';
+  }
+
+  @override
+  String zmodemSending(Object name) {
+    return '正在发送 $name';
+  }
+
+  @override
+  String zmodemSaved(Object path) {
+    return '已保存到 $path';
+  }
+
+  @override
+  String zmodemSent(Object name) {
+    return '已发送 $name';
+  }
+
+  @override
+  String get zmodemCancelled => '已取消传输';
+
+  @override
+  String get zmodemFailed => 'ZMODEM 传输失败';
+
+  @override
   String get editPath => '编辑路径';
 
   @override

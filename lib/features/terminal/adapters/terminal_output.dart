@@ -4,9 +4,11 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'zmodem.dart';
+
 /// One shell's output, consumed independently of the view (docs/MODULES.md §3).
 class TerminalOutput {
-  TerminalOutput(List<Stream<Uint8List>> streams, this._write) {
+  TerminalOutput(List<Stream<Uint8List>> streams, this._write, {this.zmodem}) {
     for (final stream in streams) {
       final source = _Source();
       _sources.add(source);
@@ -24,6 +26,7 @@ class TerminalOutput {
   static const _budget = Duration(milliseconds: 4);
 
   final void Function(String) _write;
+  final ZModemBridge? zmodem;
   final _subscriptions = <StreamSubscription<Uint8List>>[];
   final _sources = <_Source>[];
   final _queue = Queue<_Pending>();
@@ -85,18 +88,28 @@ class TerminalOutput {
   void _drain() {
     _timer = null;
     final elapsed = Stopwatch()..start();
+    final bridge = zmodem;
     var consumed = 0;
     try {
       while (!_cancelled && _queue.isNotEmpty) {
         final next = _queue.removeFirst();
-        final bytes = next.bytes;
-        if (bytes == null) {
+        final raw = next.bytes;
+        final bytes = raw == null
+            ? null
+            : bridge != null && identical(next.source, _sources.first)
+            ? bridge.intercept(raw)
+            : raw;
+        if (raw == null) {
+          if (bridge != null && identical(next.source, _sources.first)) {
+            final tail = bridge.finish();
+            if (tail.isNotEmpty) next.source.decoder.add(tail);
+          }
           next.source.decoder.close();
           _ended++;
         } else {
-          next.source.decoder.add(bytes);
-          consumed += bytes.length;
-          _pendingBytes -= bytes.length;
+          if (bytes!.isNotEmpty) next.source.decoder.add(bytes);
+          consumed += raw.length;
+          _pendingBytes -= raw.length;
         }
         final text = next.source.text;
         if (text.isNotEmpty) {

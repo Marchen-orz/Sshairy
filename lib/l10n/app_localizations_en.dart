@@ -1126,6 +1126,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'ZMODEM (sz/rz) is not supported yet, so the transfer was cancelled. Use the file panel instead.';
 
   @override
+  String zmodemReceiving(Object name) {
+    return 'Receiving $name';
+  }
+
+  @override
+  String zmodemSending(Object name) {
+    return 'Sending $name';
+  }
+
+  @override
+  String zmodemSaved(Object path) {
+    return 'Saved to $path';
+  }
+
+  @override
+  String zmodemSent(Object name) {
+    return 'Sent $name';
+  }
+
+  @override
+  String get zmodemCancelled => 'Transfer cancelled';
+
+  @override
+  String get zmodemFailed => 'ZMODEM transfer failed';
+
+  @override
   String get editPath => 'Edit path';
 
   @override

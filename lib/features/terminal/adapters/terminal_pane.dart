@@ -607,6 +607,19 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
               ),
             ),
             _completionOverlay(),
+            if (_session.zmodemTransfer case final transfer?)
+              Positioned(
+                top: Space.sm,
+                left: Space.lg,
+                right: Space.lg,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Entrance(
+                    offset: const Offset(0, -6),
+                    child: _ZModemCard(transfer: transfer, onCancel: transfer.running ? _session.cancelZModem : null),
+                  ),
+                ),
+              ),
             if (widget.visible)
               Positioned.fill(
                 child: LayoutBuilder(builder: (context, box) => Stack(children: [_ghostText(), _inlineAiBadge(box)])),
@@ -839,6 +852,79 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
 
   String _message(AppLocalizations l, TerminalSession s) =>
       s.error == null ? l.disconnected : connectErrorText(l, s.error);
+}
+
+class _ZModemCard extends StatelessWidget {
+  const _ZModemCard({required this.transfer, this.onCancel});
+
+  final ZModemTransfer transfer;
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final failed = transfer.status == ZModemStatus.failed;
+    final label = switch (transfer.status) {
+      ZModemStatus.running => transfer.upload ? l.zmodemSending(transfer.name) : l.zmodemReceiving(transfer.name),
+      ZModemStatus.completed =>
+        transfer.upload ? l.zmodemSent(transfer.name) : l.zmodemSaved(transfer.path ?? transfer.name),
+      ZModemStatus.cancelled => l.zmodemCancelled,
+      ZModemStatus.failed => l.zmodemFailed,
+    };
+    return Card(
+      key: const ValueKey('terminal-zmodem-card'),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.sm, Space.sm),
+          child: Row(
+            children: [
+              Icon(
+                transfer.upload ? Icons.upload_outlined : Icons.download_outlined,
+                size: 18,
+                color: failed ? scheme.error : scheme.primary,
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
+                    if (transfer.running) ...[
+                      const SizedBox(height: Space.xs),
+                      LinearProgressIndicator(value: transfer.fraction, minHeight: 2),
+                      const SizedBox(height: Space.xs),
+                      Text(
+                        _bytes(transfer),
+                        style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (onCancel != null)
+                IconButton(
+                  key: const ValueKey('terminal-zmodem-cancel'),
+                  tooltip: l.cancel,
+                  icon: const Icon(Icons.close, size: 16),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onCancel,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _bytes(ZModemTransfer transfer) {
+    final done = formatFileSize(transfer.done);
+    final total = transfer.total;
+    return total == null ? done : '$done / ${formatFileSize(total)}';
+  }
 }
 
 class _CopyNotice extends StatelessWidget {

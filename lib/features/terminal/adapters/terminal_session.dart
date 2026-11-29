@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xterm2/xterm.dart';
 
 import '../../../design/cursor_popup.dart';
+import '../../../design/format.dart';
 import '../../../design/menu.dart';
 import '../../../design/popup.dart';
 import '../../../design/scrolling.dart';
@@ -42,8 +43,11 @@ import 'completion_specs.dart';
 import 'completion_translations.dart';
 import '../presentation/confirm_insert.dart';
 import '../presentation/mobile_key_bar.dart';
+import '../domain/zmodem.dart';
 import 'ime_caret.dart';
 import 'terminal_output.dart';
+import 'zmodem.dart';
+import 'zmodem_files.dart';
 
 part 'terminal_pane.dart';
 part 'terminal_search.dart';
@@ -71,6 +75,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     CompletionSpecs? completionSpecs,
     CompletionTranslations? completionTranslations,
     this.remotePaths,
+    this.zmodemFiles,
     List<CommandSnippet> Function()? snippets,
   }) : _sshHost = host,
        target = SshTerminalTarget(host.id),
@@ -98,6 +103,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     this.completionProvider,
     CompletionSpecs? completionSpecs,
     CompletionTranslations? completionTranslations,
+    this.zmodemFiles,
     List<CommandSnippet> Function()? snippets,
   }) : _sshHost = null,
        target = LocalTerminalTarget(shell, directory: directory, label: label),
@@ -124,6 +130,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     this.completionProvider,
     CompletionSpecs? completionSpecs,
     CompletionTranslations? completionTranslations,
+    this.zmodemFiles,
     List<CommandSnippet> Function()? snippets,
     this.linkedFiles,
   }) : _sshHost = null,
@@ -295,6 +302,12 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
 
   /// Files behind a non-SSH shell, used for path completion once that shell is live.
   final Future<FileSystem> Function()? linkedFiles;
+
+  /// The interactive half of ZMODEM; null keeps the unsupported-transfer fallback.
+  final ZModemFiles? zmodemFiles;
+  ZModemBridge? _zmodem;
+  ZModemTransfer? zmodemTransfer;
+  Timer? _zmodemClear;
   final _browseStack = <_BrowseFrame>[];
   final _commands = CommandHistory();
   final _aiHistory = <TerminalAiHistoryEntry>[];
@@ -757,6 +770,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     ShellChannel? ownedShell;
     TransportLease? ownedLease;
     TerminalOutput? output;
+    ZModemBridge? zmodem;
     status = SessionStatus.connecting;
     error = null;
     notifyListeners();
@@ -798,9 +812,10 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
       };
       _terminal.onResize = (cols, rows, _, _) => shell.resize(cols, rows);
       shell.resize(_terminal.viewWidth, _terminal.viewHeight);
+      zmodem = _openZModem(shell.write);
       final consumer = TerminalOutput([shell.stdout, shell.stderr], (data) {
         if (!_closed && identical(_shell, shell)) _output(data);
-      });
+      }, zmodem: zmodem);
       output = consumer;
       _outputQueue = consumer;
       final transportEnded = lease.done.then(
@@ -836,6 +851,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
       output?.cancel();
       if (identical(_outputQueue, output)) _outputQueue = null;
       output = null;
+      _closeZModem(zmodem);
       if (identical(_connecting, cancel)) _connecting = null;
       if (identical(_shell, ownedShell)) {
         _cancelDirectoryLookup();
@@ -857,6 +873,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     _connecting = cancel;
     LocalPty? owned;
     TerminalOutput? output;
+    ZModemBridge? zmodem;
     status = SessionStatus.connecting;
     error = null;
     notifyListeners();
@@ -889,9 +906,10 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
       };
       _terminal.onResize = (cols, rows, _, _) => pty.resize(cols, rows);
       pty.resize(_terminal.viewWidth, _terminal.viewHeight);
+      zmodem = _openZModem(pty.write);
       final consumer = TerminalOutput([pty.output], (data) {
         if (!_closed && identical(_localPty, pty)) _output(data);
-      });
+      }, zmodem: zmodem);
       output = consumer;
       _outputQueue = consumer;
       _set(SessionStatus.connected);
@@ -910,6 +928,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     } finally {
       output?.cancel();
       if (identical(_outputQueue, output)) _outputQueue = null;
+      _closeZModem(zmodem);
       if (identical(_connecting, cancel)) _connecting = null;
       if (identical(_localPty, owned)) {
         _terminal.onOutput = null;
@@ -929,6 +948,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     if (opener == null) return;
     ShellChannel? ownedShell;
     TerminalOutput? output;
+    ZModemBridge? zmodem;
     status = SessionStatus.connecting;
     error = null;
     notifyListeners();
@@ -956,9 +976,10 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
         _forwardTerminalInput(data, shell.write);
       };
       _terminal.onResize = (cols, rows, _, _) => shell.resize(cols, rows);
+      zmodem = _openZModem(shell.write);
       final consumer = TerminalOutput([shell.stdout, shell.stderr], (data) {
         if (!_closed && identical(_shell, shell)) _output(data);
-      });
+      }, zmodem: zmodem);
       output = consumer;
       _outputQueue = consumer;
       _set(SessionStatus.connected);
@@ -976,6 +997,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     } finally {
       output?.cancel();
       if (identical(_outputQueue, output)) _outputQueue = null;
+      _closeZModem(zmodem);
       if (identical(_shell, ownedShell)) {
         _terminal.onOutput = null;
         _terminal.onResize = null;
@@ -988,6 +1010,11 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
   }
 
   void _forwardTerminalInput(String data, void Function(Uint8List) write) {
+    // A ZMODEM session owns the byte stream; keys would corrupt it, so only Ctrl+C aborts (docs/MODULES.md §3).
+    if (_zmodem?.active == true) {
+      if (data.contains('\x03')) cancelZModem();
+      return;
+    }
     // A soft-keyboard Enter skips the view's submit hook; an inline task still needs its command recorded.
     if (data == '\r' && _aiTask?.awaiting == true) _submitCommand();
     final bracketedPaste = data.startsWith('\x1b[200~');
@@ -1033,6 +1060,53 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
       unread = true;
       notifyListeners();
     }
+  }
+
+  ZModemBridge? _openZModem(void Function(Uint8List) write) {
+    final files = zmodemFiles;
+    if (files == null) return null;
+    _zmodemClear?.cancel();
+    _zmodemClear = null;
+    final bridge = ZModemBridge(write: write, files: files, onTransfer: _zmodemChanged);
+    _zmodem = bridge;
+    if (zmodemTransfer != null) {
+      zmodemTransfer = null;
+      notifyListeners();
+    }
+    return bridge;
+  }
+
+  void _zmodemChanged(ZModemTransfer transfer) {
+    if (_closed) return;
+    _zmodemClear?.cancel();
+    _zmodemClear = null;
+    zmodemTransfer = transfer;
+    if (!transfer.running) {
+      _zmodemClear = Timer(const Duration(seconds: 6), () {
+        _zmodemClear = null;
+        if (_closed || zmodemTransfer?.running != false) return;
+        zmodemTransfer = null;
+        notifyListeners();
+      });
+    }
+    notifyListeners();
+  }
+
+  void _closeZModem(ZModemBridge? bridge) {
+    bridge?.dispose();
+    if (identical(_zmodem, bridge)) _zmodem = null;
+    _zmodemClear?.cancel();
+    _zmodemClear = null;
+    if (zmodemTransfer != null) {
+      zmodemTransfer = null;
+      if (!_closed) notifyListeners();
+    }
+  }
+
+  /// Cancels the running ZMODEM file (docs/MODULES.md §3).
+  void cancelZModem() {
+    if (_closed) return;
+    _zmodem?.cancel();
   }
 
   static final _zmodemHeader = RegExp('\\*\\*\x18B0[01]');
@@ -1228,6 +1302,11 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     _listingTicks.dispose();
     _connecting?.cancel();
     _outputQueue?.cancel();
+    _zmodem?.dispose();
+    _zmodem = null;
+    _zmodemClear?.cancel();
+    _zmodemClear = null;
+    zmodemTransfer = null;
     _terminal.onOutput = null;
     _terminal.onResize = null;
     _shell?.close();
