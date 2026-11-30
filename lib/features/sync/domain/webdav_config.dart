@@ -10,6 +10,7 @@ class WebDavConfig {
     this.categories = SyncCategory.defaults,
     this.credentials = false,
     this.purgeCredentials = false,
+    this.allowUnsafeWrites = false,
     this.pinnedCertificate,
     this.vault,
   });
@@ -28,6 +29,9 @@ class WebDavConfig {
   /// Credentials were turned off with "remove from the vault"; the next sync drops them there.
   final bool purgeCredentials;
 
+  /// The user accepted that this server ignores conditional requests (docs/WEBDAV_SYNC.md §3).
+  final bool allowUnsafeWrites;
+
   /// SHA-256 of a certificate the user chose to trust although the system does not (hex, lowercase).
   final String? pinnedCertificate;
 
@@ -44,6 +48,7 @@ class WebDavConfig {
     Set<SyncCategory>? categories,
     bool? credentials,
     bool? purgeCredentials,
+    bool? allowUnsafeWrites,
     String? Function()? pinnedCertificate,
     String? Function()? vault,
   }) => WebDavConfig(
@@ -54,6 +59,7 @@ class WebDavConfig {
     categories: categories ?? this.categories,
     credentials: credentials ?? this.credentials,
     purgeCredentials: purgeCredentials ?? this.purgeCredentials,
+    allowUnsafeWrites: allowUnsafeWrites ?? this.allowUnsafeWrites,
     pinnedCertificate: pinnedCertificate == null ? this.pinnedCertificate : pinnedCertificate(),
     vault: vault == null ? this.vault : vault(),
   );
@@ -66,6 +72,7 @@ class WebDavConfig {
     'categories': [for (final c in categories) c.name],
     'credentials': credentials,
     if (purgeCredentials) 'purgeCredentials': true,
+    if (allowUnsafeWrites) 'allowUnsafeWrites': true,
     if (pinnedCertificate != null) 'pinnedCertificate': pinnedCertificate,
     if (vault != null) 'vault': vault,
   };
@@ -78,6 +85,7 @@ class WebDavConfig {
     categories: {for (final name in (json['categories'] as List).cast<String>()) SyncCategory.values.byName(name)},
     credentials: json['credentials'] as bool,
     purgeCredentials: json['purgeCredentials'] as bool? ?? false,
+    allowUnsafeWrites: json['allowUnsafeWrites'] as bool? ?? false,
     pinnedCertificate: json['pinnedCertificate'] as String?,
     vault: json['vault'] as String?,
   );

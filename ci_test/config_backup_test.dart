@@ -300,6 +300,24 @@ void main() {
     expect((await a.sync.inspect((await a.sync.versions()).first)).counts[SyncSection.snippets], 0);
   });
 
+  test('an explicit opt-in allows writes when the server ignores preconditions', () async {
+    final a = device();
+    final unsafe = WebDavDraft(_draft.config.copyWith(allowUnsafeWrites: true), _draft.password);
+    expect(WebDavConfig.fromJson(unsafe.config.toJson()).allowUnsafeWrites, isTrue);
+    remote.conditional = false;
+    await expectLater(a.sync.create(_draft, _passphrase), throwsA(_failure(SyncFailure.readOnly)));
+    expect(remote.files, isEmpty);
+    await a.sync.create(unsafe, _passphrase);
+    expect(a.container.read(syncProvider).config.allowUnsafeWrites, isTrue);
+    final first = remote.files[currentVault]!.text;
+    await a.setSnippet('unsafe upload');
+    await a.sync.sync();
+    expect(remote.files[currentVault]!.text, isNot(first));
+    await a.sync.setUnsafeWrites(false);
+    await a.setSnippet('blocked again');
+    await expectLater(a.sync.sync(), throwsA(_failure(SyncFailure.readOnly)));
+  });
+
   test('a vault with an unsupported format version stays intact', () async {
     final a = device();
     final text = jsonEncode({'format': vaultFormat, 'version': vaultVersion + 1});

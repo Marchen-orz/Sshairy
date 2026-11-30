@@ -3777,6 +3777,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'Connection works and the server accepts safe conditional writes.';
 
   @override
+  String get syncUnsafeTitle =>
+      'The server does not enforce safe conditional writes';
+
+  @override
+  String get syncUnsafePrompt =>
+      'This server ignores conditional requests such as If-Match, so Sshairy cannot tell when another device changed the cloud backup. Continuing may overwrite those changes.';
+
+  @override
+  String get syncUnsafeEnable => 'Allow unsafe writes';
+
+  @override
+  String get syncUnsafeDisable => 'Require safe conditional writes';
+
+  @override
+  String get syncUnsafeWarn =>
+      'Unsafe writes are allowed; changes from other devices may be overwritten.';
+
+  @override
   String get syncPasswordKeep => 'Leave blank to keep the saved password';
 
   @override

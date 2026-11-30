@@ -3599,6 +3599,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncTestOk => '连接正常，服务器支持安全的条件写入。';
 
   @override
+  String get syncUnsafeTitle => '服务器不支持安全的条件写入';
+
+  @override
+  String get syncUnsafePrompt =>
+      '这台服务器会忽略 If-Match 等条件请求，Sshairy 无法发现其他设备已修改云端备份。继续同步可能覆盖这些修改。';
+
+  @override
+  String get syncUnsafeEnable => '允许不安全写入';
+
+  @override
+  String get syncUnsafeDisable => '要求安全条件写入';
+
+  @override
+  String get syncUnsafeWarn => '已允许不安全写入，可能覆盖其他设备的修改。';
+
+  @override
   String get syncPasswordKeep => '留空沿用已保存的密码';
 
   @override

@@ -80,7 +80,7 @@ String _time(BuildContext context, DateTime time) {
   return '${MaterialLocalizations.of(context).formatShortDate(local)} ${TimeOfDay.fromDateTime(local).format(context)}';
 }
 
-enum _More { edit, passphrase, rebuild, disconnect, purge }
+enum _More { edit, passphrase, unsafe, rebuild, disconnect, purge }
 
 /// The "Sync" settings section (docs/UI.md, docs/WEBDAV_SYNC.md).
 class SyncSettings extends ConsumerStatefulWidget {
@@ -96,7 +96,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
   final _username = TextEditingController();
   final _password = TextEditingController();
   final _folder = TextEditingController(text: const WebDavConfig().folder);
-  var _busy = false, _editing = false, _tested = false;
+  var _busy = false, _editing = false, _tested = false, _unsafe = false;
   String? _error;
 
   SyncController get _sync => ref.read(syncProvider.notifier);
@@ -142,23 +142,46 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
     }
   }
 
-  Future<WebDavDraft> _draft() => _sync.connectionDraft(
-    url: _url.text.trim(),
-    username: _username.text.trim(),
-    folder: _folder.text.trim(),
-    password: _password.text,
-  );
+  Future<WebDavDraft> _draft() async {
+    final draft = await _sync.connectionDraft(
+      url: _url.text.trim(),
+      username: _username.text.trim(),
+      folder: _folder.text.trim(),
+      password: _password.text,
+    );
+    return _unsafe ? _unsafeDraft(draft) : draft;
+  }
 
   Future<void> _testConnection() => _run(() async {
     if (!(_form.currentState?.validate() ?? false)) return;
     final draft = await _draft();
     if (!mounted) return;
-    final result = await _withCertificate((pinned) => _sync.probe(_withPin(draft, pinned), checkWrites: true));
+    final result = await _withCertificate(
+      (pinned) => _withUnsafe((unsafe) {
+        final candidate = _withPin(draft, pinned);
+        return _sync.probe(unsafe ? _unsafeDraft(candidate) : candidate, checkWrites: !unsafe);
+      }),
+    );
     if (result != null && mounted) setState(() => _tested = true);
   });
 
   WebDavDraft _withPin(WebDavDraft draft, String? pinned) =>
       pinned == null ? draft : WebDavDraft(draft.config.copyWith(pinnedCertificate: () => pinned), draft.password);
+
+  WebDavDraft _unsafeDraft(WebDavDraft draft) =>
+      WebDavDraft(draft.config.copyWith(allowUnsafeWrites: true), draft.password);
+
+  /// Offers the risk-flagged opt-in once when the server ignores conditional writes.
+  Future<T> _withUnsafe<T>(Future<T> Function(bool unsafe) action) async {
+    try {
+      return await action(_unsafe);
+    } on SyncError catch (e) {
+      if (e.failure != SyncFailure.readOnly || !mounted) rethrow;
+      if (!await _unsafeDialog()) rethrow;
+      setState(() => _unsafe = true);
+      return action(true);
+    }
+  }
 
   void _edit(WebDavConfig config) {
     _url.text = config.url;
@@ -167,6 +190,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
     _password.clear();
     setState(() {
       _editing = true;
+      _unsafe = config.allowUnsafeWrites;
       _error = null;
       _tested = false;
     });
@@ -176,6 +200,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
     _password.clear();
     setState(() {
       _editing = false;
+      _unsafe = false;
       _error = null;
       _tested = false;
     });
@@ -188,7 +213,14 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
     final result = await _withCertificate((pinned) async {
       final candidate = _withPin(draft, pinned);
       if (_editing && await _sync.updateConnection(candidate)) return (draft: candidate, exists: true, updated: true);
-      return (draft: candidate, exists: await _sync.probe(candidate), updated: false);
+      return (
+        draft: candidate,
+        exists: await _withUnsafe((unsafe) {
+          final tested = unsafe ? _unsafeDraft(candidate) : candidate;
+          return _sync.probe(tested, checkWrites: !unsafe);
+        }),
+        updated: false,
+      );
     });
     if (result == null || !mounted) return;
     if (result.updated) {
@@ -210,6 +242,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
       config.copyWith(
         categories: selected.difference({SyncCategory.credentials}),
         credentials: selected.contains(SyncCategory.credentials),
+        allowUnsafeWrites: _unsafe,
       ),
       result.draft.password,
     );
@@ -271,6 +304,10 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
         _edit(ref.read(syncProvider).config);
       case _More.passphrase:
         await _passphraseDialog(title: l.syncChangePassphrase, repeat: true, submit: _sync.changePassphrase);
+      case _More.unsafe:
+        final allowed = ref.read(syncProvider).config.allowUnsafeWrites;
+        if (!allowed && !await _unsafeDialog()) return;
+        await _run(() => _sync.setUnsafeWrites(!allowed));
       case _More.rebuild:
         final confirmed = await showAppDialog<bool>(
           context: context,
@@ -324,6 +361,27 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
         credentials: selected.contains(SyncCategory.credentials),
       ),
     );
+  }
+
+  Future<bool> _unsafeDialog() async {
+    final l = AppLocalizations.of(context);
+    return await showAppDialog<bool>(
+          context: context,
+          builder: (context) => AppDialog(
+            icon: const Icon(Icons.gpp_maybe_outlined),
+            title: Text(l.syncUnsafeTitle),
+            content: Text(l.syncUnsafePrompt),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.cancel)),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(l.syncUnsafeEnable),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   Future<bool> _trustDialog(String fingerprint) async {
@@ -411,6 +469,9 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
           if (_error != null) ...[
             const SizedBox(height: Space.sm),
             Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+          ] else if (_unsafe) ...[
+            const SizedBox(height: Space.sm),
+            Text(l.syncUnsafeWarn),
           ] else if (_tested) ...[
             const SizedBox(height: Space.sm),
             Text(l.syncTestOk),
@@ -489,6 +550,12 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
               items: () => [
                 AppMenuItem(value: _More.edit, label: l.edit, enabled: !status.running),
                 AppMenuItem(value: _More.passphrase, label: l.syncChangePassphrase, enabled: !locked),
+                if (!locked)
+                  AppMenuItem(
+                    value: _More.unsafe,
+                    label: status.config.allowUnsafeWrites ? l.syncUnsafeDisable : l.syncUnsafeEnable,
+                    destructive: !status.config.allowUnsafeWrites,
+                  ),
                 AppMenuItem(value: _More.rebuild, label: l.syncRebuild, destructive: true),
                 if (!locked) AppMenuItem(value: _More.purge, label: l.syncCredentialsRemove, destructive: true),
                 AppMenuItem(value: _More.disconnect, label: l.syncDisconnect),
@@ -497,6 +564,10 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
             ),
           ],
         ),
+        if (status.config.allowUnsafeWrites) ...[
+          const SizedBox(height: Space.xs),
+          Text(l.syncUnsafeWarn, style: theme.textTheme.bodySmall),
+        ],
         const SizedBox(height: Space.lg),
         AppToggleRow(
           title: l.syncAuto,

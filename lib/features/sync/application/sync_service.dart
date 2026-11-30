@@ -267,6 +267,7 @@ class SyncController extends Notifier<SyncStatus> {
             url: config.url,
             folder: config.folder,
             username: config.username,
+            allowUnsafeWrites: config.allowUnsafeWrites,
             pinnedCertificate: () => config.pinnedCertificate,
           ),
           draft.password,
@@ -299,7 +300,7 @@ class SyncController extends Notifier<SyncStatus> {
         final config = draft.config.copyWith(vault: () => unlocked.vault);
         if (await remote.get(currentVault) != null) throw const SyncError(SyncFailure.busy);
         final content = await _initialContent(config);
-        await _checkConditional(remote, config);
+        if (!config.allowUnsafeWrites) await _checkConditional(remote, config);
         await remote.put(currentVault, _seal(unlocked, 1, content), ifNoneMatch: true);
         await _saveConnection(draft, config, unlocked);
         await _saveBase(unlocked, 1, content, config);
@@ -353,6 +354,12 @@ class SyncController extends Notifier<SyncStatus> {
     await _saveConfig(state.config.copyWith(autoSync: value));
     _timer?.cancel();
     if (value && state.connected) _schedule(const Duration(seconds: 5));
+  });
+
+  Future<void> setUnsafeWrites(bool value) => _serial(() async {
+    await _saveConfig(state.config.copyWith(allowUnsafeWrites: value));
+    _conditional = null;
+    state = state.copyWith(error: () => null);
   });
 
   Future<void> setCategories(Set<SyncCategory> categories, {required bool credentials}) => _serial(() async {
@@ -579,6 +586,8 @@ class SyncController extends Notifier<SyncStatus> {
   static bool _strong(String? tag) => tag != null && tag.length >= 2 && tag.startsWith('"') && tag.endsWith('"');
 
   Future<void> _prepareWrite(VaultRemote remote, WebDavFile file, WebDavConfig config) async {
+    // The user accepted that this server ignores preconditions; the probe would only refuse writes.
+    if (config.allowUnsafeWrites) return;
     if (!_strong(file.etag)) throw const SyncError(SyncFailure.readOnly);
     await _checkConditional(remote, config);
   }
@@ -620,7 +629,7 @@ class SyncController extends Notifier<SyncStatus> {
   Future<bool> _replace(VaultRemote remote, WebDavFile file, int oldRevision, String text) async {
     await remote.put(_historyFile(oldRevision, DateTime.now()), file.text);
     try {
-      await remote.put(currentVault, text, ifMatch: file.etag!);
+      await remote.put(currentVault, text, ifMatch: file.etag);
       return true;
     } on WebDavException catch (e) {
       if (e.error == WebDavError.conflict) return false;
@@ -688,7 +697,7 @@ class SyncController extends Notifier<SyncStatus> {
         final key = _VaultKey(newVaultId(), kdf, await deriveVaultKey(passphrase, kdf), randomBytes(32));
         final updated = config.copyWith(vault: () => key.vault);
         final content = await _initialContent(updated);
-        await _checkConditional(remote, updated);
+        if (!updated.allowUnsafeWrites) await _checkConditional(remote, updated);
         await remote.put(currentVault, _seal(key, 1, content), ifNoneMatch: true);
         await _saveConnection(WebDavDraft(updated, password), updated, key);
         await _saveBase(key, 1, content, updated);

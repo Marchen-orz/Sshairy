@@ -6806,6 +6806,36 @@ abstract class AppLocalizations {
   /// **'Connection works and the server accepts safe conditional writes.'**
   String get syncTestOk;
 
+  /// No description provided for @syncUnsafeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The server does not enforce safe conditional writes'**
+  String get syncUnsafeTitle;
+
+  /// No description provided for @syncUnsafePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'This server ignores conditional requests such as If-Match, so Sshairy cannot tell when another device changed the cloud backup. Continuing may overwrite those changes.'**
+  String get syncUnsafePrompt;
+
+  /// No description provided for @syncUnsafeEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow unsafe writes'**
+  String get syncUnsafeEnable;
+
+  /// No description provided for @syncUnsafeDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Require safe conditional writes'**
+  String get syncUnsafeDisable;
+
+  /// No description provided for @syncUnsafeWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsafe writes are allowed; changes from other devices may be overwritten.'**
+  String get syncUnsafeWarn;
+
   /// No description provided for @syncPasswordKeep.
   ///
   /// In en, this message translates to:
