@@ -9,7 +9,7 @@ These small SVGs were drawn independently for sshairy (the first eight on 2026-1
 - Xshell: red shell spiral.
 - FinalShell: blue terminal/F mark.
 - Tabby: tabby ears and terminal prompt.
-- Netcatty: a plain letter N on indigo, not its logo.
+- Netcatty: smiling cat face with paws on navy.
 - CSV: generic green file/table, not a software logo.
 
 Names and any associated marks identify the corresponding software; they do not imply affiliation or endorsement. The source tiles retain text names for accessibility. The SVGs are loaded only from bundled assets through `hosts/adapters/import_source_icon.dart`.

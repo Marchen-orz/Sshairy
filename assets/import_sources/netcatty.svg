@@ -1,4 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
-  <rect x="2" y="2" width="28" height="28" rx="7" fill="#3E4B8C"/>
-  <path d="M9 23V9l14 14V9" fill="none" stroke="#EEF1FF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="2" y="2" width="28" height="28" rx="7" fill="#12294F"/>
+  <path d="M7.6 14.5 8.3 8q.3-1 1.2-.5l4.2 3.1h4.6l4.2-3.1q.9-.5 1.2.5l.7 6.5Z" fill="#F7F8FA"/>
+  <ellipse cx="16" cy="16.8" rx="9" ry="7" fill="#F7F8FA"/>
+  <path d="M10.9 15.6q1.3-1.5 2.6 0m5 0q1.3-1.5 2.6 0M14.4 18.7q.8 1 1.6 0 .8 1 1.6 0" fill="none" stroke="#12294F" stroke-width="1.1" stroke-linecap="round"/>
+  <path d="M7.6 25.6v-1.4a2.5 2.5 0 0 1 5 0v1.4Zm11.8 0v-1.4a2.5 2.5 0 0 1 5 0v1.4Z" fill="#F7F8FA" stroke="#12294F" stroke-width="1"/>
 </svg>
