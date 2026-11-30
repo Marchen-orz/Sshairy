@@ -91,7 +91,18 @@ SshImportPlan planSshConfig(SshConfig config, List<Host> saved, {required HostId
   Host resolveJump(String value, SshConfigHost owner, Set<String> visited, int depth, HostId? upstream) {
     final parsed = _jump(value);
     if (parsed == null) throw issue(owner, SshConfigIssueKind.jump);
-    final source = sources[parsed.address.toLowerCase()];
+    var source = sources[parsed.address.toLowerCase()];
+    if (config.jumpsByEndpoint) {
+      final found = [
+        for (final host in config.hosts)
+          if (host.address.toLowerCase() == parsed.address.toLowerCase() &&
+              host.port == (parsed.port ?? 22) &&
+              (parsed.username == null || host.username == parsed.username))
+            host,
+      ];
+      if (found.length > 1) throw issue(owner, SshConfigIssueKind.ambiguous);
+      source = found.singleOrNull;
+    }
     if (source != null) {
       return resolve(
         SshConfigHost(

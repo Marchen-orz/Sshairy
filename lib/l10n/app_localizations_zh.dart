@@ -267,6 +267,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importGuideTabby => '选择 Tabby 的 config.yaml 配置文件。';
 
   @override
+  String get importGuideNetcatty => '在 Netcatty 主机列表中导出 CSV，然后选择该文件。';
+
+  @override
   String get importGuideCsv =>
       '选择 UTF-8 CSV 文件。第一行应包含 host（或“地址”）表头，可另有 name、port、username、group、key。';
 
@@ -2119,6 +2122,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get importFailed => '无法读取主机';
+
+  @override
+  String get importProxy => '代理需要手动配置';
 
   @override
   String get importNotSsh => '不是 SSH 会话';

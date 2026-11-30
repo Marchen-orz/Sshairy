@@ -26,6 +26,7 @@ enum SshConfigIssueKind {
   noAddress,
   unreadable,
   ppk,
+  proxy,
 }
 
 class SshConfigLine {
@@ -164,11 +165,14 @@ class SshConfigHost {
 }
 
 class SshConfig {
-  const SshConfig(this.hosts, this.issues, {required this.complete});
+  const SshConfig(this.hosts, this.issues, {required this.complete, this.jumpsByEndpoint = false});
 
   final List<SshConfigHost> hosts;
   final List<SshConfigIssue> issues;
   final bool complete;
+
+  /// Jumps name `[user@]address[:port]` of another host here rather than its alias, as Netcatty exports them.
+  final bool jumpsByEndpoint;
 }
 
 class _Block {

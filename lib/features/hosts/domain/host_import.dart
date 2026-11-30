@@ -4,7 +4,7 @@ import 'ssh_config.dart';
 
 /// Where hosts come from (docs/HOST_IMPORT.md). Each format other than [openssh] is turned into the same
 /// [SshConfig] the SSH config parser produces, so planning, conflicts and the commit are shared.
-enum ImportFormat { openssh, putty, mobaxterm, securecrt, xshell, finalshell, tabby, csv }
+enum ImportFormat { openssh, putty, mobaxterm, securecrt, xshell, finalshell, tabby, netcatty, csv }
 
 const importMaxFileBytes = 2 << 20;
 const importMaxFiles = 4096;
@@ -38,6 +38,8 @@ class _Hosts {
     String group = '',
     String? keyPath,
     int line = 0,
+    List<String> jumps = const [],
+    List<SshConfigIssue> blockers = const [],
   }) {
     var host = (address ?? '').trim();
     var login = (user ?? '').trim();
@@ -59,6 +61,7 @@ class _Hosts {
       if (host.isEmpty) SshConfigIssue(SshConfigIssueKind.noAddress, file, line),
       if (host.isNotEmpty && (number < 1 || number > 65535 || RegExp(r'[\s\x00-\x1f\x7f\[\]]').hasMatch(host)))
         SshConfigIssue(SshConfigIssueKind.invalid, file, line),
+      ...blockers,
     ];
     var key = keyPath?.trim();
     if (key != null && key.toLowerCase().endsWith('.ppk')) {
@@ -75,18 +78,23 @@ class _Hosts {
         line: line,
         keyPath: key == null || key.isEmpty ? null : key,
         group: group.replaceAll(r'\', '/'),
+        jumps: jumps,
         issues: issues,
         id: '$file\u0000${_next++}',
       ),
     );
   }
 
-  SshConfig done() {
-    if (hosts.length <= sshConfigMaxHosts) return SshConfig(hosts, issues, complete: true);
-    return SshConfig(hosts.sublist(0, sshConfigMaxHosts), [
-      ...issues,
-      SshConfigIssue(SshConfigIssueKind.hostLimit, hosts[sshConfigMaxHosts].file, 0),
-    ], complete: false);
+  SshConfig done({bool jumpsByEndpoint = false}) {
+    if (hosts.length <= sshConfigMaxHosts) {
+      return SshConfig(hosts, issues, complete: true, jumpsByEndpoint: jumpsByEndpoint);
+    }
+    return SshConfig(
+      hosts.sublist(0, sshConfigMaxHosts),
+      [...issues, SshConfigIssue(SshConfigIssueKind.hostLimit, hosts[sshConfigMaxHosts].file, 0)],
+      complete: false,
+      jumpsByEndpoint: jumpsByEndpoint,
+    );
   }
 }
 
@@ -124,6 +132,9 @@ ImportFormat? sniffImport(String name, String text) {
     return ImportFormat.tabby;
   }
   final first = head.split('\n').first.toLowerCase();
+  if (first.contains('hostname/ip') && first.contains('protocol') && first.contains('proxyjump')) {
+    return ImportFormat.netcatty;
+  }
   if (lower.endsWith('.csv') || (first.contains(',') && _csvHeader(_csvRows(first).firstOrNull ?? []) != null)) {
     return ImportFormat.csv;
   }
@@ -484,4 +495,75 @@ SshConfig parseCsvHosts(ImportText file, {required String defaultUser}) {
     );
   }
   return out.done();
+}
+
+// Netcatty ------------------------------------------------------------------------------------------------------
+
+/// Netcatty writes `'` before plain cells a spreadsheet would read as a formula.
+String _unguard(String value) => RegExp("^'[=+\\-@\t\r]").hasMatch(value) ? value.substring(1) : value;
+
+/// Credential cells that would start with a formula character are written as `__netcatty_csv_<field>_v1__:` and
+/// the value URI-encoded.
+String _unmark(String value, String field) {
+  final marker = '__netcatty_csv_${field}_v1__:';
+  if (!value.startsWith(marker)) return value;
+  try {
+    return Uri.decodeComponent(value.substring(marker.length));
+  } on ArgumentError {
+    return value;
+  }
+}
+
+/// A host list exported by Netcatty. Only the login adapter passes [password], which receives the Password cell of
+/// each unblocked password-login row by draft key.
+SshConfig parseNetcattyCsv(
+  ImportText file, {
+  required String defaultUser,
+  void Function(String key, String password)? password,
+}) {
+  final out = _Hosts(defaultUser);
+  final rows = _csvRows(file.text.startsWith(_bom) ? file.text.substring(1) : file.text);
+  final header = {for (final (i, name) in (rows.firstOrNull ?? const <String>[]).indexed) name.trim(): i};
+  if (!header.containsKey('Hostname/IP')) {
+    out.report(SshConfigIssueKind.unreadable, file.name, line: 1);
+    return out.done();
+  }
+  for (final (i, row) in rows.indexed.skip(1)) {
+    if (row.every((c) => c.trim().isEmpty)) continue;
+    String cell(String name) {
+      final n = header[name];
+      return n != null && n < row.length ? row[n] : '';
+    }
+
+    final name = _unguard(cell('Label'));
+    final protocol = cell('Protocol').trim().toLowerCase();
+    if (protocol.isNotEmpty && protocol != 'ssh' && protocol != 'mosh') {
+      out.report(SshConfigIssueKind.notSsh, file.name, line: i + 1, name: name);
+      continue;
+    }
+    final proxy = _unmark(cell('Proxy'), 'proxy').trim();
+    final keyPath = _unmark(cell('KeyPath'), 'keypath');
+    out.add(
+      name: name,
+      file: file.name,
+      line: i + 1,
+      address: _unguard(cell('Hostname/IP')),
+      port: _unguard(cell('Port')),
+      user: _unguard(cell('Username')),
+      group: _unguard(cell('Groups')),
+      keyPath: keyPath,
+      jumps: [
+        for (final hop in _unmark(cell('ProxyJump'), 'proxyjump').split(','))
+          if (hop.trim().isNotEmpty) hop.trim(),
+      ],
+      blockers: [
+        if (proxy.isNotEmpty && proxy.toLowerCase() != 'direct')
+          SshConfigIssue(SshConfigIssueKind.proxy, file.name, i + 1, 'proxy'),
+      ],
+    );
+    final host = out.hosts.last;
+    final secret = cell('Password');
+    if (password != null && secret.isNotEmpty && !host.blocked && keyPath.trim().isEmpty) password(host.key, secret);
+  }
+  return out.done(jumpsByEndpoint: true);
 }

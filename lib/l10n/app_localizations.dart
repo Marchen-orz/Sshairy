@@ -572,6 +572,12 @@ abstract class AppLocalizations {
   /// **'Choose the Tabby config.yaml configuration file.'**
   String get importGuideTabby;
 
+  /// No description provided for @importGuideNetcatty.
+  ///
+  /// In en, this message translates to:
+  /// **'In Netcatty\'s host list, export to CSV, then choose that file.'**
+  String get importGuideNetcatty;
+
   /// No description provided for @importGuideCsv.
   ///
   /// In en, this message translates to:
@@ -4015,6 +4021,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not read the hosts'**
   String get importFailed;
+
+  /// No description provided for @importProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy requires manual setup'**
+  String get importProxy;
 
   /// No description provided for @importNotSsh.
   ///

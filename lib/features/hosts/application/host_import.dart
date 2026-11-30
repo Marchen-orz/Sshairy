@@ -5,6 +5,7 @@ import '../../../foundation/secret.dart';
 import '../../credentials/api.dart';
 import '../adapters/finalshell_login.dart';
 import '../adapters/host_import_files.dart';
+import '../adapters/netcatty_login.dart';
 import '../domain/host.dart';
 import '../domain/host_import.dart';
 import '../domain/import_plan.dart';
@@ -68,7 +69,25 @@ class HostImport {
   final List<Host> Function() _saved;
   final HostImportFiles _files;
   final HostPasswordImport? _passwords;
-  static const _logins = FinalShellLogin();
+
+  /// Sources whose saved passwords can move into secure storage.
+  static const loginSources = {ImportFormat.finalshell, ImportFormat.netcatty};
+
+  Future<Map<String, Secret>> _logins(
+    ImportFormat format,
+    String path,
+    List<SshConfigHost> hosts, {
+    bool strict = false,
+  }) async => switch (format) {
+    ImportFormat.finalshell => await const FinalShellLogin().load(path, hosts, strict: strict),
+    ImportFormat.netcatty => await const NetcattyLogin().load(
+      path,
+      hosts,
+      defaultUser: _files.defaultUser,
+      strict: strict,
+    ),
+    _ => <String, Secret>{},
+  };
 
   List<ImportFormat> get sources => ImportFormat.values;
 
@@ -109,9 +128,7 @@ class HostImport {
       _prepare(await _files.read(format, path));
 
   Future<ImportPreview> _prepare(ImportRead read) async {
-    final passwords = read.format == ImportFormat.finalshell
-        ? (await _logins.load(read.path, read.config.hosts)).keys.toSet()
-        : <String>{};
+    final passwords = (await _logins(read.format, read.path, read.config.hosts)).keys.toSet();
     return preview(read, passwords: passwords);
   }
 
@@ -153,7 +170,7 @@ class HostImport {
           await persist();
           return;
         }
-        final values = await _logins.load(preview.path, [
+        final values = await _logins(preview.format, preview.path, [
           for (final d in preview.plan.drafts)
             if (targets.containsKey(d.key)) d.source,
         ], strict: true);

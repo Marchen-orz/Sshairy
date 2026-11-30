@@ -29,6 +29,7 @@ const _names = {
   ImportFormat.xshell: 'Xshell',
   ImportFormat.finalshell: 'FinalShell',
   ImportFormat.tabby: 'Tabby',
+  ImportFormat.netcatty: 'Netcatty',
   ImportFormat.csv: 'CSV',
 };
 
@@ -227,6 +228,7 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
       ImportFormat.xshell => l.importGuideXshell,
       ImportFormat.finalshell => l.importGuideFinalShell,
       ImportFormat.tabby => l.importGuideTabby,
+      ImportFormat.netcatty => l.importGuideNetcatty,
       ImportFormat.csv => l.importGuideCsv,
     };
     return Column(
@@ -327,7 +329,7 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
           ],
         ),
       ),
-      if (preview.format == ImportFormat.finalshell)
+      if (HostImport.loginSources.contains(preview.format))
         AppToggleRow(
           title: l.importLoginOption,
           subtitle: l.importLoginStorage,
@@ -365,7 +367,7 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
               _DraftRow(
                 draft: draft,
                 selected: _selected.contains(draft.key),
-                loginStatus: preview.format != ImportFormat.finalshell
+                loginStatus: !HostImport.loginSources.contains(preview.format)
                     ? null
                     : preview.passwords.contains(draft.key)
                     ? l.importPasswordFound
@@ -565,6 +567,7 @@ String _issueText(AppLocalizations l, SshConfigIssueKind issue) => switch (issue
   SshConfigIssueKind.noAddress => l.importNoAddress,
   SshConfigIssueKind.unreadable => l.importUnreadable,
   SshConfigIssueKind.ppk => l.importPpk,
+  SshConfigIssueKind.proxy => l.importProxy,
 };
 
 const _folders = {ImportFormat.securecrt, ImportFormat.xshell, ImportFormat.finalshell};
@@ -575,5 +578,5 @@ String _fileHint(ImportFormat format) => switch (format) {
   ImportFormat.securecrt || ImportFormat.xshell => 'Sessions',
   ImportFormat.finalshell => 'conn',
   ImportFormat.tabby => 'config.yaml',
-  ImportFormat.csv => '.csv',
+  ImportFormat.netcatty || ImportFormat.csv => '.csv',
 };

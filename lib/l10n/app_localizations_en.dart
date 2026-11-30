@@ -291,6 +291,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose the Tabby config.yaml configuration file.';
 
   @override
+  String get importGuideNetcatty =>
+      'In Netcatty\'s host list, export to CSV, then choose that file.';
+
+  @override
   String get importGuideCsv =>
       'Choose a UTF-8 CSV file with a host header. Optional columns: name, port, username, group, key.';
 
@@ -2208,6 +2212,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importFailed => 'Could not read the hosts';
+
+  @override
+  String get importProxy => 'Proxy requires manual setup';
 
   @override
   String get importNotSsh => 'Not an SSH session';

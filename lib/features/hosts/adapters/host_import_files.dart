@@ -39,6 +39,9 @@ class HostImportFiles {
   String get _user => (_windows ? _env('USERNAME') : _env('USER')) ?? '';
   String? _env(String name) => (environment ?? Platform.environment)[name];
 
+  /// The login used where a source names none.
+  String get defaultUser => _user;
+
   /// Session stores kept in a folder of many files rather than one.
   static const folders = {ImportFormat.securecrt, ImportFormat.xshell, ImportFormat.finalshell};
 
@@ -73,7 +76,7 @@ class HostImportFiles {
         join(home, 'Library/Application Support/tabby/config.yaml'),
         join(home, '.config/tabby/config.yaml'),
       ],
-      ImportFormat.csv => const [],
+      ImportFormat.netcatty || ImportFormat.csv => const [],
     };
   }
 
@@ -120,7 +123,7 @@ class HostImportFiles {
       return dir == null ? null : read(format, dir);
     }
     final groups = switch (format) {
-      ImportFormat.csv => const [
+      ImportFormat.netcatty || ImportFormat.csv => const [
         selector.XTypeGroup(label: 'CSV', extensions: ['csv']),
       ],
       ImportFormat.putty => const [
@@ -181,6 +184,7 @@ class HostImportFiles {
       ImportFormat.xshell => parseXshell([file], defaultUser: _user),
       ImportFormat.finalshell => parseFinalShell([file], defaultUser: _user),
       ImportFormat.tabby => parseTabby(_yaml(file.text), name, defaultUser: _user),
+      ImportFormat.netcatty => parseNetcattyCsv(file, defaultUser: _user),
       ImportFormat.csv => parseCsvHosts(file, defaultUser: _user),
     };
     return ImportRead(name, f, config, path: File(path).absolute.path);
