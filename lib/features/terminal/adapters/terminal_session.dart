@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart' show ValueListenable, defaultTargetPlatform;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kPrimaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,6 +47,7 @@ import '../presentation/mobile_key_bar.dart';
 import '../domain/zmodem.dart';
 import 'ime_caret.dart';
 import 'terminal_output.dart';
+import 'terminal_selection.dart';
 import 'zmodem.dart';
 import 'zmodem_files.dart';
 

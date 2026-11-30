@@ -45,7 +45,7 @@ class TerminalPane extends ConsumerStatefulWidget {
 
 class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBindingObserver {
   late final FocusNode _focus = widget.focusNode ?? FocusNode();
-  final _controller = TerminalController();
+  late final _controller = PinnedDragController(() => _terminal.buffer);
   final _view = GlobalKey<TerminalViewState>();
   final _scroll = ScrollController();
   final _terminalOwnsBackground = ValueNotifier<bool>(false);
@@ -601,7 +601,16 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
               child: MotionSnapshot(
                 freezeLayout: true,
                 child: Listener(
-                  onPointerUp: copyOnSelect ? (_) => _copy() : null,
+                  onPointerDown: (event) {
+                    if (event.kind == PointerDeviceKind.mouse && event.buttons & kPrimaryMouseButton != 0) {
+                      _controller.press();
+                    }
+                  },
+                  onPointerUp: (_) {
+                    _controller.release();
+                    if (copyOnSelect) unawaited(_copy());
+                  },
+                  onPointerCancel: (_) => _controller.release(),
                   child: ScrollConfiguration(
                     behavior: const AppScrollBehavior(gutter: 0),
                     child: TerminalView(
