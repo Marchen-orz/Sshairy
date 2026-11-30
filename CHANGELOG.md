@@ -1,32 +1,40 @@
-# Sshairy 0.3.2
+# Sshairy 0.3.5
 
 <!-- zh -->
-本版本加入 ssh-agent 登录与转发、终端关键词高亮和可保存的本地终端，补上目录书签与设置内快照恢复，并修复 `sz`/`rz` 卡死的问题。
+本版本加入加密 WebDAV 同步与备份、可更改的数据目录和 `sz`/`rz` 文件传输，新增 Netcatty 主机导入，并修复终端拖选丢起点、默认渲染器和旧版算法服务器无法连接的问题。
+
+## 同步与数据
+
+- 新增加密 WebDAV 同步：主机、密钥、片段、转发、书签、known_hosts、设置、AI 配置及可选的凭据经 Argon2id + XSalsa20-Poly1305 加密后存入 WebDAV 文件夹，支持三方合并、冲突选择、历史恢复和证书固定（`e60ca9c`，#6）
+- 连接前可「测试连接」，保存后可修改连接，密码留空沿用已保存的；服务器忽略 If-Match 等条件请求时提示风险，可手动「允许不安全写入」（`bf731c1`、`2b31f68`、`aa1d7ad`）
+- 「导入与导出」可设定口令导出加密备份并按类别勾选，导入时解锁后按文件实际内容勾选（`9bcf131`、`5f1250b`）
+- 「关于」中可更改数据目录或恢复默认，下次启动时迁移并校验，失败自动回滚；便携版数据默认放在启动程序旁的 `sshairy-data`（`e052f9d`、`fa0c13a`，#6）
 
 ## 连接与终端
 
-- 登录方式新增「SSH Agent」，使用系统 ssh-agent 中已加载的密钥（Windows OpenSSH 或 `SSH_AUTH_SOCK`）；可按登录开启「转发 SSH Agent」，只转发列出公钥和签名请求（`f0f7c56`）
-- 终端关键词高亮：错误、警告、成功及自定义关键词着色，在设置中开关并填写自定义关键词（`f0f7c56`）
-- 新建主机可切到「本地」，保存指定 shell 和起始文件夹的本地终端；主机库在 SSH 主机上方单独列出，并可折叠两个区块（`f0f7c56`、`0f22c93`）
-- 运行 `sz`/`rz` 不再卡死：检测到 ZMODEM 传输时自动取消，并提示改用文件面板。完整的 `sz`/`rz` 支持已列入计划（`2e18838`，#5）
-- 调整内置 ANSI 配色，文字在彩色底上更清楚（`fbfabe0`，#4）
+- 终端支持 ZMODEM：在远端运行 `sz` 下载、`rz` 上传，显示传输进度和结果（`9683147`，#5）
+- 补全弹窗不再预选候选：用 ↑/↓ 选中后按 Tab 插入，未选中时 Tab 交给 shell；插入后紧接着的退格删除整段补全（`176c41f`、`6c8b43e`）
+- 拖选时视图滚动（边缘自动滚动、滚轮或新输出）不再丢掉选区起点（`c1b0357`）
+- 服务器只提供 SHA-1、CBC 等旧版算法时直接说明原因，并可一键为该主机启用旧版算法后重试（`a0792e4`）
+- 未选择过渲染器时，三个桌面平台默认改回 Skia。此前默认 Impeller，疑与部分核显上的闪烁和花屏有关；需要时仍可在设置中切换（`3cd79c7`）
 
-## 文件与设置
+## 主机与文件
 
-- 文件列表单击立即选中，同一行快速点两下打开，不再有约 300 ms 等待（`0faed1a`）
-- 每台主机可收藏常用目录：文件工具栏的书签按钮收藏或移除当前目录，并列出该主机的书签（`fcc16d2`）
-- 设置「关于 → 数据目录」可将主机、本地终端、片段和设置恢复到较早的快照，恢复前保留当前文件（`7993549`）
-
-## MCP
-
-- 一键接入 Antigravity（`agy` CLI 与 IDE 共用配置和 Skill），并使用新的拱形图标（`eb21f7a`、`e8515a8`）
-- MCP 会话可设置空闲超时，过期后客户端可重新建立会话（`c9c7f6b`，#4）
+- 主机导入新增 Netcatty：读取其主机列表导出的 CSV，含分组、跳板和密钥路径，可将保存的密码迁移进系统安全存储；设了代理的主机不导入，避免变成直连（`c89db1b`、`adbe7fb`）
+- 登录设置和密钥面板可通过系统对话框选择私钥文件（`051a55c`）
+- 停靠文件面板新增「跟随终端目录」开关，关闭后不再跟随目录和自动刷新（`5ccc261`）
+- 终端中运行程序时，文件面板不再跳到其他目录（`9279c00`）
 
 ## 手机与平板
 
-- Android 更新改由电脑先下载匹配手机架构的安装包并校验，显示进度后再推送到手机（`59798c1`）
-- 手机会话列表和平板标签条的长按菜单新增「关闭其他标签」（`1c51b4e`）
-- 页面切换、底部面板、会话胶囊、触控键栏等加入过渡动画；「我的」页可选关闭、轻动效或全部动效（`57d488e`）
+- 触控键栏的 CTRL/ALT 也作用于输入法输入，新增 SHIFT（SHIFT+TAB 发送反向 Tab），长按可锁定修饰键（`f30f7ff`）
+- 长按补全条目或点触控键栏的补全片段时插入目录路径，不再进入该目录（`176c41f`）
+- 停靠文件列表触摸滚动不再误触发拖动（`5965c43`）
+
+## MCP 与其他
+
+- MCP 访问本机已知路径时先请求确认，已有授权直接复用（`afbf8e6`）
+- 偶尔显示一张不打断操作的 GitHub Star 邀请卡，可选「不再提醒」（`214293d`）
 
 ## 下载
 
@@ -35,36 +43,44 @@
 - Linux x64 提供 AppImage 和 deb
 - Android 8.0 及以上可选择 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` APK，沿用预览版签名，可直接覆盖安装
 
-[查看自 v0.3.1 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.3.1...v0.3.2)
+[查看自 v0.3.2 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.3.2...v0.3.5)
 <!-- /zh -->
 
 <!-- en -->
-This release adds ssh-agent sign-in and forwarding, terminal keyword highlighting, and saved local terminals, brings folder bookmarks and snapshot restore in settings, and stops `sz`/`rz` from hanging.
+This release adds encrypted WebDAV sync and backups, a movable data folder, and `sz`/`rz` file transfers, brings host import from Netcatty, and fixes drag selections losing their start, the default renderer, and connecting to servers with only legacy algorithms.
+
+## Sync and data
+
+- Encrypted WebDAV sync: hosts, keys, snippets, forwards, bookmarks, known_hosts, settings, AI configuration, and optionally credentials are encrypted with Argon2id + XSalsa20-Poly1305 into a WebDAV folder, with three-way merge, conflict choices, history restore, and certificate pinning (`e60ca9c`, #6)
+- "Test connection" before connecting, edit the connection after saving, and leave the password blank to keep the saved one; when the server ignores If-Match and other preconditions you are warned and can choose "Allow unsafe writes" (`bf731c1`, `2b31f68`, `aa1d7ad`)
+- "Import and export" saves an encrypted backup under a passphrase with the categories you pick, and import unlocks it and lists what the file actually holds (`9bcf131`, `5f1250b`)
+- Change the data folder or reset it in About; the move runs at the next start, is verified, and rolls back on failure. Portable builds keep their data in `sshairy-data` beside the launcher (`e052f9d`, `fa0c13a`, #6)
 
 ## Connections and terminal
 
-- Sign in with "SSH Agent" to use keys loaded in the system ssh-agent (Windows OpenSSH or `SSH_AUTH_SOCK`); "Forward SSH Agent" can be turned on per login and passes only key listing and signing requests (`f0f7c56`)
-- Terminal keyword highlighting tints errors, warnings, successes, and your own keywords; turn it on and add keywords in settings (`f0f7c56`)
-- Switch New host to "Local" to save a local terminal with a shell and starting folder; the vault lists them above SSH hosts, and both sections collapse (`f0f7c56`, `0f22c93`)
-- Running `sz`/`rz` no longer hangs: a ZMODEM transfer is cancelled automatically with a pointer to the files panel. Full `sz`/`rz` support is planned (`2e18838`, #5)
-- Built-in ANSI colors keep text readable on colored backgrounds (`fbfabe0`, #4)
+- ZMODEM in the terminal: run `sz` on the server to download and `rz` to upload, with progress and results (`9683147`, #5)
+- The completion popup no longer preselects a candidate: pick one with Up/Down and press Tab to insert it, otherwise Tab goes to the shell; the first Backspace after an insertion removes the whole suffix (`176c41f`, `6c8b43e`)
+- A drag selection keeps its start when the view scrolls (edge auto-scroll, the wheel, or new output) (`c1b0357`)
+- When a server offers only legacy algorithms such as SHA-1 and CBC, the error says so and can allow them for that host and retry in one click (`a0792e4`)
+- Desktop builds start with Skia unless you chose a renderer. The previous Impeller default is suspected of flicker and garbled output on some integrated GPUs; you can still switch in settings (`3cd79c7`)
 
-## Files and settings
+## Hosts and files
 
-- A click selects a file row at once and a quick second click on the same row opens it, without the 300 ms wait (`0faed1a`)
-- Bookmark folders per host: the bookmark button in the files toolbar adds or removes the current folder and lists that host's bookmarks (`fcc16d2`)
-- Settings > About > Data folder restores hosts, local terminals, snippets, or settings to an earlier snapshot, keeping a copy of the current file (`7993549`)
-
-## MCP
-
-- One-click Antigravity setup (the `agy` CLI and IDE share the configuration and Skill), with a new arch icon (`eb21f7a`, `e8515a8`)
-- MCP sessions expire after a configurable idle time, and clients can open a new session afterwards (`c9c7f6b`, #4)
+- Import hosts from Netcatty: reads the CSV its host list exports, including groups, jump hosts, and key paths, and can move saved passwords into OS secure storage; hosts behind a proxy are left out rather than imported as direct (`c89db1b`, `adbe7fb`)
+- Choose private key files from the system dialog in the login editor and the keys panel (`051a55c`)
+- The docked files panel has a "Follow terminal directory" switch; off stops following and automatic refresh (`5ccc261`)
+- The files panel no longer jumps to another folder while a program runs in the terminal (`9279c00`)
 
 ## Phones and tablets
 
-- The computer downloads the Android update matching the phone's ABI, verifies it, and shows progress before pushing it to the phone (`59798c1`)
-- "Close other tabs" in the long-press menu of the phone session list and the tablet tab bar (`1c51b4e`)
-- Transitions for page changes, bottom sheets, the session pill, the touch key bar, and more; choose Off, Light, or Full motion on the Me page (`57d488e`)
+- The touch key bar's CTRL/ALT now apply to input-method typing, SHIFT is added (SHIFT+TAB sends back-tab), and a long press locks a modifier (`f30f7ff`)
+- Long-pressing a completion entry or tapping a touch bar completion chip inserts a folder path instead of entering it (`176c41f`)
+- Touch scrolling the docked file list no longer starts a drag (`5965c43`)
+
+## MCP and more
+
+- MCP asks before using known local paths and reuses existing grants (`afbf8e6`)
+- An occasional, non-blocking card invites you to star Sshairy on GitHub, with "Don't remind me" (`214293d`)
 
 ## Downloads
 
@@ -73,5 +89,5 @@ This release adds ssh-agent sign-in and forwarding, terminal keyword highlightin
 - Linux x64 has an AppImage and a deb
 - Android 8.0 and later has separate `arm64-v8a`, `armeabi-v7a`, and `x86_64` APKs signed with the existing preview certificate, so they install over earlier versions
 
-[View all commits since v0.3.1](https://github.com/Marchen-orz/sshairy/compare/v0.3.1...v0.3.2)
+[View all commits since v0.3.2](https://github.com/Marchen-orz/sshairy/compare/v0.3.2...v0.3.5)
 <!-- /en -->
