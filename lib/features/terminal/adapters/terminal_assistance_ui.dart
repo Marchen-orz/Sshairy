@@ -492,8 +492,6 @@ extension _AssistancePane on _TerminalPaneState {
                                                       ),
                                                     ),
                                                     child: Tooltip(
-                                                      // Long press belongs to the row, which inserts the entry itself.
-                                                      triggerMode: TooltipTriggerMode.manual,
                                                       message: title,
                                                       child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
                                                     ),
@@ -502,7 +500,6 @@ extension _AssistancePane on _TerminalPaneState {
                                                     const SizedBox(width: Space.sm),
                                                     Expanded(
                                                       child: Tooltip(
-                                                        triggerMode: TooltipTriggerMode.manual,
                                                         message: explanation!,
                                                         child: LayoutBuilder(
                                                           builder: (context, constraints) => Row(
