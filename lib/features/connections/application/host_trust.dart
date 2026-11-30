@@ -104,6 +104,23 @@ class HostTrustService {
 
   Future<int> import(Map<String, Map<String, String>> keys) async => (await importKeys(keys)).added;
 
+  /// Removes keys another device forgot, only while the saved fingerprint is still the one it forgot
+  /// (docs/WEBDAV_SYNC.md §4). Additions go through [importKeys], which never replaces a saved key.
+  Future<void> forgetSynced(Map<String, Map<String, String>> keys) => _change(() async {
+    final next = _keys.copy();
+    var removed = false;
+    for (final MapEntry(key: endpoint, value: types) in keys.entries) {
+      for (final MapEntry(key: type, value: fingerprint) in types.entries) {
+        final saved = next.entries[endpoint];
+        if (saved == null || saved[type] != fingerprint) continue;
+        saved.remove(type);
+        if (saved.isEmpty) next.entries.remove(endpoint);
+        removed = true;
+      }
+    }
+    if (removed) await _persist(next);
+  });
+
   Future<bool> _trust(String endpoint, String type, String fingerprint, int expected) => _change(() async {
     if ((_endpointRevisions[endpoint] ?? 0) != expected) return false;
     await _persist(_keys.copy()..trust(endpoint, type, fingerprint));

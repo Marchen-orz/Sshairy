@@ -1,5 +1,6 @@
 export 'adapters/mobile_files.dart' show openMobileStorage;
 export 'adapters/text_digest.dart' show fileTextSha256;
+export 'application/bookmarks.dart' show Bookmarks, bookmarksProvider;
 export 'application/edits.dart' show editsProvider, ExternalEdits;
 export 'application/file_ops.dart' show deleteTree, OpFailure;
 export 'application/file_systems.dart'

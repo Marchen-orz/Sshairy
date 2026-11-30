@@ -134,4 +134,30 @@ class AiConfigurationController extends Notifier<AiConfiguration> {
     _pending = next.then<void>((_) {}, onError: (Object _) {});
     return next;
   }
+
+  /// Writes a WebDAV merge result as given, without the role-model carry-over [save] applies
+  /// (docs/WEBDAV_SYNC.md §1). The API key is not part of it.
+  Future<void> replaceSynced(AiConfiguration value) {
+    final next = _pending.then((_) async {
+      if (_loadError case final error?) throw error;
+      if (value.enabled && value.profile == null) throw ArgumentError('AI profile required');
+      await _store.write(
+        enabled: value.enabled,
+        profile: value.profile == null ? null : ModelProfile.fromJson(value.profile!.toJson()),
+        expectedRevision: state.revision,
+        inlineEnabled: value.inlineEnabled,
+        completionEnabled: value.completionEnabled,
+        predictionEnabled: value.predictionEnabled,
+        inlineExcludedHosts: value.inlineExcludedHosts,
+        completionExcludedHosts: value.completionExcludedHosts,
+        inlineModel: value.inlineModel,
+        completionModel: value.completionModel,
+        reviewModel: value.reviewModel,
+      );
+      state = _read();
+    });
+    _lastSave = next;
+    _pending = next.then<void>((_) {}, onError: (Object _) {});
+    return next;
+  }
 }

@@ -3570,4 +3570,206 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get starPromptNever => '不再提醒';
+
+  @override
+  String get syncTitle => '同步';
+
+  @override
+  String get syncServer => '服务器地址';
+
+  @override
+  String get syncFolder => '远程目录';
+
+  @override
+  String get syncUrlInvalid => '请输入 http(s) 地址';
+
+  @override
+  String get syncUrlInsecure => '非私有网络必须使用 HTTPS';
+
+  @override
+  String get syncFolderInvalid => '目录无效';
+
+  @override
+  String get syncUnlockTitle => '输入同步口令';
+
+  @override
+  String get syncCreateTitle => '设定同步口令';
+
+  @override
+  String get syncOldPassphrase => '该版本的口令';
+
+  @override
+  String get syncPassphrase => '口令';
+
+  @override
+  String get syncPassphraseRepeat => '再次输入口令';
+
+  @override
+  String get syncPassphraseShort => '至少 8 个字符';
+
+  @override
+  String get syncPassphraseMismatch => '两次输入不一致';
+
+  @override
+  String get syncContinue => '继续';
+
+  @override
+  String get syncNow => '立即同步';
+
+  @override
+  String get syncUnlock => '解锁';
+
+  @override
+  String get syncHistory => '历史版本';
+
+  @override
+  String get syncChangePassphrase => '修改口令';
+
+  @override
+  String get syncRebuild => '用本机数据重建';
+
+  @override
+  String get syncRebuildConfirm => '云端数据将以新口令替换为本机数据。旧版本保留在历史中，但无法用新口令打开。';
+
+  @override
+  String get syncDisconnect => '断开';
+
+  @override
+  String get syncAuto => '自动同步';
+
+  @override
+  String get syncCredentials => '包含凭据';
+
+  @override
+  String get syncCredentialsHint => '主机密码、私钥与 API Key';
+
+  @override
+  String get syncCredentialsKeep => '保留云端凭据';
+
+  @override
+  String get syncCredentialsRemove => '删除云端凭据';
+
+  @override
+  String get syncTrustCertificate => '信任此证书';
+
+  @override
+  String get syncRunning => '正在同步…';
+
+  @override
+  String get syncNever => '尚未同步';
+
+  @override
+  String syncLast(String time, int revision) {
+    return '上次同步 $time · 修订 $revision';
+  }
+
+  @override
+  String syncConflictsPending(int count) {
+    return '$count 项冲突待处理';
+  }
+
+  @override
+  String get syncConflictsTitle => '同步冲突';
+
+  @override
+  String get syncAllLocal => '全部选本机';
+
+  @override
+  String get syncAllRemote => '全部选云端';
+
+  @override
+  String get syncLocal => '本机';
+
+  @override
+  String get syncRemote => '云端';
+
+  @override
+  String get syncDeleted => '已删除';
+
+  @override
+  String get syncCurrent => '当前';
+
+  @override
+  String get syncRestore => '恢复';
+
+  @override
+  String get syncSectionKeys => '密钥';
+
+  @override
+  String get syncSectionGroups => '分组';
+
+  @override
+  String get syncSectionIdentities => '身份';
+
+  @override
+  String get syncSectionHosts => '主机';
+
+  @override
+  String get syncSectionDefaults => '全局默认值';
+
+  @override
+  String get syncSectionSnippets => '片段';
+
+  @override
+  String get syncSectionForwards => '端口转发';
+
+  @override
+  String get syncSectionBookmarks => '书签';
+
+  @override
+  String get syncSectionKnownHosts => '信任记录';
+
+  @override
+  String get syncSectionSettings => '设置';
+
+  @override
+  String get syncSectionAi => 'AI 配置';
+
+  @override
+  String get syncSectionCredentials => '凭据';
+
+  @override
+  String get syncErrPassphrase => '需要输入同步口令';
+
+  @override
+  String get syncErrWrongPassphrase => '口令错误或文件损坏';
+
+  @override
+  String get syncErrVaultChanged => '云端数据已重建，请重新解锁';
+
+  @override
+  String get syncErrNewer => '云端数据来自更新版本的 Sshairy';
+
+  @override
+  String get syncErrDamaged => '云端文件已损坏';
+
+  @override
+  String get syncErrLocalInvalid => '合并结果未通过校验，未做任何更改';
+
+  @override
+  String get syncErrLocalWrite => '保存本机配置失败';
+
+  @override
+  String get syncErrConflicts => '有冲突待处理';
+
+  @override
+  String get syncErrBusy => '云端数据持续变化，请稍后重试';
+
+  @override
+  String get syncErrAuth => '用户名或密码错误';
+
+  @override
+  String get syncErrCertificate => '证书不受信任';
+
+  @override
+  String get syncErrNetwork => '无法连接服务器';
+
+  @override
+  String get syncErrTimeout => '服务器超时';
+
+  @override
+  String get syncErrTooLarge => '文件超过 32 MiB';
+
+  @override
+  String get syncErrServer => '服务器返回错误';
 }

@@ -133,6 +133,37 @@ class KeysNotifier extends Notifier<List<SshKey>> {
     await _secrets.delete(current.passphraseRef);
   });
 
+  /// Adds or updates key metadata from a WebDAV merge result (docs/WEBDAV_SYNC.md §1). Runs before hosts change, so
+  /// a host never refers to a key this device does not list; a key without its private part here stays unusable.
+  Future<void> upsertSynced(List<SshKey> incoming) => _change(() async {
+    final byId = {for (final k in state) k.id: k};
+    for (final k in incoming) {
+      if (k.id.isEmpty || k.algorithm.isEmpty || k.fingerprint.isEmpty || k.publicKey.isEmpty) {
+        throw const FormatException('invalid key metadata');
+      }
+      byId[k.id] = k;
+    }
+    final next = byId.values.toList();
+    if (next.length == state.length && next.indexed.every((e) => identical(e.$2, state[e.$1]))) return;
+    await _commit(next);
+  });
+
+  /// Removes keys a WebDAV merge result no longer has, with their secrets, after hosts stopped using them.
+  /// A key still referenced is kept.
+  Future<void> removeSynced(Set<String> keep) => _change(() async {
+    final references = ref.read(keyReferencesProvider);
+    final removed = [
+      for (final k in state)
+        if (!keep.contains(k.id) && references(k.id).isEmpty) k,
+    ];
+    if (removed.isEmpty) return;
+    await _commit(state.where((k) => !removed.contains(k)).toList());
+    for (final k in removed) {
+      await _secrets.delete(k.privateRef);
+      await _secrets.delete(k.passphraseRef);
+    }
+  });
+
   SshKey _key(String label, KeyInfo info, KeySource source, [SshKey? existing]) => SshKey(
     id: existing?.id ?? newId(),
     label: label.trim().isEmpty ? info.algorithm : label.trim(),

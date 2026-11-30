@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' show Icons;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 
 import '../features/ai/api.dart';
@@ -11,6 +12,7 @@ import '../features/forwarding/api.dart';
 import '../features/link/api.dart';
 import '../features/settings/api.dart';
 import '../features/snippets/api.dart';
+import '../features/sync/api.dart';
 import '../features/terminal/api.dart';
 import '../features/workspace/api.dart';
 import '../foundation/ids.dart';
@@ -20,6 +22,7 @@ import 'ai_resources.dart';
 import 'ai_terminal_history.dart';
 import 'ai_terminal_hosts.dart';
 import 'link_bridge.dart';
+import 'sync_local.dart';
 import 'capabilities/ai.dart';
 import 'capabilities/hosts.dart';
 import 'capabilities/host_library.dart';
@@ -131,8 +134,34 @@ List<Override> appOverrides() => [
         id: SettingsSectionId.translation,
         icon: Icons.translate_outlined,
       ),
+      if (isDesktopPlatform)
+        SettingsSection(
+          (l) => l.syncTitle,
+          (_) => const SyncSettings(),
+          id: SettingsSectionId.sync,
+          icon: Icons.cloud_sync_outlined,
+        ),
     ],
   ),
+  syncLocalProvider.overrideWith((ref) {
+    final local = AppSyncLocal(ref);
+    void changed(Object? _, Object? _) => local.changed();
+    ref.listen(hostsProvider, changed);
+    ref.listen(keysProvider, changed);
+    ref.listen(snippetsProvider, changed);
+    ref.listen(bookmarksProvider, changed);
+    ref.listen(aiConfigurationProvider, changed);
+    ref.listen(
+      forwardsProvider.select((forwards) => canonicalJson([for (final f in forwards) f.rule.toJson()])),
+      changed,
+    );
+    ref.listen(
+      settingsProvider.select((s) => canonicalJson([for (final d in syncedSettings) d.encode(s.get(d))])),
+      changed,
+    );
+    ref.onDispose(local.dispose);
+    return local;
+  }),
   linkDesktopBridgeProvider.overrideWith((ref) {
     final bridge = AppLinkDesktopBridge(ref);
     ref.onDispose(bridge.dispose);

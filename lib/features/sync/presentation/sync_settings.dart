@@ -1,0 +1,719 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../design/controls.dart';
+import '../../../design/dialog.dart';
+import '../../../design/menu.dart';
+import '../../../design/theme.dart';
+import '../../../l10n/app_localizations.dart';
+import '../application/sync_local.dart';
+import '../application/sync_service.dart';
+import '../domain/sync_content.dart';
+import '../domain/webdav_config.dart';
+
+String syncFailureText(AppLocalizations l, SyncFailure failure) => switch (failure) {
+  SyncFailure.passphrase => l.syncErrPassphrase,
+  SyncFailure.wrongPassphrase => l.syncErrWrongPassphrase,
+  SyncFailure.vaultChanged => l.syncErrVaultChanged,
+  SyncFailure.newer => l.syncErrNewer,
+  SyncFailure.damaged => l.syncErrDamaged,
+  SyncFailure.localInvalid => l.syncErrLocalInvalid,
+  SyncFailure.localWrite => l.syncErrLocalWrite,
+  SyncFailure.conflicts => l.syncErrConflicts,
+  SyncFailure.busy => l.syncErrBusy,
+  SyncFailure.auth => l.syncErrAuth,
+  SyncFailure.certificate => l.syncErrCertificate,
+  SyncFailure.network => l.syncErrNetwork,
+  SyncFailure.timeout => l.syncErrTimeout,
+  SyncFailure.tooLarge => l.syncErrTooLarge,
+  SyncFailure.server => l.syncErrServer,
+};
+
+String _sectionName(AppLocalizations l, SyncSection section) => switch (section) {
+  SyncSection.keys => l.syncSectionKeys,
+  SyncSection.groups => l.syncSectionGroups,
+  SyncSection.identities => l.syncSectionIdentities,
+  SyncSection.hosts => l.syncSectionHosts,
+  SyncSection.defaults => l.syncSectionDefaults,
+  SyncSection.snippets => l.syncSectionSnippets,
+  SyncSection.forwards => l.syncSectionForwards,
+  SyncSection.bookmarks => l.syncSectionBookmarks,
+  SyncSection.knownHosts => l.syncSectionKnownHosts,
+  SyncSection.settings => l.syncSectionSettings,
+  SyncSection.ai => l.syncSectionAi,
+  SyncSection.credentials => l.syncSectionCredentials,
+};
+
+IconData _sectionIcon(SyncSection section) => switch (section) {
+  SyncSection.keys => Icons.key_outlined,
+  SyncSection.groups => Icons.folder_outlined,
+  SyncSection.identities => Icons.badge_outlined,
+  SyncSection.hosts => Icons.dns_outlined,
+  SyncSection.defaults => Icons.tune_outlined,
+  SyncSection.snippets => Icons.code_outlined,
+  SyncSection.forwards => Icons.swap_horiz,
+  SyncSection.bookmarks => Icons.bookmark_border,
+  SyncSection.knownHosts => Icons.verified_user_outlined,
+  SyncSection.settings => Icons.settings_outlined,
+  SyncSection.ai => Icons.auto_awesome_outlined,
+  SyncSection.credentials => Icons.lock_outline,
+};
+
+String _time(BuildContext context, DateTime time) {
+  final local = time.toLocal();
+  return '${MaterialLocalizations.of(context).formatShortDate(local)} ${TimeOfDay.fromDateTime(local).format(context)}';
+}
+
+enum _More { passphrase, rebuild, disconnect }
+
+/// The "Sync" settings section (docs/UI.md, docs/WEBDAV_SYNC.md).
+class SyncSettings extends ConsumerStatefulWidget {
+  const SyncSettings({super.key});
+
+  @override
+  ConsumerState<SyncSettings> createState() => _SyncSettingsState();
+}
+
+class _SyncSettingsState extends ConsumerState<SyncSettings> {
+  final _form = GlobalKey<FormState>();
+  final _url = TextEditingController();
+  final _username = TextEditingController();
+  final _password = TextEditingController();
+  final _folder = TextEditingController(text: const WebDavConfig().folder);
+  var _busy = false;
+  String? _error;
+
+  SyncController get _sync => ref.read(syncProvider.notifier);
+
+  @override
+  void dispose() {
+    for (final c in [_url, _username, _password, _folder]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await action();
+    } on SyncError catch (e) {
+      if (mounted) setState(() => _error = syncFailureText(AppLocalizations.of(context), e.failure));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Retries [action] once the user trusts a certificate the system does not; false when they decline.
+  Future<T?> _withCertificate<T>(Future<T> Function(String? pinned) action) async {
+    String? pinned;
+    while (true) {
+      try {
+        return await action(pinned);
+      } on SyncError catch (e) {
+        final fingerprint = e.certificate;
+        if (e.failure != SyncFailure.certificate || fingerprint == null || fingerprint == pinned || !mounted) rethrow;
+        if (!await _trustDialog(fingerprint)) return null;
+        pinned = fingerprint;
+      }
+    }
+  }
+
+  Future<void> _connect() => _run(() async {
+    if (!(_form.currentState?.validate() ?? false)) return;
+    final password = _password.text;
+    var config = WebDavConfig(url: _url.text.trim(), username: _username.text.trim(), folder: _folder.text.trim());
+    final exists = await _withCertificate((pinned) {
+      if (pinned != null) config = config.copyWith(pinnedCertificate: () => pinned);
+      return _sync.probe(WebDavDraft(config, password));
+    });
+    if (exists == null || !mounted) return;
+    final draft = WebDavDraft(config, password);
+    var conflicts = const <SyncConflict>[];
+    final done = await _passphraseDialog(
+      title: exists ? AppLocalizations.of(context).syncUnlockTitle : AppLocalizations.of(context).syncCreateTitle,
+      repeat: !exists,
+      submit: (passphrase) async {
+        if (exists) {
+          conflicts = await _sync.unlock(draft, passphrase);
+        } else {
+          await _sync.create(draft, passphrase);
+        }
+      },
+    );
+    if (done && conflicts.isNotEmpty && mounted) await _resolve(conflicts);
+    if (done) _password.clear();
+  });
+
+  Future<void> _syncNow() => _run(() async {
+    var conflicts = await _withCertificate((pinned) async {
+      if (pinned != null) await _sync.trustCertificate(pinned);
+      return _sync.sync();
+    });
+    if (conflicts != null && conflicts.isNotEmpty) await _resolve(conflicts);
+  });
+
+  Future<void> _resolve(List<SyncConflict> conflicts) async {
+    while (conflicts.isNotEmpty) {
+      if (!mounted) return;
+      final choices = await showAppDialog<Map<String, SyncSide>>(
+        context: context,
+        builder: (_) => _ConflictDialog(conflicts, ref.read(syncLocalProvider)),
+      );
+      if (choices == null) return;
+      conflicts = [
+        for (final c in await _sync.sync(choices: choices))
+          if (!choices.containsKey(c.key)) c,
+      ];
+    }
+  }
+
+  Future<void> _unlock() async {
+    var conflicts = const <SyncConflict>[];
+    final done = await _passphraseDialog(
+      title: AppLocalizations.of(context).syncUnlockTitle,
+      submit: (passphrase) async => conflicts = await _sync.unlockSaved(passphrase),
+    );
+    if (done && conflicts.isNotEmpty && mounted) await _resolve(conflicts);
+  }
+
+  Future<void> _more(_More action) async {
+    final l = AppLocalizations.of(context);
+    switch (action) {
+      case _More.passphrase:
+        await _passphraseDialog(title: l.syncChangePassphrase, repeat: true, submit: _sync.changePassphrase);
+      case _More.rebuild:
+        final confirmed = await showAppDialog<bool>(
+          context: context,
+          builder: (context) => AppDialog(
+            title: Text(l.syncRebuild),
+            content: Text(l.syncRebuildConfirm),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.cancel)),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(l.syncRebuild),
+              ),
+            ],
+          ),
+        );
+        if (confirmed == true && mounted) {
+          await _passphraseDialog(title: l.syncCreateTitle, repeat: true, submit: _sync.rebuild);
+        }
+      case _More.disconnect:
+        await _run(_sync.disconnect);
+    }
+  }
+
+  Future<void> _setCredentials(bool value) async {
+    if (value) return _run(() => _sync.setCredentials(true));
+    final l = AppLocalizations.of(context);
+    final purge = await showAppDialog<bool>(
+      context: context,
+      builder: (context) => AppDialog(
+        title: Text(l.syncCredentials),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(l.syncCredentialsRemove)),
+          FilledButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.syncCredentialsKeep)),
+        ],
+      ),
+    );
+    if (purge != null) await _run(() => _sync.setCredentials(false, purge: purge));
+  }
+
+  Future<bool> _trustDialog(String fingerprint) async {
+    final l = AppLocalizations.of(context);
+    final grouped = [
+      for (var i = 0; i < fingerprint.length; i += 2) fingerprint.substring(i, (i + 2).clamp(0, fingerprint.length)),
+    ].join(':').toUpperCase();
+    return await showAppDialog<bool>(
+          context: context,
+          builder: (context) => AppDialog(
+            width: 480,
+            icon: const Icon(Icons.gpp_maybe_outlined),
+            title: Text(l.syncErrCertificate),
+            content: SelectableText('SHA-256\n$grouped', style: const TextStyle(fontFamily: 'monospace')),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.cancel)),
+              FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(l.syncTrustCertificate)),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<bool> _passphraseDialog({
+    required String title,
+    bool repeat = false,
+    required Future<void> Function(String passphrase) submit,
+  }) async =>
+      await showAppDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _PassphraseDialog(title: title, repeat: repeat, submit: submit),
+      ) ??
+      false;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = ref.watch(syncProvider);
+    return status.connected ? _connected(context, status) : _connectForm(context);
+  }
+
+  Widget _connectForm(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    const gap = SizedBox(height: Space.lg);
+    return Form(
+      key: _form,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextFormField(
+            controller: _url,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+            decoration: InputDecoration(labelText: l.syncServer, hintText: 'https://dav.example.com/dav/'),
+            validator: (value) => switch (checkWebDavUrl(value!)) {
+              WebDavUrlProblem.invalid => l.syncUrlInvalid,
+              WebDavUrlProblem.insecure => l.syncUrlInsecure,
+              null => null,
+            },
+          ),
+          gap,
+          TextFormField(
+            controller: _username,
+            autocorrect: false,
+            decoration: InputDecoration(labelText: l.username),
+          ),
+          gap,
+          TextFormField(
+            controller: _password,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(labelText: l.password),
+          ),
+          gap,
+          TextFormField(
+            controller: _folder,
+            autocorrect: false,
+            decoration: InputDecoration(labelText: l.syncFolder),
+            validator: (value) => folderSegments(value!) == null ? l.syncFolderInvalid : null,
+            onFieldSubmitted: (_) => _connect(),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: Space.sm),
+            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+          ],
+          gap,
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(onPressed: _busy ? null : _connect, child: Text(l.connect)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _connected(BuildContext context, SyncStatus status) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final error = status.error?.failure;
+    final locked = const {
+      SyncFailure.passphrase,
+      SyncFailure.wrongPassphrase,
+      SyncFailure.vaultChanged,
+    }.contains(error);
+    final working = _busy || status.running;
+    final String line;
+    var failed = false;
+    if (status.running) {
+      line = l.syncRunning;
+    } else if (_error != null || error != null) {
+      failed = true;
+      line = error == SyncFailure.conflicts
+          ? l.syncConflictsPending(status.conflicts.length)
+          : _error ?? syncFailureText(l, error!);
+    } else if (status.lastSync != null) {
+      line = l.syncLast(_time(context, status.lastSync!), status.revision ?? 0);
+    } else {
+      line = l.syncNever;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(line, style: failed ? TextStyle(color: theme.colorScheme.error) : null),
+            ),
+            const SizedBox(width: Space.sm),
+            if (locked)
+              FilledButton(onPressed: working ? null : _unlock, child: Text(l.syncUnlock))
+            else
+              FilledButton(
+                onPressed: working
+                    ? null
+                    : error == SyncFailure.conflicts && status.conflicts.isNotEmpty
+                    ? () => _run(() => _resolve(status.conflicts))
+                    : _syncNow,
+                child: Text(l.syncNow),
+              ),
+            const SizedBox(width: Space.sm),
+            OutlinedButton(
+              onPressed: working || locked
+                  ? null
+                  : () => showAppDialog<void>(context: context, builder: (_) => const _HistoryDialog()),
+              child: Text(l.syncHistory),
+            ),
+            AppMenuButton<_More>(
+              enabled: !working,
+              items: () => [
+                AppMenuItem(value: _More.passphrase, label: l.syncChangePassphrase, enabled: !locked),
+                AppMenuItem(value: _More.rebuild, label: l.syncRebuild, destructive: true),
+                AppMenuItem(value: _More.disconnect, label: l.syncDisconnect),
+              ],
+              onSelected: (action) => unawaited(_more(action)),
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.lg),
+        AppToggleRow(
+          title: l.syncAuto,
+          value: status.config.autoSync,
+          onChanged: working ? null : (value) => _run(() => _sync.setAutoSync(value)),
+        ),
+        AppToggleRow(
+          title: l.syncCredentials,
+          subtitle: l.syncCredentialsHint,
+          value: status.config.credentials,
+          onChanged: working ? null : _setCredentials,
+        ),
+      ],
+    );
+  }
+}
+
+/// Asks for the sync passphrase and runs [submit] with it, staying open on failure.
+class _PassphraseDialog extends StatefulWidget {
+  const _PassphraseDialog({required this.title, required this.repeat, required this.submit});
+
+  final String title;
+  final bool repeat;
+  final Future<void> Function(String passphrase) submit;
+
+  @override
+  State<_PassphraseDialog> createState() => _PassphraseDialogState();
+}
+
+class _PassphraseDialogState extends State<_PassphraseDialog> {
+  final _form = GlobalKey<FormState>();
+  final _first = TextEditingController(), _second = TextEditingController();
+  var _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _first.dispose();
+    _second.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy || !(_form.currentState?.validate() ?? false)) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.submit(_first.text);
+      if (mounted) Navigator.of(context).pop(true);
+    } on SyncError catch (e) {
+      if (mounted) setState(() => _error = syncFailureText(AppLocalizations.of(context), e.failure));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return AppDialog(
+      title: Text(widget.title),
+      content: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _first,
+              autofocus: true,
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              enabled: !_busy,
+              decoration: InputDecoration(labelText: l.syncPassphrase),
+              validator: (v) => widget.repeat && v!.length < minPassphraseLength ? l.syncPassphraseShort : null,
+              onFieldSubmitted: (_) => widget.repeat ? null : _submit(),
+            ),
+            if (widget.repeat) ...[
+              const SizedBox(height: Space.lg),
+              TextFormField(
+                controller: _second,
+                obscureText: true,
+                enableSuggestions: false,
+                autocorrect: false,
+                enabled: !_busy,
+                decoration: InputDecoration(labelText: l.syncPassphraseRepeat),
+                validator: (v) => v != _first.text ? l.syncPassphraseMismatch : null,
+                onFieldSubmitted: (_) => _submit(),
+              ),
+            ],
+            if (_busy) ...[const SizedBox(height: Space.lg), const LinearProgressIndicator()],
+            if (_error != null) ...[
+              const SizedBox(height: Space.sm),
+              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: Text(l.cancel)),
+        FilledButton(onPressed: _busy ? null : _submit, child: Text(l.syncContinue)),
+      ],
+    );
+  }
+}
+
+class _ConflictDialog extends StatefulWidget {
+  const _ConflictDialog(this.conflicts, this.local);
+
+  final List<SyncConflict> conflicts;
+  final SyncLocal local;
+
+  @override
+  State<_ConflictDialog> createState() => _ConflictDialogState();
+}
+
+class _ConflictDialogState extends State<_ConflictDialog> {
+  late final _choices = {for (final c in widget.conflicts) c.key: SyncSide.local};
+
+  void _all(SyncSide side) => setState(() => _choices.updateAll((_, _) => side));
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return AppDialog(
+      width: 560,
+      title: Text(l.syncConflictsTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(onPressed: () => _all(SyncSide.local), child: Text(l.syncAllLocal)),
+              TextButton(onPressed: () => _all(SyncSide.remote), child: Text(l.syncAllRemote)),
+            ],
+          ),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final c in widget.conflicts)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                    child: Row(
+                      children: [
+                        Tooltip(
+                          message: _sectionName(l, c.section),
+                          child: Icon(_sectionIcon(c.section), size: 18, color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                        const SizedBox(width: Space.sm),
+                        Expanded(
+                          child: Text(
+                            c.id == singleItem
+                                ? _sectionName(l, c.section)
+                                : widget.local.label(c.section, c.id, c.hasLocal ? c.local : c.remote),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: Space.sm),
+                        AppSegmented<SyncSide>(
+                          segments: {
+                            SyncSide.local: c.hasLocal ? l.syncLocal : '${l.syncLocal} · ${l.syncDeleted}',
+                            SyncSide.remote: c.hasRemote ? l.syncRemote : '${l.syncRemote} · ${l.syncDeleted}',
+                          },
+                          selected: _choices[c.key]!,
+                          onChanged: (side) => setState(() => _choices[c.key] = side),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
+        FilledButton(onPressed: () => Navigator.of(context).pop(Map.of(_choices)), child: Text(l.syncContinue)),
+      ],
+    );
+  }
+}
+
+class _HistoryDialog extends ConsumerStatefulWidget {
+  const _HistoryDialog();
+
+  @override
+  ConsumerState<_HistoryDialog> createState() => _HistoryDialogState();
+}
+
+class _HistoryDialogState extends ConsumerState<_HistoryDialog> {
+  List<VaultVersion>? _versions;
+  VaultVersion? _selected;
+  VaultSummary? _summary;
+  String? _passphrase, _error;
+  var _busy = true;
+
+  SyncController get _sync => ref.read(syncProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _guard(Future<void> Function() action) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await action();
+    } on SyncError catch (e) {
+      if (mounted) setState(() => _error = syncFailureText(AppLocalizations.of(context), e.failure));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _load() => _guard(() async {
+    final versions = await _sync.versions();
+    if (mounted) setState(() => _versions = versions);
+  });
+
+  Future<void> _select(VaultVersion version) async {
+    setState(() {
+      _selected = version;
+      _summary = null;
+      _passphrase = null;
+    });
+    await _guard(() async {
+      try {
+        final summary = await _sync.inspect(version);
+        if (mounted && _selected == version) setState(() => _summary = summary);
+      } on SyncError catch (e) {
+        if (e.failure != SyncFailure.passphrase || !mounted) rethrow;
+        // An older version may be under a passphrase that has changed since.
+        final l = AppLocalizations.of(context);
+        await showAppDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => _PassphraseDialog(
+            title: l.syncOldPassphrase,
+            repeat: false,
+            submit: (passphrase) async {
+              final summary = await _sync.inspect(version, passphrase: passphrase);
+              if (mounted && _selected == version) {
+                setState(() {
+                  _summary = summary;
+                  _passphrase = passphrase;
+                });
+              }
+            },
+          ),
+        );
+      }
+    });
+  }
+
+  Future<void> _restore() async {
+    final version = _selected;
+    if (version == null) return;
+    await _guard(() async {
+      await _sync.restore(version, passphrase: _passphrase);
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final summary = _summary;
+    return AppDialog(
+      width: 520,
+      title: Text(l.syncHistory),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final v in _versions ?? const <VaultVersion>[])
+                  ListTile(
+                    dense: true,
+                    selected: v == _selected,
+                    title: Text('#${v.revision}${v.current ? ' · ${l.syncCurrent}' : ''}'),
+                    trailing: Text(_time(context, v.time)),
+                    onTap: _busy ? null : () => _select(v),
+                  ),
+              ],
+            ),
+          ),
+          if (summary != null) ...[
+            const Divider(),
+            Text('${summary.device} · ${_time(context, summary.savedAt)}', style: theme.textTheme.titleSmall),
+            const SizedBox(height: Space.xs),
+            Wrap(
+              spacing: Space.md,
+              runSpacing: Space.xs,
+              children: [
+                for (final MapEntry(:key, :value) in summary.counts.entries)
+                  if (value > 0 && key != SyncSection.defaults && key != SyncSection.ai)
+                    Text('${_sectionName(l, key)} $value', style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ],
+          if (_busy) ...[const SizedBox(height: Space.sm), const LinearProgressIndicator()],
+          if (_error != null) ...[
+            const SizedBox(height: Space.sm),
+            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.close)),
+        FilledButton(onPressed: _busy || summary == null ? null : _restore, child: Text(l.syncRestore)),
+      ],
+    );
+  }
+}

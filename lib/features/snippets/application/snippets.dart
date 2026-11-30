@@ -62,6 +62,17 @@ class Snippets extends Notifier<List<Snippet>> {
 
   Future<void> delete(String id) => _change(() => state.where((s) => s.id != id).toList());
 
+  /// Replaces every snippet with a WebDAV merge result (docs/WEBDAV_SYNC.md §3), keeping the local order.
+  Future<void> replaceSynced(List<Snippet> incoming) => _change(() {
+    for (final s in incoming) {
+      s.validate();
+    }
+    final position = {for (final (i, s) in state.indexed) s.id: i};
+    final kept = incoming.where((s) => position.containsKey(s.id)).toList()
+      ..sort((a, b) => position[a.id]!.compareTo(position[b.id]!));
+    return [...kept, ...incoming.where((s) => !position.containsKey(s.id))];
+  });
+
   /// Merges snippets synced from a paired desktop without deleting local-only snippets.
   Future<int> mergeSynced(List<Snippet> incoming) async {
     var count = 0;

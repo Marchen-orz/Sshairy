@@ -40,6 +40,33 @@ final class SecretRef {
 
   factory SecretRef.linkIdentity() => const SecretRef._('link/identity/ed25519', canRemember: false);
 
+  factory SecretRef.webDavPassword() => const SecretRef._('sync/webdav/password', canRemember: false);
+
+  /// The key derived from the sync passphrase for one vault; the passphrase itself is never stored.
+  factory SecretRef.syncKey(String vault) =>
+      SecretRef._('sync/vault/${Uri.encodeComponent(vault)}', canRemember: false);
+
+  /// The credential kinds WebDAV sync may carry (docs/WEBDAV_SYNC.md §1); any other key is refused.
+  static SecretRef? synced(String storageKey) {
+    final parts = storageKey.split('/');
+    if (parts.length != 3 || parts[1].isEmpty) return null;
+    final [kind, id, field] = parts;
+    try {
+      final ref = switch ((kind, field)) {
+        ('host', 'password') => SecretRef.hostPassword(HostId(id)),
+        ('host', 'passphrase') => SecretRef.hostPassphrase(HostId(id)),
+        ('key', 'private') => SecretRef.privateKey(id),
+        ('key', 'passphrase') => SecretRef.keyPassphrase(id),
+        ('ai', 'apiKey') => SecretRef.ai(Uri.decodeComponent(id)),
+        ('translation', 'apiKey') => SecretRef.translation(Uri.decodeComponent(id)),
+        _ => null,
+      };
+      return ref?.storageKey == storageKey ? ref : null;
+    } on ArgumentError {
+      return null;
+    }
+  }
+
   final String storageKey;
   final bool canRemember;
 

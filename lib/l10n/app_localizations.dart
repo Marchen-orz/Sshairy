@@ -6751,6 +6751,402 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Don\'t remind me'**
   String get starPromptNever;
+
+  /// No description provided for @syncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get syncTitle;
+
+  /// No description provided for @syncServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL'**
+  String get syncServer;
+
+  /// No description provided for @syncFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote folder'**
+  String get syncFolder;
+
+  /// No description provided for @syncUrlInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an http(s) URL'**
+  String get syncUrlInvalid;
+
+  /// No description provided for @syncUrlInsecure.
+  ///
+  /// In en, this message translates to:
+  /// **'Use HTTPS outside a private network'**
+  String get syncUrlInsecure;
+
+  /// No description provided for @syncFolderInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid folder'**
+  String get syncFolderInvalid;
+
+  /// No description provided for @syncUnlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter sync passphrase'**
+  String get syncUnlockTitle;
+
+  /// No description provided for @syncCreateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set sync passphrase'**
+  String get syncCreateTitle;
+
+  /// No description provided for @syncOldPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase of this version'**
+  String get syncOldPassphrase;
+
+  /// No description provided for @syncPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase'**
+  String get syncPassphrase;
+
+  /// No description provided for @syncPassphraseRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat passphrase'**
+  String get syncPassphraseRepeat;
+
+  /// No description provided for @syncPassphraseShort.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 8 characters'**
+  String get syncPassphraseShort;
+
+  /// No description provided for @syncPassphraseMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrases do not match'**
+  String get syncPassphraseMismatch;
+
+  /// No description provided for @syncContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get syncContinue;
+
+  /// No description provided for @syncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNow;
+
+  /// No description provided for @syncUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get syncUnlock;
+
+  /// No description provided for @syncHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get syncHistory;
+
+  /// No description provided for @syncChangePassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Change passphrase'**
+  String get syncChangePassphrase;
+
+  /// No description provided for @syncRebuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebuild from this device'**
+  String get syncRebuild;
+
+  /// No description provided for @syncRebuildConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The cloud copy will be replaced with this device\'s data under a new passphrase. Older versions stay in history but will not open with the new passphrase.'**
+  String get syncRebuildConfirm;
+
+  /// No description provided for @syncDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get syncDisconnect;
+
+  /// No description provided for @syncAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic sync'**
+  String get syncAuto;
+
+  /// No description provided for @syncCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Include credentials'**
+  String get syncCredentials;
+
+  /// No description provided for @syncCredentialsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Host passwords, private keys and API keys'**
+  String get syncCredentialsHint;
+
+  /// No description provided for @syncCredentialsKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep in cloud'**
+  String get syncCredentialsKeep;
+
+  /// No description provided for @syncCredentialsRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from cloud'**
+  String get syncCredentialsRemove;
+
+  /// No description provided for @syncTrustCertificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust this certificate'**
+  String get syncTrustCertificate;
+
+  /// No description provided for @syncRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get syncRunning;
+
+  /// No description provided for @syncNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced yet'**
+  String get syncNever;
+
+  /// No description provided for @syncLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last synced {time} · revision {revision}'**
+  String syncLast(String time, int revision);
+
+  /// No description provided for @syncConflictsPending.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} conflicts to resolve'**
+  String syncConflictsPending(int count);
+
+  /// No description provided for @syncConflictsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync conflicts'**
+  String get syncConflictsTitle;
+
+  /// No description provided for @syncAllLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'All this device'**
+  String get syncAllLocal;
+
+  /// No description provided for @syncAllRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'All cloud'**
+  String get syncAllRemote;
+
+  /// No description provided for @syncLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get syncLocal;
+
+  /// No description provided for @syncRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud'**
+  String get syncRemote;
+
+  /// No description provided for @syncDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'deleted'**
+  String get syncDeleted;
+
+  /// No description provided for @syncCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'current'**
+  String get syncCurrent;
+
+  /// No description provided for @syncRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get syncRestore;
+
+  /// No description provided for @syncSectionKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys'**
+  String get syncSectionKeys;
+
+  /// No description provided for @syncSectionGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get syncSectionGroups;
+
+  /// No description provided for @syncSectionIdentities.
+  ///
+  /// In en, this message translates to:
+  /// **'Identities'**
+  String get syncSectionIdentities;
+
+  /// No description provided for @syncSectionHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosts'**
+  String get syncSectionHosts;
+
+  /// No description provided for @syncSectionDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Global defaults'**
+  String get syncSectionDefaults;
+
+  /// No description provided for @syncSectionSnippets.
+  ///
+  /// In en, this message translates to:
+  /// **'Snippets'**
+  String get syncSectionSnippets;
+
+  /// No description provided for @syncSectionForwards.
+  ///
+  /// In en, this message translates to:
+  /// **'Port forwards'**
+  String get syncSectionForwards;
+
+  /// No description provided for @syncSectionBookmarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarks'**
+  String get syncSectionBookmarks;
+
+  /// No description provided for @syncSectionKnownHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted host keys'**
+  String get syncSectionKnownHosts;
+
+  /// No description provided for @syncSectionSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get syncSectionSettings;
+
+  /// No description provided for @syncSectionAi.
+  ///
+  /// In en, this message translates to:
+  /// **'AI configuration'**
+  String get syncSectionAi;
+
+  /// No description provided for @syncSectionCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Credentials'**
+  String get syncSectionCredentials;
+
+  /// No description provided for @syncErrPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the sync passphrase'**
+  String get syncErrPassphrase;
+
+  /// No description provided for @syncErrWrongPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong passphrase or damaged file'**
+  String get syncErrWrongPassphrase;
+
+  /// No description provided for @syncErrVaultChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The cloud copy was rebuilt; unlock it again'**
+  String get syncErrVaultChanged;
+
+  /// No description provided for @syncErrNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'The cloud copy is from a newer version of Sshairy'**
+  String get syncErrNewer;
+
+  /// No description provided for @syncErrDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'The cloud file is damaged'**
+  String get syncErrDamaged;
+
+  /// No description provided for @syncErrLocalInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The merged data failed validation; nothing was changed'**
+  String get syncErrLocalInvalid;
+
+  /// No description provided for @syncErrLocalWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save local configuration'**
+  String get syncErrLocalWrite;
+
+  /// No description provided for @syncErrConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicts to resolve'**
+  String get syncErrConflicts;
+
+  /// No description provided for @syncErrBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The cloud copy kept changing; try again later'**
+  String get syncErrBusy;
+
+  /// No description provided for @syncErrAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong username or password'**
+  String get syncErrAuth;
+
+  /// No description provided for @syncErrCertificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Untrusted certificate'**
+  String get syncErrCertificate;
+
+  /// No description provided for @syncErrNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot reach the server'**
+  String get syncErrNetwork;
+
+  /// No description provided for @syncErrTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The server timed out'**
+  String get syncErrTimeout;
+
+  /// No description provided for @syncErrTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The file exceeds 32 MiB'**
+  String get syncErrTooLarge;
+
+  /// No description provided for @syncErrServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The server returned an error'**
+  String get syncErrServer;
 }
 
 class _AppLocalizationsDelegate

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -109,6 +110,34 @@ class Forwards extends Notifier<List<ForwardState>> {
         if (r.id != id) r,
     ];
   });
+
+  /// Replaces every rule with a WebDAV merge result (docs/WEBDAV_SYNC.md §1), keeping the local order. A running rule
+  /// that changed or went away is stopped first; if its stop cannot be confirmed nothing is replaced.
+  Future<void> replaceSynced(List<ForwardRule> incoming) async {
+    for (final rule in incoming) {
+      rule.validate();
+    }
+    String text(ForwardRule r) => jsonEncode(r.toJson());
+    final wanted = {for (final r in incoming) r.id: text(r)};
+    bool changed(ForwardRule current) => wanted[current.id] != text(current);
+    for (final id in _runs.keys.toList()) {
+      final current = byId(id)?.rule;
+      if (current == null || changed(current)) await stop(id);
+    }
+    await _persist((rules) {
+      final existing = {for (final r in rules) r.id: r};
+      if (_runs.keys.any((id) => existing[id] == null || changed(existing[id]!))) {
+        throw const ForwardError(ForwardErrors.busy);
+      }
+      // Unchanged rules keep their object, so a running one keeps its state.
+      final position = {for (final (i, r) in rules.indexed) r.id: i};
+      final kept = [
+        for (final r in incoming)
+          if (existing[r.id] case final old? when !changed(old)) old else if (position.containsKey(r.id)) r,
+      ]..sort((a, b) => position[a.id]!.compareTo(position[b.id]!));
+      return [...kept, ...incoming.where((r) => !position.containsKey(r.id))];
+    });
+  }
 
   Future<void> _persist(List<ForwardRule> Function(List<ForwardRule> rules) change) {
     final next = _pending.then((_) async {

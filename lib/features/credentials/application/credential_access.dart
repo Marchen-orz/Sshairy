@@ -92,6 +92,58 @@ class LinkCredentials {
   Future<void> clearIdentity() => _credentials._serial(() => _credentials._store.delete(SecretRef.linkIdentity()));
 }
 
+final syncCredentialsProvider = Provider<SyncCredentials>(
+  (ref) => SyncCredentials._(ref.read(_credentialsProvider), ref.read(aiCredentialsProvider)),
+);
+
+/// WebDAV sync only (docs/WEBDAV_SYNC.md): its own password and vault key, and the credential kinds it may carry.
+/// Not exposed through capabilities, MCP or AI.
+class SyncCredentials {
+  SyncCredentials._(this._credentials, this._ai);
+  final _StoredCredentials _credentials;
+  final AiCredentials _ai;
+
+  static SecretRef _check(SecretRef ref) =>
+      SecretRef.synced(ref.storageKey) ?? (throw ArgumentError('not a synced credential'));
+
+  Future<Secret?> read(SecretRef ref) => _credentials.read(_check(ref));
+
+  /// Unchanged values are left alone, so live connections keep their pooled transports.
+  Future<void> write(SecretRef ref, Secret value) async {
+    final key = _check(ref).storageKey;
+    if (key.startsWith('ai/')) return _ai.save(Uri.decodeComponent(key.split('/')[1]), value);
+    if (key.startsWith('translation/')) {
+      return _credentials.saveTranslation(Uri.decodeComponent(key.split('/')[1]), value);
+    }
+    return _credentials._serial(() async {
+      if ((await _credentials._store.read(ref))?.reveal() == value.reveal()) return;
+      try {
+        await _credentials._store.write(ref, value);
+      } finally {
+        _credentials._revision.changed();
+      }
+    });
+  }
+
+  Future<void> delete(SecretRef ref) async {
+    final key = _check(ref).storageKey;
+    if (key.startsWith('ai/')) return _ai.clear(Uri.decodeComponent(key.split('/')[1]));
+    return _credentials._serial(() => _credentials._delete(ref));
+  }
+
+  Future<Secret?> readWebDavPassword() => _credentials.read(SecretRef.webDavPassword());
+  Future<void> saveWebDavPassword(Secret value) =>
+      _credentials._serial(() => _credentials._store.write(SecretRef.webDavPassword(), value));
+  Future<void> clearWebDavPassword() =>
+      _credentials._serial(() => _credentials._store.delete(SecretRef.webDavPassword()));
+
+  Future<Secret?> readVaultKey(String vault) => _credentials.read(SecretRef.syncKey(vault));
+  Future<void> saveVaultKey(String vault, Secret value) =>
+      _credentials._serial(() => _credentials._store.write(SecretRef.syncKey(vault), value));
+  Future<void> clearVaultKey(String vault) =>
+      _credentials._serial(() => _credentials._store.delete(SecretRef.syncKey(vault)));
+}
+
 final hostCredentialCleanupProvider = Provider<HostCredentialCleanup>((ref) => ref.read(_credentialsProvider));
 final hostPasswordImportProvider = Provider<HostPasswordImport>((ref) => ref.read(_credentialsProvider));
 final hostPasswordEditorProvider = Provider<HostPasswordEditor>((ref) => ref.read(_credentialsProvider));

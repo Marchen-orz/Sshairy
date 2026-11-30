@@ -45,4 +45,20 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
     _pending = next.catchError((Object _) {});
     return next;
   }
+
+  /// Replaces host bookmarks with a WebDAV merge result (docs/WEBDAV_SYNC.md §1); [local] stays on this computer.
+  Future<void> replaceSynced(Map<String, List<String>> hosts) {
+    final next = _pending.then((_) async {
+      final items = <String, List<String>>{
+        for (final MapEntry(:key, :value) in hosts.entries)
+          if (key != local && value.isNotEmpty)
+            key: List<String>.unmodifiable(value.where((p) => p.isNotEmpty).take(maxPerHost)),
+        local: ?state[local],
+      }..removeWhere((_, v) => v.isEmpty);
+      await _file.write({'schemaVersion': 1, 'bookmarks': items});
+      state = Map.unmodifiable(items);
+    });
+    _pending = next.catchError((Object _) {});
+    return next;
+  }
 }

@@ -3747,4 +3747,210 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get starPromptNever => 'Don\'t remind me';
+
+  @override
+  String get syncTitle => 'Sync';
+
+  @override
+  String get syncServer => 'Server URL';
+
+  @override
+  String get syncFolder => 'Remote folder';
+
+  @override
+  String get syncUrlInvalid => 'Enter an http(s) URL';
+
+  @override
+  String get syncUrlInsecure => 'Use HTTPS outside a private network';
+
+  @override
+  String get syncFolderInvalid => 'Invalid folder';
+
+  @override
+  String get syncUnlockTitle => 'Enter sync passphrase';
+
+  @override
+  String get syncCreateTitle => 'Set sync passphrase';
+
+  @override
+  String get syncOldPassphrase => 'Passphrase of this version';
+
+  @override
+  String get syncPassphrase => 'Passphrase';
+
+  @override
+  String get syncPassphraseRepeat => 'Repeat passphrase';
+
+  @override
+  String get syncPassphraseShort => 'At least 8 characters';
+
+  @override
+  String get syncPassphraseMismatch => 'Passphrases do not match';
+
+  @override
+  String get syncContinue => 'Continue';
+
+  @override
+  String get syncNow => 'Sync now';
+
+  @override
+  String get syncUnlock => 'Unlock';
+
+  @override
+  String get syncHistory => 'History';
+
+  @override
+  String get syncChangePassphrase => 'Change passphrase';
+
+  @override
+  String get syncRebuild => 'Rebuild from this device';
+
+  @override
+  String get syncRebuildConfirm =>
+      'The cloud copy will be replaced with this device\'s data under a new passphrase. Older versions stay in history but will not open with the new passphrase.';
+
+  @override
+  String get syncDisconnect => 'Disconnect';
+
+  @override
+  String get syncAuto => 'Automatic sync';
+
+  @override
+  String get syncCredentials => 'Include credentials';
+
+  @override
+  String get syncCredentialsHint => 'Host passwords, private keys and API keys';
+
+  @override
+  String get syncCredentialsKeep => 'Keep in cloud';
+
+  @override
+  String get syncCredentialsRemove => 'Remove from cloud';
+
+  @override
+  String get syncTrustCertificate => 'Trust this certificate';
+
+  @override
+  String get syncRunning => 'Syncing…';
+
+  @override
+  String get syncNever => 'Not synced yet';
+
+  @override
+  String syncLast(String time, int revision) {
+    return 'Last synced $time · revision $revision';
+  }
+
+  @override
+  String syncConflictsPending(int count) {
+    return '$count conflicts to resolve';
+  }
+
+  @override
+  String get syncConflictsTitle => 'Sync conflicts';
+
+  @override
+  String get syncAllLocal => 'All this device';
+
+  @override
+  String get syncAllRemote => 'All cloud';
+
+  @override
+  String get syncLocal => 'This device';
+
+  @override
+  String get syncRemote => 'Cloud';
+
+  @override
+  String get syncDeleted => 'deleted';
+
+  @override
+  String get syncCurrent => 'current';
+
+  @override
+  String get syncRestore => 'Restore';
+
+  @override
+  String get syncSectionKeys => 'Keys';
+
+  @override
+  String get syncSectionGroups => 'Groups';
+
+  @override
+  String get syncSectionIdentities => 'Identities';
+
+  @override
+  String get syncSectionHosts => 'Hosts';
+
+  @override
+  String get syncSectionDefaults => 'Global defaults';
+
+  @override
+  String get syncSectionSnippets => 'Snippets';
+
+  @override
+  String get syncSectionForwards => 'Port forwards';
+
+  @override
+  String get syncSectionBookmarks => 'Bookmarks';
+
+  @override
+  String get syncSectionKnownHosts => 'Trusted host keys';
+
+  @override
+  String get syncSectionSettings => 'Settings';
+
+  @override
+  String get syncSectionAi => 'AI configuration';
+
+  @override
+  String get syncSectionCredentials => 'Credentials';
+
+  @override
+  String get syncErrPassphrase => 'Enter the sync passphrase';
+
+  @override
+  String get syncErrWrongPassphrase => 'Wrong passphrase or damaged file';
+
+  @override
+  String get syncErrVaultChanged =>
+      'The cloud copy was rebuilt; unlock it again';
+
+  @override
+  String get syncErrNewer =>
+      'The cloud copy is from a newer version of Sshairy';
+
+  @override
+  String get syncErrDamaged => 'The cloud file is damaged';
+
+  @override
+  String get syncErrLocalInvalid =>
+      'The merged data failed validation; nothing was changed';
+
+  @override
+  String get syncErrLocalWrite => 'Could not save local configuration';
+
+  @override
+  String get syncErrConflicts => 'Conflicts to resolve';
+
+  @override
+  String get syncErrBusy => 'The cloud copy kept changing; try again later';
+
+  @override
+  String get syncErrAuth => 'Wrong username or password';
+
+  @override
+  String get syncErrCertificate => 'Untrusted certificate';
+
+  @override
+  String get syncErrNetwork => 'Cannot reach the server';
+
+  @override
+  String get syncErrTimeout => 'The server timed out';
+
+  @override
+  String get syncErrTooLarge => 'The file exceeds 32 MiB';
+
+  @override
+  String get syncErrServer => 'The server returned an error';
 }

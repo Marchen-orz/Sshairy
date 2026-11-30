@@ -389,6 +389,42 @@ class HostsNotifier extends Notifier<List<Host>> {
         ref.read(hostCredentialCleanupProvider).clearHost(host.id, before.hostById(host.id)?.proxy?.key ?? ''),
   );
 
+  /// Replaces the library with a WebDAV merge result (docs/WEBDAV_SYNC.md §3). Hosts keep their local order and
+  /// last-used time; credentials of hosts the result no longer has are cleared as a manual delete would.
+  Future<void> replaceSynced(HostLibrary incoming) {
+    var removed = <HostId>{};
+    return _apply(
+      (current) {
+        final position = {for (final (i, h) in current.hosts.indexed) h.id: i};
+        final lastUsed = {for (final h in current.hosts) h.id: h.lastUsed};
+        removed = position.keys.toSet().difference({for (final h in incoming.hosts) h.id});
+        final kept = [
+          for (final h in incoming.hosts)
+            if (position.containsKey(h.id)) h.copyWith(lastUsed: lastUsed[h.id]),
+        ]..sort((a, b) => position[a.id]!.compareTo(position[b.id]!));
+        return HostLibrary(
+          hosts: [...kept, ...incoming.hosts.where((h) => !position.containsKey(h.id))],
+          groups: incoming.groups,
+          identities: incoming.identities,
+          defaults: incoming.defaults,
+        );
+      },
+      routes: false,
+      after: (before) async {
+        final cleanup = ref.read(hostCredentialCleanupProvider);
+        var failed = false;
+        for (final id in removed) {
+          try {
+            await cleanup.clearHost(id, before.hostById(id)?.proxy?.key ?? '');
+          } on Object {
+            failed = true;
+          }
+        }
+        if (failed) throw const HostDeleteCleanupFailure();
+      },
+    );
+  }
+
   /// Merges a non-secret [HostLibrary] synced from a paired desktop (docs/MOBILE.md §4.3).
   /// Existing local-only hosts/groups/identities are preserved; references to keys not present on this device
   /// fall back to password/interactive authentication so secrets never have to leave the desktop by default.

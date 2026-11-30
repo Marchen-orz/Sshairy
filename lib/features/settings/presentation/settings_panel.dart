@@ -40,6 +40,7 @@ enum SettingsSectionId {
   ai,
   mcp,
   translation,
+  sync,
   security,
   about,
 }
