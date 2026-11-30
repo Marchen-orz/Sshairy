@@ -72,13 +72,13 @@ void main() {
     const profile = LocalProfile(id: 'p', label: 'api', shell: _shell, directory: _folder);
     final copy = LocalProfile.fromJson(jsonDecode(jsonEncode(profile.toJson())) as Map<String, Object?>);
     expect((copy.label, copy.shell, copy.directory), ('api', _shell, _folder));
-    expect(copy.target.directory, _folder);
-    expect(const LocalProfile(id: 'p', label: 'home', shell: _shell).target.directory, isNull);
+    expect(copy.target!.directory, _folder);
+    expect(const LocalProfile(id: 'p', label: 'home', shell: _shell).target!.directory, isNull);
     expect(() => const LocalProfile(id: 'p', label: ' ', shell: _shell).validate(), throwsArgumentError);
     expect(profile.matches('API sshairy'), isTrue);
     expect(profile.matches('remote'), isFalse);
 
-    final target = LocalTerminalTarget.fromJson(profile.target.toJson());
+    final target = LocalTerminalTarget.fromJson(profile.target!.toJson());
     expect((target.shell, target.directory, target.label), (_shell, _folder, 'api'));
   });
 

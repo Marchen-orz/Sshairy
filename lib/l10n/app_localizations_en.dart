@@ -3807,7 +3807,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncRebuildConfirm =>
-      'The cloud copy will be replaced with this device\'s data under a new passphrase. Older versions stay in history but will not open with the new passphrase.';
+      'A new vault will be created in a separate remote folder. The old vault is kept unchanged.';
 
   @override
   String get syncDisconnect => 'Disconnect';
@@ -3953,4 +3953,132 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncErrServer => 'The server returned an error';
+
+  @override
+  String get backupTitle => 'Import and export';
+
+  @override
+  String get backupExport => 'Export backup';
+
+  @override
+  String get backupImport => 'Import backup';
+
+  @override
+  String get backupPreview => 'Preview import';
+
+  @override
+  String get backupSetPassphrase => 'Set backup passphrase';
+
+  @override
+  String get backupUnlock => 'Unlock backup';
+
+  @override
+  String get backupFileError => 'Could not read or save the backup file';
+
+  @override
+  String get backupExists =>
+      'A file already exists at this location. Choose another name.';
+
+  @override
+  String get backupExported => 'Backup exported';
+
+  @override
+  String get backupImported => 'Import complete';
+
+  @override
+  String get backupDependencies => 'Some categories need related data';
+
+  @override
+  String backupDependenciesHint(String categories) {
+    return '$categories need related data that is not selected. Include those categories or import into a device that already has the required data.';
+  }
+
+  @override
+  String get backupChangeSelection => 'Change selection';
+
+  @override
+  String backupUnsupported(int count) {
+    return 'Unsupported sections: $count';
+  }
+
+  @override
+  String backupPlanCounts(int added, int same, int conflicts) {
+    return '$added new · $same unchanged · $conflicts conflicts reviewed';
+  }
+
+  @override
+  String backupSkipped(String category, int count) {
+    return '$category · $count skipped (missing dependencies or existing trust records)';
+  }
+
+  @override
+  String get backupWillSync =>
+      'Automatic sync is on. Imported categories selected for WebDAV can sync later.';
+
+  @override
+  String backupCompleted(String categories) {
+    return 'Applied: $categories';
+  }
+
+  @override
+  String backupIncomplete(String categories) {
+    return 'Not fully applied: $categories';
+  }
+
+  @override
+  String get backupCopy => 'Backup';
+
+  @override
+  String get backupAll => 'Use backup for all';
+
+  @override
+  String get syncContents => 'Sync contents';
+
+  @override
+  String get syncCategoryHosts => 'SSH hosts';
+
+  @override
+  String get syncCategoryKeys => 'SSH key information';
+
+  @override
+  String get syncCategoryLocal => 'Local terminals';
+
+  @override
+  String get syncCategoryRemoteBookmarks => 'Remote folder bookmarks';
+
+  @override
+  String get syncCategoryAiTranslation => 'AI and translation';
+
+  @override
+  String get syncLocalBookmarks => 'Local folder bookmarks';
+
+  @override
+  String get syncLocalTerminalUnavailable => 'Choose a local shell or folder';
+
+  @override
+  String get syncLocalFolderUnavailable => 'Choose a local folder';
+
+  @override
+  String get syncReadOnly =>
+      'The server does not support safe conditional writes. The vault is read-only.';
+
+  @override
+  String get syncRestorePublish =>
+      'Restoring replaces the selected categories here and publishes them as a new cloud version.';
+
+  @override
+  String get syncProtectedOwners =>
+      'Some items were kept because unselected data depends on them.';
+
+  @override
+  String get syncPurgeWarning =>
+      'This clears credentials only from the current cloud version. Old versions may still contain them, and other devices may upload them again.';
+
+  @override
+  String get syncUnsupportedVault =>
+      'This folder contains an incompatible vault. Choose a different folder.';
+
+  @override
+  String get syncRestoreLocalWrite =>
+      'A new cloud version was saved, but the local restore did not finish.';
 }

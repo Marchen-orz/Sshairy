@@ -15,40 +15,80 @@ enum SyncSection {
   settings,
   ai,
   credentials,
+  localTerminals,
+  localBookmarks,
+  translation,
+}
+
+enum SyncCategory {
+  hosts(SyncSection.hosts, linked: {SyncSection.groups, SyncSection.identities, SyncSection.defaults}),
+  keys(SyncSection.keys),
+  knownHosts(SyncSection.knownHosts),
+  local(SyncSection.localTerminals, linked: {SyncSection.localBookmarks}),
+  snippets(SyncSection.snippets),
+  forwards(SyncSection.forwards),
+  bookmarks(SyncSection.bookmarks),
+  settings(SyncSection.settings),
+  ai(SyncSection.ai, linked: {SyncSection.translation}),
+  credentials(SyncSection.credentials);
+
+  const SyncCategory(this.primary, {this.linked = const {}});
+  final SyncSection primary;
+  final Set<SyncSection> linked;
+  Iterable<SyncSection> get sections sync* {
+    yield primary;
+    yield* linked;
+  }
+
+  static Set<SyncSection> sectionsOf(Iterable<SyncCategory> categories) => {for (final c in categories) ...c.sections};
+
+  static const defaults = {hosts, keys, knownHosts, snippets, forwards, bookmarks, settings, ai};
+  static const ordinary = {...defaults, local};
 }
 
 const singleItem = '_';
+const translationSettingKeys = {
+  'completionTranslation',
+  'completionTranslationConcurrency',
+  'completionTranslationConfig',
+};
 
 /// Items by ID per section. Values are plain JSON.
 typedef SyncItems = Map<String, Object?>;
 
 class SyncContent {
-  SyncContent([Map<SyncSection, SyncItems>? sections]) : sections = {for (final s in SyncSection.values) s: {}} {
-    if (sections != null) {
-      for (final MapEntry(:key, :value) in sections.entries) {
-        this.sections[key] = Map.of(value);
-      }
-    }
-  }
+  SyncContent([Map<SyncSection, SyncItems> sections = const {}, Iterable<SyncSection>? present])
+    : sections = {for (final s in SyncSection.values) s: Map.of(sections[s] ?? const {})},
+      present = Set.unmodifiable(present ?? SyncSection.values);
 
   final Map<SyncSection, SyncItems> sections;
+  final Set<SyncSection> present;
 
   SyncItems operator [](SyncSection section) => sections[section]!;
 
   int count(SyncSection section) => sections[section]!.length;
+  bool includes(SyncCategory category) => category.sections.any(present.contains);
+  int categoryCount(SyncCategory category) => category.sections.where(present.contains).fold(0, (n, s) => n + count(s));
 
-  SyncContent copy() => SyncContent(sections);
+  SyncContent copy() => SyncContent(sections, present);
 
-  Map<String, Object?> toJson() => {for (final MapEntry(:key, :value) in sections.entries) key.name: value};
+  SyncContent select(Set<SyncSection> selection) =>
+      SyncContent({for (final s in present.intersection(selection)) s: this[s]}, present.intersection(selection));
 
-  /// Unknown sections are ignored, so an older client keeps working with what it understands.
-  factory SyncContent.fromJson(Map<String, Object?> json) {
+  SyncContent withSections(SyncContent other) =>
+      SyncContent({...sections, for (final s in other.present) s: other[s]}, {...present, ...other.present});
+
+  Map<String, Object?> toJson() => {for (final s in present) s.name: this[s]};
+
+  factory SyncContent.fromJson(Map<String, Object?> json, {bool allowUnknown = false}) {
     final sections = <SyncSection, SyncItems>{};
-    for (final section in SyncSection.values) {
-      final raw = json[section.name];
-      if (raw is Map) sections[section] = raw.cast<String, Object?>();
+    for (final MapEntry(:key, :value) in json.entries) {
+      final section = SyncSection.values.where((s) => s.name == key).firstOrNull;
+      if (section == null && allowUnknown) continue;
+      if (section == null || value is! Map<String, Object?>) throw const FormatException('invalid sync section');
+      sections[section] = value;
     }
-    return SyncContent(sections);
+    return SyncContent(sections, sections.keys);
   }
 
   bool sameAs(SyncContent other) => canonicalJson(toJson()) == canonicalJson(other.toJson());
@@ -160,14 +200,14 @@ String knownHostId(String endpoint, String type) => '$endpoint $type';
 
 /// Credential items are keyed by their secret store location. Host and key credentials whose owner is gone are
 /// dropped (docs/WEBDAV_SYNC.md §4).
-void pruneCredentials(SyncContent content) {
+void pruneCredentials(SyncContent content, {SyncContent? removedFrom}) {
   final hosts = content[SyncSection.hosts], keys = content[SyncSection.keys];
   content[SyncSection.credentials].removeWhere((id, _) {
     final parts = id.split('/');
     if (parts.length < 3) return true;
     return switch (parts.first) {
-      'host' => !hosts.containsKey(parts[1]),
-      'key' => !keys.containsKey(parts[1]),
+      'host' => (removedFrom?[SyncSection.hosts].containsKey(parts[1]) ?? true) && !hosts.containsKey(parts[1]),
+      'key' => (removedFrom?[SyncSection.keys].containsKey(parts[1]) ?? true) && !keys.containsKey(parts[1]),
       'ai' || 'translation' => false,
       _ => true,
     };

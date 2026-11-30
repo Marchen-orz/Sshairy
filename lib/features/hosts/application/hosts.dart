@@ -92,6 +92,7 @@ class HostsNotifier extends Notifier<List<Host>> {
     Future<void> Function(Future<void> Function() commit)? aroundCommit,
     void Function(int revision)? onCommitted,
     HostId? retryProxyFor,
+    bool cleanupReplacedProxy = true,
   }) => _change(() async {
     final current = library;
     final edited = edit(current);
@@ -123,7 +124,7 @@ class HostsNotifier extends Notifier<List<Host>> {
     // An import holds the credential queue around commit; re-enter it only after aroundCommit releases it.
     // Proxy credentials name their endpoint, so an orphan cannot be sent to the new proxy.
     final cleanupHosts = {?retryProxyFor};
-    for (final host in next.hosts) {
+    for (final host in cleanupReplacedProxy ? next.hosts : const <Host>[]) {
       final before = current.hostById(host.id)?.proxy;
       if (before != null && before.key != host.proxy?.key) {
         _pendingProxyCleanup.add((host.id, before.key));
@@ -410,6 +411,7 @@ class HostsNotifier extends Notifier<List<Host>> {
         );
       },
       routes: false,
+      cleanupReplacedProxy: false,
       after: (before) async {
         final cleanup = ref.read(hostCredentialCleanupProvider);
         var failed = false;

@@ -28,8 +28,15 @@ class LocalProfileForm extends ConsumerStatefulWidget {
 class _LocalProfileFormState extends ConsumerState<LocalProfileForm> {
   final _form = GlobalKey<FormState>();
   late final _label = TextEditingController(text: widget.profile?.label);
-  late final _directory = TextEditingController(text: widget.profile?.directory);
-  late LocalShell? _shell = widget.profile?.shell ?? ref.read(localShellsProvider).firstOrNull;
+  late final _resolved = widget.profile == null
+      ? null
+      : LocalProfiles.resolve(widget.profile!, ref.read(localShellsProvider));
+  late final _directory = TextEditingController(
+    text: _resolved != null
+        ? _resolved.directory
+        : widget.profile?.portable?.directory.path ?? widget.profile?.directory,
+  );
+  late LocalShell? _shell = widget.profile == null ? ref.read(localShellsProvider).firstOrNull : _resolved?.shell;
   var _saving = false;
   String? _error;
 
@@ -63,6 +70,7 @@ class _LocalProfileFormState extends ConsumerState<LocalProfileForm> {
               label: _label.text.trim(),
               shell: shell,
               directory: unquoteWindowsPath(_directory.text.trim()),
+              portable: widget.profile?.portable,
             ),
           );
       if (mounted) Navigator.pop(context);
@@ -110,6 +118,14 @@ class _LocalProfileFormState extends ConsumerState<LocalProfileForm> {
                       onDrop: (paths, _) => setState(() => _directory.text = paths.first),
                       child: TextFormField(
                         controller: _directory,
+                        validator: widget.profile?.portable == null
+                            ? null
+                            : (value) {
+                                final path = unquoteWindowsPath(value!.trim());
+                                return path.isEmpty || resolvePortableDirectory(portableDirectory(path)) != null
+                                    ? null
+                                    : l.syncLocalTerminalUnavailable;
+                              },
                         decoration: InputDecoration(
                           labelText: l.startDirectory,
                           suffixIcon: IconButton(

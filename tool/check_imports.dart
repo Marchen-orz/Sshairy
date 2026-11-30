@@ -36,6 +36,7 @@ const adapters = {
     'lib/features/hosts/adapters/',
     'lib/features/connections/adapters/',
     'lib/features/settings/adapters/',
+    'lib/features/sync/adapters/backup_file.dart',
     'lib/features/terminal/adapters/folder_picker.dart',
     'lib/features/terminal/adapters/zmodem_files.dart',
   ],

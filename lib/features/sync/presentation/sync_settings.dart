@@ -12,6 +12,7 @@ import '../application/sync_local.dart';
 import '../application/sync_service.dart';
 import '../domain/sync_content.dart';
 import '../domain/webdav_config.dart';
+import 'sync_categories.dart';
 
 String syncFailureText(AppLocalizations l, SyncFailure failure) => switch (failure) {
   SyncFailure.passphrase => l.syncErrPassphrase,
@@ -28,10 +29,18 @@ String syncFailureText(AppLocalizations l, SyncFailure failure) => switch (failu
   SyncFailure.network => l.syncErrNetwork,
   SyncFailure.timeout => l.syncErrTimeout,
   SyncFailure.tooLarge => l.syncErrTooLarge,
+  SyncFailure.readOnly => l.syncReadOnly,
+  SyncFailure.backupExists => l.backupExists,
+  SyncFailure.incompatible => l.syncUnsupportedVault,
+  SyncFailure.restoreLocalWrite => l.syncRestoreLocalWrite,
   SyncFailure.server => l.syncErrServer,
 };
 
-String _sectionName(AppLocalizations l, SyncSection section) => switch (section) {
+String syncErrorText(AppLocalizations l, SyncError error) => error.section == null
+    ? syncFailureText(l, error.failure)
+    : '${syncSectionName(l, error.section!)}: ${syncFailureText(l, error.failure)}';
+
+String syncSectionName(AppLocalizations l, SyncSection section) => switch (section) {
   SyncSection.keys => l.syncSectionKeys,
   SyncSection.groups => l.syncSectionGroups,
   SyncSection.identities => l.syncSectionIdentities,
@@ -44,6 +53,9 @@ String _sectionName(AppLocalizations l, SyncSection section) => switch (section)
   SyncSection.settings => l.syncSectionSettings,
   SyncSection.ai => l.syncSectionAi,
   SyncSection.credentials => l.syncSectionCredentials,
+  SyncSection.localTerminals => l.syncCategoryLocal,
+  SyncSection.localBookmarks => l.syncLocalBookmarks,
+  SyncSection.translation => l.translationService,
 };
 
 IconData _sectionIcon(SyncSection section) => switch (section) {
@@ -59,6 +71,9 @@ IconData _sectionIcon(SyncSection section) => switch (section) {
   SyncSection.settings => Icons.settings_outlined,
   SyncSection.ai => Icons.auto_awesome_outlined,
   SyncSection.credentials => Icons.lock_outline,
+  SyncSection.localTerminals => Icons.terminal,
+  SyncSection.localBookmarks => Icons.bookmark_border,
+  SyncSection.translation => Icons.translate,
 };
 
 String _time(BuildContext context, DateTime time) {
@@ -66,7 +81,7 @@ String _time(BuildContext context, DateTime time) {
   return '${MaterialLocalizations.of(context).formatShortDate(local)} ${TimeOfDay.fromDateTime(local).format(context)}';
 }
 
-enum _More { passphrase, rebuild, disconnect }
+enum _More { passphrase, rebuild, disconnect, purge }
 
 /// The "Sync" settings section (docs/UI.md, docs/WEBDAV_SYNC.md).
 class SyncSettings extends ConsumerStatefulWidget {
@@ -104,7 +119,9 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
     try {
       await action();
     } on SyncError catch (e) {
-      if (mounted) setState(() => _error = syncFailureText(AppLocalizations.of(context), e.failure));
+      if (mounted) setState(() => _error = syncErrorText(AppLocalizations.of(context), e));
+    } on Exception {
+      if (mounted) setState(() => _error = AppLocalizations.of(context).errSave);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -134,7 +151,22 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
       return _sync.probe(WebDavDraft(config, password));
     });
     if (exists == null || !mounted) return;
-    final draft = WebDavDraft(config, password);
+    final l = AppLocalizations.of(context);
+    final selected = await chooseSyncCategories(
+      context,
+      title: l.syncContents,
+      action: l.syncContinue,
+      initial: config.categories,
+      allowEmpty: exists,
+    );
+    if (selected == null || !mounted) return;
+    final draft = WebDavDraft(
+      config.copyWith(
+        categories: selected.difference({SyncCategory.credentials}),
+        credentials: selected.contains(SyncCategory.credentials),
+      ),
+      password,
+    );
     var conflicts = const <SyncConflict>[];
     final done = await _passphraseDialog(
       title: exists ? AppLocalizations.of(context).syncUnlockTitle : AppLocalizations.of(context).syncCreateTitle,
@@ -164,7 +196,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
       if (!mounted) return;
       final choices = await showAppDialog<Map<String, SyncSide>>(
         context: context,
-        builder: (_) => _ConflictDialog(conflicts, ref.read(syncLocalProvider)),
+        builder: (_) => SyncConflictDialog(conflicts, ref.read(syncLocalProvider)),
       );
       if (choices == null) return;
       conflicts = [
@@ -209,24 +241,38 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
         }
       case _More.disconnect:
         await _run(_sync.disconnect);
+      case _More.purge:
+        final purge = await showAppDialog<bool>(
+          context: context,
+          builder: (context) => AppDialog(
+            title: Text(l.syncCredentialsRemove),
+            content: Text(l.syncPurgeWarning),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
+              FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.syncCredentialsRemove)),
+            ],
+          ),
+        );
+        if (purge == true && mounted) await _run(() => _sync.setCredentials(false, purge: true));
     }
   }
 
-  Future<void> _setCredentials(bool value) async {
-    if (value) return _run(() => _sync.setCredentials(true));
+  Future<void> _choose(WebDavConfig config) async {
     final l = AppLocalizations.of(context);
-    final purge = await showAppDialog<bool>(
-      context: context,
-      builder: (context) => AppDialog(
-        title: Text(l.syncCredentials),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(l.syncCredentialsRemove)),
-          FilledButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.syncCredentialsKeep)),
-        ],
+    final selected = await chooseSyncCategories(
+      context,
+      title: l.syncContents,
+      action: l.save,
+      initial: {...config.categories, if (config.credentials) SyncCategory.credentials},
+      allowEmpty: true,
+    );
+    if (selected == null || !mounted) return;
+    await _run(
+      () => _sync.setCategories(
+        selected.difference({SyncCategory.credentials}),
+        credentials: selected.contains(SyncCategory.credentials),
       ),
     );
-    if (purge != null) await _run(() => _sync.setCredentials(false, purge: purge));
   }
 
   Future<bool> _trustDialog(String fingerprint) async {
@@ -258,7 +304,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
       await showAppDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (_) => _PassphraseDialog(title: title, repeat: repeat, submit: submit),
+        builder: (_) => BackupPassphraseDialog(title: title, repeat: repeat, submit: submit),
       ) ??
       false;
 
@@ -381,6 +427,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
               items: () => [
                 AppMenuItem(value: _More.passphrase, label: l.syncChangePassphrase, enabled: !locked),
                 AppMenuItem(value: _More.rebuild, label: l.syncRebuild, destructive: true),
+                if (!locked) AppMenuItem(value: _More.purge, label: l.syncCredentialsRemove, destructive: true),
                 AppMenuItem(value: _More.disconnect, label: l.syncDisconnect),
               ],
               onSelected: (action) => unawaited(_more(action)),
@@ -393,30 +440,29 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
           value: status.config.autoSync,
           onChanged: working ? null : (value) => _run(() => _sync.setAutoSync(value)),
         ),
-        AppToggleRow(
-          title: l.syncCredentials,
-          subtitle: l.syncCredentialsHint,
-          value: status.config.credentials,
-          onChanged: working ? null : _setCredentials,
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton(onPressed: working ? null : () => _choose(status.config), child: Text(l.syncContents)),
         ),
+        if (status.retained) Text(l.syncProtectedOwners),
       ],
     );
   }
 }
 
 /// Asks for the sync passphrase and runs [submit] with it, staying open on failure.
-class _PassphraseDialog extends StatefulWidget {
-  const _PassphraseDialog({required this.title, required this.repeat, required this.submit});
+class BackupPassphraseDialog extends StatefulWidget {
+  const BackupPassphraseDialog({super.key, required this.title, required this.repeat, required this.submit});
 
   final String title;
   final bool repeat;
   final Future<void> Function(String passphrase) submit;
 
   @override
-  State<_PassphraseDialog> createState() => _PassphraseDialogState();
+  State<BackupPassphraseDialog> createState() => _PassphraseDialogState();
 }
 
-class _PassphraseDialogState extends State<_PassphraseDialog> {
+class _PassphraseDialogState extends State<BackupPassphraseDialog> {
   final _form = GlobalKey<FormState>();
   final _first = TextEditingController(), _second = TextEditingController();
   var _busy = false;
@@ -439,7 +485,9 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
       await widget.submit(_first.text);
       if (mounted) Navigator.of(context).pop(true);
     } on SyncError catch (e) {
-      if (mounted) setState(() => _error = syncFailureText(AppLocalizations.of(context), e.failure));
+      if (mounted) setState(() => _error = syncErrorText(AppLocalizations.of(context), e));
+    } on Exception {
+      if (mounted) setState(() => _error = AppLocalizations.of(context).errSave);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -497,20 +545,27 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
   }
 }
 
-class _ConflictDialog extends StatefulWidget {
-  const _ConflictDialog(this.conflicts, this.local);
+class SyncConflictDialog extends StatefulWidget {
+  const SyncConflictDialog(this.conflicts, this.local, {super.key, this.backup = false});
+
+  final bool backup;
 
   final List<SyncConflict> conflicts;
   final SyncLocal local;
 
   @override
-  State<_ConflictDialog> createState() => _ConflictDialogState();
+  State<SyncConflictDialog> createState() => _ConflictDialogState();
 }
 
-class _ConflictDialogState extends State<_ConflictDialog> {
+class _ConflictDialogState extends State<SyncConflictDialog> {
   late final _choices = {for (final c in widget.conflicts) c.key: SyncSide.local};
 
-  void _all(SyncSide side) => setState(() => _choices.updateAll((_, _) => side));
+  void _all(SyncSide side) => setState(() {
+    for (final c in widget.conflicts) {
+      if (widget.backup && c.section == SyncSection.credentials && side == SyncSide.remote) continue;
+      _choices[c.key] = side;
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -527,7 +582,10 @@ class _ConflictDialogState extends State<_ConflictDialog> {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               TextButton(onPressed: () => _all(SyncSide.local), child: Text(l.syncAllLocal)),
-              TextButton(onPressed: () => _all(SyncSide.remote), child: Text(l.syncAllRemote)),
+              TextButton(
+                onPressed: () => _all(SyncSide.remote),
+                child: Text(widget.backup ? l.backupAll : l.syncAllRemote),
+              ),
             ],
           ),
           Flexible(
@@ -540,14 +598,14 @@ class _ConflictDialogState extends State<_ConflictDialog> {
                     child: Row(
                       children: [
                         Tooltip(
-                          message: _sectionName(l, c.section),
+                          message: syncSectionName(l, c.section),
                           child: Icon(_sectionIcon(c.section), size: 18, color: theme.colorScheme.onSurfaceVariant),
                         ),
                         const SizedBox(width: Space.sm),
                         Expanded(
                           child: Text(
                             c.id == singleItem
-                                ? _sectionName(l, c.section)
+                                ? syncSectionName(l, c.section)
                                 : widget.local.label(c.section, c.id, c.hasLocal ? c.local : c.remote),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -556,7 +614,11 @@ class _ConflictDialogState extends State<_ConflictDialog> {
                         AppSegmented<SyncSide>(
                           segments: {
                             SyncSide.local: c.hasLocal ? l.syncLocal : '${l.syncLocal} · ${l.syncDeleted}',
-                            SyncSide.remote: c.hasRemote ? l.syncRemote : '${l.syncRemote} · ${l.syncDeleted}',
+                            SyncSide.remote: widget.backup
+                                ? l.backupCopy
+                                : c.hasRemote
+                                ? l.syncRemote
+                                : '${l.syncRemote} · ${l.syncDeleted}',
                           },
                           selected: _choices[c.key]!,
                           onChanged: (side) => setState(() => _choices[c.key] = side),
@@ -607,7 +669,9 @@ class _HistoryDialogState extends ConsumerState<_HistoryDialog> {
     try {
       await action();
     } on SyncError catch (e) {
-      if (mounted) setState(() => _error = syncFailureText(AppLocalizations.of(context), e.failure));
+      if (mounted) setState(() => _error = syncErrorText(AppLocalizations.of(context), e));
+    } on Exception {
+      if (mounted) setState(() => _error = AppLocalizations.of(context).errSave);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -635,7 +699,7 @@ class _HistoryDialogState extends ConsumerState<_HistoryDialog> {
         await showAppDialog<bool>(
           context: context,
           barrierDismissible: false,
-          builder: (_) => _PassphraseDialog(
+          builder: (_) => BackupPassphraseDialog(
             title: l.syncOldPassphrase,
             repeat: false,
             submit: (passphrase) async {
@@ -656,8 +720,26 @@ class _HistoryDialogState extends ConsumerState<_HistoryDialog> {
   Future<void> _restore() async {
     final version = _selected;
     if (version == null) return;
+    final summary = _summary;
+    if (summary == null) return;
+    final counts = {
+      for (final c in SyncCategory.values)
+        if (c.sections.any(summary.counts.containsKey))
+          c: c.sections.fold<int>(0, (n, s) => n + (summary.counts[s] ?? 0)),
+    };
+    final l = AppLocalizations.of(context);
+    final selected = await chooseSyncCategories(
+      context,
+      title: l.syncRestore,
+      action: l.syncRestore,
+      initial: counts.keys.toSet().difference({SyncCategory.credentials, SyncCategory.knownHosts}),
+      available: counts.keys,
+      counts: counts,
+      note: l.syncRestorePublish,
+    );
+    if (selected == null || !mounted) return;
     await _guard(() async {
-      await _sync.restore(version, passphrase: _passphrase);
+      await _sync.restore(version, passphrase: _passphrase, categories: selected);
       if (mounted) Navigator.of(context).pop();
     });
   }
@@ -699,7 +781,7 @@ class _HistoryDialogState extends ConsumerState<_HistoryDialog> {
               children: [
                 for (final MapEntry(:key, :value) in summary.counts.entries)
                   if (value > 0 && key != SyncSection.defaults && key != SyncSection.ai)
-                    Text('${_sectionName(l, key)} $value', style: theme.textTheme.bodySmall),
+                    Text('${syncSectionName(l, key)} $value', style: theme.textTheme.bodySmall),
               ],
             ),
           ],

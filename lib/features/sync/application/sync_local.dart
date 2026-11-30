@@ -21,12 +21,30 @@ abstract interface class SyncLocal {
   Stream<void> get changes;
 }
 
+abstract interface class SyncLocalProtection {
+  /// Detects owner deletions that would also delete device credentials outside the chosen scope.
+  Future<Map<SyncSection, Set<String>>> protectedOwners(
+    SyncContent current,
+    SyncContent next, {
+    required bool credentials,
+  });
+
+  Set<String> referencedKeys(SyncContent content);
+
+  void validateRemote(SyncContent current, SyncContent next);
+}
+
 class SyncLocalInvalid implements Exception {
   const SyncLocalInvalid(this.section);
   final SyncSection section;
 
   @override
   String toString() => 'SyncLocalInvalid(${section.name})';
+}
+
+class SyncDependencyMissing extends SyncLocalInvalid {
+  const SyncDependencyMissing(super.section, {this.id});
+  final String? id;
 }
 
 final syncLocalProvider = Provider<SyncLocal>((_) => throw StateError('sync is not wired on this platform'));

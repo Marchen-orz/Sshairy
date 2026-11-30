@@ -1,3 +1,5 @@
+import 'sync_content.dart';
+
 /// Kept in webdav.json; the password and sync key live in the system secure store (docs/WEBDAV_SYNC.md §1).
 class WebDavConfig {
   const WebDavConfig({
@@ -5,6 +7,7 @@ class WebDavConfig {
     this.username = '',
     this.folder = 'sshairy',
     this.autoSync = false,
+    this.categories = SyncCategory.defaults,
     this.credentials = false,
     this.purgeCredentials = false,
     this.pinnedCertificate,
@@ -13,6 +16,11 @@ class WebDavConfig {
 
   final String url, username, folder;
   final bool autoSync;
+  final Set<SyncCategory> categories;
+  Set<SyncSection> get selection => SyncCategory.sectionsOf({
+    ...categories.where((c) => c != SyncCategory.credentials),
+    if (credentials) SyncCategory.credentials,
+  });
 
   /// Whether this device reads and writes the credentials section.
   final bool credentials;
@@ -33,6 +41,7 @@ class WebDavConfig {
     String? username,
     String? folder,
     bool? autoSync,
+    Set<SyncCategory>? categories,
     bool? credentials,
     bool? purgeCredentials,
     String? Function()? pinnedCertificate,
@@ -42,6 +51,7 @@ class WebDavConfig {
     username: username ?? this.username,
     folder: folder ?? this.folder,
     autoSync: autoSync ?? this.autoSync,
+    categories: categories ?? this.categories,
     credentials: credentials ?? this.credentials,
     purgeCredentials: purgeCredentials ?? this.purgeCredentials,
     pinnedCertificate: pinnedCertificate == null ? this.pinnedCertificate : pinnedCertificate(),
@@ -53,6 +63,7 @@ class WebDavConfig {
     'username': username,
     'folder': folder,
     'autoSync': autoSync,
+    'categories': [for (final c in categories) c.name],
     'credentials': credentials,
     if (purgeCredentials) 'purgeCredentials': true,
     if (pinnedCertificate != null) 'pinnedCertificate': pinnedCertificate,
@@ -64,6 +75,13 @@ class WebDavConfig {
     username: json['username'] as String? ?? '',
     folder: json['folder'] as String? ?? 'sshairy',
     autoSync: json['autoSync'] as bool? ?? false,
+    categories: switch (json['categories']) {
+      final List names => {
+        for (final c in SyncCategory.ordinary)
+          if (names.contains(c.name)) c,
+      },
+      _ => SyncCategory.defaults,
+    },
     credentials: json['credentials'] as bool? ?? false,
     purgeCredentials: json['purgeCredentials'] as bool? ?? false,
     pinnedCertificate: json['pinnedCertificate'] as String?,

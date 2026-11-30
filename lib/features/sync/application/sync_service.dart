@@ -42,11 +42,16 @@ enum SyncFailure {
   network,
   timeout,
   tooLarge,
+  readOnly,
+  backupExists,
+  incompatible,
+  restoreLocalWrite,
   server,
 }
 
 class SyncError implements Exception {
-  const SyncError(this.failure, {this.certificate});
+  const SyncError(this.failure, {this.certificate, this.section});
+  final SyncSection? section;
   final SyncFailure failure;
 
   /// SHA-256 of a certificate the system does not trust, for [SyncFailure.certificate].
@@ -64,6 +69,7 @@ class SyncStatus {
     this.revision,
     this.error,
     this.conflicts = const [],
+    this.retained = false,
   });
 
   final WebDavConfig config;
@@ -74,6 +80,7 @@ class SyncStatus {
 
   /// Left by an automatic sync for the user to decide.
   final List<SyncConflict> conflicts;
+  final bool retained;
 
   bool get connected => config.configured && config.vault != null;
 
@@ -84,6 +91,7 @@ class SyncStatus {
     int? revision,
     SyncError? Function()? error,
     List<SyncConflict>? conflicts,
+    bool? retained,
   }) => SyncStatus(
     config: config ?? this.config,
     running: running ?? this.running,
@@ -91,6 +99,7 @@ class SyncStatus {
     revision: revision ?? this.revision,
     error: error == null ? this.error : error(),
     conflicts: conflicts ?? this.conflicts,
+    retained: retained ?? this.retained,
   );
 }
 
@@ -152,6 +161,7 @@ class SyncController extends Notifier<SyncStatus> {
   Timer? _timer;
   var _failures = 0;
   var _applying = false;
+  (String, String, String, String?)? _conditional;
 
   static void _validateConfig(Map<String, dynamic> json) {
     if (json['url'] is! String || json['folder'] is! String) throw const FormatException('invalid webdav config');
@@ -207,10 +217,12 @@ class SyncController extends Notifier<SyncStatus> {
         final key = _VaultKey(newVaultId(), ref.read(vaultKdfProvider)(), Uint8List(0), randomBytes(32));
         final unlocked = key.withKey(await deriveVaultKey(passphrase, key.kdf));
         final config = draft.config.copyWith(vault: () => unlocked.vault);
-        final content = await _export(config);
+        if (await remote.get(currentVault) != null) throw const SyncError(SyncFailure.busy);
+        final content = await _initialContent(config);
+        await _checkConditional(remote, config);
         await remote.put(currentVault, _seal(unlocked, 1, content), ifNoneMatch: true);
         await _saveConnection(draft, config, unlocked);
-        await _saveBase(unlocked, 1, content, config.credentials);
+        await _saveBase(unlocked, 1, content, config);
       } finally {
         remote.close();
       }
@@ -242,10 +254,11 @@ class SyncController extends Notifier<SyncStatus> {
       unlock(WebDavDraft(state.config, await _password()), passphrase);
 
   Future<void> trustCertificate(String fingerprint) =>
-      _saveConfig(state.config.copyWith(pinnedCertificate: () => fingerprint));
+      _serial(() => _saveConfig(state.config.copyWith(pinnedCertificate: () => fingerprint)));
 
   Future<void> disconnect() => _serial(() async {
     _timer?.cancel();
+    _conditional = null;
     final vault = state.config.vault;
     if (vault != null) await _secrets.clearVaultKey(vault);
     await _secrets.clearWebDavPassword();
@@ -254,16 +267,30 @@ class SyncController extends Notifier<SyncStatus> {
     state = SyncStatus(config: state.config);
   });
 
-  Future<void> setAutoSync(bool value) async {
+  Future<void> setAutoSync(bool value) => _serial(() async {
     await _saveConfig(state.config.copyWith(autoSync: value));
     _timer?.cancel();
     if (value && state.connected) _schedule(const Duration(seconds: 5));
+  });
+
+  Future<void> setCategories(Set<SyncCategory> categories, {required bool credentials}) => _serial(() async {
+    await _changeSelection(state.config.copyWith(categories: Set.unmodifiable(categories), credentials: credentials));
+  });
+
+  Future<void> setCredentials(bool value, {bool purge = false}) async {
+    await _serial(() => _changeSelection(state.config.copyWith(credentials: value, purgeCredentials: !value && purge)));
+    if (state.connected && (value || purge)) unawaited(sync().then((_) {}, onError: (Object _) {}));
   }
 
-  /// Turning credentials off can also remove the ones already in the vault, at the next sync.
-  Future<void> setCredentials(bool value, {bool purge = false}) async {
-    await _saveConfig(state.config.copyWith(credentials: value, purgeCredentials: !value && purge));
-    if (state.connected && (value || purge)) unawaited(sync().then((_) {}, onError: (Object _) {}));
+  Future<void> _changeSelection(WebDavConfig config) async {
+    final base = _readBase();
+    if (base != null && base.vault == config.vault) {
+      final retained = base.content.select(config.selection.intersection(state.config.selection));
+      await _writeBase(base.vault, base.revision, base.syncedAt, retained);
+    }
+    await _saveConfig(config);
+    state = state.copyWith(error: () => null, conflicts: const [], retained: false);
+    if (config.autoSync && state.connected) _schedule(const Duration(seconds: 5));
   }
 
   // ---- syncing ----
@@ -274,7 +301,7 @@ class SyncController extends Notifier<SyncStatus> {
 
   Future<List<SyncConflict>> _syncNow(Map<String, SyncSide> choices, {required bool manual}) async {
     _timer?.cancel();
-    state = state.copyWith(running: true, error: () => null);
+    state = state.copyWith(running: true, error: () => null, retained: false);
     try {
       final conflicts = await _guard(() => _run(choices));
       if (conflicts.isNotEmpty && !manual) {
@@ -285,13 +312,14 @@ class SyncController extends Notifier<SyncStatus> {
       state = state.copyWith(running: false, conflicts: conflicts);
       if (state.config.autoSync && conflicts.isEmpty) _schedule(const Duration(minutes: 15));
       return conflicts;
-    } on SyncError catch (error) {
+    } on Object catch (cause) {
+      final error = cause is SyncError ? cause : const SyncError(SyncFailure.localWrite);
       state = state.copyWith(running: false, error: () => error);
       if (state.config.autoSync && _retryable(error.failure)) {
         _schedule(const [Duration(minutes: 1), Duration(minutes: 5), Duration(minutes: 15)][_failures.clamp(0, 2)]);
         _failures++;
       }
-      rethrow;
+      throw error;
     }
   }
 
@@ -310,19 +338,7 @@ class SyncController extends Notifier<SyncStatus> {
       if (base != null && base.vault != config.vault) base = null;
       for (var attempt = 0; attempt < 3; attempt++) {
         final file = await remote.get(currentVault);
-        if (file == null) {
-          // The vault file went away: put this device's data back under the same key.
-          final content = await _export(config);
-          final revision = (base?.revision ?? 0) + 1;
-          try {
-            await remote.put(currentVault, _seal(unlocked, revision, content), ifNoneMatch: true);
-          } on WebDavException catch (e) {
-            if (e.error == WebDavError.conflict) continue;
-            rethrow;
-          }
-          await _saveBase(unlocked, revision, content, config.credentials);
-          return const [];
-        }
+        if (file == null) throw const SyncError(SyncFailure.vaultChanged);
         final envelope = _decode(file.text);
         if (envelope.vault != config.vault) throw const SyncError(SyncFailure.vaultChanged);
         if (envelope.kdf.saltText != unlocked.kdf.saltText) throw const SyncError(SyncFailure.passphrase);
@@ -335,25 +351,41 @@ class SyncController extends Notifier<SyncStatus> {
             if (!choices.containsKey(c.key)) c,
         ];
         if (open.isNotEmpty) return merge.conflicts;
-        final next = merge.content;
-        try {
-          _local.validate(next);
-        } on SyncLocalInvalid {
-          throw const SyncError(SyncFailure.localInvalid);
+        final selected = merge.content.select(config.selection);
+        final retained = await _protectOwners(local, payload.content, selected, config);
+        final nextLocal = local.withSections(selected);
+        final nextCloud = payload.content.withSections(selected);
+        if (config.purgeCredentials) {
+          nextCloud[SyncSection.credentials].clear();
+        } else if (config.credentials) {
+          pruneCredentials(nextLocal, removedFrom: local);
+          pruneCredentials(nextCloud, removedFrom: payload.content);
         }
-        await _apply(local, next, config);
-        if (payload.content.sameAs(next)) {
-          await _saveBase(key, envelope.revision, next, config.credentials);
+        _validate(nextLocal);
+        _validateReferences(local, nextLocal);
+        _validateReferences(payload.content, nextCloud);
+        final write = !payload.content.sameAs(nextCloud);
+        if (write) await _prepareWrite(remote, file, config);
+        if (!(await _export(config)).sameAs(local)) throw const SyncError(SyncFailure.busy);
+        await _apply(local, nextLocal, config);
+        if (!write) {
+          await _saveBase(key, envelope.revision, nextCloud, config);
           await _finishPurge(config);
+          state = state.copyWith(retained: retained);
           return const [];
         }
         final revision = envelope.revision + 1;
-        if (!await _replace(remote, file, envelope.revision, _seal(key, revision, next))) {
-          // The local stores already hold the merge; what the server had is now the common ancestor.
-          base = _Base(config.vault!, envelope.revision, DateTime.now(), _project(payload.content, key), true);
+        if (!await _replace(remote, file, envelope.revision, _seal(key, revision, nextCloud))) {
+          base = _Base(
+            config.vault!,
+            envelope.revision,
+            DateTime.now(),
+            _project(payload.content.select(config.selection), key),
+          );
           continue;
         }
-        await _saveBase(key, revision, next, config.credentials);
+        await _saveBase(key, revision, nextCloud, config);
+        state = state.copyWith(retained: retained);
         await _finishPurge(config);
         await _pruneHistory(remote);
         return const [];
@@ -372,25 +404,79 @@ class SyncController extends Notifier<SyncStatus> {
     WebDavConfig config,
     Map<String, SyncSide> choices,
   ) {
-    final l = local.copy();
-    // A device without credentials hands the vault's back untouched, so nobody reads them as deleted.
-    if (!config.credentials) l.sections[SyncSection.credentials] = Map.of(remote[SyncSection.credentials]);
-    final b = base?.content.copy();
-    // The first sync with credentials on only adds, and so does one after another device emptied them from the
-    // vault: an empty base never turns a missing credential into a deletion of this device's copy.
-    if (b != null && config.credentials && (!base!.credentials || remote[SyncSection.credentials].isEmpty)) {
-      b.sections[SyncSection.credentials] = {};
-    }
-    final merge = mergeSync(
+    final sections = config.selection;
+    final b = base?.content.select(sections.intersection(remote.present));
+    if (b != null && remote[SyncSection.credentials].isEmpty) b[SyncSection.credentials].clear();
+    return mergeSync(
       base: b,
-      local: l,
-      remote: remote,
+      local: local.select(sections),
+      remote: remote.select(sections),
       project: (section, value) => section == SyncSection.credentials ? credentialDigest(key.digest, value) : value,
       choices: choices,
     );
-    if (config.purgeCredentials) merge.content[SyncSection.credentials].clear();
-    pruneCredentials(merge.content);
-    return merge;
+  }
+
+  void _validate(SyncContent next) {
+    try {
+      _local.validate(next);
+    } on SyncLocalInvalid catch (e) {
+      throw SyncError(SyncFailure.localInvalid, section: e.section);
+    }
+  }
+
+  void _validateReferences(SyncContent current, SyncContent next) {
+    if (_local case final SyncLocalProtection protection) {
+      try {
+        protection.validateRemote(current, next);
+      } on SyncLocalInvalid catch (e) {
+        throw SyncError(SyncFailure.localInvalid, section: e.section);
+      }
+    }
+  }
+
+  Future<bool> _protectOwners(SyncContent local, SyncContent cloud, SyncContent next, WebDavConfig config) async {
+    final needs = <SyncSection, Set<String>>{SyncSection.hosts: {}, SyncSection.keys: {}};
+    if (!config.credentials && !config.purgeCredentials) {
+      for (final id in cloud[SyncSection.credentials].keys) {
+        final parts = id.split('/');
+        if (parts.length != 3) continue;
+        if (parts[0] == 'host') needs[SyncSection.hosts]!.add(parts[1]);
+        if (parts[0] == 'key') needs[SyncSection.keys]!.add(parts[1]);
+      }
+    }
+    if (!config.categories.contains(SyncCategory.bookmarks)) {
+      needs[SyncSection.hosts]!.addAll({...local[SyncSection.bookmarks].keys, ...cloud[SyncSection.bookmarks].keys});
+    }
+    if (!config.categories.contains(SyncCategory.forwards)) {
+      for (final value in [...local[SyncSection.forwards].values, ...cloud[SyncSection.forwards].values]) {
+        if (value is Map && value['hostId'] is String) needs[SyncSection.hosts]!.add(value['hostId'] as String);
+      }
+    }
+    if (_local case final SyncLocalProtection protection) {
+      if (next.present.contains(SyncSection.keys) && !next.present.contains(SyncSection.hosts)) {
+        try {
+          needs[SyncSection.keys]!.addAll(protection.referencedKeys(local));
+          needs[SyncSection.keys]!.addAll(protection.referencedKeys(cloud));
+        } on Object {
+          throw const SyncError(SyncFailure.localInvalid, section: SyncSection.hosts);
+        }
+      }
+      final protected = await protection.protectedOwners(local, next, credentials: config.credentials);
+      for (final section in needs.keys) {
+        needs[section]!.addAll(protected[section] ?? const {});
+      }
+    }
+    var retained = false;
+    for (final section in needs.keys.where(next.present.contains)) {
+      for (final id in needs[section]!) {
+        final entry = local[section][id] ?? cloud[section][id];
+        if (entry != null && !next[section].containsKey(id)) {
+          next[section][id] = entry;
+          retained = true;
+        }
+      }
+    }
+    return retained;
   }
 
   Future<void> _apply(SyncContent local, SyncContent next, WebDavConfig config, {bool deleteCredentials = true}) async {
@@ -408,17 +494,47 @@ class SyncController extends Notifier<SyncStatus> {
     }
   }
 
-  /// Keeps the version being replaced in history, then writes [text] only if the server still has [file].
-  Future<bool> _replace(VaultRemote remote, WebDavFile file, int oldRevision, String text) async {
-    String? match = file.etag;
-    if (match == null) {
-      // Without an ETag compare the content again; a short race window remains (docs/WEBDAV_SYNC.md §3).
-      final again = await remote.get(currentVault);
-      if (again?.text != file.text) return false;
+  static bool _strong(String? tag) => tag != null && tag.length >= 2 && tag.startsWith('"') && tag.endsWith('"');
+
+  Future<void> _prepareWrite(VaultRemote remote, WebDavFile file, WebDavConfig config) async {
+    if (!_strong(file.etag)) throw const SyncError(SyncFailure.readOnly);
+    await _checkConditional(remote, config);
+  }
+
+  /// Verify preconditions on a disposable file, never on the user's vault.
+  Future<void> _checkConditional(VaultRemote remote, WebDavConfig config) async {
+    final scope = (config.url, config.username, config.folder, config.pinnedCertificate);
+    if (_conditional == scope) return;
+    final name = 'probe-${newVaultId()}.tmp';
+    await remote.put(name, '{}', ifNoneMatch: true);
+    try {
+      final etag = (await remote.get(name))?.etag;
+      if (!_strong(etag)) throw const SyncError(SyncFailure.readOnly);
+      for (final create in [true, false]) {
+        try {
+          await remote.put(name, '{}', ifNoneMatch: create, ifMatch: create ? null : '"${newVaultId()}"');
+        } on WebDavException catch (e) {
+          if (e.error == WebDavError.conflict) continue;
+          rethrow;
+        }
+        throw const SyncError(SyncFailure.readOnly);
+      }
+      try {
+        await remote.put(name, '{"matched":true}', ifMatch: etag);
+      } on WebDavException catch (e) {
+        if (e.error == WebDavError.conflict) throw const SyncError(SyncFailure.readOnly);
+        rethrow;
+      }
+    } finally {
+      await remote.delete(name);
     }
+    _conditional = scope;
+  }
+
+  Future<bool> _replace(VaultRemote remote, WebDavFile file, int oldRevision, String text) async {
     await remote.put(_historyFile(oldRevision, DateTime.now()), file.text);
     try {
-      await remote.put(currentVault, text, ifMatch: match);
+      await remote.put(currentVault, text, ifMatch: file.etag!);
       return true;
     } on WebDavException catch (e) {
       if (e.error == WebDavError.conflict) return false;
@@ -456,6 +572,7 @@ class SyncController extends Notifier<SyncStatus> {
         if (envelope.vault != config.vault) throw const SyncError(SyncFailure.vaultChanged);
         if (envelope.kdf.saltText != unlocked.kdf.saltText) throw const SyncError(SyncFailure.passphrase);
         final payload = _openPayload(envelope, unlocked.key);
+        await _prepareWrite(remote, file, config);
         final kdf = ref.read(vaultKdfProvider)();
         final next = _VaultKey(envelope.vault, kdf, await deriveVaultKey(passphrase, kdf), payload.digestKey);
         final revision = envelope.revision + 1;
@@ -463,54 +580,46 @@ class SyncController extends Notifier<SyncStatus> {
           throw const SyncError(SyncFailure.busy);
         }
         await _storeKey(next);
-        await _saveBase(next, revision, payload.content, _readBase()?.credentials ?? config.credentials);
+        await _pruneHistory(remote);
       } finally {
         remote.close();
       }
     });
   });
 
-  /// Replaces the vault with this device's data under a new passphrase; older versions stay in history.
+  /// Rebuilds in a separate folder so the old vault and its unselected data remain recoverable.
   Future<void> rebuild(String passphrase) => _serial(() async {
     _checkPassphrase(passphrase);
     await _guard(() async {
-      final config = state.config;
-      final remote = _open(config, await _password());
+      final old = state.config;
+      final config = old.copyWith(folder: '${old.folder}-recovery-${newVaultId()}', purgeCredentials: false);
+      final password = await _password();
+      final remote = _open(config, password);
       try {
         await remote.ensureFolder();
+        if (await remote.get(currentVault) != null) throw const SyncError(SyncFailure.busy);
         final kdf = ref.read(vaultKdfProvider)();
-        final next = _VaultKey(newVaultId(), kdf, await deriveVaultKey(passphrase, kdf), randomBytes(32));
-        final updated = config.copyWith(vault: () => next.vault, purgeCredentials: false);
-        final content = await _export(updated);
-        final file = await remote.get(currentVault);
-        var revision = 1;
-        if (file == null) {
-          await remote.put(currentVault, _seal(next, revision, content), ifNoneMatch: true);
-        } else {
-          final old = _revisionOf(file.text);
-          revision = old + 1;
-          if (!await _replace(remote, file, old, _seal(next, revision, content))) {
-            throw const SyncError(SyncFailure.busy);
-          }
-        }
-        if (config.vault case final vault?) await _secrets.clearVaultKey(vault);
-        await _storeKey(next);
-        await _saveConfig(updated);
-        await _saveBase(next, revision, content, updated.credentials);
+        final key = _VaultKey(newVaultId(), kdf, await deriveVaultKey(passphrase, kdf), randomBytes(32));
+        final updated = config.copyWith(vault: () => key.vault);
+        final content = await _initialContent(updated);
+        await _checkConditional(remote, updated);
+        await remote.put(currentVault, _seal(key, 1, content), ifNoneMatch: true);
+        await _saveConnection(WebDavDraft(updated, password), updated, key);
+        await _saveBase(key, 1, content, updated);
       } finally {
         remote.close();
       }
     });
   });
 
-  /// The current version first, then history from newest.
   Future<List<VaultVersion>> versions() => _guard(() async {
     final config = state.config;
     final remote = _open(config, await _password());
     try {
       final current = await remote.get(currentVault);
+      final envelope = current == null ? null : _decode(current.text);
       return [
-        if (current != null) VaultVersion(currentVault, _revisionOf(current.text), _decode(current.text).createdAt),
+        if (envelope != null) VaultVersion(currentVault, envelope.revision, envelope.createdAt),
         ..._parseHistory(await remote.list('history/')),
       ];
     } finally {
@@ -518,45 +627,79 @@ class SyncController extends Notifier<SyncStatus> {
     }
   });
 
-  /// Decrypts one version. Throws [SyncFailure.passphrase] when it was saved under another passphrase; pass that one.
   Future<VaultSummary> inspect(VaultVersion version, {String? passphrase}) => _guard(() async {
     final payload = await _openVersion(version, passphrase);
     return VaultSummary(payload.device, payload.savedAt, {
-      for (final s in SyncSection.values)
-        if (s != SyncSection.credentials || state.config.credentials) s: payload.content.count(s),
+      for (final s in payload.content.present.intersection(state.config.selection)) s: payload.content.count(s),
     });
   });
 
-  /// Replaces this device's synced data with [version] and uploads it as a new revision (docs/WEBDAV_SYNC.md §5).
-  Future<void> restore(VaultVersion version, {String? passphrase}) => _serial(() async {
+  Future<void> restore(VaultVersion version, {String? passphrase, Set<SyncCategory>? categories}) => _serial(() async {
     await _guard(() async {
       final config = state.config;
-      final restored = (await _openVersion(version, passphrase)).content;
+      final sections = categories == null
+          ? config.selection
+          : config.selection.intersection(SyncCategory.sectionsOf(categories));
+      final restored = (await _openVersion(version, passphrase)).content.select(sections);
+      if (restored.present.isEmpty) return;
       final unlocked = await _storedKey(config);
       final remote = _open(config, await _password());
       try {
-        await remote.ensureFolder();
-        for (var attempt = 0; attempt < 3; attempt++) {
-          final file = await remote.get(currentVault) ?? (throw const SyncError(SyncFailure.vaultChanged));
-          final envelope = _decode(file.text);
-          if (envelope.vault != config.vault) throw const SyncError(SyncFailure.vaultChanged);
-          if (envelope.kdf.saltText != unlocked.kdf.saltText) throw const SyncError(SyncFailure.passphrase);
-          final key = unlocked.withDigest(_openPayload(envelope, unlocked.key).digestKey);
-          final next = restored.copy();
-          pruneCredentials(next);
-          try {
-            _local.validate(next);
-          } on SyncLocalInvalid {
-            throw const SyncError(SyncFailure.localInvalid);
-          }
-          await _apply(await _export(config), next, config, deleteCredentials: false);
-          final revision = envelope.revision + 1;
-          if (await _replace(remote, file, envelope.revision, _seal(key, revision, next))) {
-            await _saveBase(key, revision, next, config.credentials);
-            return;
+        final file = await remote.get(currentVault) ?? (throw const SyncError(SyncFailure.vaultChanged));
+        final envelope = _decode(file.text);
+        if (envelope.vault != config.vault) throw const SyncError(SyncFailure.vaultChanged);
+        if (envelope.kdf.saltText != unlocked.kdf.saltText) throw const SyncError(SyncFailure.passphrase);
+        final payload = _openPayload(envelope, unlocked.key);
+        final key = unlocked.withDigest(payload.digestKey);
+        final local = await _export(config);
+        final cloud = payload.content;
+        final scope = config.copyWith(
+          categories: {
+            for (final c in SyncCategory.ordinary)
+              if (restored.includes(c)) c,
+          },
+          credentials: restored.includes(SyncCategory.credentials),
+        );
+        if (await _protectOwners(local, cloud, restored, scope)) throw const SyncError(SyncFailure.localInvalid);
+        final nextLocal = local.withSections(restored);
+        final nextCloud = cloud.withSections(restored);
+        if (restored.present.contains(SyncSection.knownHosts)) {
+          for (final (current, next) in [(local, nextLocal), (cloud, nextCloud)]) {
+            for (final entry in current[SyncSection.knownHosts].entries) {
+              if (next[SyncSection.knownHosts].containsKey(entry.key)) {
+                next[SyncSection.knownHosts][entry.key] = entry.value;
+              }
+            }
           }
         }
-        throw const SyncError(SyncFailure.busy);
+        if (restored.present.contains(SyncSection.credentials)) {
+          nextLocal[SyncSection.credentials].addAll(local[SyncSection.credentials]);
+          nextLocal[SyncSection.credentials].addAll(restored[SyncSection.credentials]);
+          pruneCredentials(nextCloud, removedFrom: cloud);
+        }
+        _validate(nextLocal);
+        _validateReferences(local, nextLocal);
+        _validateReferences(cloud, nextCloud);
+        await _prepareWrite(remote, file, config);
+        if (!(await _export(config)).sameAs(local)) throw const SyncError(SyncFailure.busy);
+        final revision = envelope.revision + 1;
+        if (!await _replace(remote, file, envelope.revision, _seal(key, revision, nextCloud))) {
+          throw const SyncError(SyncFailure.busy);
+        }
+        try {
+          await _apply(local, nextLocal, scope, deleteCredentials: false);
+        } on SyncError {
+          throw const SyncError(SyncFailure.restoreLocalWrite);
+        }
+        final base = _readBase();
+        final projected = _project(nextCloud.select(restored.present), key);
+        await _writeBase(
+          key.vault,
+          revision,
+          DateTime.now(),
+          (base?.content ?? SyncContent({}, const {})).withSections(projected),
+        );
+        await _pruneHistory(remote);
       } finally {
         remote.close();
       }
@@ -567,10 +710,11 @@ class SyncController extends Notifier<SyncStatus> {
     final config = state.config;
     final remote = _open(config, await _password());
     try {
-      final name = version.current ? currentVault : 'history/${version.name}';
-      final file = await remote.get(name) ?? (throw const SyncError(SyncFailure.damaged));
+      final file = version.current ? await remote.get(currentVault) : await remote.get('history/${version.name}');
+      if (file == null) throw const SyncError(SyncFailure.damaged);
       final envelope = _decode(file.text);
-      Uint8List? key;
+      if (envelope.revision != version.revision) throw const SyncError(SyncFailure.busy);
+      Uint8List key;
       if (passphrase != null) {
         key = await deriveVaultKey(passphrase, envelope.kdf);
       } else {
@@ -587,6 +731,8 @@ class SyncController extends Notifier<SyncStatus> {
   }
 
   // ---- helpers ----
+
+  Future<T> withLocalWrite<T>(Future<T> Function() action) => _serial(action);
 
   Future<T> _serial<T>(Future<T> Function() action) {
     final next = _queue.then((_) => action());
@@ -611,7 +757,11 @@ class SyncController extends Notifier<SyncStatus> {
         WebDavError.server || WebDavError.redirect => SyncFailure.server,
       }, certificate: e.certificate);
     } on VaultFormatException catch (e) {
-      throw SyncError(e.reason == 'newer' ? SyncFailure.newer : SyncFailure.damaged);
+      throw SyncError(switch (e.reason) {
+        'newer' => SyncFailure.newer,
+        'incompatible' => SyncFailure.incompatible,
+        _ => SyncFailure.damaged,
+      });
     } on VaultOpenFailure {
       throw const SyncError(SyncFailure.wrongPassphrase);
     }
@@ -631,14 +781,6 @@ class SyncController extends Notifier<SyncStatus> {
   Future<String> _password() async => (await _secrets.readWebDavPassword())?.reveal() ?? '';
 
   VaultEnvelope _decode(String text) => VaultEnvelope.decode(text);
-
-  int _revisionOf(String text) {
-    try {
-      return VaultEnvelope.decode(text).revision;
-    } on VaultFormatException {
-      return 0;
-    }
-  }
 
   VaultPayload _openPayload(VaultEnvelope envelope, Uint8List key) => openVault(envelope, key);
 
@@ -664,6 +806,12 @@ class SyncController extends Notifier<SyncStatus> {
     } on Object {
       throw const SyncError(SyncFailure.localInvalid);
     }
+  }
+
+  Future<SyncContent> _initialContent(WebDavConfig config) async {
+    final selected = (await _export(config)).select(config.selection);
+    _validateReferences(SyncContent({}, const {}), selected);
+    return selected;
   }
 
   static String _historyFile(int revision, DateTime time) {
@@ -730,13 +878,12 @@ class SyncController extends Notifier<SyncStatus> {
   _Base? _readBase() {
     try {
       final json = _baseFile.read();
-      if (json == null) return null;
+      if (json == null || json['categoryBase'] != true) return null;
       return _Base(
         json['vault'] as String,
         json['revision'] as int,
         DateTime.tryParse(json['syncedAt'] as String? ?? '') ?? DateTime.utc(1970),
         SyncContent.fromJson((json['content'] as Map).cast<String, Object?>()),
-        json['credentials'] as bool? ?? false,
       );
     } on Object {
       return null;
@@ -753,16 +900,18 @@ class SyncController extends Notifier<SyncStatus> {
     return projected;
   }
 
-  Future<void> _saveBase(_VaultKey key, int revision, SyncContent content, bool credentials) async {
-    final now = DateTime.now();
+  Future<void> _saveBase(_VaultKey key, int revision, SyncContent content, WebDavConfig config) =>
+      _writeBase(key.vault, revision, DateTime.now(), _project(content.select(config.selection), key));
+
+  Future<void> _writeBase(String vault, int revision, DateTime now, SyncContent projected) async {
     await Directory('$_dir/sync').create(recursive: true);
     await _baseFile.write({
       'schemaVersion': 1,
-      'vault': key.vault,
+      'categoryBase': true,
+      'vault': vault,
       'revision': revision,
       'syncedAt': now.toUtc().toIso8601String(),
-      'credentials': credentials,
-      'content': _project(content, key).toJson(),
+      'content': projected.toJson(),
     });
     state = state.copyWith(lastSync: now, revision: revision);
   }
@@ -800,12 +949,11 @@ class _VaultKey {
 }
 
 class _Base {
-  const _Base(this.vault, this.revision, this.syncedAt, this.content, this.credentials);
+  const _Base(this.vault, this.revision, this.syncedAt, this.content);
   final String vault;
   final int revision;
   final DateTime syncedAt;
 
   /// Credentials hold digests, never values.
   final SyncContent content;
-  final bool credentials;
 }

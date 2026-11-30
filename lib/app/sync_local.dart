@@ -12,7 +12,9 @@ import '../features/hosts/api.dart';
 import '../features/settings/api.dart';
 import '../features/snippets/api.dart';
 import '../features/sync/api.dart';
+import '../features/terminal/api.dart';
 import '../foundation/ids.dart';
+import '../foundation/portable_directory.dart';
 import '../foundation/result.dart';
 import '../foundation/secret.dart';
 
@@ -58,7 +60,7 @@ const syncedSettings = <SettingDef<Object?>>[
 ];
 
 /// The app's stores as WebDAV sync content. Each section is written through its own store and queue.
-class AppSyncLocal implements SyncLocal {
+class AppSyncLocal implements SyncLocal, SyncLocalProtection {
   AppSyncLocal(this._ref);
 
   final Ref _ref;
@@ -88,6 +90,7 @@ class AppSyncLocal implements SyncLocal {
         if (!h.transient) h,
     ];
     final keys = _ref.read(keysProvider);
+    final bookmarks = _ref.read(bookmarksProvider);
     final content = SyncContent({
       SyncSection.keys: {for (final k in keys) k.id: _plain(k.toJson())},
       SyncSection.groups: {for (final g in library.groups) g.id: _plain(g.toJson())},
@@ -97,16 +100,29 @@ class AppSyncLocal implements SyncLocal {
       SyncSection.snippets: {for (final s in _ref.read(snippetsProvider)) s.id: _plain(s.toJson())},
       SyncSection.forwards: {for (final f in _ref.read(forwardsProvider)) f.rule.id.value: _plain(f.rule.toJson())},
       SyncSection.bookmarks: {
-        for (final MapEntry(:key, :value) in _ref.read(bookmarksProvider).entries)
+        for (final MapEntry(:key, :value) in bookmarks.entries)
           if (key != Bookmarks.local) key: [...value],
       },
       SyncSection.knownHosts: {
         for (final MapEntry(key: endpoint, value: types) in _ref.read(hostTrustProvider).entries.entries)
           for (final MapEntry(key: type, value: fingerprint) in types.entries) knownHostId(endpoint, type): fingerprint,
       },
-      SyncSection.settings: {for (final d in syncedSettings) d.key: _plain(d.encode(settings.get(d)))},
+      SyncSection.settings: {
+        for (final d in syncedSettings)
+          if (!translationSettingKeys.contains(d.key)) d.key: _plain(d.encode(settings.get(d))),
+      },
+      SyncSection.translation: {
+        for (final d in syncedSettings)
+          if (translationSettingKeys.contains(d.key)) d.key: _plain(d.encode(settings.get(d))),
+      },
+      SyncSection.localTerminals: {
+        for (final p in _ref.read(localProfilesProvider)) p.id: LocalProfiles.portableJson(p),
+      },
+      SyncSection.localBookmarks: {
+        for (final e in _ref.read(bookmarksProvider.notifier).portableLocal.entries) e.key: e.value.toJson(),
+      },
       SyncSection.ai: {singleItem: _aiJson(ai)},
-    });
+    }, SyncSection.values.where((s) => credentials || s != SyncSection.credentials));
     if (credentials) {
       final secrets = _ref.read(syncCredentialsProvider);
       final translation = settings.get(SettingKeys.completionTranslationConfig);
@@ -228,7 +244,7 @@ class AppSyncLocal implements SyncLocal {
     });
     _check(SyncSection.settings, () {
       for (final d in syncedSettings) {
-        final items = next[SyncSection.settings];
+        final items = next[_settingsSection(d.key)];
         if (items.containsKey(d.key) && !d.accepts(items[d.key])) throw StateError(d.key);
       }
     });
@@ -238,9 +254,105 @@ class AppSyncLocal implements SyncLocal {
         if (ai.enabled && ai.profile == null) throw StateError('ai');
       }
     });
+    _check(SyncSection.localTerminals, () {
+      for (final entry in next[SyncSection.localTerminals].entries) {
+        if (LocalProfiles.parsePortable(_map(entry.value)).id != entry.key) throw const FormatException('profile ID');
+      }
+    });
+    _check(SyncSection.localBookmarks, () {
+      for (final entry in next[SyncSection.localBookmarks].entries) {
+        if (PortableDirectory.fromJson(entry.value).id != entry.key) throw const FormatException('bookmark ID');
+      }
+    });
     _check(SyncSection.credentials, () {
       for (final MapEntry(:key, :value) in next[SyncSection.credentials].entries) {
         if (SecretRef.synced(key) == null || value is! String || value.isEmpty) throw StateError('credential');
+      }
+    });
+  }
+
+  static SyncSection _settingsSection(String key) =>
+      translationSettingKeys.contains(key) ? SyncSection.translation : SyncSection.settings;
+
+  @override
+  Future<Map<SyncSection, Set<String>>> protectedOwners(
+    SyncContent current,
+    SyncContent next, {
+    required bool credentials,
+  }) async {
+    final access = _ref.read(syncCredentialsProvider);
+    final protected = <SyncSection, Set<String>>{};
+    if (next.present.contains(SyncSection.hosts)) {
+      for (final id in current[SyncSection.hosts].keys.where((id) => !next[SyncSection.hosts].containsKey(id))) {
+        final host = Host.fromJson(_map(current[SyncSection.hosts][id]));
+        if (await access.hasHostSecrets(host.id, host.proxy?.key ?? '', includeSynced: !credentials)) {
+          (protected[SyncSection.hosts] ??= {}).add(id);
+        }
+      }
+    }
+    if (!credentials && next.present.contains(SyncSection.keys)) {
+      for (final id in current[SyncSection.keys].keys.where((id) => !next[SyncSection.keys].containsKey(id))) {
+        if (await access.read(SecretRef.privateKey(id)) != null ||
+            await access.read(SecretRef.keyPassphrase(id)) != null) {
+          (protected[SyncSection.keys] ??= {}).add(id);
+        }
+      }
+    }
+    return protected;
+  }
+
+  @override
+  Set<String> referencedKeys(SyncContent content) => _library(content).keyIds;
+
+  @override
+  void validateRemote(SyncContent current, SyncContent next) {
+    _check(SyncSection.hosts, () {
+      final library = _library(next)..validate();
+      if (!next[SyncSection.keys].keys.toSet().containsAll(library.keyIds)) {
+        throw const SyncDependencyMissing(SyncSection.hosts);
+      }
+      if (library.normalized().routeProblems().difference(_library(current).normalized().routeProblems()).isNotEmpty) {
+        throw const FormatException('routes');
+      }
+    });
+    final hosts = next[SyncSection.hosts];
+    for (final section in [SyncSection.forwards, SyncSection.bookmarks]) {
+      _check(section, () {
+        for (final entry in next[section].entries) {
+          final id = section == SyncSection.bookmarks
+              ? entry.key
+              : ForwardRule.fromJson(_map(entry.value)).hostId.value;
+          if (!hosts.containsKey(id) &&
+              (current[SyncSection.hosts].containsKey(id) ||
+                  canonicalJson(current[section][entry.key]) != canonicalJson(entry.value))) {
+            throw SyncDependencyMissing(section, id: entry.key);
+          }
+        }
+      });
+    }
+    String? aiOwner() =>
+        next[SyncSection.ai][singleItem] == null ? null : _aiFrom(next[SyncSection.ai][singleItem]).profile?.identity;
+    String? translationOwner() {
+      final items = next[SyncSection.translation];
+      if (!items.containsKey(SettingKeys.completionTranslationConfig.key)) return null;
+      final config = SettingKeys.completionTranslationConfig.decode(items[SettingKeys.completionTranslationConfig.key]);
+      return config.provider == TranslationProvider.myMemory ? null : config.credentialId;
+    }
+
+    _check(SyncSection.credentials, () {
+      for (final id in next[SyncSection.credentials].keys) {
+        if (current[SyncSection.credentials].containsKey(id)) continue;
+        final parts = id.split('/');
+        if (parts.length != 3 ||
+            !(switch (parts.first) {
+              'host' => hosts.containsKey(parts[1]),
+              'key' => next[SyncSection.keys].containsKey(parts[1]),
+              'ai' => aiOwner() == Uri.decodeComponent(parts[1]),
+              'translation' => translationOwner() == Uri.decodeComponent(parts[1]),
+              _ => false,
+            })) {
+          throw SyncDependencyMissing(SyncSection.credentials, id: id);
+        }
       }
     });
   }
@@ -277,13 +389,25 @@ class AppSyncLocal implements SyncLocal {
       });
     }
     if (differs(SyncSection.knownHosts)) await _applyKnownHosts(current, next);
-    if (differs(SyncSection.settings)) {
-      final items = next[SyncSection.settings], before = current[SyncSection.settings];
-      final patch = {
-        for (final d in syncedSettings)
-          if (items.containsKey(d.key) && canonicalJson(items[d.key]) != canonicalJson(before[d.key]))
-            d.key: items[d.key],
-      };
+    if (differs(SyncSection.localTerminals)) {
+      await _ref
+          .read(localProfilesProvider.notifier)
+          .replaceSynced(_ordered(next[SyncSection.localTerminals], LocalProfiles.parsePortable));
+    }
+    if (differs(SyncSection.localBookmarks)) {
+      await _ref.read(bookmarksProvider.notifier).replacePortable({
+        for (final e in next[SyncSection.localBookmarks].entries) e.key: PortableDirectory.fromJson(e.value),
+      });
+    }
+    if (differs(SyncSection.settings) || differs(SyncSection.translation)) {
+      final patch = <String, Object?>{};
+      for (final d in syncedSettings) {
+        final section = _settingsSection(d.key);
+        final items = next[section];
+        if (items.containsKey(d.key) && canonicalJson(items[d.key]) != canonicalJson(current[section][d.key])) {
+          patch[d.key] = items[d.key];
+        }
+      }
       if (patch.isNotEmpty) {
         final result = await _ref.read(settingsProvider.notifier).patch(patch);
         if (result is Err) throw const SyncLocalInvalid(SyncSection.settings);
@@ -317,7 +441,7 @@ class AppSyncLocal implements SyncLocal {
     final named = switch (section) {
       SyncSection.hosts => text('label').isNotEmpty ? text('label') : '${text('username')}@${text('address')}',
       SyncSection.groups => text('name'),
-      SyncSection.identities || SyncSection.snippets => text('label'),
+      SyncSection.identities || SyncSection.snippets || SyncSection.localTerminals => text('label'),
       SyncSection.keys => text('label').isNotEmpty ? text('label') : text('algorithm'),
       SyncSection.forwards => text('label').isNotEmpty ? text('label') : '${json['listenPort'] ?? ''}',
       SyncSection.bookmarks => host(id),
@@ -329,7 +453,8 @@ class AppSyncLocal implements SyncLocal {
         _ => id,
       },
       SyncSection.ai || SyncSection.defaults => '',
-      SyncSection.knownHosts || SyncSection.settings => id,
+      SyncSection.localBookmarks => text('path'),
+      SyncSection.knownHosts || SyncSection.settings || SyncSection.translation => id,
     };
     return named.isEmpty ? id : named;
   }

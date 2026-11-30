@@ -3,6 +3,7 @@ export 'application/sync_service.dart'
     show SyncController, SyncError, SyncFailure, SyncStatus, VaultSummary, VaultVersion, WebDavDraft, syncProvider;
 export 'domain/sync_content.dart'
     show
+        SyncCategory,
         SyncConflict,
         SyncContent,
         SyncItems,
@@ -11,5 +12,7 @@ export 'domain/sync_content.dart'
         canonicalJson,
         knownHostId,
         singleItem,
-        splitKnownHostId;
+        splitKnownHostId,
+        translationSettingKeys;
 export 'presentation/sync_settings.dart' show SyncSettings;
+export 'presentation/backup_settings.dart' show BackupSettings;

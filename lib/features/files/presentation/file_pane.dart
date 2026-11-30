@@ -502,6 +502,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
     final paths = ref.watch(bookmarksProvider)[key] ?? const [];
     final marked = paths.contains(b.path);
     final bookmarks = ref.read(bookmarksProvider.notifier);
+    final unmapped = key == Bookmarks.local ? bookmarks.unmappedLocal.entries : bookmarks.unmappedLocal.entries.take(0);
     return AppMenuButton<VoidCallback>(
       tooltip: l.bookmarks,
       enabled: ready,
@@ -514,7 +515,17 @@ class _FilePaneState extends ConsumerState<FilePane> {
           icon: marked ? Icons.bookmark_remove_outlined : Icons.bookmark_add_outlined,
           enabled: marked || paths.length < Bookmarks.maxPerHost,
         ),
-        if (paths.isNotEmpty) const AppMenuDivider(),
+        if (paths.isNotEmpty || unmapped.isNotEmpty) const AppMenuDivider(),
+        for (final entry in unmapped)
+          AppMenuItem(
+            value: () async {
+              final folder = await pickDirectory();
+              if (folder != null && mounted) await bookmarks.mapLocal(entry.key, folder);
+            },
+            label: entry.value.path,
+            tooltip: l.syncLocalFolderUnavailable,
+            icon: Icons.edit_outlined,
+          ),
         for (final path in paths)
           AppMenuItem(
             value: () => b.go(path),

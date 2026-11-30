@@ -108,6 +108,11 @@ class SyncCredentials {
 
   Future<Secret?> read(SecretRef ref) => _credentials.read(_check(ref));
 
+  Future<bool> hasHostSecrets(HostId id, String proxy, {required bool includeSynced}) async =>
+      (includeSynced &&
+          ((await read(SecretRef.hostPassword(id))) != null || (await read(SecretRef.hostPassphrase(id))) != null)) ||
+      (await _credentials.read(SecretRef.hostProxy(id, proxy))) != null;
+
   /// Unchanged values are left alone, so live connections keep their pooled transports.
   Future<void> write(SecretRef ref, Secret value) async {
     final key = _check(ref).storageKey;

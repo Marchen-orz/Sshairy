@@ -697,10 +697,21 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                 VaultLocal(
                   id: local.id,
                   title: local.label,
-                  subtitle: local.directory.isEmpty ? local.shell.name : local.directory,
+                  subtitle:
+                      local.portable != null && LocalProfiles.resolve(local, ref.watch(localShellsProvider)) == null
+                      ? l.syncLocalTerminalUnavailable
+                      : local.directory.isEmpty
+                      ? local.shell?.name ?? local.portable?.kind.name ?? ''
+                      : local.directory,
                   matches: local.matches,
-                  onOpen: () =>
-                      _workspace.openLocal(local.shell, directory: local.target.directory, label: local.label),
+                  onOpen: () {
+                    final target = ref.read(localProfilesProvider.notifier).resolveForLaunch(local);
+                    if (target == null) {
+                      showSideDrawer<void>(context, (_) => LocalProfileForm(profile: local));
+                    } else {
+                      _workspace.openLocal(target.shell, directory: target.directory, label: local.label);
+                    }
+                  },
                   editor: (_) => LocalProfileForm(profile: local),
                   onDelete: () => ref.read(localProfilesProvider.notifier).delete(local.id),
                 ),

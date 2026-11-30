@@ -3629,7 +3629,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncRebuild => '用本机数据重建';
 
   @override
-  String get syncRebuildConfirm => '云端数据将以新口令替换为本机数据。旧版本保留在历史中，但无法用新口令打开。';
+  String get syncRebuildConfirm => '将在新的远程目录创建备份，原有备份不变。';
 
   @override
   String get syncDisconnect => '断开';
@@ -3772,4 +3772,124 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get syncErrServer => '服务器返回错误';
+
+  @override
+  String get backupTitle => '导入与导出';
+
+  @override
+  String get backupExport => '导出备份';
+
+  @override
+  String get backupImport => '导入备份';
+
+  @override
+  String get backupPreview => '预览导入';
+
+  @override
+  String get backupSetPassphrase => '设定备份口令';
+
+  @override
+  String get backupUnlock => '解锁备份';
+
+  @override
+  String get backupFileError => '无法读取或保存备份文件';
+
+  @override
+  String get backupExists => '该位置已有文件，请换一个文件名。';
+
+  @override
+  String get backupExported => '备份已导出';
+
+  @override
+  String get backupImported => '导入完成';
+
+  @override
+  String get backupDependencies => '部分分类需要关联数据';
+
+  @override
+  String backupDependenciesHint(String categories) {
+    return '「$categories」所需的关联数据未选中。可补选相关分类，或导入到已有这些数据的设备。';
+  }
+
+  @override
+  String get backupChangeSelection => '更改选择';
+
+  @override
+  String backupUnsupported(int count) {
+    return '不支持的分区：$count';
+  }
+
+  @override
+  String backupPlanCounts(int added, int same, int conflicts) {
+    return '新增 $added 项 · 相同 $same 项 · 已查看 $conflicts 项冲突';
+  }
+
+  @override
+  String backupSkipped(String category, int count) {
+    return '$category · 跳过 $count 项（缺少依赖或已有信任记录）';
+  }
+
+  @override
+  String get backupWillSync => '自动同步已开启。导入的内容若属于已勾选的同步类别，之后会正常同步。';
+
+  @override
+  String backupCompleted(String categories) {
+    return '已应用：$categories';
+  }
+
+  @override
+  String backupIncomplete(String categories) {
+    return '未完整应用：$categories';
+  }
+
+  @override
+  String get backupCopy => '备份';
+
+  @override
+  String get backupAll => '全部选备份';
+
+  @override
+  String get syncContents => '同步内容';
+
+  @override
+  String get syncCategoryHosts => 'SSH 主机库';
+
+  @override
+  String get syncCategoryKeys => 'SSH 密钥信息';
+
+  @override
+  String get syncCategoryLocal => '本地终端';
+
+  @override
+  String get syncCategoryRemoteBookmarks => '远程目录书签';
+
+  @override
+  String get syncCategoryAiTranslation => 'AI 与翻译';
+
+  @override
+  String get syncLocalBookmarks => '本地目录书签';
+
+  @override
+  String get syncLocalTerminalUnavailable => '请选择本机 Shell 或目录';
+
+  @override
+  String get syncLocalFolderUnavailable => '请选择本机目录';
+
+  @override
+  String get syncReadOnly => '服务器不支持安全的条件写入，云端备份只读。';
+
+  @override
+  String get syncRestorePublish => '恢复会替换本机所选类别，并发布为新的云端版本。';
+
+  @override
+  String get syncProtectedOwners => '部分条目依赖未选类别中的数据，已保留。';
+
+  @override
+  String get syncPurgeWarning => '只清除当前云端版本里的凭据。历史版本仍可能含有凭据，其他设备也可能重新上传。';
+
+  @override
+  String get syncUnsupportedVault => '该目录已有不兼容的备份，请选择另一个目录。';
+
+  @override
+  String get syncRestoreLocalWrite => '已发布新的云端版本，但本机恢复未完成。';
 }

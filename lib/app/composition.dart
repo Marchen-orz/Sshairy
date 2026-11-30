@@ -136,6 +136,13 @@ List<Override> appOverrides() => [
       ),
       if (isDesktopPlatform)
         SettingsSection(
+          (l) => l.backupTitle,
+          (_) => const BackupSettings(),
+          id: SettingsSectionId.backup,
+          icon: Icons.import_export,
+        ),
+      if (isDesktopPlatform)
+        SettingsSection(
           (l) => l.syncTitle,
           (_) => const SyncSettings(),
           id: SettingsSectionId.sync,
@@ -150,6 +157,7 @@ List<Override> appOverrides() => [
     ref.listen(keysProvider, changed);
     ref.listen(snippetsProvider, changed);
     ref.listen(bookmarksProvider, changed);
+    ref.listen(localProfilesProvider, changed);
     ref.listen(aiConfigurationProvider, changed);
     ref.listen(
       forwardsProvider.select((forwards) => canonicalJson([for (final f in forwards) f.rule.toJson()])),

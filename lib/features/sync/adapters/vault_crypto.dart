@@ -54,9 +54,13 @@ VaultEnvelope sealVault({
   required Uint8List key,
   required VaultPayload payload,
   DateTime? now,
+  String format = vaultFormat,
+  int version = vaultVersion,
 }) {
   final nonce = randomBytes(24);
   final draft = VaultEnvelope(
+    format: format,
+    version: version,
     vault: vault,
     revision: revision,
     createdAt: (now ?? DateTime.now()).toUtc(),
@@ -66,6 +70,8 @@ VaultEnvelope sealVault({
   );
   final sealed = SecretBox(key).encrypt(payload.encode(draft.header), nonce: nonce);
   return VaultEnvelope(
+    format: format,
+    version: version,
     vault: vault,
     revision: revision,
     createdAt: draft.createdAt,

@@ -6869,7 +6869,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncRebuildConfirm.
   ///
   /// In en, this message translates to:
-  /// **'The cloud copy will be replaced with this device\'s data under a new passphrase. Older versions stay in history but will not open with the new passphrase.'**
+  /// **'A new vault will be created in a separate remote folder. The old vault is kept unchanged.'**
   String get syncRebuildConfirm;
 
   /// No description provided for @syncDisconnect.
@@ -7147,6 +7147,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server returned an error'**
   String get syncErrServer;
+
+  /// No description provided for @backupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import and export'**
+  String get backupTitle;
+
+  /// No description provided for @backupExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export backup'**
+  String get backupExport;
+
+  /// No description provided for @backupImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import backup'**
+  String get backupImport;
+
+  /// No description provided for @backupPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview import'**
+  String get backupPreview;
+
+  /// No description provided for @backupSetPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Set backup passphrase'**
+  String get backupSetPassphrase;
+
+  /// No description provided for @backupUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock backup'**
+  String get backupUnlock;
+
+  /// No description provided for @backupFileError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read or save the backup file'**
+  String get backupFileError;
+
+  /// No description provided for @backupExists.
+  ///
+  /// In en, this message translates to:
+  /// **'A file already exists at this location. Choose another name.'**
+  String get backupExists;
+
+  /// No description provided for @backupExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup exported'**
+  String get backupExported;
+
+  /// No description provided for @backupImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Import complete'**
+  String get backupImported;
+
+  /// No description provided for @backupDependencies.
+  ///
+  /// In en, this message translates to:
+  /// **'Some categories need related data'**
+  String get backupDependencies;
+
+  /// No description provided for @backupDependenciesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{categories} need related data that is not selected. Include those categories or import into a device that already has the required data.'**
+  String backupDependenciesHint(String categories);
+
+  /// No description provided for @backupChangeSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Change selection'**
+  String get backupChangeSelection;
+
+  /// No description provided for @backupUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported sections: {count}'**
+  String backupUnsupported(int count);
+
+  /// No description provided for @backupPlanCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{added} new · {same} unchanged · {conflicts} conflicts reviewed'**
+  String backupPlanCounts(int added, int same, int conflicts);
+
+  /// No description provided for @backupSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{category} · {count} skipped (missing dependencies or existing trust records)'**
+  String backupSkipped(String category, int count);
+
+  /// No description provided for @backupWillSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic sync is on. Imported categories selected for WebDAV can sync later.'**
+  String get backupWillSync;
+
+  /// No description provided for @backupCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied: {categories}'**
+  String backupCompleted(String categories);
+
+  /// No description provided for @backupIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Not fully applied: {categories}'**
+  String backupIncomplete(String categories);
+
+  /// No description provided for @backupCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get backupCopy;
+
+  /// No description provided for @backupAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Use backup for all'**
+  String get backupAll;
+
+  /// No description provided for @syncContents.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync contents'**
+  String get syncContents;
+
+  /// No description provided for @syncCategoryHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH hosts'**
+  String get syncCategoryHosts;
+
+  /// No description provided for @syncCategoryKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH key information'**
+  String get syncCategoryKeys;
+
+  /// No description provided for @syncCategoryLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local terminals'**
+  String get syncCategoryLocal;
+
+  /// No description provided for @syncCategoryRemoteBookmarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote folder bookmarks'**
+  String get syncCategoryRemoteBookmarks;
+
+  /// No description provided for @syncCategoryAiTranslation.
+  ///
+  /// In en, this message translates to:
+  /// **'AI and translation'**
+  String get syncCategoryAiTranslation;
+
+  /// No description provided for @syncLocalBookmarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Local folder bookmarks'**
+  String get syncLocalBookmarks;
+
+  /// No description provided for @syncLocalTerminalUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a local shell or folder'**
+  String get syncLocalTerminalUnavailable;
+
+  /// No description provided for @syncLocalFolderUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a local folder'**
+  String get syncLocalFolderUnavailable;
+
+  /// No description provided for @syncReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'The server does not support safe conditional writes. The vault is read-only.'**
+  String get syncReadOnly;
+
+  /// No description provided for @syncRestorePublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring replaces the selected categories here and publishes them as a new cloud version.'**
+  String get syncRestorePublish;
+
+  /// No description provided for @syncProtectedOwners.
+  ///
+  /// In en, this message translates to:
+  /// **'Some items were kept because unselected data depends on them.'**
+  String get syncProtectedOwners;
+
+  /// No description provided for @syncPurgeWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This clears credentials only from the current cloud version. Old versions may still contain them, and other devices may upload them again.'**
+  String get syncPurgeWarning;
+
+  /// No description provided for @syncUnsupportedVault.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder contains an incompatible vault. Choose a different folder.'**
+  String get syncUnsupportedVault;
+
+  /// No description provided for @syncRestoreLocalWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'A new cloud version was saved, but the local restore did not finish.'**
+  String get syncRestoreLocalWrite;
 }
 
 class _AppLocalizationsDelegate

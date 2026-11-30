@@ -24,6 +24,7 @@ import 'design/theme.dart';
 import 'design/scrolling.dart';
 import 'design/interface_scale.dart';
 import 'features/settings/api.dart';
+import 'features/sync/api.dart';
 import 'features/workspace/api.dart';
 import 'features/terminal/api.dart' show registerCompletionLicenses;
 import 'foundation/data_dir.dart';
@@ -101,6 +102,7 @@ class _SshairyAppState extends ConsumerState<SshairyApp> {
   @override
   Widget build(BuildContext context) {
     final problem = ref.watch(configurationCheckProvider);
+    if (problem == null && isDesktopPlatform) ref.read(syncProvider);
     final settings = problem == null ? ref.watch(settingsProvider) : const Settings();
     if (problem == null && _mirroredRenderer != settings.renderer) {
       _mirroredRenderer = settings.renderer;
