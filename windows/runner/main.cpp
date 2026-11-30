@@ -26,7 +26,7 @@ static std::optional<bool> ReadRenderer(const std::wstring &path) {
   text << file.rdbuf();
   std::smatch match;
   const std::string contents = text.str();
-  if (!std::regex_search(contents, match, std::regex(R"("renderer"\s*:\s*"(skia|impeller)")"))) {
+  if (!std::regex_search(contents, match, std::regex(R"json("renderer"\s*:\s*"(skia|impeller)")json"))) {
     return std::nullopt;
   }
   return match[1] != "skia";
