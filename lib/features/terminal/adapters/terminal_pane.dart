@@ -60,6 +60,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
   final _candidateScroll = ScrollController();
   CommandCompletionRequest? _dismissedCandidateRequest;
   int _candidateBrowseDepth = 0;
+  var _candidatePreselect = false;
   Offset? _candidatePointer;
   var _candidateTranslationsScheduled = false;
   CompletionTranslations? _candidateTranslations;
@@ -358,6 +359,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
         unawaited(_acceptGhost(ghost));
         return;
       }
+      if (raw == '\x7f' && _session.undoAcceptedCommand()) return;
       final state = _session.commandAssistance.value;
       if (_popupAvailable(state)) {
         _syncCandidateSelection(state);
@@ -376,7 +378,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
         }
         if ((raw == '\x1b[A' || raw == '\x1b[B') && state.candidates.isNotEmpty) {
           setState(() {
-            _candidateIndex = (_candidateIndex + (raw == '\x1b[B' ? 1 : -1)) % state.candidates.length;
+            _candidateIndex = _stepCandidate(raw == '\x1b[B', state.candidates.length);
             _candidateText = state.candidates[_candidateIndex].identity;
             _candidateMode = true;
           });
@@ -822,12 +824,9 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
                     onAcceptSuggestion: visibleCandidates.isEmpty || candidateState.request == null
                         ? null
                         : (index) {
+                            // The bar inserts the path itself; tapping a directory in the popup enters it instead.
                             final candidate = visibleCandidates[index];
-                            if (candidate.directory != null) {
-                              _session.browseCommand(candidateState.request!, candidate);
-                            } else {
-                              unawaited(_session.acceptCommand(candidateState.request!, candidate.text));
-                            }
+                            unawaited(_session.acceptCommand(candidateState.request!, candidate.text));
                             _focus.requestFocus();
                           },
                     keyboardFocused: _focus.hasFocus,

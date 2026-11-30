@@ -329,6 +329,9 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
   String? _submittedText;
   var _inputPending = false, _historyBrowsing = false;
 
+  /// The last accepted completion suffix; Backspace undoes it while no other input has followed.
+  ({int sequence, int generation, String command, int runes})? _acceptedSuffix;
+
   ValueListenable<CommandAssistanceState> get commandAssistance => _assistance;
   ValueListenable<List<String>> get commandHistory => _history;
   int get shellGeneration => _shellGeneration;
@@ -345,6 +348,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
   }
 
   Future<InsertResult> acceptCommand(CommandCompletionRequest request, String text) => _acceptCommand(request, text);
+  bool undoAcceptedCommand() => _undoAcceptedCommand();
 
   @override
   TerminalAiContext readAiContext() {

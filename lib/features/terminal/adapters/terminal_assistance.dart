@@ -501,6 +501,28 @@ extension _CommandAssistance on TerminalSession {
     if (suffix.isEmpty) return InsertResult.sent;
     _terminal.paste(suffix);
     _invalidateCommandDraft();
+    _acceptedSuffix = (
+      sequence: _inputSequence,
+      generation: _shellGeneration,
+      command: text,
+      runes: suffix.runes.length,
+    );
     return InsertResult.sent;
+  }
+
+  bool _undoAcceptedCommand() {
+    final accepted = _acceptedSuffix;
+    _acceptedSuffix = null;
+    if (accepted == null ||
+        !canInsert ||
+        accepted.sequence != _inputSequence ||
+        accepted.generation != _shellGeneration ||
+        _echoedCommand() != accepted.command) {
+      return false;
+    }
+    for (var i = 0; i < accepted.runes; i++) {
+      if (!_terminal.keyInput(TerminalKey.backspace)) return i > 0;
+    }
+    return true;
   }
 }

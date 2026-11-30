@@ -41,6 +41,10 @@ extension _AssistancePane on _TerminalPaneState {
     }
     // xterm's text input owns composing events; modified arrows keep shell/application shortcuts.
     if (keys.isControlPressed || keys.isMetaPressed || keys.isAltPressed || keys.isShiftPressed) return null;
+    // Backspace right after an accepted completion removes the whole inserted suffix.
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.backspace && _session.undoAcceptedCommand()) {
+      return KeyEventResult.handled;
+    }
     final ghost = _ghost;
     _syncCandidateSelection(state);
     final enter = event.logicalKey == LogicalKeyboardKey.enter || event.logicalKey == LogicalKeyboardKey.numpadEnter;
@@ -77,7 +81,7 @@ extension _AssistancePane on _TerminalPaneState {
         return null;
       }
       _update(() {
-        _candidateIndex = (_candidateIndex + (key == LogicalKeyboardKey.arrowDown ? 1 : -1)) % state.candidates.length;
+        _candidateIndex = _stepCandidate(key == LogicalKeyboardKey.arrowDown, state.candidates.length);
         _candidateText = state.candidates[_candidateIndex].identity;
         _candidateMode = true;
       });
@@ -104,49 +108,59 @@ extension _AssistancePane on _TerminalPaneState {
           return KeyEventResult.handled;
         }
         _update(() => _dismissedCandidateRequest = state.request);
-        return null;
       }
-      return KeyEventResult.handled;
+      // Without an explicit selection Tab stays the shell's own completion.
+      return null;
     }
     return null;
   }
 
+  /// Nothing is preselected: Down starts at the first candidate and Up at the last.
+  int _stepCandidate(bool down, int length) =>
+      !_candidateMode ? (down ? 0 : length - 1) : (_candidateIndex + (down ? 1 : -1)) % length;
+
   void _syncCandidateSelection(CommandAssistanceState state) {
     final depth = state.browse?.depth ?? 0;
-    if (!identical(_candidateRequest, state.request) || depth != _candidateBrowseDepth) {
+    final sameRequest = identical(_candidateRequest, state.request);
+    if (!sameRequest || depth != _candidateBrowseDepth) {
+      // Browsing a level keeps an explicit selection going; a new draft starts with nothing selected.
+      _candidatePreselect = sameRequest && state.request != null && (_candidateMode || _candidatePreselect);
       _candidateRequest = state.request;
       _candidateBrowseDepth = depth;
       _candidateText = null;
       _candidateIndex = 0;
       _candidateMode = false;
+      _scrollCandidateIntoView();
     }
     if (state.candidates.isEmpty) return;
     if (_candidateText == null) {
-      _candidateIndex = 0;
+      if (!_candidatePreselect) return;
+      _candidatePreselect = false;
       _candidateText = state.candidates.first.identity;
       _candidateMode = true;
       _scrollCandidateIntoView();
+      return;
+    }
+    final index = state.candidates.indexWhere((candidate) => candidate.identity == _candidateText);
+    if (index < 0) {
+      // A vanished async result must not silently retarget Tab to a different item.
+      _candidateMode = false;
     } else {
-      final index = state.candidates.indexWhere((candidate) => candidate.identity == _candidateText);
-      if (index < 0) {
-        // A vanished async result must not silently retarget Tab to a different item.
-        _candidateMode = false;
-      } else {
-        _candidateMode = true;
-        if (_candidateIndex != index) {
-          _candidateIndex = index;
-          _scrollCandidateIntoView();
-        }
+      _candidateMode = true;
+      if (_candidateIndex != index) {
+        _candidateIndex = index;
+        _scrollCandidateIntoView();
       }
     }
   }
 
   void _scrollCandidateIntoView() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_candidateMode || !_candidateScroll.hasClients) return;
+      if (!mounted || !_candidateScroll.hasClients) return;
       final row = max(CompletionSize.row, MediaQuery.textScalerOf(context).scale(13) + Space.lg);
       final position = _candidateScroll.position;
-      final top = _candidateIndex * row, bottom = top + row;
+      // With nothing selected the list rests at its top.
+      final top = (_candidateMode ? _candidateIndex : 0) * row, bottom = top + row;
       if (top < position.pixels) {
         _candidateScroll.jumpTo(top.clamp(0, position.maxScrollExtent));
       } else if (bottom > position.pixels + position.viewportDimension) {
@@ -440,6 +454,10 @@ extension _AssistancePane on _TerminalPaneState {
                                       }
                                       _focus.requestFocus();
                                     },
+                                    onLongPress: () {
+                                      unawaited(_session.acceptCommand(state.request!, candidate.text));
+                                      _focus.requestFocus();
+                                    },
                                     child: Padding(
                                       padding: EdgeInsetsDirectional.only(start: Space.sm, end: rowEndPadding),
                                       child: Row(
@@ -474,6 +492,8 @@ extension _AssistancePane on _TerminalPaneState {
                                                       ),
                                                     ),
                                                     child: Tooltip(
+                                                      // Long press belongs to the row, which inserts the entry itself.
+                                                      triggerMode: TooltipTriggerMode.manual,
                                                       message: title,
                                                       child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
                                                     ),
@@ -482,6 +502,7 @@ extension _AssistancePane on _TerminalPaneState {
                                                     const SizedBox(width: Space.sm),
                                                     Expanded(
                                                       child: Tooltip(
+                                                        triggerMode: TooltipTriggerMode.manual,
                                                         message: explanation!,
                                                         child: LayoutBuilder(
                                                           builder: (context, constraints) => Row(
