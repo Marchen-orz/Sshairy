@@ -80,11 +80,10 @@ class SyncContent {
 
   Map<String, Object?> toJson() => {for (final s in present) s.name: this[s]};
 
-  factory SyncContent.fromJson(Map<String, Object?> json, {bool allowUnknown = false}) {
+  factory SyncContent.fromJson(Map<String, Object?> json) {
     final sections = <SyncSection, SyncItems>{};
     for (final MapEntry(:key, :value) in json.entries) {
       final section = SyncSection.values.where((s) => s.name == key).firstOrNull;
-      if (section == null && allowUnknown) continue;
       if (section == null || value is! Map<String, Object?>) throw const FormatException('invalid sync section');
       sections[section] = value;
     }

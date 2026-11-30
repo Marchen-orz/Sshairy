@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -231,7 +233,26 @@ void main() {
     final path = '${root.path}/malformed.sshairy-backup';
     await File(path).writeAsString('{"format":"sshairy-backup","version":1}');
     await expectLater(a.backup.open(path, _passphrase), throwsA(_failure(SyncFailure.damaged)));
+    for (final version in [0, vaultVersion + 1]) {
+      await File(path).writeAsString(jsonEncode({'format': backupFormat, 'version': version}));
+      await expectLater(a.backup.open(path, _passphrase), throwsA(_failure(SyncFailure.unsupportedFormat)));
+    }
     expect(a.snippets.single.text, 'only local');
+  });
+
+  test('backup payloads require the current sections field and reject unknown sections', () {
+    const header = {'format': backupFormat, 'version': vaultVersion};
+    for (final fields in [
+      {
+        'content': {'snippets': <String, Object?>{}},
+      },
+      {
+        'sections': {'snippets': <String, Object?>{}, 'unknown': <String, Object?>{}},
+      },
+    ]) {
+      final bytes = Uint8List.fromList(utf8.encode(jsonEncode({...header, ...fields})));
+      expect(() => VaultPayload.decode(bytes, header), throwsA(isA<VaultFormatException>()));
+    }
   });
 
   test('WebDAV keeps disabled categories on both sides and re-enabling does not propagate paused deletion', () async {
@@ -243,6 +264,11 @@ void main() {
     await b.sync.unlock(WebDavDraft(_draft.config.copyWith(categories: all), _draft.password), _passphrase);
     expect(b.terminals.single.label, _profile.label);
     await b.sync.setCategories({SyncCategory.snippets}, credentials: false);
+    final revision = (await b.sync.versions()).first.revision;
+    b.container.invalidate(syncProvider);
+    final resumed = b.container.read(syncProvider);
+    expect(resumed.config.categories, {SyncCategory.snippets});
+    expect(resumed.revision, revision);
     await b.profiles.delete(_profile.id);
     await a.profiles.save(const LocalProfile(id: 'p2', label: 'only on A', shell: _shell));
     await a.sync.sync();
@@ -274,13 +300,13 @@ void main() {
     expect((await a.sync.inspect((await a.sync.versions()).first)).counts[SyncSection.snippets], 0);
   });
 
-  test('an unrelated development-format vault is not replaced', () async {
+  test('a vault with an unsupported format version stays intact', () async {
     final a = device();
-    const old = '{"format":"sshairy-vault","version":1}';
-    remote.files[currentVault] = const WebDavFile(old, '"old"');
+    final text = jsonEncode({'format': vaultFormat, 'version': vaultVersion + 1});
+    remote.files[currentVault] = WebDavFile(text, '"existing"');
     expect(await a.sync.probe(_draft), isTrue);
-    await expectLater(a.sync.unlock(_draft, _passphrase), throwsA(_failure(SyncFailure.incompatible)));
+    await expectLater(a.sync.unlock(_draft, _passphrase), throwsA(_failure(SyncFailure.unsupportedFormat)));
     await expectLater(a.sync.create(_draft, _passphrase), throwsA(_failure(SyncFailure.busy)));
-    expect(remote.files[currentVault]!.text, old);
+    expect(remote.files[currentVault]!.text, text);
   });
 }

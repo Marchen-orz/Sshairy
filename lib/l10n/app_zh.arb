@@ -1204,8 +1204,8 @@
   "syncErrPassphrase": "需要输入同步口令",
   "syncErrWrongPassphrase": "口令错误或文件损坏",
   "syncErrVaultChanged": "云端数据已重建，请重新解锁",
-  "syncErrNewer": "云端数据来自更新版本的 Sshairy",
-  "syncErrDamaged": "云端文件已损坏",
+  "syncErrUnsupportedFormat": "不支持此备份格式版本",
+  "syncErrDamaged": "备份文件无效或已损坏",
   "syncErrLocalInvalid": "合并结果未通过校验，未做任何更改",
   "syncErrLocalWrite": "保存本机配置失败",
   "syncErrConflicts": "有冲突待处理",
@@ -1229,7 +1229,6 @@
   "backupDependencies": "部分分类需要关联数据",
   "backupDependenciesHint": "「{categories}」所需的关联数据未选中。可补选相关分类，或导入到已有这些数据的设备。",
   "backupChangeSelection": "更改选择",
-  "backupUnsupported": "不支持的分区：{count}",
   "backupPlanCounts": "新增 {added} 项 · 相同 {same} 项 · 已查看 {conflicts} 项冲突",
   "backupSkipped": "{category} · 跳过 {count} 项（缺少依赖或已有信任记录）",
   "backupWillSync": "自动同步已开启。导入的内容若属于已勾选的同步类别，之后会正常同步。",
@@ -1250,6 +1249,5 @@
   "syncRestorePublish": "恢复会替换本机所选类别，并发布为新的云端版本。",
   "syncProtectedOwners": "部分条目依赖未选类别中的数据，已保留。",
   "syncPurgeWarning": "只清除当前云端版本里的凭据。历史版本仍可能含有凭据，其他设备也可能重新上传。",
-  "syncUnsupportedVault": "该目录已有不兼容的备份，请选择另一个目录。",
   "syncRestoreLocalWrite": "已发布新的云端版本，但本机恢复未完成。"
 }

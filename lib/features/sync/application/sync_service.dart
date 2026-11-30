@@ -27,7 +27,7 @@ enum SyncFailure {
 
   /// The server now holds a different vault (rebuilt elsewhere).
   vaultChanged,
-  newer,
+  unsupportedFormat,
   damaged,
   localInvalid,
   localWrite,
@@ -44,7 +44,6 @@ enum SyncFailure {
   tooLarge,
   readOnly,
   backupExists,
-  incompatible,
   restoreLocalWrite,
   server,
 }
@@ -164,11 +163,11 @@ class SyncController extends Notifier<SyncStatus> {
   (String, String, String, String?)? _conditional;
 
   static void _validateConfig(Map<String, dynamic> json) {
-    if (json['url'] is! String || json['folder'] is! String) throw const FormatException('invalid webdav config');
+    WebDavConfig.fromJson(json);
   }
 
   static void _validateBase(Map<String, dynamic> json) {
-    if (json['vault'] is! String || json['revision'] is! int || json['content'] is! Map) {
+    if (json['vault'] is! String || json['vaultRevision'] is! int || json['sections'] is! Map) {
       throw const FormatException('invalid sync base');
     }
   }
@@ -177,7 +176,8 @@ class SyncController extends Notifier<SyncStatus> {
   SyncStatus build() {
     WebDavConfig config;
     try {
-      config = WebDavConfig.fromJson(_configFile.read() ?? const {});
+      final json = _configFile.read();
+      config = json == null ? const WebDavConfig() : WebDavConfig.fromJson(json);
     } on Object {
       config = const WebDavConfig();
     }
@@ -757,11 +757,7 @@ class SyncController extends Notifier<SyncStatus> {
         WebDavError.server || WebDavError.redirect => SyncFailure.server,
       }, certificate: e.certificate);
     } on VaultFormatException catch (e) {
-      throw SyncError(switch (e.reason) {
-        'newer' => SyncFailure.newer,
-        'incompatible' => SyncFailure.incompatible,
-        _ => SyncFailure.damaged,
-      });
+      throw SyncError(e.reason == 'version' ? SyncFailure.unsupportedFormat : SyncFailure.damaged);
     } on VaultOpenFailure {
       throw const SyncError(SyncFailure.wrongPassphrase);
     }
@@ -878,12 +874,12 @@ class SyncController extends Notifier<SyncStatus> {
   _Base? _readBase() {
     try {
       final json = _baseFile.read();
-      if (json == null || json['categoryBase'] != true) return null;
+      if (json == null || json['vault'] == '') return null;
       return _Base(
         json['vault'] as String,
-        json['revision'] as int,
-        DateTime.tryParse(json['syncedAt'] as String? ?? '') ?? DateTime.utc(1970),
-        SyncContent.fromJson((json['content'] as Map).cast<String, Object?>()),
+        json['vaultRevision'] as int,
+        DateTime.parse(json['syncedAt'] as String).toUtc(),
+        SyncContent.fromJson((json['sections'] as Map).cast<String, Object?>()),
       );
     } on Object {
       return null;
@@ -907,11 +903,10 @@ class SyncController extends Notifier<SyncStatus> {
     await Directory('$_dir/sync').create(recursive: true);
     await _baseFile.write({
       'schemaVersion': 1,
-      'categoryBase': true,
       'vault': vault,
-      'revision': revision,
+      'vaultRevision': revision,
       'syncedAt': now.toUtc().toIso8601String(),
-      'content': projected.toJson(),
+      'sections': projected.toJson(),
     });
     state = state.copyWith(lastSync: now, revision: revision);
   }
@@ -919,7 +914,7 @@ class SyncController extends Notifier<SyncStatus> {
   Future<void> _clearBase() async {
     if (_readBase() == null) return;
     await Directory('$_dir/sync').create(recursive: true);
-    await _baseFile.write({'schemaVersion': 1, 'vault': '', 'revision': 0, 'content': const <String, Object?>{}});
+    await _baseFile.write({'schemaVersion': 1, 'vault': '', 'vaultRevision': 0, 'sections': const <String, Object?>{}});
   }
 
   // ---- automatic sync ----

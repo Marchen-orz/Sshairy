@@ -1381,8 +1381,8 @@
   "syncErrPassphrase": "Enter the sync passphrase",
   "syncErrWrongPassphrase": "Wrong passphrase or damaged file",
   "syncErrVaultChanged": "The cloud copy was rebuilt; unlock it again",
-  "syncErrNewer": "The cloud copy is from a newer version of Sshairy",
-  "syncErrDamaged": "The cloud file is damaged",
+  "syncErrUnsupportedFormat": "Unsupported backup format version",
+  "syncErrDamaged": "The backup file is invalid or damaged",
   "syncErrLocalInvalid": "The merged data failed validation; nothing was changed",
   "syncErrLocalWrite": "Could not save local configuration",
   "syncErrConflicts": "Conflicts to resolve",
@@ -1407,8 +1407,6 @@
   "backupDependenciesHint": "{categories} need related data that is not selected. Include those categories or import into a device that already has the required data.",
   "@backupDependenciesHint": {"placeholders": {"categories": {"type": "String"}}},
   "backupChangeSelection": "Change selection",
-  "backupUnsupported": "Unsupported sections: {count}",
-  "@backupUnsupported": {"placeholders": {"count": {"type": "int"}}},
   "backupPlanCounts": "{added} new · {same} unchanged · {conflicts} conflicts reviewed",
   "@backupPlanCounts": {"placeholders": {"added": {"type": "int"}, "same": {"type": "int"}, "conflicts": {"type": "int"}}},
   "backupSkipped": "{category} · {count} skipped (missing dependencies or existing trust records)",
@@ -1433,6 +1431,5 @@
   "syncRestorePublish": "Restoring replaces the selected categories here and publishes them as a new cloud version.",
   "syncProtectedOwners": "Some items were kept because unselected data depends on them.",
   "syncPurgeWarning": "This clears credentials only from the current cloud version. Old versions may still contain them, and other devices may upload them again.",
-  "syncUnsupportedVault": "This folder contains an incompatible vault. Choose a different folder.",
   "syncRestoreLocalWrite": "A new cloud version was saved, but the local restore did not finish."
 }

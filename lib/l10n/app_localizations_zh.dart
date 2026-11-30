@@ -3738,10 +3738,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncErrVaultChanged => '云端数据已重建，请重新解锁';
 
   @override
-  String get syncErrNewer => '云端数据来自更新版本的 Sshairy';
+  String get syncErrUnsupportedFormat => '不支持此备份格式版本';
 
   @override
-  String get syncErrDamaged => '云端文件已损坏';
+  String get syncErrDamaged => '备份文件无效或已损坏';
 
   @override
   String get syncErrLocalInvalid => '合并结果未通过校验，未做任何更改';
@@ -3815,11 +3815,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupChangeSelection => '更改选择';
 
   @override
-  String backupUnsupported(int count) {
-    return '不支持的分区：$count';
-  }
-
-  @override
   String backupPlanCounts(int added, int same, int conflicts) {
     return '新增 $added 项 · 相同 $same 项 · 已查看 $conflicts 项冲突';
   }
@@ -3886,9 +3881,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get syncPurgeWarning => '只清除当前云端版本里的凭据。历史版本仍可能含有凭据，其他设备也可能重新上传。';
-
-  @override
-  String get syncUnsupportedVault => '该目录已有不兼容的备份，请选择另一个目录。';
 
   @override
   String get syncRestoreLocalWrite => '已发布新的云端版本，但本机恢复未完成。';

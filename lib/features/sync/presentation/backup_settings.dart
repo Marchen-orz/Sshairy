@@ -119,7 +119,6 @@ class _BackupSettingsState extends ConsumerState<BackupSettings> {
     final source = archive;
     if (unlocked != true || source == null || !mounted) return;
     final counts = source.counts;
-    final note = source.unknown == 0 ? null : l.backupUnsupported(source.unknown);
     var initial = counts.keys.toSet().difference({SyncCategory.credentials, SyncCategory.knownHosts});
     while (true) {
       if (!mounted) return;
@@ -130,7 +129,6 @@ class _BackupSettingsState extends ConsumerState<BackupSettings> {
         initial: initial,
         available: counts.keys,
         counts: counts,
-        note: note,
       );
       if (categories == null || !mounted) return;
       initial = categories;

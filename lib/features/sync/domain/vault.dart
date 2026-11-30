@@ -4,11 +4,8 @@ import 'dart:typed_data';
 import 'sync_content.dart';
 
 const vaultFormat = 'sshairy-vault';
-const vaultVersion = 2;
+const vaultVersion = 1;
 const backupFormat = 'sshairy-backup';
-
-/// The highest content layout this build understands; a newer vault is never overwritten (docs/WEBDAV_SYNC.md §2).
-const vaultContentVersion = 2;
 
 class VaultFormatException implements Exception {
   const VaultFormatException(this.reason);
@@ -52,7 +49,6 @@ class VaultKdf {
 class VaultEnvelope {
   const VaultEnvelope({
     this.format = vaultFormat,
-    this.version = vaultVersion,
     required this.vault,
     required this.revision,
     required this.createdAt,
@@ -62,7 +58,6 @@ class VaultEnvelope {
   });
 
   final String format, vault;
-  final int version;
   final int revision;
   final DateTime createdAt;
   final VaultKdf kdf;
@@ -71,7 +66,7 @@ class VaultEnvelope {
   /// Fields repeated inside the encrypted payload and compared after decrypting.
   Map<String, Object?> get header => {
     'format': format,
-    'version': version,
+    'version': vaultVersion,
     if (format == vaultFormat) ...{'vault': vault, 'revision': revision},
     'kdf': kdf.toJson(),
   };
@@ -92,23 +87,21 @@ class VaultEnvelope {
     }
     if (json is! Map || json['format'] != format) throw const VaultFormatException('format');
     final version = json['version'];
-    if (version is! int || version < 1) throw const VaultFormatException('format');
-    final supported = format == vaultFormat ? vaultVersion : 1;
-    if (version > supported) throw const VaultFormatException('newer');
-    if (version != supported) throw const VaultFormatException('incompatible');
-    final vault = format == vaultFormat ? json['vault'] : '_';
-    final revision = format == vaultFormat ? json['revision'] : 0;
-    if (vault is! String || vault.isEmpty || revision is! int || revision < 0) {
+    if (version is! int) throw const VaultFormatException('format');
+    if (version != vaultVersion) throw const VaultFormatException('version');
+    final archive = format == backupFormat;
+    final vault = archive ? '' : json['vault'];
+    final revision = archive ? 0 : json['revision'];
+    if (vault is! String || revision is! int || (!archive && (vault.isEmpty || revision < 1))) {
       throw const VaultFormatException('format');
     }
     final nonce = _bytes(json['nonce']);
     if (nonce.length != 24) throw const VaultFormatException('format');
     return VaultEnvelope(
       format: format,
-      version: version,
       vault: vault,
       revision: revision,
-      createdAt: _time(json['createdAt']),
+      createdAt: archive ? DateTime.utc(1970) : _time(json['createdAt']),
       kdf: VaultKdf.fromJson(json['kdf']),
       nonce: nonce,
       data: _bytes(json['data']),
@@ -118,15 +111,7 @@ class VaultEnvelope {
 
 /// What the envelope protects.
 class VaultPayload {
-  const VaultPayload({
-    required this.content,
-    required this.digestKey,
-    required this.device,
-    required this.savedAt,
-    this.unknownSections = 0,
-  });
-
-  final int unknownSections;
+  const VaultPayload({required this.content, required this.digestKey, required this.device, required this.savedAt});
 
   final SyncContent content;
 
@@ -139,13 +124,12 @@ class VaultPayload {
     utf8.encode(
       jsonEncode({
         ...header,
-        'contentVersion': header['format'] == backupFormat ? 1 : header['version'],
         if (header['format'] == vaultFormat) ...{
           'device': device,
           'savedAt': savedAt.toUtc().toIso8601String(),
           'digestKey': base64.encode(digestKey),
         },
-        'content': content.toJson(),
+        'sections': content.toJson(),
       }),
     ),
   );
@@ -162,33 +146,30 @@ class VaultPayload {
     for (final MapEntry(:key, :value) in header.entries) {
       if (canonicalJson(json[key]) != canonicalJson(value)) throw const VaultFormatException('tampered');
     }
-    final contentVersion = json['contentVersion'];
-    if (contentVersion is! int || contentVersion < 1) throw const VaultFormatException('payload');
     final archive = header['format'] == backupFormat;
-    if (contentVersion > (archive ? 1 : vaultContentVersion)) throw const VaultFormatException('newer');
-    if (contentVersion != (archive ? 1 : vaultContentVersion)) throw const VaultFormatException('incompatible');
-    final content = json['content'];
+    final sections = json['sections'];
     final digestKey = archive ? Uint8List(0) : _bytes(json['digestKey']);
-    if (content is! Map<String, Object?> || (!archive && digestKey.length != 32)) {
+    final device = archive ? '' : json['device'];
+    if (sections is! Map<String, Object?> || device is! String || (!archive && digestKey.length != 32)) {
       throw const VaultFormatException('payload');
     }
-    final SyncContent decoded;
+    final SyncContent content;
     try {
-      decoded = SyncContent.fromJson(content, allowUnknown: archive);
+      content = SyncContent.fromJson(sections);
     } on FormatException {
       throw const VaultFormatException('payload');
     }
     return VaultPayload(
-      content: decoded,
-      unknownSections: content.length - decoded.present.length,
+      content: content,
       digestKey: digestKey,
-      device: json['device'] is String ? json['device'] as String : '',
-      savedAt: _time(json['savedAt']),
+      device: device,
+      savedAt: archive ? DateTime.utc(1970) : _time(json['savedAt']),
     );
   }
 }
 
-DateTime _time(Object? raw) => (raw is String ? DateTime.tryParse(raw)?.toUtc() : null) ?? DateTime.utc(1970);
+DateTime _time(Object? raw) =>
+    (raw is String ? DateTime.tryParse(raw)?.toUtc() : null) ?? (throw const VaultFormatException('format'));
 
 Uint8List _bytes(Object? raw) {
   if (raw is! String) throw const VaultFormatException('format');

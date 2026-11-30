@@ -71,18 +71,12 @@ class WebDavConfig {
   };
 
   factory WebDavConfig.fromJson(Map<String, Object?> json) => WebDavConfig(
-    url: json['url'] as String? ?? '',
-    username: json['username'] as String? ?? '',
-    folder: json['folder'] as String? ?? 'sshairy',
-    autoSync: json['autoSync'] as bool? ?? false,
-    categories: switch (json['categories']) {
-      final List names => {
-        for (final c in SyncCategory.ordinary)
-          if (names.contains(c.name)) c,
-      },
-      _ => SyncCategory.defaults,
-    },
-    credentials: json['credentials'] as bool? ?? false,
+    url: json['url'] as String,
+    username: json['username'] as String,
+    folder: json['folder'] as String,
+    autoSync: json['autoSync'] as bool,
+    categories: {for (final name in (json['categories'] as List).cast<String>()) SyncCategory.values.byName(name)},
+    credentials: json['credentials'] as bool,
     purgeCredentials: json['purgeCredentials'] as bool? ?? false,
     pinnedCertificate: json['pinnedCertificate'] as String?,
     vault: json['vault'] as String?,

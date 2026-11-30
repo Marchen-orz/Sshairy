@@ -12,9 +12,8 @@ import 'sync_service.dart';
 final backupProvider = Provider<BackupService>((ref) => BackupService(ref));
 
 class BackupArchive {
-  const BackupArchive._(this._content, this.unknown);
+  const BackupArchive._(this._content);
   final SyncContent _content;
-  final int unknown;
 
   Map<SyncCategory, int> get counts => {
     for (final category in SyncCategory.values)
@@ -59,7 +58,6 @@ class BackupService {
     final key = await deriveVaultKey(passphrase, kdf);
     final envelope = sealVault(
       format: backupFormat,
-      version: 1,
       vault: '',
       revision: 0,
       kdf: kdf,
@@ -102,13 +100,13 @@ class BackupService {
       final envelope = VaultEnvelope.decode(await readBackup(path), format: backupFormat);
       final key = await deriveVaultKey(passphrase, envelope.kdf);
       final payload = openVault(envelope, key);
-      return BackupArchive._(payload.content, payload.unknownSections);
+      return BackupArchive._(payload.content);
     } on BackupTooLarge {
       throw const SyncError(SyncFailure.tooLarge);
     } on VaultOpenFailure {
       throw const SyncError(SyncFailure.wrongPassphrase);
     } on VaultFormatException catch (e) {
-      throw SyncError(e.reason == 'newer' ? SyncFailure.newer : SyncFailure.damaged);
+      throw SyncError(e.reason == 'version' ? SyncFailure.unsupportedFormat : SyncFailure.damaged);
     } on FormatException {
       throw const SyncError(SyncFailure.damaged);
     }

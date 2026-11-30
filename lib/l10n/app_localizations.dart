@@ -7076,16 +7076,16 @@ abstract class AppLocalizations {
   /// **'The cloud copy was rebuilt; unlock it again'**
   String get syncErrVaultChanged;
 
-  /// No description provided for @syncErrNewer.
+  /// No description provided for @syncErrUnsupportedFormat.
   ///
   /// In en, this message translates to:
-  /// **'The cloud copy is from a newer version of Sshairy'**
-  String get syncErrNewer;
+  /// **'Unsupported backup format version'**
+  String get syncErrUnsupportedFormat;
 
   /// No description provided for @syncErrDamaged.
   ///
   /// In en, this message translates to:
-  /// **'The cloud file is damaged'**
+  /// **'The backup file is invalid or damaged'**
   String get syncErrDamaged;
 
   /// No description provided for @syncErrLocalInvalid.
@@ -7226,12 +7226,6 @@ abstract class AppLocalizations {
   /// **'Change selection'**
   String get backupChangeSelection;
 
-  /// No description provided for @backupUnsupported.
-  ///
-  /// In en, this message translates to:
-  /// **'Unsupported sections: {count}'**
-  String backupUnsupported(int count);
-
   /// No description provided for @backupPlanCounts.
   ///
   /// In en, this message translates to:
@@ -7351,12 +7345,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This clears credentials only from the current cloud version. Old versions may still contain them, and other devices may upload them again.'**
   String get syncPurgeWarning;
-
-  /// No description provided for @syncUnsupportedVault.
-  ///
-  /// In en, this message translates to:
-  /// **'This folder contains an incompatible vault. Choose a different folder.'**
-  String get syncUnsupportedVault;
 
   /// No description provided for @syncRestoreLocalWrite.
   ///

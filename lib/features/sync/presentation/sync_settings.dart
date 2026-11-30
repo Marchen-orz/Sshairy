@@ -18,7 +18,7 @@ String syncFailureText(AppLocalizations l, SyncFailure failure) => switch (failu
   SyncFailure.passphrase => l.syncErrPassphrase,
   SyncFailure.wrongPassphrase => l.syncErrWrongPassphrase,
   SyncFailure.vaultChanged => l.syncErrVaultChanged,
-  SyncFailure.newer => l.syncErrNewer,
+  SyncFailure.unsupportedFormat => l.syncErrUnsupportedFormat,
   SyncFailure.damaged => l.syncErrDamaged,
   SyncFailure.localInvalid => l.syncErrLocalInvalid,
   SyncFailure.localWrite => l.syncErrLocalWrite,
@@ -31,7 +31,6 @@ String syncFailureText(AppLocalizations l, SyncFailure failure) => switch (failu
   SyncFailure.tooLarge => l.syncErrTooLarge,
   SyncFailure.readOnly => l.syncReadOnly,
   SyncFailure.backupExists => l.backupExists,
-  SyncFailure.incompatible => l.syncUnsupportedVault,
   SyncFailure.restoreLocalWrite => l.syncRestoreLocalWrite,
   SyncFailure.server => l.syncErrServer,
 };

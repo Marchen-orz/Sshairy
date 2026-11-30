@@ -3917,11 +3917,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The cloud copy was rebuilt; unlock it again';
 
   @override
-  String get syncErrNewer =>
-      'The cloud copy is from a newer version of Sshairy';
+  String get syncErrUnsupportedFormat => 'Unsupported backup format version';
 
   @override
-  String get syncErrDamaged => 'The cloud file is damaged';
+  String get syncErrDamaged => 'The backup file is invalid or damaged';
 
   @override
   String get syncErrLocalInvalid =>
@@ -3997,11 +3996,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupChangeSelection => 'Change selection';
 
   @override
-  String backupUnsupported(int count) {
-    return 'Unsupported sections: $count';
-  }
-
-  @override
   String backupPlanCounts(int added, int same, int conflicts) {
     return '$added new · $same unchanged · $conflicts conflicts reviewed';
   }
@@ -4073,10 +4067,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncPurgeWarning =>
       'This clears credentials only from the current cloud version. Old versions may still contain them, and other devices may upload them again.';
-
-  @override
-  String get syncUnsupportedVault =>
-      'This folder contains an incompatible vault. Choose a different folder.';
 
   @override
   String get syncRestoreLocalWrite =>
