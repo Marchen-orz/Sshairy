@@ -5,6 +5,37 @@ class _HistoryTerminal extends Terminal {
   _HistoryTerminal({required super.maxLines});
   var resultMutation = 0;
 
+  /// Offered each single character the view types before it reaches the shell; true means it was handled.
+  bool Function(String text)? onTyped;
+
+  @override
+  bool keyInput(
+    TerminalKey key, {
+    bool shift = false,
+    bool alt = false,
+    bool ctrl = false,
+    bool superKey = false,
+    bool capsLock = false,
+    bool numLock = false,
+    TerminalKeyEventType type = TerminalKeyEventType.press,
+    String? text,
+  }) {
+    if (text != null && type == TerminalKeyEventType.press && !ctrl && !alt && !superKey) {
+      if (onTyped?.call(text) ?? false) return true;
+    }
+    return super.keyInput(
+      key,
+      shift: shift,
+      alt: alt,
+      ctrl: ctrl,
+      superKey: superKey,
+      capsLock: capsLock,
+      numLock: numLock,
+      type: type,
+      text: text,
+    );
+  }
+
   @override
   void useAltBuffer() {
     resultMutation++;

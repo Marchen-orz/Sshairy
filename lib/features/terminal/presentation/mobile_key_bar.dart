@@ -10,10 +10,11 @@ enum TouchModifierState { off, oneshot, locked }
 
 typedef MobileCompletionItem = ({String label, String? detail, bool isDir});
 
-/// Transforms a typed key string with active sticky Ctrl / Alt touch modifiers.
-String applyTouchModifiers(String input, {required bool ctrl, required bool alt}) {
-  if (input.isEmpty || (!ctrl && !alt)) return input;
+/// Transforms a typed key string with active sticky Ctrl / Alt / Shift touch modifiers.
+String applyTouchModifiers(String input, {required bool ctrl, required bool alt, bool shift = false}) {
+  if (input.isEmpty || (!ctrl && !alt && !shift)) return input;
   var out = input;
+  if (shift) out = out == '	' ? '[Z' : out.toUpperCase();
   if (ctrl && out.length == 1) {
     final code = out.toUpperCase().codeUnitAt(0);
     if (code >= 0x40 && code <= 0x5F) {
@@ -38,6 +39,9 @@ class MobileTerminalKeyBar extends StatefulWidget {
     required this.onLockCtrl,
     required this.onToggleAlt,
     required this.onLockAlt,
+    this.shift = TouchModifierState.off,
+    this.onToggleShift,
+    this.onLockShift,
     required this.onSendSequence,
     required this.onPaste,
     required this.onOpenComposer,
@@ -57,10 +61,13 @@ class MobileTerminalKeyBar extends StatefulWidget {
 
   final TouchModifierState ctrl;
   final TouchModifierState alt;
+  final TouchModifierState shift;
   final VoidCallback onToggleCtrl;
   final VoidCallback onLockCtrl;
   final VoidCallback onToggleAlt;
   final VoidCallback onLockAlt;
+  final VoidCallback? onToggleShift;
+  final VoidCallback? onLockShift;
   final ValueChanged<String> onSendSequence;
   final VoidCallback onPaste;
   final VoidCallback onOpenComposer;
@@ -99,6 +106,12 @@ class _MobileTerminalKeyBarState extends State<MobileTerminalKeyBar> {
       unawaited(HapticFeedback.selectionClick());
     }
   }
+
+  /// Long press arms a modifier for the next key, the same as a tap; it never turns an armed one off.
+  VoidCallback _arm(TouchModifierState state, VoidCallback? toggle) => () {
+    _haptic();
+    if (state == TouchModifierState.off) toggle?.call();
+  };
 
   void _send(String seq) {
     _haptic();
@@ -315,6 +328,7 @@ class _MobileTerminalKeyBarState extends State<MobileTerminalKeyBar> {
                           _haptic();
                           widget.onToggleCtrl();
                         },
+                        onLongPress: _arm(widget.ctrl, widget.onToggleCtrl),
                         onDoubleTap: () {
                           _haptic();
                           widget.onLockCtrl();
@@ -328,11 +342,27 @@ class _MobileTerminalKeyBarState extends State<MobileTerminalKeyBar> {
                           _haptic();
                           widget.onToggleAlt();
                         },
+                        onLongPress: _arm(widget.alt, widget.onToggleAlt),
                         onDoubleTap: () {
                           _haptic();
                           widget.onLockAlt();
                         },
                       ),
+                      if (widget.onToggleShift case final toggle?)
+                        _ModifierChip(
+                          key: const ValueKey('touch-key-shift'),
+                          label: 'SHIFT',
+                          state: widget.shift,
+                          onTap: () {
+                            _haptic();
+                            toggle();
+                          },
+                          onLongPress: _arm(widget.shift, toggle),
+                          onDoubleTap: () {
+                            _haptic();
+                            widget.onLockShift?.call();
+                          },
+                        ),
                       _KeyChip(label: '^C', onTap: () => _send('\x03')),
                       _KeyChip(label: '^D', onTap: () => _send('\x04')),
                       _RepeatableKeyChip(label: '↑', onFire: () => _send('\x1b[A')),
@@ -618,13 +648,13 @@ class _ModifierChip extends StatelessWidget {
     required this.label,
     required this.state,
     required this.onTap,
+    required this.onLongPress,
     required this.onDoubleTap,
   });
 
   final String label;
   final TouchModifierState state;
-  final VoidCallback onTap;
-  final VoidCallback onDoubleTap;
+  final VoidCallback onTap, onLongPress, onDoubleTap;
 
   @override
   Widget build(BuildContext context) {
@@ -653,6 +683,7 @@ class _ModifierChip extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(Radii.control),
             onTap: onTap,
+            onLongPress: onLongPress,
             onDoubleTap: onDoubleTap,
             child: Container(
               constraints: const BoxConstraints(minWidth: 44),

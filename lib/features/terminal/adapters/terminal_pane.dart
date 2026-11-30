@@ -82,6 +82,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
   late final VoidCallback _aiFrameCallback = _aiFrame;
   var _touchCtrl = TouchModifierState.off;
   var _touchAlt = TouchModifierState.off;
+  var _touchShift = TouchModifierState.off;
   double? _pinchBaseFontSize;
   double? _liveFontSize;
   Timer? _copyNoticeTimer;
@@ -110,6 +111,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
     _candidateScroll.addListener(_scheduleCandidateTranslations);
     _focus.addListener(_scheduleImeRect);
     _focus.addListener(_assistanceFocusChanged);
+    _session._terminal.onTyped = _typedWithTouchModifiers;
     _markViewed();
     // A pane can be rebuilt (moved into a split, a tab restored): only a session that never ran dials by itself.
     if (_session.status == SessionStatus.idle && _session.autoConnect) {
@@ -233,6 +235,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
     _stopAiFrames();
     _terminal.removeListener(_scheduleImeRect);
     _terminal.removeListener(_backgroundChanged);
+    if (_session._terminal.onTyped == _typedWithTouchModifiers) _session._terminal.onTyped = null;
     _terminalOwnsBackground.dispose();
     _completionCursor.dispose();
     _scroll.removeListener(_scheduleImeRect);
@@ -297,7 +300,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
     }
     if (widget.compact &&
         event is KeyDownEvent &&
-        (_touchCtrl != TouchModifierState.off || _touchAlt != TouchModifierState.off) &&
+        _touchArmed &&
         event.character != null &&
         event.character!.isNotEmpty) {
       _sendTouchSequence(event.character!);
@@ -305,6 +308,27 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
     }
     return widget.onKeyEvent?.call(node, event) ?? KeyEventResult.ignored;
   }
+
+  bool get _touchArmed =>
+      _touchCtrl != TouchModifierState.off ||
+      _touchAlt != TouchModifierState.off ||
+      _touchShift != TouchModifierState.off;
+
+  /// Soft keyboards commit characters instead of sending key events, so the key bar's modifiers apply here too.
+  bool _typedWithTouchModifiers(String text) {
+    if (!mounted || !widget.compact || !_touchArmed) return false;
+    if (text.runes.length != 1 || text.codeUnitAt(0) < 0x20) return false;
+    _sendTouchSequence(text);
+    return true;
+  }
+
+  void _toggleTouchShift() => setState(() {
+    _touchShift = _touchShift == TouchModifierState.off ? TouchModifierState.oneshot : TouchModifierState.off;
+  });
+
+  void _lockTouchShift() => setState(() {
+    _touchShift = _touchShift == TouchModifierState.locked ? TouchModifierState.off : TouchModifierState.locked;
+  });
 
   void _toggleTouchCtrl() => setState(() {
     _touchCtrl = _touchCtrl == TouchModifierState.off ? TouchModifierState.oneshot : TouchModifierState.off;
@@ -325,8 +349,10 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
   void _sendTouchSequence(String raw) {
     final ctrl = _touchCtrl != TouchModifierState.off;
     final alt = _touchAlt != TouchModifierState.off;
-    if (raw == '\x1b' && !ctrl && !alt && _session._aiTask != null) return _session._stopAiTask(restore: true);
-    if (!ctrl && !alt) {
+    final shift = _touchShift != TouchModifierState.off;
+    final plain = !ctrl && !alt && !shift;
+    if (raw == '\x1b' && plain && _session._aiTask != null) return _session._stopAiTask(restore: true);
+    if (plain) {
       final ghost = raw == '\x1b[C' ? _ghost : null;
       if (ghost != null) {
         unawaited(_acceptGhost(ghost));
@@ -359,12 +385,14 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
         }
       }
     }
-    final text = applyTouchModifiers(raw, ctrl: ctrl, alt: alt);
+    final text = applyTouchModifiers(raw, ctrl: ctrl, alt: alt, shift: shift);
     _terminal.textInput(text);
-    if (_touchCtrl == TouchModifierState.oneshot || _touchAlt == TouchModifierState.oneshot) {
+    const oneshot = TouchModifierState.oneshot;
+    if (_touchCtrl == oneshot || _touchAlt == oneshot || _touchShift == oneshot) {
       setState(() {
-        if (_touchCtrl == TouchModifierState.oneshot) _touchCtrl = TouchModifierState.off;
-        if (_touchAlt == TouchModifierState.oneshot) _touchAlt = TouchModifierState.off;
+        if (_touchCtrl == oneshot) _touchCtrl = TouchModifierState.off;
+        if (_touchAlt == oneshot) _touchAlt = TouchModifierState.off;
+        if (_touchShift == oneshot) _touchShift = TouchModifierState.off;
       });
     }
   }
@@ -774,6 +802,9 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
                     onLockCtrl: _lockTouchCtrl,
                     onToggleAlt: _toggleTouchAlt,
                     onLockAlt: _lockTouchAlt,
+                    shift: _touchShift,
+                    onToggleShift: _toggleTouchShift,
+                    onLockShift: _lockTouchShift,
                     onSendSequence: _sendTouchSequence,
                     onPaste: () => unawaited(_paste()),
                     onOpenComposer: _showComposer,
