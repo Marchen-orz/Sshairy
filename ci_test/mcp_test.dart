@@ -214,6 +214,68 @@ void main() {
     expect(h.reviewed, 0);
   });
 
+  test('a named local path needs one confirmation and can reuse a covering grant', () async {
+    await h.start(mode: McpApprovalMode.automatic, scope: {'first': h.digests[_first]!});
+    final session = await h.open(), other = await h.open(requireApproved: true);
+    final directory = Directory('${h.dir.path}${Platform.pathSeparator}project')..createSync();
+    final file = File.fromUri(directory.uri.resolve('report.txt'))..writeAsStringSync('local report');
+    final sibling = Directory('${h.dir.path}${Platform.pathSeparator}project-other')..createSync();
+    const name = 'local_request_access';
+    Map<String, Object?> request(String path, {String kind = 'directory', bool write = false}) => {
+      'purpose': 'Read the report',
+      'kind': kind,
+      'path': path,
+      if (write) 'write': true,
+    };
+
+    final pending = h.tool(session, name: name, arguments: request(directory.path));
+    final approval = await h.approval<McpLocalApproval>();
+    expect(approval.path, directory.path);
+    expect(approval.write, isFalse);
+    h.controller.decideLocal(approval, approval.path);
+    final granted = await pending;
+    expect(granted['isError'], isFalse);
+    final grant = granted['structuredContent']['grantId'];
+
+    final reused = await h.tool(
+      session,
+      name: name,
+      arguments: request(file.path, kind: 'file'),
+    );
+    expect(reused['isError'], isFalse);
+    expect(reused['structuredContent']['grantId'], grant);
+    expect(reused['structuredContent']['relativePath'], 'report.txt');
+    expect(h.controller.approval, isNull);
+    final read = await h.tool(session, name: 'local_read', arguments: {'grantId': grant, 'path': 'report.txt'});
+    expect(read['structuredContent']['text'], 'local report');
+
+    for (final (requestSession, args) in [
+      (session, request(sibling.path)),
+      (session, request(directory.path, write: true)),
+      (other, request(file.path, kind: 'file')),
+    ]) {
+      final denied = h.error(requestSession, name: name, arguments: args);
+      final waiting = await h.approval<McpLocalApproval>();
+      expect(waiting.path, args['path']);
+      h.controller.decideLocal(waiting, null);
+      expect(await denied, 'denied');
+    }
+    final sensitive = file.parent.uri.resolve('.ssh/config').toFilePath();
+    expect(
+      await h.error(
+        session,
+        name: name,
+        arguments: request(sensitive, kind: 'file'),
+      ),
+      'denied',
+    );
+    expect(await h.error(session, name: name, arguments: request('relative/report.txt')), 'invalidArgument');
+    expect(jsonEncode(granted), isNot(contains(directory.path)));
+    expect(jsonEncode(reused), isNot(contains(directory.path)));
+    expect(jsonEncode(await h.records()), isNot(contains('report.txt')));
+    expect(h.controller.approval, isNull);
+  });
+
   test('model review receives only necessary host and file metadata', () async {
     await h.start(mode: McpApprovalMode.model);
     final session = await h.open();
@@ -239,6 +301,13 @@ void main() {
     h.controller.decide(await h.approval<McpHostApproval>(), true);
     expect(await write, 'reviewDenied');
     expect(h.lastReview?['arguments'], {'hostId': 'first', 'path': '/tmp/example.txt', 'bytes': 22});
+    final local = await h.error(
+      session,
+      name: 'local_request_access',
+      arguments: {'kind': 'directory', 'path': h.dir.path, 'purpose': 'Read ${h.dir.path}'},
+    );
+    expect(local, 'reviewDenied');
+    expect(h.lastReview?['arguments'], {'kind': 'directory'});
   });
 
   test('terminal history is bounded by window identity and MCP session', () async {

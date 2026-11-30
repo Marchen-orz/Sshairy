@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/dialog.dart';
+import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../adapters/attachments.dart';
 import '../application/configuration.dart';
@@ -91,7 +92,7 @@ class _AgentHostApprovalPromptsState extends ConsumerState<AgentHostApprovalProm
     }
   }
 
-  /// The user picks the actual folder or file; the dialog only explains the request and its read/write scope.
+  /// An exact requested path can be confirmed here; other requests continue to the system picker.
   Future<void> _showLocal(AgentRuntime runtime, AgentLocalAccessRequest request) async {
     if (!mounted || !identical(_runtime, runtime) || !identical(runtime.localAccessRequest, request)) {
       if (identical(runtime.localAccessRequest, request)) runtime.decideLocalAccess(request, null);
@@ -120,6 +121,10 @@ class _AgentHostApprovalPromptsState extends ConsumerState<AgentHostApprovalProm
                       ? l.aiAgentLocalAccessFolder
                       : l.aiAgentLocalAccessFile,
                 ),
+                if (request.path case final path?) ...[
+                  const SizedBox(height: Space.sm),
+                  SelectableText(path, style: mono(context, Theme.of(context).textTheme.bodyMedium)),
+                ],
                 if (request.purpose.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(request.purpose, style: Theme.of(context).textTheme.bodySmall),
@@ -137,7 +142,13 @@ class _AgentHostApprovalPromptsState extends ConsumerState<AgentHostApprovalProm
             FilledButton(
               key: const ValueKey('ai-local-choose'),
               onPressed: () => Navigator.pop(context, true),
-              child: Text(request.directory ? l.aiAgentLocalAccessChooseFolder : l.aiAgentLocalAccessChooseFile),
+              child: Text(
+                request.path != null
+                    ? l.aiAgentHostAccessAllow
+                    : request.directory
+                    ? l.aiAgentLocalAccessChooseFolder
+                    : l.aiAgentLocalAccessChooseFile,
+              ),
             ),
           ],
         );
@@ -156,7 +167,7 @@ class _AgentHostApprovalPromptsState extends ConsumerState<AgentHostApprovalProm
       final choose = await navigator.push(route) ?? false;
       String? path;
       if (choose && identical(runtime.localAccessRequest, request) && identical(_runtime, runtime)) {
-        path = await chooseLocalGrantPath(directory: request.directory);
+        path = request.path ?? await chooseLocalGrantPath(directory: request.directory);
       }
       if (identical(runtime.localAccessRequest, request)) {
         runtime.decideLocalAccess(request, identical(_runtime, runtime) ? path : null);

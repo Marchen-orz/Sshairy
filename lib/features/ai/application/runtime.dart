@@ -201,12 +201,12 @@ class AgentHostApproval {
   final String? conversationId;
 }
 
-/// A pending `local_request_access`: the user chooses the actual folder or file in the system picker.
+/// A pending local file request for the user to confirm or complete with the picker.
 class AgentLocalAccessRequest {
-  AgentLocalAccessRequest(this.purpose, {required this.directory, required this.write, this.conversationId});
+  AgentLocalAccessRequest(this.purpose, {required this.directory, required this.write, this.conversationId, this.path});
   final String purpose;
   final bool directory, write;
-  final String? conversationId;
+  final String? conversationId, path;
 }
 
 class _ConversationAccess {
@@ -1069,8 +1069,8 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       'Never use a shell command to read or edit a file that a file tool refused for sensitive content, binary or oversized data, or unsupported server behavior; report the refusal and ask the user. '
       'Shell commands are for command-line work the file tools cannot express, not a way around a refusal. '
       'This computer is reachable only through local grants the user made in this conversation: attachments with localGrantId, or grants returned by local_request_access. '
-      'Use local_list, local_stat and local_read with the grantId and a path relative to its root; you never see or pass real local paths. '
-      'Ask with local_request_access (purpose and kind) only when the task needs local files that no grant covers; never ask again after a refusal in the same turn. '
+      'Use local_list, local_stat and local_read with the grantId and a path relative to its root; these tools never take absolute local paths. '
+      'Use local_request_access (purpose and kind) when the task needs a local target. Pass path only when the user supplied its exact absolute local path. A returned relativePath is relative to grantId. Never ask again after a refusal in the same turn. '
       'To deploy local files, queue transfer_enqueue from fromGrantId to a remote host and exclude build output, dependencies and VCS folders the target does not need; to download, ask for a write grant and use toGrantId. '
       'An expired grant means the user must attach or grant it again. '
       'output_read only rereads an already shared projection, never raw buffers. Do not rerun actions to bypass output limits. '
@@ -2207,20 +2207,27 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     }
   }
 
-  /// Waits for the user to pick a folder or file; the model never names the path (docs/AI.md §7.1).
-  Future<Result<Object?>> requestLocalAccess(Map<String, Object?> args) async {
+  Iterable<LocalGrant> get activeLocalGrants => busy ? List.of(_access?.localGrants.values ?? const []) : const [];
+
+  /// Waits for the user to authorize the local target (docs/AI.md §7.1).
+  Future<Result<Object?>> requestLocalAccess(
+    Map<String, Object?> args,
+    Future<String> Function(String) validatePath,
+  ) async {
     final token = _cancel, owner = _owner;
     _checkTurn(token, owner);
     final directory = args['kind'] != 'file', write = args['write'] == true;
     if (write && !directory) return const Err(AppError('invalidArgument'));
     final purpose = _purpose(args['purpose']);
-    final key = jsonEncode([purpose, directory, write]);
+    final requestedPath = args['path'] as String?;
+    final key = jsonEncode([requestedPath ?? purpose, directory, write]);
     if (_deniedLocalRequests.contains(key) || localAccessRequest != null) return const Err(AppError('denied'));
     final pending = localAccessRequest = AgentLocalAccessRequest(
       purpose,
       directory: directory,
       write: write,
       conversationId: _scope?.conversationId,
+      path: requestedPath,
     );
     final result = _localAccessResult = Completer<String?>();
     _phase(AgentPhase.awaitingApproval);
@@ -2231,13 +2238,16 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         _deniedLocalRequests.add(key);
         return const Err(AppError('denied'));
       }
-      final name = path.split(RegExp(r'[\\/]')).where((part) => part.isNotEmpty).lastOrNull ?? path;
+      final root = await validatePath(path);
+      _checkTurn(token, owner);
+      final name = root.split(RegExp(r'[\\/]')).where((part) => part.isNotEmpty).lastOrNull ?? root;
       final grant = LocalGrant(
         id: 'local-${newId()}',
-        root: path,
+        root: root,
         label: _bounded(name, 255),
         directory: directory,
         write: write,
+        pinned: true,
       );
       _access!.localGrants[grant.id] = grant;
       return Ok(grant.description);

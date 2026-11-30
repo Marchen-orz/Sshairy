@@ -504,16 +504,29 @@ class _McpPromptsState extends ConsumerState<McpPrompts> {
             ].join('\n'),
           ),
         };
+        final path = approval is McpLocalApproval ? approval.path : null;
         return AppDialog(
           title: Text(title),
-          content: SingleChildScrollView(child: Text(message)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (path != null) ...[
+                  SelectableText(path, style: mono(context, Theme.of(context).textTheme.bodyMedium)),
+                  const SizedBox(height: Space.sm),
+                ],
+                Text(message),
+              ],
+            ),
+          ),
           actions: [
             TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
               child: Text(switch (approval) {
-                McpLocalApproval(directory: true) => l.aiAgentLocalAccessChooseFolder,
-                McpLocalApproval() => l.aiAgentLocalAccessChooseFile,
+                McpLocalApproval(directory: true) when path == null => l.aiAgentLocalAccessChooseFolder,
+                McpLocalApproval() when path == null => l.aiAgentLocalAccessChooseFile,
                 _ => l.aiAgentHostAccessAllow,
               }),
             ),
@@ -535,7 +548,7 @@ class _McpPromptsState extends ConsumerState<McpPrompts> {
       if (approval is McpLocalApproval && allowed && mounted && identical(controller.approval, approval)) {
         String? path;
         try {
-          path = await chooseLocalGrantPath(directory: approval.directory);
+          path = approval.path ?? await chooseLocalGrantPath(directory: approval.directory);
         } on Object {
           path = null;
         }

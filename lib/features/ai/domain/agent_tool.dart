@@ -147,7 +147,7 @@ const agentTools = <AgentTool>[
   AgentTool(
     'local_request_access',
     'local.requestAccess',
-    'Ask the user to choose one local folder or file for this conversation. Give purpose (why it is needed) and kind (directory or file); set write only to download remote files into it. The user picks the actual path; you receive a grantId, never the path. A cancelled request is final for this turn.',
+    'Request access to one local folder or file. Give purpose and kind (directory or file); set write only to download remote files into a folder. If the user supplied an exact absolute local path, pass it as path. Otherwise the user picks it. Existing grants can be reused, in which case relativePath tells you where the target is inside the returned grantId. Never retry a cancelled request in the same turn.',
     readOnly: true,
     approval: false,
   ),
@@ -198,7 +198,7 @@ const agentTools = <AgentTool>[
   AgentTool(
     'session_open',
     'session.open',
-    'Open a terminal tab for one saved host. Trust and authentication still use the normal user flow.',
+    'Open a visible terminal tab for one saved host. For external MCP use, call this only when the user explicitly asks to open a tab in Sshairy. For commands, diagnostics, and file operations use the corresponding background tools. Trust and authentication still use the normal user flow.',
     hostFields: ['hostId'],
   ),
   AgentTool(

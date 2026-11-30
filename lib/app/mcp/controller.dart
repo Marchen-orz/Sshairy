@@ -119,12 +119,13 @@ final class McpWorkspaceApproval extends McpApproval {
 }
 
 final class McpLocalApproval extends McpApproval {
-  McpLocalApproval(this.session, this.purpose, this.directory, this.write, OperationId operation)
+  McpLocalApproval(this.session, this.purpose, this.directory, this.write, OperationId operation, {this.path})
     : super(session.client, operation.value, () => session.current);
 
   final McpSession session;
   final String purpose;
   final bool directory, write;
+  final String? path;
   String? _path;
 }
 
@@ -664,7 +665,12 @@ class McpCall implements AgentAuthority, AgentInvocation {
 
   LocalGrant? localGrant(String id) => bound ? _session.localGrants[id] : null;
 
-  Future<Result<Object?>> requestLocalAccess(Map<String, Object?> args) async {
+  Iterable<LocalGrant> get activeLocalGrants => bound ? List.of(_session.localGrants.values) : const [];
+
+  Future<Result<Object?>> requestLocalAccess(
+    Map<String, Object?> args,
+    Future<String> Function(String) validatePath,
+  ) async {
     final directory = args['kind'] == 'directory', write = args['write'] == true;
     if (!directory && write) return const Err(AppError('invalidArgument'));
     if (_session.localGrants.length >= 16) return const Err(AppError('busy'));
@@ -672,13 +678,23 @@ class McpCall implements AgentAuthority, AgentInvocation {
     final purpose = terminalAiSensitiveText(raw)
         ? ''
         : raw.replaceAll(RegExp(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]'), ' ');
-    final approval = McpLocalApproval(_session, purpose, directory, write, operation);
+    final approval = McpLocalApproval(_session, purpose, directory, write, operation, path: args['path'] as String?);
     final accepted = await _owner._ask(approval, _cancel);
     if (!bound) return const Err(AppError('scopeChanged'));
     final path = approval._path;
     if (!accepted || path == null) return const Err(AppError('denied'));
-    final label = path.split(RegExp(r'[\\/]')).where((part) => part.isNotEmpty).lastOrNull ?? '';
-    final grant = LocalGrant(id: 'local-${newId()}', root: path, label: label, directory: directory, write: write);
+    final root = await validatePath(path);
+    if (!bound) return const Err(AppError('scopeChanged'));
+    if (_session.localGrants.length >= 16) return const Err(AppError('busy'));
+    final label = root.split(RegExp(r'[\\/]')).where((part) => part.isNotEmpty).lastOrNull ?? '';
+    final grant = LocalGrant(
+      id: 'local-${newId()}',
+      root: root,
+      label: label,
+      directory: directory,
+      write: write,
+      pinned: true,
+    );
     _session.localGrants[grant.id] = grant;
     return Ok(grant.description);
   }
@@ -715,7 +731,8 @@ class McpCall implements AgentAuthority, AgentInvocation {
         if (localGrant(args['toGrantId'] as String)?.write != true) return const Err(AppError('denied'));
       }
     }
-    if (args['path'] case final String path when id.startsWith('local.') && localRelativeParts(path) == null) {
+    if (args['path'] case final String path
+        when id.startsWith('local.') && id != 'local.requestAccess' && localRelativeParts(path) == null) {
       return const Err(AppError('invalidArgument'));
     }
     final windowTargets = (_resource?.details['sessions'] as List?)?.cast<Map<String, Object?>>() ?? const [];
@@ -774,7 +791,8 @@ class McpCall implements AgentAuthority, AgentInvocation {
       const connectionMetadata = {'username', 'identityId', 'keyId', 'keyPath', 'proxy'};
       final reviewArgs = <String, Object?>{
         for (final entry in args.entries)
-          if (!(id == 'file.write' && entry.key == 'text'))
+          if (!(id == 'file.write' && entry.key == 'text') &&
+              !(id == 'local.requestAccess' && const {'purpose', 'path'}.contains(entry.key)))
             entry.key: id.startsWith('host.') && connectionMetadata.contains(entry.key) ? '[withheld]' : entry.value,
         if (id == 'file.write') 'bytes': utf8.encode(args['text'] as String).length,
       };

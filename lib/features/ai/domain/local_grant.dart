@@ -6,10 +6,14 @@ class LocalGrant {
     required this.label,
     required this.directory,
     this.write = false,
+    this.pinned = false,
   });
 
   final String id, root, label;
   final bool directory, write;
+
+  /// A confirmed real root must still resolve to the same path when used.
+  final bool pinned;
 
   Map<String, Object?> get description => {
     'grantId': id,
