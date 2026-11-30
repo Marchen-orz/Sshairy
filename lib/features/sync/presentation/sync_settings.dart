@@ -80,7 +80,7 @@ String _time(BuildContext context, DateTime time) {
   return '${MaterialLocalizations.of(context).formatShortDate(local)} ${TimeOfDay.fromDateTime(local).format(context)}';
 }
 
-enum _More { passphrase, rebuild, disconnect, purge }
+enum _More { edit, passphrase, rebuild, disconnect, purge }
 
 /// The "Sync" settings section (docs/UI.md, docs/WEBDAV_SYNC.md).
 class SyncSettings extends ConsumerStatefulWidget {
@@ -96,7 +96,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
   final _username = TextEditingController();
   final _password = TextEditingController();
   final _folder = TextEditingController(text: const WebDavConfig().folder);
-  var _busy = false;
+  var _busy = false, _editing = false, _tested = false;
   String? _error;
 
   SyncController get _sync => ref.read(syncProvider.notifier);
@@ -114,6 +114,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
     setState(() {
       _busy = true;
       _error = null;
+      _tested = false;
     });
     try {
       await action();
@@ -141,30 +142,76 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
     }
   }
 
+  Future<WebDavDraft> _draft() => _sync.connectionDraft(
+    url: _url.text.trim(),
+    username: _username.text.trim(),
+    folder: _folder.text.trim(),
+    password: _password.text,
+  );
+
+  Future<void> _testConnection() => _run(() async {
+    if (!(_form.currentState?.validate() ?? false)) return;
+    final draft = await _draft();
+    if (!mounted) return;
+    final result = await _withCertificate((pinned) => _sync.probe(_withPin(draft, pinned), checkWrites: true));
+    if (result != null && mounted) setState(() => _tested = true);
+  });
+
+  WebDavDraft _withPin(WebDavDraft draft, String? pinned) =>
+      pinned == null ? draft : WebDavDraft(draft.config.copyWith(pinnedCertificate: () => pinned), draft.password);
+
+  void _edit(WebDavConfig config) {
+    _url.text = config.url;
+    _username.text = config.username;
+    _folder.text = config.folder;
+    _password.clear();
+    setState(() {
+      _editing = true;
+      _error = null;
+      _tested = false;
+    });
+  }
+
+  void _finishEditing() {
+    _password.clear();
+    setState(() {
+      _editing = false;
+      _error = null;
+      _tested = false;
+    });
+  }
+
   Future<void> _connect() => _run(() async {
     if (!(_form.currentState?.validate() ?? false)) return;
-    final password = _password.text;
-    var config = WebDavConfig(url: _url.text.trim(), username: _username.text.trim(), folder: _folder.text.trim());
-    final exists = await _withCertificate((pinned) {
-      if (pinned != null) config = config.copyWith(pinnedCertificate: () => pinned);
-      return _sync.probe(WebDavDraft(config, password));
+    final draft = await _draft();
+    if (!mounted) return;
+    final result = await _withCertificate((pinned) async {
+      final candidate = _withPin(draft, pinned);
+      if (_editing && await _sync.updateConnection(candidate)) return (draft: candidate, exists: true, updated: true);
+      return (draft: candidate, exists: await _sync.probe(candidate), updated: false);
     });
-    if (exists == null || !mounted) return;
+    if (result == null || !mounted) return;
+    if (result.updated) {
+      _finishEditing();
+      return;
+    }
+    final exists = result.exists;
+    final config = result.draft.config;
     final l = AppLocalizations.of(context);
     final selected = await chooseSyncCategories(
       context,
       title: l.syncContents,
       action: l.syncContinue,
-      initial: config.categories,
+      initial: {...config.categories, if (config.credentials) SyncCategory.credentials},
       allowEmpty: exists,
     );
     if (selected == null || !mounted) return;
-    final draft = WebDavDraft(
+    final chosen = WebDavDraft(
       config.copyWith(
         categories: selected.difference({SyncCategory.credentials}),
         credentials: selected.contains(SyncCategory.credentials),
       ),
-      password,
+      result.draft.password,
     );
     var conflicts = const <SyncConflict>[];
     final done = await _passphraseDialog(
@@ -172,14 +219,17 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
       repeat: !exists,
       submit: (passphrase) async {
         if (exists) {
-          conflicts = await _sync.unlock(draft, passphrase);
+          conflicts = await _sync.unlock(chosen, passphrase);
         } else {
-          await _sync.create(draft, passphrase);
+          await _sync.create(chosen, passphrase);
         }
       },
     );
     if (done && conflicts.isNotEmpty && mounted) await _resolve(conflicts);
-    if (done) _password.clear();
+    if (done && mounted) {
+      _password.clear();
+      if (_editing) setState(() => _editing = false);
+    }
   });
 
   Future<void> _syncNow() => _run(() async {
@@ -217,6 +267,8 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
   Future<void> _more(_More action) async {
     final l = AppLocalizations.of(context);
     switch (action) {
+      case _More.edit:
+        _edit(ref.read(syncProvider).config);
       case _More.passphrase:
         await _passphraseDialog(title: l.syncChangePassphrase, repeat: true, submit: _sync.changePassphrase);
       case _More.rebuild:
@@ -310,7 +362,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
   @override
   Widget build(BuildContext context) {
     final status = ref.watch(syncProvider);
-    return status.connected ? _connected(context, status) : _connectForm(context);
+    return status.connected && !_editing ? _connected(context, status) : _connectForm(context);
   }
 
   Widget _connectForm(BuildContext context) {
@@ -346,7 +398,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
             obscureText: true,
             autocorrect: false,
             enableSuggestions: false,
-            decoration: InputDecoration(labelText: l.password),
+            decoration: InputDecoration(labelText: l.password, helperText: _editing ? l.syncPasswordKeep : null),
           ),
           gap,
           TextFormField(
@@ -359,11 +411,22 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
           if (_error != null) ...[
             const SizedBox(height: Space.sm),
             Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+          ] else if (_tested) ...[
+            const SizedBox(height: Space.sm),
+            Text(l.syncTestOk),
           ],
           gap,
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(onPressed: _busy ? null : _connect, child: Text(l.connect)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (_editing) ...[
+                TextButton(onPressed: _busy ? null : _finishEditing, child: Text(l.cancel)),
+                const SizedBox(width: Space.sm),
+              ],
+              OutlinedButton(onPressed: _busy ? null : _testConnection, child: Text(l.syncTest)),
+              const SizedBox(width: Space.sm),
+              FilledButton(onPressed: _busy ? null : _connect, child: Text(_editing ? l.save : l.syncConnectSave)),
+            ],
           ),
         ],
       ),
@@ -424,6 +487,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
             AppMenuButton<_More>(
               enabled: !working,
               items: () => [
+                AppMenuItem(value: _More.edit, label: l.edit, enabled: !status.running),
                 AppMenuItem(value: _More.passphrase, label: l.syncChangePassphrase, enabled: !locked),
                 AppMenuItem(value: _More.rebuild, label: l.syncRebuild, destructive: true),
                 if (!locked) AppMenuItem(value: _More.purge, label: l.syncCredentialsRemove, destructive: true),

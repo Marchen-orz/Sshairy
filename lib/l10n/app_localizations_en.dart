@@ -3767,6 +3767,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncFolderInvalid => 'Invalid folder';
 
   @override
+  String get syncConnectSave => 'Connect and save';
+
+  @override
+  String get syncTest => 'Test connection';
+
+  @override
+  String get syncTestOk =>
+      'Connection works and the server accepts safe conditional writes.';
+
+  @override
+  String get syncPasswordKeep => 'Leave blank to keep the saved password';
+
+  @override
   String get syncUnlockTitle => 'Enter sync passphrase';
 
   @override

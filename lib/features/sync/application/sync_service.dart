@@ -196,16 +196,96 @@ class SyncController extends Notifier<SyncStatus> {
 
   // ---- connecting ----
 
-  /// Checks the draft against the server; true when a vault is already there.
-  Future<bool> probe(WebDavDraft draft) => _guard(() async {
+  Future<WebDavDraft> connectionDraft({
+    required String url,
+    required String username,
+    required String folder,
+    required String password,
+  }) async {
+    final saved = state.config;
+    final old = Uri.tryParse(saved.url), next = Uri.tryParse(url);
+    final sameOrigin =
+        saved.configured &&
+        old != null &&
+        next != null &&
+        old.hasAuthority &&
+        next.hasAuthority &&
+        old.scheme == next.scheme &&
+        old.host == next.host &&
+        old.port == next.port;
+    final config = saved.copyWith(
+      url: url,
+      username: username,
+      folder: folder,
+      pinnedCertificate: () => sameOrigin ? saved.pinnedCertificate : null,
+      purgeCredentials: false,
+    );
+    final reusePassword = password.isEmpty && sameOrigin && username == saved.username;
+    return WebDavDraft(config, reusePassword ? await _password() : password);
+  }
+
+  /// Returns whether a vault exists. A standalone test also checks writes, without touching the vault or settings.
+  Future<bool> probe(WebDavDraft draft, {bool checkWrites = false}) => _guard(() async {
     final remote = _open(draft.config, draft.password);
     try {
       await remote.ensureFolder();
-      return await remote.get(currentVault) != null;
+      final file = await remote.get(currentVault);
+      if (checkWrites) {
+        if (file != null && !_strong(file.etag)) throw const SyncError(SyncFailure.readOnly);
+        await _verifyConditional(remote);
+      }
+      return file != null;
     } finally {
       remote.close();
     }
   });
+
+  /// A connection edit to an already unlocked vault doesn't require the encryption passphrase again.
+  Future<bool> updateConnection(WebDavDraft draft) => _serial(
+    () => _guard(() async {
+      final saved = state.config;
+      if (saved.vault == null) return false;
+      final remote = _open(draft.config, draft.password);
+      try {
+        final file = await remote.get(currentVault);
+        if (file == null) return false;
+        final envelope = _decode(file.text);
+        if (envelope.vault != saved.vault) return false;
+        _checkConnectionRevision(envelope);
+        final _VaultKey key;
+        try {
+          key = await _storedKey(saved);
+        } on SyncError catch (e) {
+          if (e.failure == SyncFailure.passphrase) return false;
+          rethrow;
+        }
+        if (envelope.kdf.saltText != key.kdf.saltText) return false;
+        _openPayload(envelope, key.key);
+        final config = draft.config;
+        await _saveBinding(
+          saved.copyWith(
+            url: config.url,
+            folder: config.folder,
+            username: config.username,
+            pinnedCertificate: () => config.pinnedCertificate,
+          ),
+          draft.password,
+        );
+        state = state.copyWith(error: () => null, conflicts: const []);
+        if (state.config.autoSync) _schedule(const Duration(seconds: 5));
+        return true;
+      } finally {
+        remote.close();
+      }
+    }),
+  );
+
+  void _checkConnectionRevision(VaultEnvelope envelope) {
+    final base = _readBase();
+    if (base != null && base.vault == envelope.vault && envelope.revision < base.revision) {
+      throw const SyncError(SyncFailure.busy);
+    }
+  }
 
   /// Starts a vault on the server from this device's data.
   Future<void> create(WebDavDraft draft, String passphrase) => _serial(() async {
@@ -223,6 +303,7 @@ class SyncController extends Notifier<SyncStatus> {
         await remote.put(currentVault, _seal(unlocked, 1, content), ifNoneMatch: true);
         await _saveConnection(draft, config, unlocked);
         await _saveBase(unlocked, 1, content, config);
+        if (config.autoSync) _schedule(const Duration(seconds: 5));
       } finally {
         remote.close();
       }
@@ -240,6 +321,7 @@ class SyncController extends Notifier<SyncStatus> {
         final payload = _openPayload(envelope, key);
         final unlocked = _VaultKey(envelope.vault, envelope.kdf, key, payload.digestKey);
         final config = draft.config.copyWith(vault: () => envelope.vault);
+        _checkConnectionRevision(envelope);
         if (_readBase()?.vault != envelope.vault) await _clearBase();
         await _saveConnection(draft, config, unlocked);
       } finally {
@@ -501,10 +583,15 @@ class SyncController extends Notifier<SyncStatus> {
     await _checkConditional(remote, config);
   }
 
-  /// Verify preconditions on a disposable file, never on the user's vault.
   Future<void> _checkConditional(VaultRemote remote, WebDavConfig config) async {
     final scope = (config.url, config.username, config.folder, config.pinnedCertificate);
     if (_conditional == scope) return;
+    await _verifyConditional(remote);
+    _conditional = scope;
+  }
+
+  /// Verify preconditions on a disposable file, never on the user's vault.
+  Future<void> _verifyConditional(VaultRemote remote) async {
     final name = 'probe-${newVaultId()}.tmp';
     await remote.put(name, '{}', ifNoneMatch: true);
     try {
@@ -528,7 +615,6 @@ class SyncController extends Notifier<SyncStatus> {
     } finally {
       await remote.delete(name);
     }
-    _conditional = scope;
   }
 
   Future<bool> _replace(VaultRemote remote, WebDavFile file, int oldRevision, String text) async {
@@ -859,11 +945,33 @@ class SyncController extends Notifier<SyncStatus> {
 
   Future<void> _saveConnection(WebDavDraft draft, WebDavConfig config, _VaultKey key) async {
     final old = state.config.vault;
-    if (old != null && old != key.vault) await _secrets.clearVaultKey(old);
-    await _secrets.saveWebDavPassword(Secret(draft.password));
     await _storeKey(key);
-    await _saveConfig(config);
-    state = state.copyWith(error: () => null, conflicts: const []);
+    await _saveBinding(config, draft.password);
+    if (old != key.vault) {
+      state = SyncStatus(config: config);
+      if (old != null) await _secrets.clearVaultKey(old);
+    } else {
+      state = state.copyWith(error: () => null, conflicts: const []);
+    }
+  }
+
+  Future<void> _saveBinding(WebDavConfig config, String password) async {
+    final previous = await _secrets.readWebDavPassword();
+    final changed = previous?.reveal() != password;
+    if (changed) await _secrets.saveWebDavPassword(Secret(password));
+    try {
+      await _saveConfig(config);
+    } on Object {
+      if (changed) {
+        if (previous == null) {
+          await _secrets.clearWebDavPassword();
+        } else {
+          await _secrets.saveWebDavPassword(previous);
+        }
+      }
+      rethrow;
+    }
+    _conditional = null;
   }
 
   Future<void> _saveConfig(WebDavConfig config) async {

@@ -6788,6 +6788,30 @@ abstract class AppLocalizations {
   /// **'Invalid folder'**
   String get syncFolderInvalid;
 
+  /// No description provided for @syncConnectSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect and save'**
+  String get syncConnectSave;
+
+  /// No description provided for @syncTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get syncTest;
+
+  /// No description provided for @syncTestOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection works and the server accepts safe conditional writes.'**
+  String get syncTestOk;
+
+  /// No description provided for @syncPasswordKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank to keep the saved password'**
+  String get syncPasswordKeep;
+
   /// No description provided for @syncUnlockTitle.
   ///
   /// In en, this message translates to:

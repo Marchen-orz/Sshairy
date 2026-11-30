@@ -3590,6 +3590,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncFolderInvalid => '目录无效';
 
   @override
+  String get syncConnectSave => '连接并保存';
+
+  @override
+  String get syncTest => '测试连接';
+
+  @override
+  String get syncTestOk => '连接正常，服务器支持安全的条件写入。';
+
+  @override
+  String get syncPasswordKeep => '留空沿用已保存的密码';
+
+  @override
   String get syncUnlockTitle => '输入同步口令';
 
   @override
