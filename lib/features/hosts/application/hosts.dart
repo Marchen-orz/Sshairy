@@ -340,6 +340,21 @@ class HostsNotifier extends Notifier<List<Host>> {
         return library.withHost(host.copyWith(overrides: () => overrides));
       }, expectedRevision: expectedRevision);
 
+  /// Lets one host negotiate SHA-1 and CBC after its server offered nothing newer (docs/MODULES.md §2).
+  Future<void> setHostLegacy(HostId id, bool legacy) => _apply((library) {
+    final host = library.hostById(id);
+    if (host == null) throw ArgumentError('missing host');
+    final o = host.overrides ?? explicitConnection(host);
+    final overrides = ConnectionOverrides(
+      port: o.port,
+      authentication: o.authentication,
+      jump: o.jump,
+      proxy: o.proxy,
+      legacy: OverrideValue.value(legacy),
+    );
+    return library.withHost(host.copyWith(overrides: () => overrides));
+  });
+
   Future<void> setGroupProxy(String id, OverrideValue<Proxy> proxy, {required int expectedRevision}) =>
       _apply((library) {
         final group = library.groupById(id);

@@ -1535,6 +1535,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow SHA-1 and CBC only for this host when a legacy server requires them.';
 
   @override
+  String get errLegacyAlgorithms =>
+      'The server only offers legacy algorithms (SHA-1, CBC).';
+
+  @override
+  String get errAlgorithms => 'The server offers no supported algorithms.';
+
+  @override
+  String allowLegacyAndRetry(String host) {
+    return 'Allow legacy algorithms for $host and retry';
+  }
+
+  @override
   String get errHostSave =>
       'Could not save this host. Check access to the data directory and secure storage.';
 

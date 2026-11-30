@@ -34,7 +34,9 @@ abstract interface class ConnectPrompts {
 }
 
 /// [agent] carries the reason the system agent could not be used; an empty detail means it holds no key.
-enum ConnectFailure { network, auth, hostKeyRejected, keyFile, cancelled, route, agent }
+/// [algorithms] carries the ID of the hop whose server offered only legacy algorithms, or nothing when that hop
+/// already allows them.
+enum ConnectFailure { network, auth, hostKeyRejected, keyFile, cancelled, route, agent, algorithms }
 
 /// [ConnectError.detail] for [ConnectFailure.auth] when the proxy, not the server, refused.
 const proxyAuthDetail = 'proxy';

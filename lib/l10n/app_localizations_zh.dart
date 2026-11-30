@@ -1459,6 +1459,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get legacyAlgorithmsHint => '仅当旧服务器需要时，为此主机允许 SHA-1 和 CBC。';
 
   @override
+  String get errLegacyAlgorithms => '服务器只提供旧版算法（SHA-1、CBC）。';
+
+  @override
+  String get errAlgorithms => '服务器没有可用的算法。';
+
+  @override
+  String allowLegacyAndRetry(String host) {
+    return '为 $host 启用旧版算法并重试';
+  }
+
+  @override
   String get errHostSave => '无法保存主机，请检查数据目录和安全存储的访问权限。';
 
   @override

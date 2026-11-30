@@ -340,7 +340,12 @@ class SshDialer {
       if (rejected) throw const ConnectError(ConnectFailure.hostKeyRejected);
       if (cancelled) throw const ConnectError(ConnectFailure.cancelled);
       if (e is SSHAuthFailError) throw const ConnectError(ConnectFailure.auth);
-      throw ConnectError(ConnectFailure.network, '$e');
+      // A handshake failure arrives as an aborted authentication; its reason says what went wrong.
+      final cause = e is SSHAuthAbortError && e.reason != null ? '$e: ${e.reason}' : '$e';
+      if (cause.contains('No matching ')) {
+        throw ConnectError(ConnectFailure.algorithms, host.legacy ? '' : host.id.value);
+      }
+      throw ConnectError(ConnectFailure.network, cause);
     }
   }
 

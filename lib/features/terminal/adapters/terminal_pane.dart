@@ -166,6 +166,24 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
 
   Future<void> _connect() => _session.connect(DialogPrompts(context));
 
+  /// The saved hop whose server offered only legacy algorithms, while it does not allow them yet.
+  Host? _legacyHop() {
+    final e = _session.error;
+    if (e == null || e.kind != ConnectFailure.algorithms || e.detail.isEmpty) return null;
+    return ref.read(hostsProvider).where((h) => h.id.value == e.detail && !h.legacy).firstOrNull;
+  }
+
+  Future<void> _allowLegacy(Host host) async {
+    final messenger = ScaffoldMessenger.maybeOf(context), l = AppLocalizations.of(context);
+    try {
+      await ref.read(hostsProvider.notifier).setHostLegacy(host.id, true);
+    } on Object {
+      messenger?.showSnackBar(SnackBar(content: Text(l.errHostSave)));
+      return;
+    }
+    if (mounted) await _connect();
+  }
+
   void _focusWhenConnected() {
     if (widget.active &&
         !_searching &&
@@ -715,11 +733,25 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
                           children: [
                             Text(_session.status == SessionStatus.idle ? _session.targetLabel : _message(l, _session)),
                             const SizedBox(height: Space.md),
-                            FilledButton(
-                              autofocus: true,
-                              onPressed: _connect,
-                              child: Text(_session.status == SessionStatus.idle ? l.connect : l.retry),
-                            ),
+                            if (_legacyHop() case final hop?)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  TextButton(onPressed: _connect, child: Text(l.retry)),
+                                  const SizedBox(width: Space.sm),
+                                  FilledButton(
+                                    autofocus: true,
+                                    onPressed: () => _allowLegacy(hop),
+                                    child: Text(l.allowLegacyAndRetry(hop.title)),
+                                  ),
+                                ],
+                              )
+                            else
+                              FilledButton(
+                                autofocus: true,
+                                onPressed: _connect,
+                                child: Text(_session.status == SessionStatus.idle ? l.connect : l.retry),
+                              ),
                           ],
                         ),
                       },

@@ -2786,6 +2786,24 @@ abstract class AppLocalizations {
   /// **'Allow SHA-1 and CBC only for this host when a legacy server requires them.'**
   String get legacyAlgorithmsHint;
 
+  /// No description provided for @errLegacyAlgorithms.
+  ///
+  /// In en, this message translates to:
+  /// **'The server only offers legacy algorithms (SHA-1, CBC).'**
+  String get errLegacyAlgorithms;
+
+  /// No description provided for @errAlgorithms.
+  ///
+  /// In en, this message translates to:
+  /// **'The server offers no supported algorithms.'**
+  String get errAlgorithms;
+
+  /// No description provided for @allowLegacyAndRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow legacy algorithms for {host} and retry'**
+  String allowLegacyAndRetry(String host);
+
   /// No description provided for @errHostSave.
   ///
   /// In en, this message translates to:
