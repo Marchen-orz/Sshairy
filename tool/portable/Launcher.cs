@@ -9,6 +9,7 @@ using System.Windows.Forms;
 // Single-file portable launcher. The app bundle travels inside this executable as
 // `sshairy.payload`; the first launch unpacks it under LocalApplicationData and later
 // launches reuse that copy, so startup stays fast and the payload is never re-extracted.
+// That copy is only the program; user data lives in `sshairy-data` beside this launcher.
 internal static class PortableLauncher
 {
     [STAThread]
@@ -40,7 +41,9 @@ internal static class PortableLauncher
                 }
             }
             if (args.Length == 1 && args[0] == "--extract-only") return 0;
-            var start = new ProcessStartInfo(executable) { UseShellExecute = true, WorkingDirectory = root };
+            // The app keeps its data beside this launcher (docs/DATA_DIRECTORY.md); restarts inherit the variable.
+            var start = new ProcessStartInfo(executable) { UseShellExecute = false, WorkingDirectory = root };
+            start.EnvironmentVariables["SSHAIRY_PORTABLE_ROOT"] = Path.GetDirectoryName(Path.GetFullPath(Application.ExecutablePath));
             if (args.Length > 0)
             {
                 var arguments = new StringBuilder();

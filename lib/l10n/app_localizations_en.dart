@@ -926,6 +926,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dataDir => 'Data folder';
 
   @override
+  String get dataDirChange => 'Change';
+
+  @override
+  String get dataDirUseDefault => 'Use default';
+
+  @override
+  String get dataDirMove => 'Move and restart';
+
+  @override
+  String get dataDirSwitch => 'Use this folder and restart';
+
+  @override
+  String get dataDirSame => 'This is already the data folder.';
+
+  @override
+  String get dataDirNested =>
+      'Choose a folder outside the current data folder.';
+
+  @override
+  String get dataDirNotWritable => 'This folder is not writable.';
+
+  @override
+  String dataDirUnavailable(String path) {
+    return 'Data folder unavailable: $path';
+  }
+
+  @override
+  String dataMoveConflict(String name) {
+    return 'Not moved: the target already has $name.';
+  }
+
+  @override
+  String get dataMoveCopyFailed =>
+      'Not moved: copying failed. The data stayed where it was.';
+
+  @override
+  String get dataMoveVerifyFailed =>
+      'Not moved: a copy did not match. The data stayed where it was.';
+
+  @override
+  String get dataMoveUnavailable =>
+      'Not moved: the target folder is unavailable.';
+
+  @override
   String get open => 'Open';
 
   @override

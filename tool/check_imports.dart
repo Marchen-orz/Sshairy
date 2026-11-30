@@ -5,7 +5,7 @@ import 'dart:io';
 const adapters = {
   // Credentials parses and generates keys with it; connections dials.
   'dartssh2': ['lib/features/connections/adapters/', 'lib/features/credentials/adapters/'],
-  'pinenacl': ['lib/features/credentials/adapters/', 'lib/features/link/adapters/'],
+  'pinenacl': ['lib/features/credentials/adapters/', 'lib/features/link/adapters/', 'lib/features/sync/adapters/'],
   'crypto': [
     'lib/features/credentials/adapters/',
     'lib/features/connections/adapters/',
@@ -15,9 +15,12 @@ const adapters = {
     'lib/features/files/adapters/text_digest.dart',
     'lib/features/settings/adapters/file_digest.dart',
     'lib/app/mcp/adapters/skill_digest.dart',
+    'lib/platform/data_location.dart',
+    'lib/features/sync/adapters/',
   ],
   // Read compatibility for FinalShell's legacy DES passwords only.
-  'pointycastle': ['lib/features/hosts/adapters/finalshell_login.dart'],
+  // Argon2id for the WebDAV vault key (docs/WEBDAV_SYNC.md).
+  'pointycastle': ['lib/features/hosts/adapters/finalshell_login.dart', 'lib/features/sync/adapters/vault_crypto.dart'],
   'xterm2': ['lib/features/terminal/adapters/'],
   'flutter_pty': ['lib/features/terminal/adapters/'],
   'flutter_svg': ['lib/features/hosts/adapters/import_source_icon.dart', 'lib/app/mcp/adapters/client_icon.dart'],

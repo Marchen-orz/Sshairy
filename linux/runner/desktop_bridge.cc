@@ -252,6 +252,22 @@ void DestroyBridge(gpointer data) {
 
 }  // namespace
 
+// Returns -1 when [path] has no usable renderer choice, otherwise whether it selects Impeller.
+static int ReadRenderer(const gchar* path) {
+  GStatBuf info = {};
+  if (g_stat(path, &info) != 0 || info.st_size < 0 || info.st_size > 1024 * 1024) return -1;
+  gchar* contents = nullptr;
+  gsize length = 0;
+  if (!g_file_get_contents(path, &contents, &length, nullptr)) return -1;
+  g_autoptr(GBytes) bytes = g_bytes_new_take(contents, length);
+  g_autoptr(FlJsonMessageCodec) codec = fl_json_message_codec_new();
+  g_autoptr(FlValue) settings = fl_message_codec_decode_message(FL_MESSAGE_CODEC(codec), bytes, nullptr);
+  if (settings == nullptr || fl_value_get_type(settings) != FL_VALUE_TYPE_MAP) return -1;
+  FlValue* value = fl_value_lookup_string(settings, "renderer");
+  if (value == nullptr || fl_value_get_type(value) != FL_VALUE_TYPE_STRING) return -1;
+  return strcmp(fl_value_get_string(value), "skia") != 0 ? 1 : 0;
+}
+
 gboolean sshairy_renderer_preference(GApplication* application) {
   if (g_strcmp0(g_getenv("SSHAIRY_TEST_ISOLATED"), "1") == 0) return FALSE;
   const gchar* identifier = g_application_get_application_id(application);
@@ -263,18 +279,12 @@ gboolean sshairy_renderer_preference(GApplication* application) {
   g_autofree gchar* legacy = g_build_filename(g_get_user_data_dir(), executable, nullptr);
   // Match path_provider_linux: use the old executable-based directory only when the ID directory does not exist.
   const gchar* directory = !g_file_test(current, G_FILE_TEST_IS_DIR) && g_file_test(legacy, G_FILE_TEST_IS_DIR) ? legacy : current;
+  // A moved data folder leaves its renderer choice in the pointer file (docs/DATA_DIRECTORY.md §2).
+  g_autofree gchar* pointer = g_build_filename(directory, "data-location.json", nullptr);
+  const int mirrored = ReadRenderer(pointer);
+  if (mirrored >= 0) return mirrored == 1;
   g_autofree gchar* path = g_build_filename(directory, "settings.json", nullptr);
-  GStatBuf info = {};
-  if (g_stat(path, &info) != 0 || info.st_size < 0 || info.st_size > 1024 * 1024) return TRUE;
-  gchar* contents = nullptr;
-  gsize length = 0;
-  if (!g_file_get_contents(path, &contents, &length, nullptr)) return TRUE;
-  g_autoptr(GBytes) bytes = g_bytes_new_take(contents, length);
-  g_autoptr(FlJsonMessageCodec) codec = fl_json_message_codec_new();
-  g_autoptr(FlValue) settings = fl_message_codec_decode_message(FL_MESSAGE_CODEC(codec), bytes, nullptr);
-  if (settings == nullptr || fl_value_get_type(settings) != FL_VALUE_TYPE_MAP) return TRUE;
-  FlValue* value = fl_value_lookup_string(settings, "renderer");
-  return value == nullptr || fl_value_get_type(value) != FL_VALUE_TYPE_STRING || strcmp(fl_value_get_string(value), "skia") != 0;
+  return ReadRenderer(path) != 0;
 }
 
 void sshairy_register_desktop_bridge(GtkWindow* window, FlView* view) {

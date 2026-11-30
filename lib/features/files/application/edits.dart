@@ -148,7 +148,7 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
       if (json['edits'] is! List) throw const FormatException('invalid edits');
       final ids = <String>{};
       for (final entry in json['edits'] as List) {
-        final edit = ExternalEdit.fromJson((entry as Map).cast<String, dynamic>());
+        final edit = _rebased(ExternalEdit.fromJson((entry as Map).cast<String, dynamic>()));
         if (!ids.add(edit.id)) throw const FormatException('duplicate edit');
         if (!_ownsCopy(edit)) throw const FormatException('invalid edit copy');
       }
@@ -188,7 +188,7 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
     final saved = _file.read()?['edits'] as List<dynamic>? ?? const [];
     final edits = <ExternalEdit>[];
     for (final j in saved) {
-      final e = ExternalEdit.fromJson((j as Map).cast());
+      final e = _rebased(ExternalEdit.fromJson((j as Map).cast()));
       _checkCopy(e);
       // A copy that is gone has nothing to recover.
       if (File(e.localPath).existsSync()) {
@@ -594,6 +594,27 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
         if (e.id != id) e,
     ]);
     await saved;
+  }
+
+  /// Copies live at `edits/<id>/<name>` under the data folder; a moved data folder keeps that shape
+  /// (docs/DATA_DIRECTORY.md §3). Any other saved path is left for [_checkCopy] to refuse.
+  ExternalEdit _rebased(ExternalEdit edit) {
+    final parts = edit.localPath.split(RegExp(r'[\\/]'));
+    if (parts.length < 3 || parts[parts.length - 3] != 'edits' || parts[parts.length - 2] != edit.id) return edit;
+    final name = parts.last;
+    if (name.isEmpty || name == '.' || name == '..') return edit;
+    final style = localFiles.style;
+    return ExternalEdit(
+      id: edit.id,
+      host: edit.host,
+      hostLabel: edit.hostLabel,
+      remotePath: edit.remotePath,
+      localPath: style.join(style.join(_root, edit.id), name),
+      baseline: edit.baseline,
+      state: edit.state,
+      autoUpload: edit.autoUpload,
+      error: edit.error,
+    );
   }
 
   bool _ownsCopy(ExternalEdit edit) {

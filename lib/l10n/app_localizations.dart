@@ -1736,6 +1736,78 @@ abstract class AppLocalizations {
   /// **'Data folder'**
   String get dataDir;
 
+  /// No description provided for @dataDirChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get dataDirChange;
+
+  /// No description provided for @dataDirUseDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Use default'**
+  String get dataDirUseDefault;
+
+  /// No description provided for @dataDirMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move and restart'**
+  String get dataDirMove;
+
+  /// No description provided for @dataDirSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this folder and restart'**
+  String get dataDirSwitch;
+
+  /// No description provided for @dataDirSame.
+  ///
+  /// In en, this message translates to:
+  /// **'This is already the data folder.'**
+  String get dataDirSame;
+
+  /// No description provided for @dataDirNested.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder outside the current data folder.'**
+  String get dataDirNested;
+
+  /// No description provided for @dataDirNotWritable.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder is not writable.'**
+  String get dataDirNotWritable;
+
+  /// No description provided for @dataDirUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Data folder unavailable: {path}'**
+  String dataDirUnavailable(String path);
+
+  /// No description provided for @dataMoveConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Not moved: the target already has {name}.'**
+  String dataMoveConflict(String name);
+
+  /// No description provided for @dataMoveCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not moved: copying failed. The data stayed where it was.'**
+  String get dataMoveCopyFailed;
+
+  /// No description provided for @dataMoveVerifyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not moved: a copy did not match. The data stayed where it was.'**
+  String get dataMoveVerifyFailed;
+
+  /// No description provided for @dataMoveUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not moved: the target folder is unavailable.'**
+  String get dataMoveUnavailable;
+
   /// No description provided for @open.
   ///
   /// In en, this message translates to:

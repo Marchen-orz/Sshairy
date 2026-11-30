@@ -878,6 +878,46 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dataDir => '数据目录';
 
   @override
+  String get dataDirChange => '更改';
+
+  @override
+  String get dataDirUseDefault => '恢复默认';
+
+  @override
+  String get dataDirMove => '迁移并重启';
+
+  @override
+  String get dataDirSwitch => '改用该目录并重启';
+
+  @override
+  String get dataDirSame => '这已是当前数据目录。';
+
+  @override
+  String get dataDirNested => '请选择当前数据目录以外的文件夹。';
+
+  @override
+  String get dataDirNotWritable => '该文件夹不可写。';
+
+  @override
+  String dataDirUnavailable(String path) {
+    return '数据目录不可用：$path';
+  }
+
+  @override
+  String dataMoveConflict(String name) {
+    return '未迁移：目标已有 $name。';
+  }
+
+  @override
+  String get dataMoveCopyFailed => '未迁移：复制失败，数据仍在原处。';
+
+  @override
+  String get dataMoveVerifyFailed => '未迁移：副本校验不一致，数据仍在原处。';
+
+  @override
+  String get dataMoveUnavailable => '未迁移：目标文件夹不可用。';
+
+  @override
   String get open => '打开';
 
   @override

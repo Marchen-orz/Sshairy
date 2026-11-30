@@ -46,12 +46,18 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     if ProcessInfo.processInfo.environment["SSHAIRY_TEST_ISOLATED"] == "1" { return false }
     guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
           let identifier = Bundle.main.bundleIdentifier else { return true }
-    let path = support.appendingPathComponent(identifier).appendingPathComponent("settings.json")
+    let folder = support.appendingPathComponent(identifier)
+    // A moved data folder leaves its renderer choice in the pointer file (docs/DATA_DIRECTORY.md §2).
+    if let mirrored = renderer(at: folder.appendingPathComponent("data-location.json")) { return mirrored != "skia" }
+    return renderer(at: folder.appendingPathComponent("settings.json")) != "skia"
+  }
+
+  private func renderer(at path: URL) -> String? {
     guard let attributes = try? FileManager.default.attributesOfItem(atPath: path.path),
           let size = attributes[.size] as? NSNumber, size.intValue <= 1_048_576,
           let data = try? Data(contentsOf: path),
-          let settings = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return true }
-    return settings["renderer"] as? String != "skia"
+          let settings = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+    return settings["renderer"] as? String
   }
 
   private func windowState() -> [String: Any] {

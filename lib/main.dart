@@ -1,4 +1,4 @@
-import 'dart:io' show Platform, exit;
+import 'dart:io' show FileSystemException, Platform, exit;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -14,6 +14,7 @@ import 'app/link_bridge.dart';
 import 'app/mcp/settings.dart';
 import 'features/capabilities/api.dart';
 import 'features/ai/api.dart' show AgentHostApprovalPrompts;
+import 'platform/data_location.dart';
 import 'platform/desktop_window.dart';
 import 'platform/device_form_factor.dart';
 import 'platform/single_instance.dart';
@@ -36,19 +37,24 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   registerCompletionLicenses();
   await DesktopWindow.instance.initialize();
-  final dir = await getApplicationSupportDirectory();
-  await dir.create(recursive: true);
+  final system = await getApplicationSupportDirectory();
+  await system.create(recursive: true);
   // A second launch only brings the running desktop window forward; mobile OS manages task instances natively.
+  // The lock stays in the system folder whatever the data folder is, so one instance owns the secrets file.
   if (isDesktopPlatform && Platform.environment['FLUTTER_TEST'] != 'true') {
     final window = DesktopWindow.instance;
     _instance = await SingleInstance.acquire(
-      dir.path,
+      system.path,
       show: window.show,
       allowForeground: Platform.isWindows ? window.allowForeground : null,
     );
     if (!_instance!.isPrimary) exit(0);
   }
-  final diagnostics = DiagnosticLog('${dir.path}/logs');
+  // Mobile data stays in the app sandbox (docs/DATA_DIRECTORY.md).
+  final location = isDesktopPlatform
+      ? resolveDataLocation(systemDir: system.path, args: args)
+      : DataLocation(bootstrap: system.path, path: system.path, system: system.path);
+  final diagnostics = DiagnosticLog('${location.available ? location.path : system.path}/logs');
   diagnostics.record(DiagnosticArea.application, DiagnosticAction.start, DiagnosticOutcome.started);
   // The log keeps no error text (docs/DIAGNOSTICS.md); a debug run still shows it on the console.
   FlutterError.onError = (details) {
@@ -67,7 +73,8 @@ Future<void> main(List<String> args) async {
   runApp(
     ProviderScope(
       overrides: [
-        dataDirProvider.overrideWithValue(dir.path),
+        dataDirProvider.overrideWithValue(location.path),
+        dataLocationProvider.overrideWithValue(location),
         diagnosticLogProvider.overrideWithValue(diagnostics),
         runningRendererProvider.overrideWithValue(renderer),
         ...appOverrides(),
@@ -89,11 +96,20 @@ class SshairyApp extends ConsumerStatefulWidget {
 class _SshairyAppState extends ConsumerState<SshairyApp> {
   (Accent, double, String?, String?)? _themeInputs;
   late ThemeData _theme, _darkTheme;
+  Renderer? _mirroredRenderer;
 
   @override
   Widget build(BuildContext context) {
     final problem = ref.watch(configurationCheckProvider);
     final settings = problem == null ? ref.watch(settingsProvider) : const Settings();
+    if (problem == null && _mirroredRenderer != settings.renderer) {
+      _mirroredRenderer = settings.renderer;
+      try {
+        mirrorRenderer(ref.read(dataLocationProvider), settings.renderer.name);
+      } on FileSystemException {
+        // The runner then uses the default renderer; the setting itself is saved.
+      }
+    }
     final inputs = (settings.accent, settings.uiFontSize, settings.uiFontFamily, settings.terminalFontFamily);
     if (_themeInputs != inputs) {
       _themeInputs = inputs;

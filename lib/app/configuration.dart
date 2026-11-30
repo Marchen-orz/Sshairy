@@ -17,17 +17,29 @@ import '../foundation/data_dir.dart';
 import '../foundation/json_file.dart';
 import '../foundation/open_external.dart';
 import '../l10n/app_localizations.dart';
+import '../platform/data_location.dart';
+import '../platform/desktop_window.dart';
 
 class ConfigurationIssue {
-  const ConfigurationIssue(this.file, this.retry, {this.recovery});
+  const ConfigurationIssue(this.file, this.retry, {this.recovery, this.location});
   final String file;
   final VoidCallback retry;
   final JsonFile? recovery;
+
+  /// Set when the data folder itself is missing; the page then offers the default folder.
+  final DataLocation? location;
 }
 
 /// Read each persisted model before showing any workflow that could change it. Failed reads remain protected by
 /// JsonFile; the error page offers repair/retry, never an implicit new empty library.
 final configurationCheckProvider = Provider<ConfigurationIssue?>((ref) {
+  final location = ref.read(dataLocationProvider);
+  // A missing folder would read as empty stores; nothing may start on top of that.
+  if (!location.available) {
+    return ConfigurationIssue(location.path, () {
+      ref.invalidateSelf();
+    }, location: location);
+  }
   final checks = [
     (name: 'settings.json', load: () => ref.read(settingsProvider), reset: () => ref.invalidate(settingsProvider)),
     (name: 'keys.json', load: () => ref.read(keysProvider), reset: () => ref.invalidate(keysProvider)),
@@ -78,9 +90,11 @@ class ConfigurationErrorPage extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.configUnavailable(issue.file), style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: Space.md),
-                Text(l.configPreserved),
+                Text(
+                  issue.location == null ? l.configUnavailable(issue.file) : l.dataDirUnavailable(issue.file),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                if (issue.location == null) ...[const SizedBox(height: Space.md), Text(l.configPreserved)],
                 const SizedBox(height: Space.xl),
                 Wrap(
                   spacing: Space.sm,
@@ -99,7 +113,19 @@ class ConfigurationErrorPage extends ConsumerWidget {
                         },
                         child: Text(l.configRestoreSnapshots),
                       ),
-                    TextButton(onPressed: () => openExternal(ref.read(dataDirProvider)), child: Text(l.openDataFolder)),
+                    if (issue.location case final location?)
+                      TextButton(
+                        onPressed: () async {
+                          resetDataLocation(location);
+                          await DesktopWindow.instance.restart();
+                        },
+                        child: Text(l.dataDirUseDefault),
+                      )
+                    else
+                      TextButton(
+                        onPressed: () => openExternal(ref.read(dataDirProvider)),
+                        child: Text(l.openDataFolder),
+                      ),
                   ],
                 ),
               ],

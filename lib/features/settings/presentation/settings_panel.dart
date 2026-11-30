@@ -15,16 +15,18 @@ import '../../../design/select.dart';
 import '../../../design/theme.dart';
 import '../../../design/theme_names.dart';
 import '../../../foundation/app_info.dart';
-import '../../../foundation/data_dir.dart';
 import '../../../foundation/open_external.dart';
 import '../../../foundation/shortcuts.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../platform/data_location.dart';
 import '../../../platform/desktop_window.dart';
 import '../../../platform/system_fonts.dart';
+import '../adapters/data_folder_picker.dart';
 import '../settings.dart';
 import '../domain/background.dart';
 import 'background_image.dart';
 import 'config_snapshots.dart';
+import 'data_folder.dart';
 import 'shortcut_field.dart';
 import 'update_check.dart';
 
@@ -196,6 +198,31 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
       builder: (_) => ConfigSnapshotDialog([for (final s in stores) (label: s.label(l), file: s.file())]),
     );
     if (restored != null) stores[restored].reset();
+  }
+
+  Future<void> _changeDataFolder() async {
+    final location = ref.read(dataLocationProvider);
+    final chosen = await ref.read(dataFolderPickerProvider)(location.path);
+    if (chosen == null || !mounted) return;
+    await _confirmDataFolder(chosen);
+  }
+
+  /// Shows where the data would go; the move itself runs at the next start (docs/DATA_DIRECTORY.md §3).
+  Future<void> _confirmDataFolder(String chosen) async {
+    final location = ref.read(dataLocationProvider);
+    final target = inspectDataTarget(location, chosen);
+    final confirmed = await showAppDialog<bool>(
+      context: context,
+      builder: (context) => DataFolderDialog(target, chosen: chosen),
+    );
+    if (confirmed != true || target is! DataTargetOk || !mounted) return;
+    requestDataMove(
+      location,
+      target.path,
+      useExisting: target.existing,
+      renderer: ref.read(settingsProvider).renderer.name,
+    );
+    await DesktopWindow.instance.restart();
   }
 
   void _showSection(SettingsSectionId section) {
@@ -370,6 +397,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
     };
 
     final extra = ref.watch(settingsSectionsProvider);
+    final location = ref.read(dataLocationProvider);
     final sections = [
       _Section(SettingsSectionId.appearance, l.appearance, Icons.palette_outlined, [
         _Field.stacked(
@@ -589,10 +617,19 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
             children: [
               if (ref.read(configStoresProvider).isNotEmpty)
                 TextButton(onPressed: _restoreSnapshot, child: Text(l.configRestoreSnapshots)),
-              TextButton(onPressed: () => openExternal(ref.read(dataDirProvider)), child: Text(l.open)),
+              TextButton(onPressed: () => openExternal(location.path), child: Text(l.open)),
+              if (location.canChange) ...[
+                TextButton(onPressed: _changeDataFolder, child: Text(l.dataDirChange)),
+                if (!location.isDefault)
+                  TextButton(onPressed: () => _confirmDataFolder(location.bootstrap), child: Text(l.dataDirUseDefault)),
+              ],
             ],
           ),
-          hint: ref.read(dataDirProvider),
+          hint: location.path,
+          warning: switch (location.lastError) {
+            null => null,
+            final error => dataMoveErrorText(l, error),
+          },
         ),
       ]),
     ];
@@ -751,7 +788,7 @@ class _Section extends StatelessWidget {
 
 /// A label beside its control, or above it when the control needs the width.
 class _Field extends StatelessWidget {
-  const _Field(this.label, this.child, {this.hint}) : stacked = false, warning = null, onWarning = null;
+  const _Field(this.label, this.child, {this.hint, this.warning}) : stacked = false, onWarning = null;
   const _Field.stacked(this.label, this.child, {this.hint, this.warning, this.onWarning}) : stacked = true;
 
   final String label;

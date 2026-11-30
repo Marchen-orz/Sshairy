@@ -263,6 +263,9 @@ Future<Directory> _defaultDownloadsDirectory() async {
     final cache = await getTemporaryDirectory();
     return Directory('${cache.path}/updates');
   }
+  // A portable copy updates beside itself, so the new one finds the same data folder (docs/DATA_DIRECTORY.md §4).
+  final portable = Platform.environment['SSHAIRY_PORTABLE_ROOT'];
+  if (Platform.isWindows && portable != null && portable.trim().isNotEmpty) return Directory(portable);
   try {
     final directory = await getDownloadsDirectory();
     if (directory != null) return directory;
