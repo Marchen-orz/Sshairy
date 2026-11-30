@@ -45,11 +45,12 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
   private func rendererPreference() -> Bool {
     if ProcessInfo.processInfo.environment["SSHAIRY_TEST_ISOLATED"] == "1" { return false }
     guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
-          let identifier = Bundle.main.bundleIdentifier else { return true }
+          let identifier = Bundle.main.bundleIdentifier else { return false }
     let folder = support.appendingPathComponent(identifier)
     // A moved data folder leaves its renderer choice in the pointer file (docs/DATA_DIRECTORY.md §2).
-    if let mirrored = renderer(at: folder.appendingPathComponent("data-location.json")) { return mirrored != "skia" }
-    return renderer(at: folder.appendingPathComponent("settings.json")) != "skia"
+    if let mirrored = renderer(at: folder.appendingPathComponent("data-location.json")) { return mirrored == "impeller" }
+    // Skia unless the user chose Impeller (docs/DESIGN.md ADR-11).
+    return renderer(at: folder.appendingPathComponent("settings.json")) == "impeller"
   }
 
   private func renderer(at path: URL) -> String? {

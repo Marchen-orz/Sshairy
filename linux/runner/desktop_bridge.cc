@@ -284,7 +284,8 @@ gboolean sshairy_renderer_preference(GApplication* application) {
   const int mirrored = ReadRenderer(pointer);
   if (mirrored >= 0) return mirrored == 1;
   g_autofree gchar* path = g_build_filename(directory, "settings.json", nullptr);
-  return ReadRenderer(path) != 0;
+  // Skia unless the user chose Impeller (docs/DESIGN.md ADR-11).
+  return ReadRenderer(path) == 1;
 }
 
 void sshairy_register_desktop_bridge(GtkWindow* window, FlView* view) {

@@ -14,7 +14,7 @@
 #include "flutter_window.h"
 #include "utils.h"
 
-// Impeller unless the user chose Skia (docs/DESIGN.md ADR-11). The engine takes the renderer only at startup,
+// Skia unless the user chose Impeller (docs/DESIGN.md ADR-11). The engine takes the renderer only at startup,
 // so this reads the settings file the app writes. The default data folder is what path_provider derives from
 // Runner.rc (CompanyName\ProductName under the roaming app data folder), or `sshairy-data` beside the portable
 // launcher. When the data lives elsewhere, the app mirrors the choice into that folder's data-location.json
@@ -50,13 +50,13 @@ static bool UseImpeller() {
     wchar_t *app_data = nullptr;
     if (FAILED(::SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &app_data))) {
       ::CoTaskMemFree(app_data);
-      return true;
+      return false;
     }
     folder = std::wstring(app_data) + L"\\dev.sshairy\\sshairy";
     ::CoTaskMemFree(app_data);
   }
   if (const auto mirrored = ReadRenderer(folder + L"\\data-location.json")) return *mirrored;
-  return ReadRenderer(folder + L"\\settings.json").value_or(true);
+  return ReadRenderer(folder + L"\\settings.json").value_or(false);
 }
 
 // Updating a running installation would keep its executable and DLLs locked.
