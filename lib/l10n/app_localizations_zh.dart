@@ -464,6 +464,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chooseFolder => '选择文件夹';
 
   @override
+  String get chooseFile => '选择文件';
+
+  @override
   String get noLocalShells => '没有找到本地 Shell';
 
   @override

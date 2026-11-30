@@ -13,6 +13,7 @@ import '../../../foundation/secret.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../platform/file_drop.dart';
 import '../../credentials/api.dart';
+import '../adapters/key_file_picker.dart';
 import '../application/hosts.dart';
 
 /// Imported and generated keys. Lives with hosts so it can tell which hosts use a key before it goes.
@@ -203,6 +204,11 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
     _error = null;
   }
 
+  Future<void> _browse() async {
+    final picked = await pickKeyFile();
+    if (picked != null && mounted) setState(() => _take(picked));
+  }
+
   Future<void> _import() async {
     final l = AppLocalizations.of(context);
     setState(() => _busy = true);
@@ -262,6 +268,15 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
                 maxLines: 8,
                 style: mono(context, const TextStyle(fontSize: 12)),
                 decoration: InputDecoration(labelText: l.keySource, alignLabelWithHint: true),
+              ),
+              const SizedBox(height: Space.sm),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : _browse,
+                  icon: const Icon(Icons.folder_open_outlined, size: 18),
+                  label: Text(l.chooseFile),
+                ),
               ),
               if (_needsPassphrase) ...[
                 gap,

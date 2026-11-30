@@ -9,6 +9,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../platform/file_drop.dart';
 import '../../../platform/local_paths.dart';
 import '../../credentials/api.dart';
+import '../adapters/key_file_picker.dart';
 import '../domain/host.dart';
 import '../domain/host_library.dart';
 import 'form_parts.dart';
@@ -136,7 +137,19 @@ class LoginEditorState extends ConsumerState<LoginEditor> {
                     controller: _keyPath,
                     enabled: enabled,
                     validator: enabled ? (v) => requiredField(l, unquoteWindowsPath(v ?? '')) : null,
-                    decoration: InputDecoration(labelText: l.keyPath),
+                    decoration: InputDecoration(
+                      labelText: l.keyPath,
+                      suffixIcon: IconButton(
+                        tooltip: l.chooseFile,
+                        onPressed: enabled
+                            ? () async {
+                                final picked = await pickKeyFile();
+                                if (picked != null && mounted) setState(() => _keyPath.text = picked);
+                              }
+                            : null,
+                        icon: const Icon(Icons.folder_open_outlined, size: 18),
+                      ),
+                    ),
                   ),
                 ],
               ],

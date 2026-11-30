@@ -938,6 +938,12 @@ abstract class AppLocalizations {
   /// **'Choose folder'**
   String get chooseFolder;
 
+  /// No description provided for @chooseFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose file'**
+  String get chooseFile;
+
   /// No description provided for @noLocalShells.
   ///
   /// In en, this message translates to:

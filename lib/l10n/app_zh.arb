@@ -146,6 +146,7 @@
   "localShell": "Shell",
   "startDirectory": "起始文件夹",
   "chooseFolder": "选择文件夹",
+  "chooseFile": "选择文件",
   "noLocalShells": "没有找到本地 Shell",
   "errCancelled": "已取消",
   "settings": "设置",

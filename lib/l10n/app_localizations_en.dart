@@ -492,6 +492,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chooseFolder => 'Choose folder';
 
   @override
+  String get chooseFile => 'Choose file';
+
+  @override
   String get noLocalShells => 'No local shell was found';
 
   @override

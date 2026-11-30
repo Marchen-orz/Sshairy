@@ -152,6 +152,7 @@
   "localShell": "Shell",
   "startDirectory": "Start in folder",
   "chooseFolder": "Choose folder",
+  "chooseFile": "Choose file",
   "noLocalShells": "No local shell was found",
   "errCancelled": "Cancelled",
   "settings": "Settings",
