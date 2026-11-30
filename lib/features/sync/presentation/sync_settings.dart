@@ -80,7 +80,7 @@ String _time(BuildContext context, DateTime time) {
   return '${MaterialLocalizations.of(context).formatShortDate(local)} ${TimeOfDay.fromDateTime(local).format(context)}';
 }
 
-enum _More { edit, passphrase, unsafe, rebuild, disconnect, purge }
+enum _More { edit, contents, passphrase, unsafe, rebuild, disconnect, purge }
 
 /// The "Sync" settings section (docs/UI.md, docs/WEBDAV_SYNC.md).
 class SyncSettings extends ConsumerStatefulWidget {
@@ -302,6 +302,8 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
     switch (action) {
       case _More.edit:
         _edit(ref.read(syncProvider).config);
+      case _More.contents:
+        await _choose(ref.read(syncProvider).config);
       case _More.passphrase:
         await _passphraseDialog(title: l.syncChangePassphrase, repeat: true, submit: _sync.changePassphrase);
       case _More.unsafe:
@@ -549,6 +551,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
               enabled: !working,
               items: () => [
                 AppMenuItem(value: _More.edit, label: l.edit, enabled: !status.running),
+                AppMenuItem(value: _More.contents, label: l.syncContents, enabled: !status.running),
                 AppMenuItem(value: _More.passphrase, label: l.syncChangePassphrase, enabled: !locked),
                 if (!locked)
                   AppMenuItem(
@@ -573,10 +576,6 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
           title: l.syncAuto,
           value: status.config.autoSync,
           onChanged: working ? null : (value) => _run(() => _sync.setAutoSync(value)),
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton(onPressed: working ? null : () => _choose(status.config), child: Text(l.syncContents)),
         ),
         if (status.retained) Text(l.syncProtectedOwners),
       ],
