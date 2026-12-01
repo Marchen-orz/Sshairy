@@ -175,8 +175,10 @@ class FileBrowser extends ChangeNotifier {
       }
       status = BrowserStatus.ready;
       final opened = fs!;
-      final start = at ?? await opened.home();
-      if (!await _load(start, gen) && at != null && gen == _generation) await _load(await opened.home(), gen);
+      final preferred = at ?? await _startDirectory(opened, target);
+      if (gen != _generation) return;
+      final start = preferred ?? await opened.home();
+      if (!await _load(start, gen) && preferred != null && gen == _generation) await _load(await opened.home(), gen);
     } on ConnectError catch (e) {
       if (gen != _generation) return;
       status = BrowserStatus.failed;
@@ -187,6 +189,18 @@ class FileBrowser extends ChangeNotifier {
       listError = e;
       if (location != null && fs == null) status = BrowserStatus.failed;
       _notify();
+    }
+  }
+
+  /// The host's start directory resolved, so `~` works. A bastion's virtual folders may refuse realpath or stat, so an
+  /// absolute path is still listed as written; when that fails too, the pane falls back to home.
+  static Future<String?> _startDirectory(FileSystem fs, Host? target) async {
+    final wanted = target?.filesDirectory;
+    if (wanted == null) return null;
+    try {
+      return await fs.resolve(wanted);
+    } on FsError {
+      return wanted.startsWith('/') ? wanted : null;
     }
   }
 

@@ -36,7 +36,8 @@ class _ActivePrompts implements ConnectPrompts {
   Future<SecretAnswer?> secret(SecretRequest request) => active() ? delegate.secret(request) : Future.value(null);
 }
 
-/// The SFTP page: this computer on the left, a host on the right by default; either side can show either.
+/// The SFTP page: this computer and a host side by side by default; each column can show either, a column can be added
+/// to its right up to four, and any but the last can be closed.
 class FilesPage extends ConsumerStatefulWidget {
   const FilesPage({super.key, this.active = true});
   final bool active;
@@ -46,19 +47,33 @@ class FilesPage extends ConsumerStatefulWidget {
 }
 
 class _FilesPageState extends ConsumerState<FilesPage> {
-  late final FileBrowser _left, _right;
+  static const _maxPanes = 4;
+
+  /// Narrower than this the pane toolbar no longer fits, so no column is added.
+  static const _minPaneWidth = 380.0;
+  final _panes = <FileBrowser>[];
+  var _started = false;
   Timer? _idleTimer;
   var _generation = 0;
 
   @override
   void initState() {
     super.initState();
-    final connections = ref.read(connectionManagerProvider);
-    final hidden = ref.read(settingsProvider).get(SettingKeys.showHidden);
-    _left = FileBrowser(connections, showHidden: hidden);
-    _right = FileBrowser(connections, showHidden: hidden);
-    if (widget.active) _left.open(null, const NoPrompts());
+    _panes.addAll([_browser(), _browser()]);
+    if (widget.active) _start();
     _idle();
+  }
+
+  FileBrowser _browser() => FileBrowser(
+    ref.read(connectionManagerProvider),
+    showHidden: ref.read(settingsProvider).get(SettingKeys.showHidden),
+  );
+
+  /// The first column opens this computer once, unless something was opened there before the page was shown.
+  void _start() {
+    _started = true;
+    final first = _panes.first;
+    if (first.status == BrowserStatus.idle && !first.suspended) first.open(null, const NoPrompts());
   }
 
   @override
@@ -70,14 +85,12 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     if (widget.active) {
       final gen = _generation;
       final prompts = _ActivePrompts(DialogPrompts(context), () => mounted && widget.active && gen == _generation);
-      if (_left.status == BrowserStatus.idle && !_left.suspended) {
-        _left.open(null, const NoPrompts());
-      } else {
-        _left.resume(prompts);
+      if (!_started) _start();
+      for (final browser in _panes) {
+        browser.resume(prompts);
       }
-      _right.resume(prompts);
     } else {
-      for (final browser in [_left, _right]) {
+      for (final browser in _panes) {
         if (browser.status == BrowserStatus.connecting) browser.suspend();
       }
       _idle();
@@ -89,35 +102,82 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     _idleTimer?.cancel();
     _idleTimer = Timer(_idleDelay, () {
       if (!mounted || widget.active) return;
-      final left = _left.suspend(), right = _right.suspend();
-      if (!left || !right) _idle();
+      final released = [for (final browser in _panes) browser.suspend()];
+      if (released.contains(false)) _idle();
     });
+  }
+
+  void _add(FileBrowser after) => setState(() => _panes.insert(_panes.indexOf(after) + 1, _browser()));
+
+  /// Only the browsing channel goes with the column; its transfers keep running.
+  void _close(FileBrowser browser) {
+    setState(() => _panes.remove(browser));
+    WidgetsBinding.instance.addPostFrameCallback((_) => browser.dispose());
   }
 
   @override
   void dispose() {
     _idleTimer?.cancel();
-    _left.dispose();
-    _right.dispose();
+    for (final browser in _panes) {
+      browser.dispose();
+    }
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) => TickerMode(
-    enabled: widget.active,
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: FilePane(browser: _left, other: _right, pickHost: true),
-        ),
-        const VerticalDivider(width: 1),
-        Expanded(
-          child: FilePane(browser: _right, other: _left, pickHost: true),
-        ),
-      ],
-    ),
+  Widget _action(String tip, IconData icon, VoidCallback run, Key key) => IconButton(
+    key: key,
+    tooltip: tip,
+    onPressed: run,
+    constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+    style: IconButton.styleFrom(minimumSize: const Size(28, 28), padding: EdgeInsets.zero),
+    icon: Icon(icon, size: 16),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final panes = List<FileBrowser>.unmodifiable(_panes);
+    return TickerMode(
+      enabled: widget.active,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final canAdd = panes.length < _maxPanes && constraints.maxWidth / (panes.length + 1) >= _minPaneWidth;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, browser) in panes.indexed) ...[
+                if (i > 0) const VerticalDivider(width: 1),
+                Expanded(
+                  child: FilePane(
+                    key: ObjectKey(browser),
+                    browser: browser,
+                    panes: panes,
+                    pickHost: true,
+                    toolbarActions: [
+                      if (canAdd)
+                        _action(
+                          l.addColumn,
+                          Icons.vertical_split_outlined,
+                          () => _add(browser),
+                          const ValueKey('files-add-column'),
+                        ),
+                      if (panes.length > 1)
+                        _action(
+                          l.closeColumn,
+                          Icons.close,
+                          () => _close(browser),
+                          const ValueKey('files-close-column'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 /// The terminal's side panel: one pane on [host], or this computer when it is null, reopened when the focused
@@ -164,6 +224,9 @@ class _SideFilesPanelState extends ConsumerState<SideFilesPanel> {
 
   static final _followSetting = settingsProvider.select((s) => s.get(SettingKeys.followTerminalDirectory));
   bool get _followEnabled => ref.read(_followSetting);
+
+  /// A host with its own files start directory may name another machine's paths in its terminal, as through a bastion.
+  bool get _hostFollows => widget.host?.filesDirectory == null;
 
   String? _lastDirectory;
 
@@ -244,7 +307,7 @@ class _SideFilesPanelState extends ConsumerState<SideFilesPanel> {
     final gen = _generation;
     final prompts = _ActivePrompts(DialogPrompts(context), () => mounted && widget.active && gen == _generation);
     final location = widget.location;
-    final initialPath = _followEnabled ? widget.directory?.value : null;
+    final initialPath = _followEnabled && _hostFollows ? widget.directory?.value : null;
     if (location != null) {
       if (_browser.location?.id != location.id || (_browser.status == BrowserStatus.idle && !_browser.suspended)) {
         _wanted = null;
@@ -278,7 +341,7 @@ class _SideFilesPanelState extends ConsumerState<SideFilesPanel> {
   }
 
   void _follow() {
-    if (!mounted || !widget.active || !_followEnabled) return;
+    if (!mounted || !widget.active || !_followEnabled || !_hostFollows) return;
     final to = widget.directory?.value;
     // Directory probes clear the value while checking, even if the shell never moved.
     if (to == null) return;
@@ -303,7 +366,7 @@ class _SideFilesPanelState extends ConsumerState<SideFilesPanel> {
       browser: _browser,
       sidebar: widget.tree ? DirectoryTree(browser: _browser) : null,
       toolbarActions: [
-        if (widget.directory != null)
+        if (widget.directory != null && _hostFollows)
           AppIconToggle(
             size: 28,
             icon: const Icon(Icons.sync_alt, size: 16),

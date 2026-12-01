@@ -26,6 +26,7 @@ class Host {
     this.groupId,
     this.overrides,
     this.authPolicy,
+    this.filesDirectory,
   });
 
   final HostId id;
@@ -58,6 +59,9 @@ class Host {
 
   /// A resolved policy, or the explicit legacy method for a standalone host.
   final AuthPolicy? authPolicy;
+
+  /// Where file panes on this host open instead of home, such as the target's folder in a bastion's own SFTP.
+  final String? filesDirectory;
   AuthPolicy get policy =>
       authPolicy ??
       AuthPolicy(
@@ -101,6 +105,7 @@ class Host {
     groupId: groupId == null ? this.groupId : groupId(),
     overrides: overrides == null ? this.overrides : overrides(),
     authPolicy: authPolicy,
+    filesDirectory: filesDirectory,
   );
 
   factory Host.fromJson(Map<String, dynamic> j) => Host(
@@ -128,6 +133,10 @@ class Host {
     groupId: j['groupId'] as String?,
     overrides: j['overrides'] == null ? null : ConnectionOverrides.fromJson((j['overrides'] as Map).cast()),
     authPolicy: j['authPolicy'] == null ? null : AuthPolicy.fromJson((j['authPolicy'] as Map).cast()),
+    filesDirectory: switch (j['filesDirectory']) {
+      final String path when path.trim().isNotEmpty => path.trim(),
+      _ => null,
+    },
   );
 
   Map<String, dynamic> toJson() => {
@@ -149,6 +158,7 @@ class Host {
     if (groupId != null) 'groupId': groupId,
     if (overrides != null) 'overrides': overrides!.toJson(),
     if (authPolicy != null) 'authPolicy': authPolicy!.toJson(),
+    if (filesDirectory != null) 'filesDirectory': filesDirectory,
   };
 }
 

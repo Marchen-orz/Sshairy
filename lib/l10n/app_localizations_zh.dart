@@ -1061,6 +1061,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tags => '标签';
 
   @override
+  String get filesDirectory => '文件起始目录';
+
+  @override
   String get tagsHint => '用逗号分隔';
 
   @override
@@ -1174,6 +1177,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sendToOther => '发送到另一侧';
+
+  @override
+  String sendTo(String name) {
+    return '发送到 $name';
+  }
+
+  @override
+  String get addColumn => '在右侧新增一栏';
+
+  @override
+  String get closeColumn => '关闭此栏';
 
   @override
   String get editFile => '编辑';

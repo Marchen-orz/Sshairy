@@ -42,19 +42,21 @@ class FileDrag {
 }
 
 /// One directory listing with its toolbar (docs/MODULES.md §4). The two-pane page and the terminal's side panel
-/// both use it; with [other] set, items can be sent or dragged to that pane, otherwise downloads ask for a folder.
+/// both use it; with [panes] set, items can be sent or dragged to another pane, otherwise downloads ask for a folder.
 class FilePane extends ConsumerStatefulWidget {
   const FilePane({
     super.key,
     required this.browser,
-    this.other,
+    this.panes = const [],
     this.pickHost = false,
     this.sidebar,
     this.toolbarActions = const [],
   });
 
   final FileBrowser browser;
-  final FileBrowser? other;
+
+  /// Every pane on the page in order, this one included: items can be sent or dragged to the others.
+  final List<FileBrowser> panes;
 
   /// Shows a host chooser in the toolbar, for the two-pane page.
   final bool pickHost;
@@ -160,6 +162,19 @@ class _FilePaneState extends ConsumerState<FilePane> {
     return [clicked];
   }
 
+  List<FileBrowser> get _others => [
+    for (final pane in widget.panes)
+      if (pane != b) pane,
+  ];
+
+  /// What a pane shows; the column number tells apart panes on the same target.
+  String _paneName(FileBrowser pane) {
+    String name(FileBrowser p) => p.host?.title ?? p.location?.label ?? l.thisComputer;
+    final title = name(pane);
+    final shared = widget.panes.where((p) => p.ready && name(p) == title).length > 1;
+    return shared ? '$title (${widget.panes.indexOf(pane) + 1})' : title;
+  }
+
   void _send(List<FileEntry> items, FileBrowser to) => _report(FilePaneSend(FileDrag(b, items), to).run(_transfers));
 
   Future<void> _downloadTo(List<FileEntry> items) async {
@@ -230,7 +245,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
   Future<void> _menu(Offset at, FileEntry? clicked) async {
     if (clicked != null && !b.selected.contains(clicked.name)) b.select(clicked.name);
     final items = _targets(clicked);
-    final other = widget.other;
+    final others = _others;
     final fs = b.fs;
     AppMenuItem<VoidCallback> item(String label, IconData icon, VoidCallback? run) =>
         AppMenuItem(value: run ?? () {}, label: label, icon: icon, enabled: run != null);
@@ -249,9 +264,13 @@ class _FilePaneState extends ConsumerState<FilePane> {
             item(l.openWith, Icons.open_in_new, () => _openWith(single)),
         ],
         if (items.isNotEmpty) ...[
-          if (other != null)
-            item(l.sendToOther, Icons.swap_horiz, other.ready ? () => _send(items, other) : null)
-          else if (!b.local)
+          if (others.length == 1)
+            item(l.sendToOther, Icons.swap_horiz, others.single.ready ? () => _send(items, others.single) : null)
+          else if (others.isNotEmpty) ...[
+            for (final to in others.where((o) => o.ready))
+              item(l.sendTo(_paneName(to)), Icons.swap_horiz, () => _send(items, to)),
+            if (!others.any((o) => o.ready)) item(l.sendToOther, Icons.swap_horiz, null),
+          ] else if (!b.local)
             item(l.downloadTo, Icons.download_outlined, () => _downloadTo(items)),
           if (single != null) item(l.rename, Icons.drive_file_rename_outline, () => _rename(single)),
           if (single != null && fs != null && fs.canChmod && single.mode != null)
@@ -431,11 +450,13 @@ class _FilePaneState extends ConsumerState<FilePane> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = widget.toolbarActions.isNotEmpty && constraints.maxWidth < 560;
+        // The host picker takes the room refresh had in a narrow column of the standalone page.
+        final crowded = compact && widget.pickHost;
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: Space.xs),
           child: Row(
             children: [
-              if (widget.pickHost) _HostPicker(browser: b),
+              if (widget.pickHost) _HostPicker(browser: b, maxWidth: compact ? 96 : 160),
               if (!compact) ...[
                 icon(l.back, Icons.arrow_back, ready && b.canBack ? b.back : null),
                 icon(l.forward, Icons.arrow_forward, ready && b.canForward ? b.forward : null),
@@ -461,7 +482,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
                   ),
                 ),
               ),
-              icon(l.refresh, Icons.refresh, ready ? b.refresh : null),
+              if (!crowded) icon(l.refresh, Icons.refresh, ready ? b.refresh : null),
               if (_bookmarkKey case final key?) _bookmarkMenu(key, ready),
               AppMenuButton<VoidCallback>(
                 tooltip: l.more,
@@ -472,6 +493,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
                   if (compact) ...[
                     AppMenuItem(value: b.back, label: l.back, icon: Icons.arrow_back, enabled: b.canBack),
                     AppMenuItem(value: b.forward, label: l.forward, icon: Icons.arrow_forward, enabled: b.canForward),
+                    if (crowded) AppMenuItem(value: b.refresh, label: l.refresh, icon: Icons.refresh),
                     const AppMenuDivider(),
                   ],
                   AppMenuItem(value: _newFolder, label: l.newFolder),
@@ -693,7 +715,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
                               onTap: () => _tap(e),
                               onSecondaryTap: (p) => _menu(p, e),
                             );
-                            if (widget.other == null) return row;
+                            if (_others.isEmpty) return row;
                             final targets = _targets(e);
                             void onStart() {
                               if (!b.selected.contains(e.name)) b.select(e.name);
@@ -942,8 +964,9 @@ class _DragFeedback extends StatelessWidget {
 
 /// This computer or a saved host, for the two-pane page.
 class _HostPicker extends ConsumerWidget {
-  const _HostPicker({required this.browser});
+  const _HostPicker({required this.browser, required this.maxWidth});
   final FileBrowser browser;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -962,7 +985,7 @@ class _HostPicker extends ConsumerWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xs),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 160),
+          constraints: BoxConstraints(maxWidth: maxWidth),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

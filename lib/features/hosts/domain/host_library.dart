@@ -352,6 +352,7 @@ class HostLibrary {
         proxy: connection.proxy,
         legacy: connection.legacy,
         overrides: own,
+        filesDirectory: host.filesDirectory,
       ),
       connection.sources,
     );

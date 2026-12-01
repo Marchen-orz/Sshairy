@@ -85,6 +85,7 @@ List<Capability> hostCapabilities(Ref ref) {
       pinned: a.optional<bool>('pinned') ?? existing?.pinned ?? false,
       lastUsed: existing?.lastUsed,
       overrides: overrides,
+      filesDirectory: existing?.filesDirectory,
     );
   }
 

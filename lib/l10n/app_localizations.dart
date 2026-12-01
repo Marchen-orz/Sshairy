@@ -2066,6 +2066,12 @@ abstract class AppLocalizations {
   /// **'Tags'**
   String get tags;
 
+  /// No description provided for @filesDirectory.
+  ///
+  /// In en, this message translates to:
+  /// **'Files start folder'**
+  String get filesDirectory;
+
   /// No description provided for @tagsHint.
   ///
   /// In en, this message translates to:
@@ -2275,6 +2281,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send to the other side'**
   String get sendToOther;
+
+  /// No description provided for @sendTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to {name}'**
+  String sendTo(String name);
+
+  /// No description provided for @addColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a column on the right'**
+  String get addColumn;
+
+  /// No description provided for @closeColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Close this column'**
+  String get closeColumn;
 
   /// No description provided for @editFile.
   ///

@@ -255,6 +255,7 @@ class HostsNotifier extends Notifier<List<Host>> {
       groupId: host.groupId,
       overrides: host.overrides,
       authPolicy: host.authPolicy,
+      filesDirectory: host.filesDirectory,
     );
     await save(copy);
     return copy;
@@ -518,6 +519,7 @@ class HostsNotifier extends Notifier<List<Host>> {
       groupId: h.groupId,
       overrides: sanitizedOverrides,
       authPolicy: sanitizedPolicy,
+      filesDirectory: h.filesDirectory,
     );
   }
 }

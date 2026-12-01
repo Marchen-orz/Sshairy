@@ -9,6 +9,9 @@ void validateHost(Host host) {
     throw ArgumentError('invalid host');
   }
   if (host.jumpHostId == host.id) throw ArgumentError('jump host is self');
+  if (host.filesDirectory case final path? when path.trim().isEmpty || RegExp(r'[\x00-\x1f\x7f]').hasMatch(path)) {
+    throw ArgumentError('invalid files directory');
+  }
   if (host.proxy case final proxy?) {
     if (!address(proxy.address) ||
         !port(proxy.port) ||

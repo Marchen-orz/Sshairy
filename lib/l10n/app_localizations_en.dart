@@ -1117,6 +1117,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tags => 'Tags';
 
   @override
+  String get filesDirectory => 'Files start folder';
+
+  @override
   String get tagsHint => 'Comma separated';
 
   @override
@@ -1231,6 +1234,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sendToOther => 'Send to the other side';
+
+  @override
+  String sendTo(String name) {
+    return 'Send to $name';
+  }
+
+  @override
+  String get addColumn => 'Add a column on the right';
+
+  @override
+  String get closeColumn => 'Close this column';
 
   @override
   String get editFile => 'Edit';

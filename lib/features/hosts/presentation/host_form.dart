@@ -39,6 +39,7 @@ class _HostFormState extends ConsumerState<HostForm> {
   final _group = TextEditingController();
   final _groupFocus = FocusNode();
   final _tags = TextEditingController();
+  final _filesDirectory = TextEditingController();
   final _password = TextEditingController();
   late HostId _id;
   Host? _seed;
@@ -78,6 +79,7 @@ class _HostFormState extends ConsumerState<HostForm> {
     _address.text = host?.address ?? '';
     _group.text = host?.group ?? widget.group;
     _tags.text = host?.tags.join(', ') ?? '';
+    _filesDirectory.text = host?.filesDirectory ?? '';
     _password.clear();
     _error = null;
     _passwordDirty = _hasPassword = _removePassword = _showPassword = _passwordError = false;
@@ -114,7 +116,7 @@ class _HostFormState extends ConsumerState<HostForm> {
   void dispose() {
     _passwordLoad++;
     _password.clear();
-    for (final c in [_label, _address, _group, _tags, _password]) {
+    for (final c in [_label, _address, _group, _tags, _filesDirectory, _password]) {
       c.dispose();
     }
     _groupFocus.dispose();
@@ -152,6 +154,7 @@ class _HostFormState extends ConsumerState<HostForm> {
           pinned: old?.pinned ?? false,
           lastUsed: old?.lastUsed,
           overrides: _connection.currentState!.value,
+          filesDirectory: _filesDirectory.text.trim().isEmpty ? null : _filesDirectory.text.trim(),
         ),
         expectedRevision: _revision,
       );
@@ -291,6 +294,12 @@ class _HostFormState extends ConsumerState<HostForm> {
                       TextFormField(
                         controller: _tags,
                         decoration: InputDecoration(labelText: l.tags, hintText: l.tagsHint),
+                      ),
+                      formGap,
+                      TextFormField(
+                        key: const ValueKey('host-files-directory'),
+                        controller: _filesDirectory,
+                        decoration: InputDecoration(labelText: l.filesDirectory, hintText: '/Default/…'),
                       ),
                       formGap,
                       ConnectionEditor(
