@@ -232,7 +232,7 @@ String? visiblePromptDirectory(String beforeCursor, {LocalShellKind? localKind, 
   return null;
 }
 
-const commandCandidateLimit = 200, commandHistoryCandidateLimit = 50;
+const commandCandidateLimit = 200, commandHistoryCandidateLimit = 5;
 
 bool commandCandidateValid(CommandCandidate candidate, String draft) {
   if (!commandIsSingleLine(candidate.text) || !candidate.text.startsWith(draft)) return false;
@@ -247,11 +247,12 @@ bool commandCandidateValid(CommandCandidate candidate, String draft) {
 
 List<CommandCandidate> localCommandCandidates(String prefix, CommandHistory history) {
   if (prefix.trim().isEmpty || !commandIsSingleLine(prefix)) return const [];
-  return mergeCommandCandidates(prefix, [
+  // Newest first and unbounded; [mergeCommandCandidates] validates, limits and orders them once.
+  return [
     for (final command in history.commands)
       if (command.startsWith(prefix) && command != prefix)
         CommandCandidate(command, source: CommandCandidateSource.history),
-  ], const []);
+  ];
 }
 
 /// Asynchronous selection remains owned by candidate identity.
@@ -274,6 +275,8 @@ List<CommandCandidate> mergeCommandCandidates(
         if (merged.length == commandCandidateLimit) return List.unmodifiable(merged);
       }
     }
+    // History leads the list oldest first, so the newest entry sits next to the other sources and Up reaches it first.
+    if (source == CommandCandidateSource.history) merged.setAll(0, merged.reversed.toList());
   }
   return List.unmodifiable(merged);
 }

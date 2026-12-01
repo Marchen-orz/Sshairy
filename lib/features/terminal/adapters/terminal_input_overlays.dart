@@ -1,12 +1,14 @@
 part of 'terminal_session.dart';
 
 extension _InputOverlays on _TerminalPaneState {
-  void _showHistory([Offset? globalPosition]) {
+  /// [query] starts the search, as when Up runs past the history shown among the candidates.
+  void _showHistory([Offset? globalPosition, String query = '']) {
     if (!mounted || !widget.visible) return;
     final box = context.findRenderObject();
     _update(() {
       _composerOpen = false;
       _historyOpen = true;
+      _historyQuery = query;
       if (globalPosition != null && box is RenderBox) {
         _historyOffset = box.globalToLocal(globalPosition);
       } else if (!_historyPinned) {
@@ -63,6 +65,7 @@ extension _InputOverlays on _TerminalPaneState {
                 offset: Offset.zero,
                 child: _CommandHistoryPopup(
                   session: _session,
+                  query: _historyQuery,
                   active: widget.active,
                   pinned: _historyPinned,
                   onClose: _closeHistory,
@@ -129,6 +132,7 @@ extension _InputOverlays on _TerminalPaneState {
 class _CommandHistoryPopup extends StatefulWidget {
   const _CommandHistoryPopup({
     required this.session,
+    this.query = '',
     required this.active,
     required this.pinned,
     required this.onClose,
@@ -143,6 +147,7 @@ class _CommandHistoryPopup extends StatefulWidget {
   });
 
   final TerminalSession session;
+  final String query;
   final bool active, pinned;
   final VoidCallback onClose, onOutside, onPin, onDragStart, onResizeStart, onInserted;
   final ValueChanged<Offset> onDrag, onResize;
@@ -153,7 +158,7 @@ class _CommandHistoryPopup extends StatefulWidget {
 }
 
 class _CommandHistoryPopupState extends State<_CommandHistoryPopup> {
-  final _search = TextEditingController();
+  late final _search = TextEditingController(text: widget.query);
   final _searchFocus = FocusNode();
   final _resizeFocus = FocusNode();
   final _scroll = ScrollController();

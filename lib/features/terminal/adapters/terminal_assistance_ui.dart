@@ -80,8 +80,13 @@ extension _AssistancePane on _TerminalPaneState {
         _session.browseShellHistory();
         return null;
       }
+      final next = _stepCandidate(key == LogicalKeyboardKey.arrowDown, state);
+      if (next == null) {
+        _showHistory(null, state.request!.text);
+        return KeyEventResult.handled;
+      }
       _update(() {
-        _candidateIndex = _stepCandidate(key == LogicalKeyboardKey.arrowDown, state.candidates.length);
+        _candidateIndex = next;
         _candidateText = state.candidates[_candidateIndex].identity;
         _candidateMode = true;
       });
@@ -115,9 +120,35 @@ extension _AssistancePane on _TerminalPaneState {
     return null;
   }
 
-  /// Nothing is preselected: Down starts at the first candidate and Up at the last.
-  int _stepCandidate(bool down, int length) =>
-      !_candidateMode ? (down ? 0 : length - 1) : (_candidateIndex + (down ? 1 : -1)) % length;
+  /// The leading history candidates, hidden until Up enters them.
+  int _historyRows(CommandAssistanceState state) =>
+      state.candidates.takeWhile((c) => c.source == CommandCandidateSource.history).length;
+
+  /// The first candidate on screen: history shows only while one of its rows is selected or nothing else is left.
+  int _firstShown(CommandAssistanceState state) {
+    final history = _historyRows(state);
+    return history == state.candidates.length || (_candidateMode && _candidateIndex < history) ? 0 : history;
+  }
+
+  /// Nothing is preselected. Down starts at the first non-history candidate and cycles through those; Up starts at
+  /// the newest history entry and walks back. Past the oldest shown entry, null asks for the full history when more
+  /// of it matches the draft.
+  int? _stepCandidate(bool down, CommandAssistanceState state) {
+    final length = state.candidates.length, history = _historyRows(state);
+    if (!_candidateMode) {
+      if (down) return history < length ? history : length - 1;
+      return history > 0 ? history - 1 : length - 1;
+    }
+    if (down) {
+      if (_candidateIndex + 1 < length) return _candidateIndex + 1;
+      return history < length ? history : _candidateIndex;
+    }
+    if (_candidateIndex > 0) return _candidateIndex - 1;
+    if (history == 0) return length - 1;
+    final prefix = state.request?.text ?? '';
+    final matches = _session.commandHistory.value.where((c) => c.startsWith(prefix) && c != prefix).length;
+    return matches > history ? null : 0;
+  }
 
   void _syncCandidateSelection(CommandAssistanceState state) {
     final depth = state.browse?.depth ?? 0;
@@ -159,8 +190,9 @@ extension _AssistancePane on _TerminalPaneState {
       if (!mounted || !_candidateScroll.hasClients) return;
       final row = max(CompletionSize.row, MediaQuery.textScalerOf(context).scale(13) + Space.lg);
       final position = _candidateScroll.position;
+      final first = _firstShown(_session.commandAssistance.value);
       // With nothing selected the list rests at its top.
-      final top = (_candidateMode ? _candidateIndex : 0) * row, bottom = top + row;
+      final top = (_candidateMode ? max(0, _candidateIndex - first) : 0) * row, bottom = top + row;
       if (top < position.pixels) {
         _candidateScroll.jumpTo(top.clamp(0, position.maxScrollExtent));
       } else if (bottom > position.pixels + position.viewportDimension) {
@@ -199,8 +231,9 @@ extension _AssistancePane on _TerminalPaneState {
         return;
       }
       final rowHeight = max(CompletionSize.row, MediaQuery.textScalerOf(context).scale(13) + Space.lg);
-      final first = (max(0, position.pixels) / rowHeight).floor().clamp(0, state.candidates.length);
-      final end = ((position.pixels + position.viewportDimension) / rowHeight).ceil().clamp(
+      final shown = _firstShown(state);
+      final first = (shown + (max(0, position.pixels) / rowHeight).floor()).clamp(0, state.candidates.length);
+      final end = (shown + ((position.pixels + position.viewportDimension) / rowHeight).ceil()).clamp(
         first,
         state.candidates.length,
       );
@@ -336,7 +369,8 @@ extension _AssistancePane on _TerminalPaneState {
               CompletionLoad.unavailable => l.completionUnavailable,
               CompletionLoad.ready => state.candidates.isEmpty ? l.completionEmpty : null,
             };
-      final rows = state.candidates.isNotEmpty ? state.candidates.length : (status == null ? 0 : 1);
+      final shown = _firstShown(state);
+      final rows = state.candidates.isNotEmpty ? state.candidates.length - shown : (status == null ? 0 : 1);
       return Positioned.fill(
         child: CustomSingleChildLayout(
           delegate: CursorPopupLayout(
@@ -416,9 +450,10 @@ extension _AssistancePane on _TerminalPaneState {
                           controller: _candidateScroll,
                           shrinkWrap: true,
                           padding: EdgeInsets.zero,
-                          itemCount: state.candidates.length,
+                          itemCount: rows,
                           itemExtent: rowHeight,
-                          itemBuilder: (context, index) {
+                          itemBuilder: (context, row) {
+                            final index = shown + row;
                             final candidate = state.candidates[index];
                             final title = candidate.displayText ?? candidate.text;
                             final detail = description(candidate);

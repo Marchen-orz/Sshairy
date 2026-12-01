@@ -70,6 +70,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
   var _historyOpen = false, _historyPinned = false, _composerOpen = false;
   Offset? _historyOffset;
   Size? _historySize;
+  var _historyQuery = '';
   int? _composerGeneration;
   TerminalAiService? _aiService;
   StreamSubscription<void>? _aiChanges;
@@ -395,8 +396,13 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
           return;
         }
         if ((raw == '\x1b[A' || raw == '\x1b[B') && state.candidates.isNotEmpty) {
+          final next = _stepCandidate(raw == '\x1b[B', state);
+          if (next == null) {
+            _showHistory(null, state.request?.text ?? '');
+            return;
+          }
           setState(() {
-            _candidateIndex = _stepCandidate(raw == '\x1b[B', state.candidates.length);
+            _candidateIndex = next;
             _candidateText = state.candidates[_candidateIndex].identity;
             _candidateMode = true;
           });
