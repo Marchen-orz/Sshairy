@@ -462,7 +462,7 @@ extension _AssistancePane on _TerminalPaneState {
                               }
                             },
                             child: Padding(
-                              padding: EdgeInsetsDirectional.only(start: Space.md, end: rowEndPadding + Space.md),
+                              padding: const EdgeInsets.symmetric(horizontal: Space.md),
                               child: Row(
                                 children: [
                                   Expanded(
@@ -478,7 +478,10 @@ extension _AssistancePane on _TerminalPaneState {
                                     child: Text('↑', style: hintStyle?.copyWith(fontWeight: FontWeight.w600)),
                                   ),
                                   const SizedBox(width: Space.xs),
-                                  Flexible(
+                                  // Not flexible: a flex share wider than the text would leave its rest after the
+                                  // group and pull it off center.
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(maxWidth: width / 2),
                                     child: Text(
                                       '$hint $historyMatches',
                                       maxLines: 1,
