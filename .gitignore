@@ -22,6 +22,7 @@ migrate_working_dir/
 .pub/
 /build/
 /dist/
+/.macos-signing/
 /coverage/
 app.*.symbols
 app.*.map.json

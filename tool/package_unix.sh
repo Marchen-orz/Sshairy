@@ -46,9 +46,15 @@ if [[ "$platform" == macos ]]; then
       exit 1
     }
   done
-  # The build leaves FlutterMacOS.framework with the engine's own signature while the app is ad hoc; with the hardened
-  # runtime, dyld then refuses it for having a different Team ID. Re-signing everything ad hoc makes them match.
-  codesign --force --deep --sign - "$app"
+  if [[ -n ${SSHAIRY_MACOS_SIGNING_IDENTITY:-} ]]; then
+    # Keep entitlements and runtime flags, but replace the old ad-hoc signing requirement.
+    codesign --force --deep --preserve-metadata=identifier,entitlements,flags \
+      --keychain "${SSHAIRY_MACOS_SIGNING_KEYCHAIN:?}" --sign "$SSHAIRY_MACOS_SIGNING_IDENTITY" "$app"
+    codesign --verify --strict -R="certificate leaf = H\"$SSHAIRY_MACOS_SIGNING_IDENTITY\"" "$app"
+  else
+    # Re-sign the Flutter engine and app together so hardened runtime sees matching Team IDs.
+    codesign --force --deep --sign - "$app"
+  fi
   codesign --verify --deep --strict "$app"
   cp -R "$app" "$stage/"
   cp README.md "$stage/"

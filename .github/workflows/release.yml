@@ -5,6 +5,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      macos_self_sign:
+        description: 'Use the self-signed macOS certificate (test only, main branch)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -87,6 +92,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -96,7 +103,44 @@ jobs:
       - name: Package
         env:
           SSHAIRY_BUILD_STAMP: ''
+          SELF_SIGN: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_self_sign }}
+          SIGNING_P12: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.macos_self_sign && secrets.MACOS_SIGNING_P12_BASE64 || '' }}
+          SIGNING_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.macos_self_sign && secrets.MACOS_SIGNING_P12_PASSWORD || '' }}
         run: |
+          set -euo pipefail
+          if [[ "$SELF_SIGN" == true ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main ]] || { echo 'Signing tests must run on main.' >&2; exit 1; }
+            : "${SIGNING_P12:?Missing MACOS_SIGNING_P12_BASE64}" "${SIGNING_PASSWORD:?Missing MACOS_SIGNING_P12_PASSWORD}"
+            signing=$(mktemp -d "$RUNNER_TEMP/macos-signing.XXXXXX")
+            export SSHAIRY_MACOS_SIGNING_KEYCHAIN="$signing/build.keychain-db"
+            system_keychain=/Library/Keychains/System.keychain
+            fingerprint=''
+            cleanup() {
+              if [[ -n "$fingerprint" ]]; then
+                sudo security remove-trusted-cert -d "$signing/cert.pem" || true
+                sudo security delete-certificate -Z "$fingerprint" "$system_keychain" || true
+              fi
+              security delete-keychain "$SSHAIRY_MACOS_SIGNING_KEYCHAIN" || true
+              rm -rf -- "$signing"
+            }
+            trap cleanup EXIT
+            printf '%s' "$SIGNING_P12" | base64 -D > "$signing/cert.p12"
+            keychain_password=$(openssl rand -hex 32)
+            security create-keychain -p "$keychain_password" "$SSHAIRY_MACOS_SIGNING_KEYCHAIN"
+            security set-keychain-settings -lut 21600 "$SSHAIRY_MACOS_SIGNING_KEYCHAIN"
+            security unlock-keychain -p "$keychain_password" "$SSHAIRY_MACOS_SIGNING_KEYCHAIN"
+            security import "$signing/cert.p12" -k "$SSHAIRY_MACOS_SIGNING_KEYCHAIN" -P "$SIGNING_PASSWORD" -T /usr/bin/codesign
+            rm -- "$signing/cert.p12"
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$SSHAIRY_MACOS_SIGNING_KEYCHAIN" >/dev/null
+            security find-certificate -p "$SSHAIRY_MACOS_SIGNING_KEYCHAIN" > "$signing/cert.pem"
+            fingerprint=$(openssl x509 -in "$signing/cert.pem" -noout -sha1 -fingerprint | cut -d= -f2 | tr -d ':')
+            [[ "$fingerprint" =~ ^[[:xdigit:]]{40}$ ]]
+            # Only trust the certificate for code signing on this disposable runner.
+            sudo security add-trusted-cert -d -r trustRoot -p codeSign -k "$system_keychain" "$signing/cert.pem"
+            security find-identity -v -p codesigning "$SSHAIRY_MACOS_SIGNING_KEYCHAIN" | grep -F "$fingerprint"
+            export SSHAIRY_MACOS_SIGNING_IDENTITY="$fingerprint"
+          fi
+          unset SIGNING_P12 SIGNING_PASSWORD keychain_password
           chmod +x tool/package_unix.sh
           ./tool/package_unix.sh
       - uses: actions/upload-artifact@v4
