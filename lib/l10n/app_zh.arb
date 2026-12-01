@@ -252,6 +252,7 @@
   "trustedKeys": "已信任的主机密钥",
   "none": "无",
   "remove": "移除",
+  "website": "官网",
   "version": "版本",
   "checkForUpdates": "检查更新",
   "checkingForUpdates": "正在检查更新…",

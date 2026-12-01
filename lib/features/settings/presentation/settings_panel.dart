@@ -22,6 +22,8 @@ import '../../../platform/data_location.dart';
 import '../../../platform/desktop_window.dart';
 import '../../../platform/system_fonts.dart';
 import '../adapters/data_folder_picker.dart';
+import '../adapters/github_mark.dart';
+import '../application/star_prompt.dart';
 import '../settings.dart';
 import '../domain/background.dart';
 import 'background_image.dart';
@@ -596,9 +598,27 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
       ]),
       for (final s in extra) _Section(s.id, s.title(l), s.icon, [s.build(context)]),
       _Section(SettingsSectionId.about, l.about, Icons.info_outline, [
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: Space.md),
-          child: Align(alignment: Alignment.centerLeft, child: BrandLogo()),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.md),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Align(alignment: Alignment.centerLeft, child: BrandLogo()),
+              ),
+              IconButton(
+                key: const ValueKey('about-website'),
+                tooltip: l.website,
+                icon: const Icon(Icons.language, size: 18),
+                onPressed: () => ref.read(starPromptOpenUrlProvider)(websiteUrl),
+              ),
+              IconButton(
+                key: const ValueKey('about-github'),
+                tooltip: 'GitHub',
+                icon: GithubMark(color: theme.colorScheme.onSurfaceVariant),
+                onPressed: () => ref.read(starPromptOpenUrlProvider)(githubRepositoryUrl),
+              ),
+            ],
+          ),
         ),
         _Field(
           l.version,

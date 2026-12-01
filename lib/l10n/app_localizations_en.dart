@@ -829,6 +829,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get remove => 'Remove';
 
   @override
+  String get website => 'Website';
+
+  @override
   String get version => 'Version';
 
   @override

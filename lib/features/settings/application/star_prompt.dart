@@ -11,6 +11,7 @@ import '../../../platform/mobile_platform.dart';
 import '../domain/star_prompt.dart';
 
 const githubRepositoryUrl = 'https://github.com/Marchen-orz/Sshairy';
+const websiteUrl = 'https://sshairy.marchen.top/';
 
 abstract class StarPromptStore {
   StarPromptState load();

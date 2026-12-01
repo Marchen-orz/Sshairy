@@ -787,6 +787,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remove => '移除';
 
   @override
+  String get website => '官网';
+
+  @override
   String get version => '版本';
 
   @override
