@@ -12,9 +12,13 @@ class DesktopWindowState {
     this.maximized = false,
     this.active = true,
     this.maximizeHovered = false,
+    this.leadingInset = 0,
   });
 
   final bool supported, customChrome, maximized, active, maximizeHovered;
+
+  /// Room the native window buttons take at the leading end of the top bar: the macOS traffic lights, else 0.
+  final double leadingInset;
 }
 
 /// Native desktop operations; the runner reports whether Flutter draws the window buttons.
@@ -62,6 +66,10 @@ class DesktopWindow extends ValueNotifier<DesktopWindowState> {
       maximized: message['maximized'] == true,
       active: message['active'] != false,
       maximizeHovered: message['maximizeHovered'] == true,
+      leadingInset: switch (message['leadingInset']) {
+        final num inset when inset.isFinite && inset > 0 => inset.toDouble(),
+        _ => 0,
+      },
     );
   }
 

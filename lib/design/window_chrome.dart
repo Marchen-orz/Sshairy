@@ -25,6 +25,54 @@ class DesktopDragRegion extends StatelessWidget {
   }
 }
 
+/// Builds with the room the native window buttons need at the leading end of the top bar, rebuilding only when it
+/// changes; 0 where Flutter draws the buttons itself.
+class WindowLeadingInset extends StatefulWidget {
+  const WindowLeadingInset({super.key, required this.builder, this.window});
+
+  final Widget Function(BuildContext context, double inset) builder;
+  final DesktopWindow? window;
+
+  @override
+  State<WindowLeadingInset> createState() => _WindowLeadingInsetState();
+}
+
+class _WindowLeadingInsetState extends State<WindowLeadingInset> {
+  DesktopWindow get _window => widget.window ?? DesktopWindow.instance;
+  late double _inset = _window.value.leadingInset;
+
+  @override
+  void initState() {
+    super.initState();
+    _window.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(WindowLeadingInset oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final old = oldWidget.window ?? DesktopWindow.instance;
+    if (!identical(old, _window)) {
+      old.removeListener(_changed);
+      _window.addListener(_changed);
+      _inset = _window.value.leadingInset;
+    }
+  }
+
+  void _changed() {
+    final inset = _window.value.leadingInset;
+    if (inset != _inset) setState(() => _inset = inset);
+  }
+
+  @override
+  void dispose() {
+    _window.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _inset);
+}
+
 class WindowControls extends StatefulWidget {
   const WindowControls({
     super.key,

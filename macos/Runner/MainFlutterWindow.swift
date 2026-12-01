@@ -18,6 +18,8 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
   private var dartHandlesClose = false
   private var requestingClose = false
   private let themes = ["blue", "green", "violet", "orange", "deepSea", "pink"]
+  // The page's top bar is 44 pt; the traffic lights sit centered on it and the bar leaves them this much room.
+  private static let titleBarHeight: CGFloat = 44, trafficLightsX: CGFloat = 13, trafficLightsInset: CGFloat = 76
 
   override func awakeFromNib() {
     let impeller = rendererPreference()
@@ -31,6 +33,12 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     // AppKit restores the last frame under this name and saves every move or resize.
     setFrameAutosaveName("SshairyMainWindow")
     delegate = self
+    // The page draws its own top bar under a transparent native title bar (docs/UI.md).
+    styleMask.insert(.fullSizeContentView)
+    titlebarAppearsTransparent = true
+    titleVisibility = .hidden
+    titlebarSeparatorStyle = .none
+    layoutTrafficLights()
 
     RegisterGeneratedPlugins(registry: controller)
     let bridge = FlutterMethodChannel(name: "sshairy/window", binaryMessenger: controller.engine.binaryMessenger)
@@ -62,8 +70,29 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
   }
 
   private func windowState() -> [String: Any] {
-    // macOS keeps its traffic lights and native frame; the Dart bridge must not draw duplicate buttons.
-    return ["maximized": isZoomed, "active": isKeyWindow, "maximizeHovered": false, "customChrome": false]
+    // The native traffic lights stay; the Dart bridge must not draw duplicate buttons, only leave room for them.
+    // Full screen keeps the room too: the lights return there when the title bar slides in, and the layout holds still.
+    return ["maximized": isZoomed, "active": isKeyWindow, "maximizeHovered": false, "customChrome": false,
+            "leadingInset": Self.trafficLightsInset]
+  }
+
+  /// AppKit lays the buttons out for its own 28 pt title bar; grow their container to the page's bar and center them.
+  private func layoutTrafficLights() {
+    guard !styleMask.contains(.fullScreen),
+          let close = standardWindowButton(.closeButton),
+          let minimize = standardWindowButton(.miniaturizeButton),
+          let zoom = standardWindowButton(.zoomButton),
+          let container = close.superview?.superview else { return }
+    let height = Self.titleBarHeight
+    var bounds = container.frame
+    bounds.size.height = height
+    bounds.origin.y = frame.height - height
+    container.frame = bounds
+    let spacing = minimize.frame.minX - close.frame.minX
+    for (index, button) in [close, minimize, zoom].enumerated() {
+      button.setFrameOrigin(NSPoint(x: Self.trafficLightsX + CGFloat(index) * spacing,
+                                    y: (height - button.frame.height) / 2))
+    }
   }
 
   private func notifyState() {
@@ -185,8 +214,15 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     return false
   }
 
-  func windowDidResize(_ notification: Notification) { notifyState() }
-  func windowDidBecomeKey(_ notification: Notification) { notifyState() }
+  func windowDidResize(_ notification: Notification) {
+    layoutTrafficLights()
+    notifyState()
+  }
+  func windowDidExitFullScreen(_ notification: Notification) { layoutTrafficLights() }
+  func windowDidBecomeKey(_ notification: Notification) {
+    layoutTrafficLights()
+    notifyState()
+  }
   func windowDidResignKey(_ notification: Notification) { notifyState() }
   func windowDidMiniaturize(_ notification: Notification) { notifyState() }
   func windowDidDeminiaturize(_ notification: Notification) { notifyState() }

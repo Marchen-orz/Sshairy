@@ -595,12 +595,18 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     final activeSession = activeTab == null ? null : sessions[activeTab.layout.focusedLeaf.session];
     final activeHost = activeSession?.sshHost;
     final activeMonitored = activeHost != null || (activeSession?.isLocal == true && LocalMonitorExec.supported);
-    final titleBar = Container(
+    // On macOS the bar spans the window and [leading] leaves the native traffic lights room at its start.
+    Widget titleBar(double leading) => Container(
       height: WorkspaceSize.titleBar,
-      padding: const EdgeInsets.fromLTRB(Space.xs, Space.xs, 0, Space.xs),
+      padding: EdgeInsets.fromLTRB(leading > 0 ? 0 : Space.xs, Space.xs, 0, Space.xs),
       color: scheme.surfaceContainerLow,
       child: Row(
         children: [
+          if (leading > 0)
+            SizedBox(
+              width: leading,
+              child: const DesktopDragRegion(child: SizedBox.expand()),
+            ),
           Expanded(
             // The drag region sits behind the tabs rather than around them: wrapped, every click would wait out
             // its double-click timer before reaching a tab or button.
@@ -750,52 +756,63 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
         key: _surfaceKey,
         body: Focus(
           onKeyEvent: _onKey,
-          child: NavigationFrame(
-            expanded: navigationExpanded,
-            width: navigationWidth,
-            resizeLabel: l.resizeNavigation,
-            onResize: (width) => _setNavigation(width: width),
-            navigation: _buildNavigation(
-              context,
-              l: l,
-              navigationExpanded: navigationExpanded,
-              navigationWidth: navigationWidth,
-              vault: vault,
-              files: state.files,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                titleBar,
-                const Divider(height: WorkspaceSize.divider),
-                Expanded(
-                  key: const ValueKey('workspace-content'),
-                  // Not IndexedStack: its wrappers are unkeyed, so closing a middle tab would rebuild the panes
-                  // after it.
-                  child: DockPanel(
-                    open: _agentOpen,
-                    onClose: () => setState(() => _agentOpen = false),
-                    closeLabel: l.close,
-                    resizeLabel: l.aiAgentTitle,
-                    showHeader: false,
-                    panel: _agentOpen
-                        ? AgentPanel(onClose: () => setState(() => _agentOpen = false))
-                        : const SizedBox.shrink(),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      // The page showing is painted last, so the one it replaces stays underneath while it fades in.
-                      children: [
-                        const BackgroundImageView(slot: BackgroundSlot.app),
-                        for (final (shown, page) in pages)
-                          if (!shown) page,
-                        for (final (shown, page) in pages)
-                          if (shown) page,
-                      ],
-                    ),
-                  ),
+          child: WindowLeadingInset(
+            builder: (context, leading) {
+              final frame = NavigationFrame(
+                expanded: navigationExpanded,
+                width: navigationWidth,
+                resizeLabel: l.resizeNavigation,
+                onResize: (width) => _setNavigation(width: width),
+                navigation: _buildNavigation(
+                  context,
+                  l: l,
+                  navigationExpanded: navigationExpanded,
+                  navigationWidth: navigationWidth,
+                  vault: vault,
+                  files: state.files,
                 ),
-              ],
-            ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (leading == 0) ...[titleBar(0), const Divider(height: WorkspaceSize.divider)],
+                    Expanded(
+                      key: const ValueKey('workspace-content'),
+                      // Not IndexedStack: its wrappers are unkeyed, so closing a middle tab would rebuild the panes
+                      // after it.
+                      child: DockPanel(
+                        open: _agentOpen,
+                        onClose: () => setState(() => _agentOpen = false),
+                        closeLabel: l.close,
+                        resizeLabel: l.aiAgentTitle,
+                        showHeader: false,
+                        panel: _agentOpen
+                            ? AgentPanel(onClose: () => setState(() => _agentOpen = false))
+                            : const SizedBox.shrink(),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          // The page showing is painted last, so the one it replaces stays underneath while it fades in.
+                          children: [
+                            const BackgroundImageView(slot: BackgroundSlot.app),
+                            for (final (shown, page) in pages)
+                              if (!shown) page,
+                            for (final (shown, page) in pages)
+                              if (shown) page,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+              // Keyed, so the page keeps its state when the bar moves above it.
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (leading > 0) ...[titleBar(leading), const Divider(height: WorkspaceSize.divider)],
+                  Expanded(key: const ValueKey('workspace-frame'), child: frame),
+                ],
+              );
+            },
           ),
         ),
       ),
