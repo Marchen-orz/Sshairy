@@ -1,7 +1,7 @@
 # Sshairy 0.3.5
 
 <!-- zh -->
-本版本加入加密 WebDAV 同步与备份、可更改的数据目录和 `sz`/`rz` 文件传输，新增 Netcatty 主机导入，并修复终端拖选丢起点、默认渲染器和旧版算法服务器无法连接的问题。
+本版本加入加密 WebDAV 同步与备份、可更改的数据目录和 `sz`/`rz` 文件传输，新增 Netcatty 主机导入，历史命令改为按 ↑ 进入、不再挤占补全，并修复终端拖选丢起点、默认渲染器和旧版算法服务器无法连接的问题。
 
 ## 同步与数据
 
@@ -14,6 +14,7 @@
 
 - 终端支持 ZMODEM：在远端运行 `sz` 下载、`rz` 上传，显示传输进度和结果（`9683147`，#5）
 - 补全弹窗不再预选候选：用 ↑/↓ 选中后按 Tab 插入，未选中时 Tab 交给 shell；插入后紧接着的退格删除整段补全（`176c41f`、`6c8b43e`）
+- 历史命令不再挤占补全候选：默认隐藏，顶部一行小字提示，按 ↑ 才进入（最新在前，最多 5 条），↓ 只在其余候选中移动；匹配的历史更多时提示变为「更多历史」，继续 ↑ 打开带当前输入的命令历史（`bf057ed`、`19260c0`、`4ca2b51`、`2c76b63`）
 - 拖选时视图滚动（边缘自动滚动、滚轮或新输出）不再丢掉选区起点（`c1b0357`）
 - 服务器只提供 SHA-1、CBC 等旧版算法时直接说明原因，并可一键为该主机启用旧版算法后重试（`a0792e4`）
 - 未选择过渲染器时，三个桌面平台默认改回 Skia。此前默认 Impeller，疑与部分核显上的闪烁和花屏有关；需要时仍可在设置中切换（`3cd79c7`）
@@ -47,7 +48,7 @@
 <!-- /zh -->
 
 <!-- en -->
-This release adds encrypted WebDAV sync and backups, a movable data folder, and `sz`/`rz` file transfers, brings host import from Netcatty, and fixes drag selections losing their start, the default renderer, and connecting to servers with only legacy algorithms.
+This release adds encrypted WebDAV sync and backups, a movable data folder, and `sz`/`rz` file transfers, brings host import from Netcatty, keeps history out of completions until Up enters it, and fixes drag selections losing their start, the default renderer, and connecting to servers with only legacy algorithms.
 
 ## Sync and data
 
@@ -60,6 +61,7 @@ This release adds encrypted WebDAV sync and backups, a movable data folder, and 
 
 - ZMODEM in the terminal: run `sz` on the server to download and `rz` to upload, with progress and results (`9683147`, #5)
 - The completion popup no longer preselects a candidate: pick one with Up/Down and press Tab to insert it, otherwise Tab goes to the shell; the first Backspace after an insertion removes the whole suffix (`176c41f`, `6c8b43e`)
+- History no longer crowds out completions: it stays hidden behind a small hint on top until Up enters it (newest first, up to 5), and Down moves only through the other candidates; when more history matches, the hint turns into "More history" and the next Up opens the command history searched by what you typed (`bf057ed`, `19260c0`, `4ca2b51`, `2c76b63`)
 - A drag selection keeps its start when the view scrolls (edge auto-scroll, the wheel, or new output) (`c1b0357`)
 - When a server offers only legacy algorithms such as SHA-1 and CBC, the error says so and can allow them for that host and retry in one click (`a0792e4`)
 - Desktop builds start with Skia unless you chose a renderer. The previous Impeller default is suspected of flicker and garbled output on some integrated GPUs; you can still switch in settings (`3cd79c7`)
