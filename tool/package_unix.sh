@@ -50,7 +50,16 @@ if [[ "$platform" == macos ]]; then
     # Keep entitlements and runtime flags, but replace the old ad-hoc signing requirement.
     codesign --force --deep --preserve-metadata=identifier,entitlements,flags \
       --keychain "${SSHAIRY_MACOS_SIGNING_KEYCHAIN:?}" --sign "$SSHAIRY_MACOS_SIGNING_IDENTITY" "$app"
+    # A self-signed certificate has no Apple Team ID, so hardened runtime library validation
+    # rejects even frameworks signed by the same certificate; allow them for the app only.
+    entitlements="$work/self-signed.entitlements"
+    cp macos/Runner/Release.entitlements "$entitlements"
+    /usr/libexec/PlistBuddy -c 'Add :com.apple.security.cs.disable-library-validation bool true' "$entitlements"
+    codesign --force --options runtime --entitlements "$entitlements" \
+      --keychain "$SSHAIRY_MACOS_SIGNING_KEYCHAIN" --sign "$SSHAIRY_MACOS_SIGNING_IDENTITY" "$app"
     codesign --verify --strict -R="certificate leaf = H\"$SSHAIRY_MACOS_SIGNING_IDENTITY\"" "$app"
+    signed_entitlements=$(codesign -d --entitlements - "$app" 2>/dev/null)
+    [[ "$signed_entitlements" == *disable-library-validation* ]]
   else
     # Re-sign the Flutter engine and app together so hardened runtime sees matching Team IDs.
     codesign --force --deep --sign - "$app"
