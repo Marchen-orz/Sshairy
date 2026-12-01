@@ -2288,17 +2288,23 @@ abstract class AppLocalizations {
   /// **'Send to {name}'**
   String sendTo(String name);
 
-  /// No description provided for @addColumn.
+  /// No description provided for @addFilePane.
   ///
   /// In en, this message translates to:
-  /// **'Add a column on the right'**
-  String get addColumn;
+  /// **'Add file pane'**
+  String get addFilePane;
 
-  /// No description provided for @closeColumn.
+  /// No description provided for @closeFilePane.
   ///
   /// In en, this message translates to:
-  /// **'Close this column'**
-  String get closeColumn;
+  /// **'Close this pane'**
+  String get closeFilePane;
+
+  /// No description provided for @resizeFilePanes.
+  ///
+  /// In en, this message translates to:
+  /// **'Resize file panes'**
+  String get resizeFilePanes;
 
   /// No description provided for @editFile.
   ///

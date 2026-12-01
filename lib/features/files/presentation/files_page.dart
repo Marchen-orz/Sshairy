@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/controls.dart';
@@ -36,8 +38,7 @@ class _ActivePrompts implements ConnectPrompts {
   Future<SecretAnswer?> secret(SecretRequest request) => active() ? delegate.secret(request) : Future.value(null);
 }
 
-/// The SFTP page: this computer and a host side by side by default; each column can show either, a column can be added
-/// to its right up to four, and any but the last can be closed.
+/// The SFTP page starts with two panes and can fill a 2×2 grid.
 class FilesPage extends ConsumerStatefulWidget {
   const FilesPage({super.key, this.active = true});
   final bool active;
@@ -48,10 +49,13 @@ class FilesPage extends ConsumerStatefulWidget {
 
 class _FilesPageState extends ConsumerState<FilesPage> {
   static const _maxPanes = 4;
-
-  /// Narrower than this the pane toolbar no longer fits, so no column is added.
-  static const _minPaneWidth = 380.0;
+  static const _line = WorkspaceSize.divider;
+  static const _minWidth = WorkspaceSize.filePaneMinWidth;
+  static const _minHeight = WorkspaceSize.filePaneMinHeight;
   final _panes = <FileBrowser>[];
+  final _scroll = ScrollController();
+  double _topShare = .5, _bottomShare = .5, _rowShare = .5;
+  Key? _draggedDivider;
   var _started = false;
   Timer? _idleTimer;
   var _generation = 0;
@@ -69,7 +73,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     showHidden: ref.read(settingsProvider).get(SettingKeys.showHidden),
   );
 
-  /// The first column opens this computer once, unless something was opened there before the page was shown.
+  /// The first pane opens this computer once, unless something was opened there before the page was shown.
   void _start() {
     _started = true;
     final first = _panes.first;
@@ -107,9 +111,11 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     });
   }
 
-  void _add(FileBrowser after) => setState(() => _panes.insert(_panes.indexOf(after) + 1, _browser()));
+  void _add(FileBrowser after) {
+    if (_panes.length < _maxPanes) setState(() => _panes.insert(_panes.indexOf(after) + 1, _browser()));
+  }
 
-  /// Only the browsing channel goes with the column; its transfers keep running.
+  /// Only the browsing channel goes with the pane; its transfers keep running.
   void _close(FileBrowser browser) {
     setState(() => _panes.remove(browser));
     WidgetsBinding.instance.addPostFrameCallback((_) => browser.dispose());
@@ -118,6 +124,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
   @override
   void dispose() {
     _idleTimer?.cancel();
+    _scroll.dispose();
     for (final browser in _panes) {
       browser.dispose();
     }
@@ -133,46 +140,195 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     icon: Icon(icon, size: 16),
   );
 
+  double _splitAt(double extent, double share, double minimum) => _clampSplit(extent, extent * share, minimum);
+
+  double _clampSplit(double extent, double position, double minimum) {
+    final smallest = min(minimum, extent / 2);
+    return position.clamp(smallest, extent - smallest);
+  }
+
+  Widget _divider({
+    required Key key,
+    required Rect bounds,
+    required Axis axis,
+    required double minimum,
+    required double Function() share,
+    required ValueChanged<double> onResize,
+  }) {
+    final across = axis == Axis.horizontal;
+    final extent = (across ? bounds.width : bounds.height) - _line;
+    final position = _splitAt(extent, share(), minimum);
+    const grab = WorkspaceSize.dividerGrab;
+    final offset = position - (grab - _line) / 2;
+    final growKey = across ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowDown;
+    final shrinkKey = across ? LogicalKeyboardKey.arrowLeft : LogicalKeyboardKey.arrowUp;
+    double clamp(double next) => _clampSplit(extent, next, minimum);
+    void resizeBy(double delta) {
+      final current = _splitAt(extent, share(), minimum);
+      final next = clamp(current + delta);
+      if (next != current) onResize(next / extent);
+    }
+
+    void start(DragStartDetails _) => setState(() => _draggedDivider = key);
+    void drag(DragUpdateDetails d) => resizeBy(d.primaryDelta!);
+    void stop() => setState(() => _draggedDivider = null);
+
+    return Positioned(
+      key: key,
+      left: bounds.left + (across ? offset : 0),
+      top: bounds.top + (across ? 0 : offset),
+      width: across ? grab : bounds.width,
+      height: across ? bounds.height : grab,
+      child: Semantics(
+        label: AppLocalizations.of(context).resizeFilePanes,
+        value: '${position.round()}',
+        increasedValue: '${clamp(position + Space.xl).round()}',
+        decreasedValue: '${clamp(position - Space.xl).round()}',
+        onIncrease: () => resizeBy(Space.xl),
+        onDecrease: () => resizeBy(-Space.xl),
+        child: MouseRegion(
+          cursor: across ? SystemMouseCursors.resizeColumn : SystemMouseCursors.resizeRow,
+          child: Focus(
+            onKeyEvent: (_, event) {
+              if (event is KeyUpEvent) return KeyEventResult.ignored;
+              if (event.logicalKey == growKey) {
+                resizeBy(Space.xl);
+              } else if (event.logicalKey == shrinkKey) {
+                resizeBy(-Space.xl);
+              } else {
+                return KeyEventResult.ignored;
+              }
+              return KeyEventResult.handled;
+            },
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onDoubleTap: () => onResize(.5),
+              onHorizontalDragStart: across ? start : null,
+              onHorizontalDragUpdate: across ? drag : null,
+              onHorizontalDragEnd: across ? (_) => stop() : null,
+              onHorizontalDragCancel: across ? stop : null,
+              onVerticalDragStart: across ? null : start,
+              onVerticalDragUpdate: across ? null : drag,
+              onVerticalDragEnd: across ? null : (_) => stop(),
+              onVerticalDragCancel: across ? null : stop,
+              child: Builder(
+                builder: (context) {
+                  final scheme = Theme.of(context).colorScheme;
+                  final highlighted = _draggedDivider == key || Focus.of(context).hasFocus;
+                  final color = highlighted ? scheme.primary : scheme.outlineVariant;
+                  return across ? VerticalDivider(width: grab, color: color) : Divider(height: grab, color: color);
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final panes = List<FileBrowser>.unmodifiable(_panes);
+    final hasColumns = panes.length > 1;
+    final hasRows = panes.length > 2;
+    final hasGrid = panes.length == _maxPanes;
     return TickerMode(
       enabled: widget.active,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final canAdd = panes.length < _maxPanes && constraints.maxWidth / (panes.length + 1) >= _minPaneWidth;
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (i, browser) in panes.indexed) ...[
-                if (i > 0) const VerticalDivider(width: 1),
-                Expanded(
-                  child: FilePane(
+          final width = max(constraints.maxWidth, hasColumns ? 2 * _minWidth + _line : _minWidth);
+          final overflowing = width > constraints.maxWidth;
+          final height = max(_line, constraints.maxHeight - (overflowing ? ScrollSize.gutter : 0));
+          final topHeight = hasRows ? _splitAt(height - _line, _rowShare, _minHeight) : height;
+          final topWidth = _splitAt(width - _line, _topShare, _minWidth);
+          final bottomWidth = _splitAt(width - _line, _bottomShare, _minWidth);
+          final top = Rect.fromLTWH(0, 0, width, topHeight);
+          final bottom = Rect.fromLTRB(0, topHeight + _line, width, height);
+
+          Rect paneBounds(int index) {
+            final row = index < 2 ? top : bottom;
+            if (index < 2 ? !hasColumns : !hasGrid) return row;
+            final split = index < 2 ? topWidth : bottomWidth;
+            return index.isEven
+                ? Rect.fromLTRB(0, row.top, split, row.bottom)
+                : Rect.fromLTRB(split + _line, row.top, width, row.bottom);
+          }
+
+          // Keep the panes as siblings so moving between rows preserves each FilePane's view state.
+          final grid = SizedBox(
+            width: width,
+            height: height,
+            child: Stack(
+              children: [
+                for (final (i, browser) in panes.indexed)
+                  Positioned.fromRect(
                     key: ObjectKey(browser),
-                    browser: browser,
-                    panes: panes,
-                    pickHost: true,
-                    toolbarActions: [
-                      if (canAdd)
-                        _action(
-                          l.addColumn,
-                          Icons.vertical_split_outlined,
-                          () => _add(browser),
-                          const ValueKey('files-add-column'),
-                        ),
-                      if (panes.length > 1)
-                        _action(
-                          l.closeColumn,
-                          Icons.close,
-                          () => _close(browser),
-                          const ValueKey('files-close-column'),
-                        ),
-                    ],
+                    rect: paneBounds(i),
+                    child: FilePane(
+                      browser: browser,
+                      panes: panes,
+                      pickHost: true,
+                      toolbarActions: [
+                        if (!hasGrid)
+                          _action(l.addFilePane, Icons.add, () => _add(browser), const ValueKey('files-add-pane')),
+                        if (hasColumns)
+                          _action(
+                            l.closeFilePane,
+                            Icons.close,
+                            () => _close(browser),
+                            const ValueKey('files-close-pane'),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
+                if (hasColumns)
+                  _divider(
+                    key: const ValueKey('files-divider-top'),
+                    bounds: top,
+                    axis: Axis.horizontal,
+                    minimum: _minWidth,
+                    share: () => _topShare,
+                    onResize: (share) => setState(() => _topShare = share),
+                  ),
+                if (hasGrid)
+                  _divider(
+                    key: const ValueKey('files-divider-bottom'),
+                    bounds: bottom,
+                    axis: Axis.horizontal,
+                    minimum: _minWidth,
+                    share: () => _bottomShare,
+                    onResize: (share) => setState(() => _bottomShare = share),
+                  ),
+                if (hasRows)
+                  _divider(
+                    key: const ValueKey('files-divider-rows'),
+                    bounds: Rect.fromLTWH(0, 0, width, height),
+                    axis: Axis.vertical,
+                    minimum: _minHeight,
+                    share: () => _rowShare,
+                    onResize: (share) => setState(() => _rowShare = share),
+                  ),
               ],
-            ],
+            ),
+          );
+          final behavior = ScrollConfiguration.of(context);
+          return Scrollbar(
+            controller: _scroll,
+            thumbVisibility: overflowing,
+            notificationPredicate: (n) => n.depth == 0 && n.metrics.axis == Axis.horizontal,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: overflowing ? ScrollSize.gutter : 0),
+              child: ScrollConfiguration(
+                behavior: behavior.copyWith(scrollbars: false),
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  primary: false,
+                  scrollDirection: Axis.horizontal,
+                  child: ScrollConfiguration(behavior: behavior, child: grid),
+                ),
+              ),
+            ),
           );
         },
       ),

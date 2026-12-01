@@ -1184,10 +1184,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get addColumn => '在右侧新增一栏';
+  String get addFilePane => '新增文件窗格';
 
   @override
-  String get closeColumn => '关闭此栏';
+  String get closeFilePane => '关闭此窗格';
+
+  @override
+  String get resizeFilePanes => '调整文件窗格大小';
 
   @override
   String get editFile => '编辑';

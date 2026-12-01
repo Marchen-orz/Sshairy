@@ -1241,10 +1241,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get addColumn => 'Add a column on the right';
+  String get addFilePane => 'Add file pane';
 
   @override
-  String get closeColumn => 'Close this column';
+  String get closeFilePane => 'Close this pane';
+
+  @override
+  String get resizeFilePanes => 'Resize file panes';
 
   @override
   String get editFile => 'Edit';
