@@ -7537,6 +7537,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'App in /srv/app, managed by pm2'**
   String get hostAiNotesHint;
+
+  /// No description provided for @terminalAiHandoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand off to Airy'**
+  String get terminalAiHandoff;
+
+  /// No description provided for @terminalAiHandoffGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue this terminal task: {instruction}'**
+  String terminalAiHandoffGoal(String instruction);
 }
 
 class _AppLocalizationsDelegate

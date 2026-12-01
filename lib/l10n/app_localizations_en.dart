@@ -4179,4 +4179,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hostAiNotesHint => 'App in /srv/app, managed by pm2';
+
+  @override
+  String get terminalAiHandoff => 'Hand off to Airy';
+
+  @override
+  String terminalAiHandoffGoal(String instruction) {
+    return 'Continue this terminal task: $instruction';
+  }
 }

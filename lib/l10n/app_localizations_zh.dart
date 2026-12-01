@@ -3987,4 +3987,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get hostAiNotesHint => '应用在 /srv/app，用 pm2 管理';
+
+  @override
+  String get terminalAiHandoff => '交给 Airy';
+
+  @override
+  String terminalAiHandoffGoal(String instruction) {
+    return '继续这个终端任务：$instruction';
+  }
 }

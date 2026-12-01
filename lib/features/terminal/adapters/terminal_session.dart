@@ -347,6 +347,9 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
   var _historyRevision = 0;
   _AiTask? _aiTask;
 
+  /// The inline task that last ended here, offered to Airy until the next input (docs/AI.md §4.2).
+  _AiHandoff? _lastAiHandoff;
+
   // Part extensions may not call the protected notifyListeners.
   void _aiTaskChanged() => notifyListeners();
   final _history = ValueNotifier<List<String>>(const []);

@@ -1279,5 +1279,7 @@
   "aiRules": "规则",
   "aiRulesHint": "用 podman 而不是 docker\n回答简短些",
   "hostAiNotes": "AI 备注",
-  "hostAiNotesHint": "应用在 /srv/app，用 pm2 管理"
+  "hostAiNotesHint": "应用在 /srv/app，用 pm2 管理",
+  "terminalAiHandoff": "交给 Airy",
+  "terminalAiHandoffGoal": "继续这个终端任务：{instruction}"
 }

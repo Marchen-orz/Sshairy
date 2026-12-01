@@ -155,6 +155,7 @@ extension _TerminalAiPane on _TerminalPaneState {
       inline,
       inline && terminalInputIntent(context.draft ?? '') == TerminalInputIntent.naturalLanguage,
       task == null ? null : (task.auto, task.thinking),
+      widget.onAskAgent != null && _session._aiHandoff != null,
     );
     if (_aiPresentation != presentation) _update(() => _aiPresentation = presentation);
     final ghostEligible = _ghostEligible(context);
@@ -361,8 +362,9 @@ extension _TerminalAiPane on _TerminalPaneState {
       final task = _session._aiTask;
       if (cursor == null || task == null && (!_canOpenInlineAi || _inlineAiOpen)) return const SizedBox.shrink();
       final l = AppLocalizations.of(context), scheme = Theme.of(context).colorScheme;
+      final handoff = widget.onAskAgent != null && _session._aiHandoff != null;
       const size = 20.0, gap = 2.0;
-      final width = task == null ? size : size * 2;
+      final width = size * ((task == null ? 1 : 2) + (handoff ? 1 : 0));
       final left = min(max(cursor.right + gap, gap), max(gap, box.maxWidth - width - gap));
       final above = cursor.top - size - gap;
       final top = min(above >= gap ? above : cursor.bottom + gap, max(gap, box.maxHeight - size - gap));
@@ -384,12 +386,19 @@ extension _TerminalAiPane on _TerminalPaneState {
           icon: icon,
         ),
       );
+      final airy = button(
+        const ValueKey('terminal-ai-handoff'),
+        l.terminalAiHandoff,
+        scheme.primary,
+        _handoffToAiry,
+        const Icon(Icons.forum_outlined, size: 12),
+      );
       final Widget child;
       if (task == null) {
         final fix = _fixAvailable;
         final highlighted =
             terminalInputIntent(_session.readAiContext().draft ?? '') == TerminalInputIntent.naturalLanguage;
-        child = button(
+        final toggle = button(
           const ValueKey('terminal-ai-toggle'),
           fix ? l.terminalAiFix : l.terminalAiGenerate,
           fix
@@ -400,6 +409,7 @@ extension _TerminalAiPane on _TerminalPaneState {
           _showInlineAi,
           Icon(fix ? Icons.build_outlined : Icons.auto_awesome_outlined, size: 12),
         );
+        child = handoff ? Row(children: [toggle, airy]) : toggle;
       } else {
         child = Row(
           children: [
@@ -410,6 +420,7 @@ extension _TerminalAiPane on _TerminalPaneState {
               () => _session._setAiTaskAuto(!task.auto),
               Icon(task.auto ? Icons.fast_forward : Icons.fast_forward_outlined, size: 12),
             ),
+            if (handoff) airy,
             button(
               const ValueKey('terminal-ai-stop'),
               l.stop,
@@ -442,6 +453,23 @@ extension _TerminalAiPane on _TerminalPaneState {
       _historyOpen = _composerOpen = false;
       _inlineAiOpen = true;
     });
+  }
+
+  /// Stops a running task and puts its request, commands and last note into Airy's composer, unsent.
+  void _handoffToAiry() {
+    final ask = widget.onAskAgent, handoff = _session._aiHandoff;
+    if (ask == null || handoff == null) return;
+    if (_session._aiTask != null) _session._stopAiTask(restore: true);
+    _session._lastAiHandoff = null;
+    final reply = handoff.reply;
+    ask(
+      [
+        AppLocalizations.of(context).terminalAiHandoffGoal(handoff.instruction),
+        for (final command in handoff.executed) '\$ $command',
+        if (reply != null && reply.isNotEmpty) '✦ $reply',
+      ].join('\n'),
+    );
+    _update(() {});
   }
 
   void _startInlineAi(String instruction) {
@@ -486,6 +514,12 @@ extension _TerminalAiPane on _TerminalPaneState {
                     _closeInlineAi();
                   },
                   onClose: _closeInlineAi,
+                  onHandoff: widget.onAskAgent == null
+                      ? null
+                      : (instruction) {
+                          _closeInlineAi();
+                          widget.onAskAgent!(instruction.trim());
+                        },
                 ),
               ),
             ),
@@ -505,9 +539,12 @@ String _failureText(AppLocalizations l, TerminalAiFailure failure) => switch (fa
 };
 
 class _InlineAiComposer extends StatefulWidget {
-  const _InlineAiComposer({required this.onSubmit, required this.onClose});
+  const _InlineAiComposer({required this.onSubmit, required this.onClose, this.onHandoff});
   final ValueChanged<String> onSubmit;
   final VoidCallback onClose;
+
+  /// Sends the typed request to Airy instead of starting an inline task.
+  final ValueChanged<String>? onHandoff;
   @override
   State<_InlineAiComposer> createState() => _InlineAiComposerState();
 }
@@ -565,6 +602,19 @@ class _InlineAiComposerState extends State<_InlineAiComposer> {
             isDense: true,
             hintText: AppLocalizations.of(context).terminalAiInstruction,
             counterText: '',
+            suffixIcon: widget.onHandoff == null
+                ? null
+                : ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _instruction,
+                    builder: (context, value, _) => IconButton(
+                      key: const ValueKey('terminal-ai-composer-handoff'),
+                      tooltip: AppLocalizations.of(context).terminalAiHandoff,
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 16,
+                      onPressed: value.text.trim().isEmpty ? null : () => widget.onHandoff!(value.text),
+                      icon: const Icon(Icons.forum_outlined),
+                    ),
+                  ),
           ),
         ),
       ),

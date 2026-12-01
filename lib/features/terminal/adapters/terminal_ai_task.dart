@@ -47,6 +47,19 @@ class _AiTask {
   }
 }
 
+/// What an inline task hands to Airy: its request, the commands it ran and its last note.
+class _AiHandoff {
+  _AiHandoff(_AiTask task, this.sequence, this.generation)
+    : instruction = task.instruction,
+      executed = List.unmodifiable(task.executed),
+      reply = task.reply;
+  final String instruction;
+  final List<String> executed;
+  final String? reply;
+  final int sequence, generation;
+  bool get useful => executed.isNotEmpty || (reply?.isNotEmpty ?? false);
+}
+
 final _aiTaskUnsafe = RegExp(r'[\x00-\x09\x0b-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]');
 
 String _aiClean(String text) => String.fromCharCodes(text.replaceAll(_aiTaskUnsafe, '').trim().runes.take(1024));
@@ -63,7 +76,16 @@ extension _TerminalAiTask on TerminalSession {
     task.wake();
     if (_closed) return;
     if (restore) _aiReturnLine(task);
+    final handoff = _AiHandoff(task, _inputSequence, _shellGeneration);
+    _lastAiHandoff = handoff.useful ? handoff : null;
     _aiTaskChanged();
+  }
+
+  /// The running task, or the one that just ended while nothing has been typed since, for handing to Airy.
+  _AiHandoff? get _aiHandoff {
+    if (_aiTask case final task?) return _AiHandoff(task, _inputSequence, _shellGeneration);
+    final last = _lastAiHandoff;
+    return last != null && last.sequence == _inputSequence && last.generation == _shellGeneration ? last : null;
   }
 
   void _setAiTaskAuto(bool value) {

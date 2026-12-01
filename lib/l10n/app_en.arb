@@ -1464,5 +1464,8 @@
   "aiRules": "Rules",
   "aiRulesHint": "Use podman instead of docker\nAnswer briefly",
   "hostAiNotes": "AI notes",
-  "hostAiNotesHint": "App in /srv/app, managed by pm2"
+  "hostAiNotesHint": "App in /srv/app, managed by pm2",
+  "terminalAiHandoff": "Hand off to Airy",
+  "@terminalAiHandoffGoal": {"placeholders": {"instruction": {"type": "String"}}},
+  "terminalAiHandoffGoal": "Continue this terminal task: {instruction}"
 }
