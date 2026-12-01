@@ -1,0 +1,15 @@
+name: Feature / 建议
+description: Something new or better / 新功能或改进
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you need / 需求
+      placeholder: What are you trying to do? / 想做什么？
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work / 设想

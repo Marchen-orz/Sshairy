@@ -1,0 +1,48 @@
+name: Bug / 问题
+description: Something doesn't work / 有功能不正常
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version / 版本
+      placeholder: "0.3.5"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / 平台
+      multiple: true
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Android
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Server / 服务器
+      placeholder: "Ubuntu 24.04, bash"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / 现象
+      placeholder: Expected / 期望，Actual / 实际
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps / 复现步骤
+      placeholder: |
+        1.
+        2.
+        3.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, screenshots / 日志、截图
+      placeholder: Remove passwords, keys, tokens and hostnames / 请删去密码、密钥、令牌和主机名
