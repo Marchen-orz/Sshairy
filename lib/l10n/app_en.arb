@@ -1459,5 +1459,6 @@
   "syncRestoreLocalWrite": "A new cloud version was saved, but the local restore did not finish.",
   "historyGhost": "History suggestions",
   "@aiCompletionStats": {"placeholders": {"requests": {"type": "int"}, "suggested": {"type": "int"}, "abstained": {"type": "int"}, "rejected": {"type": "int"}, "accepted": {"type": "int"}}},
-  "aiCompletionStats": "This session: {requests} requests · {suggested} suggested · {abstained} abstained · {rejected} rejected · {accepted} accepted"
+  "aiCompletionStats": "This session: {requests} requests · {suggested} suggested · {abstained} abstained · {rejected} rejected · {accepted} accepted",
+  "persistentHistory": "Save command history"
 }

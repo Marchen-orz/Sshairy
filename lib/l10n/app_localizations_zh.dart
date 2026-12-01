@@ -3972,4 +3972,7 @@ class AppLocalizationsZh extends AppLocalizations {
   ) {
     return '本次运行：请求 $requests · 建议 $suggested · 放弃 $abstained · 拒收 $rejected · 采纳 $accepted';
   }
+
+  @override
+  String get persistentHistory => '保存命令历史';
 }

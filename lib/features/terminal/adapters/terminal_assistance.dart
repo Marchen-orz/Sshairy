@@ -431,6 +431,7 @@ extension _CommandAssistance on TerminalSession {
 
   void _rememberCommand(String text) {
     _commands.remember(text);
+    _savedHistory?.remember(text);
     _history.value = _commands.commands;
     if (validTerminalAiCommand(text) && !text.startsWith(' ') && !terminalAiSensitiveText(text)) {
       final entry = TerminalAiHistoryEntry(text: text, at: DateTime.now(), generation: _shellGeneration);

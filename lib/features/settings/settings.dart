@@ -348,6 +348,9 @@ abstract final class SettingKeys {
 
   /// Draws the newest matching history entry after the cursor at once; local only, no AI.
   static const historyGhost = BoolSetting('historyGhost', true);
+
+  /// Keeps submitted commands per host in command_history.json; turning it off deletes the file.
+  static const persistentHistory = BoolSetting('persistentHistory', false, agentExposed: false);
   static const completionTranslation = BoolSetting('completionTranslation', true, agentExposed: false);
   static const completionTranslationConcurrency = IntSetting(
     'completionTranslationConcurrency',
@@ -476,6 +479,7 @@ abstract final class SettingKeys {
     aiTaskSteps,
     aiCompletionDelay,
     historyGhost,
+    persistentHistory,
     completionTranslation,
     completionTranslationConcurrency,
     completionTranslationConfig,

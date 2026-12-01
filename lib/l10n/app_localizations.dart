@@ -7507,6 +7507,12 @@ abstract class AppLocalizations {
     int rejected,
     int accepted,
   );
+
+  /// No description provided for @persistentHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Save command history'**
+  String get persistentHistory;
 }
 
 class _AppLocalizationsDelegate

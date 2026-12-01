@@ -86,7 +86,10 @@ bool _echoedDraftValid(String text, {bool allowMultiline = false}) =>
     !text.runes.any((r) => (r < 32 && !(allowMultiline && r == 10)) || (r >= 127 && r <= 159));
 
 class CommandHistory {
-  static const limit = 100, maxLength = 2048;
+  CommandHistory({this.limit = 100});
+
+  static const maxLength = 2048;
+  final int limit;
   final _commands = <String>[];
   List<String> get commands => List.unmodifiable(_commands);
   void remember(String command) {
@@ -97,6 +100,14 @@ class CommandHistory {
   }
 
   void clear() => _commands.clear();
+}
+
+/// Commands one host or shell kept across sessions; only exists while the user turned saving on.
+abstract interface class PersistedCommandHistory {
+  /// Newest first.
+  List<String> load();
+  void remember(String command);
+  void clear();
 }
 
 String? visibleShellCommand(String beforeCursor, String afterCursor, {bool allowMultiline = false}) {

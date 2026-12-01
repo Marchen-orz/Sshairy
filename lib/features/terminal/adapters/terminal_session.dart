@@ -83,6 +83,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     this.remotePaths,
     this.zmodemFiles,
     List<CommandSnippet> Function()? snippets,
+    PersistedCommandHistory? savedHistory,
   }) : _sshHost = host,
        target = SshTerminalTarget(host.id),
        _connections = connections,
@@ -93,9 +94,12 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
        _completionSpecs = completionSpecs ?? CompletionSpecs.shared,
        _translations = completionTranslations,
        _snippets = snippets ?? (() => const []),
+       _savedHistory = savedHistory,
+       _commands = CommandHistory(limit: savedHistory == null ? 100 : 500),
        linkedFiles = null {
     _authorizeInitialConnection = authorizeInitialConnection;
     _configureTerminal();
+    _loadSavedHistory();
   }
 
   TerminalSession.local(
@@ -111,6 +115,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     CompletionTranslations? completionTranslations,
     this.zmodemFiles,
     List<CommandSnippet> Function()? snippets,
+    PersistedCommandHistory? savedHistory,
   }) : _sshHost = null,
        target = LocalTerminalTarget(shell, directory: directory, label: label),
        _connections = null,
@@ -121,9 +126,12 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
        _completionSpecs = completionSpecs ?? CompletionSpecs.shared,
        _translations = completionTranslations,
        _snippets = snippets ?? (() => const []),
+       _savedHistory = savedHistory,
+       _commands = CommandHistory(limit: savedHistory == null ? 100 : 500),
        linkedFiles = null,
        remotePaths = null {
     _configureTerminal();
+    _loadSavedHistory();
   }
 
   /// A terminal backed by an external [ShellChannel] (e.g. Sshairy Link desktop mirror or desktop-proxied SSH).
@@ -149,6 +157,8 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
        _completionSpecs = completionSpecs ?? CompletionSpecs.shared,
        _translations = completionTranslations,
        _snippets = snippets ?? (() => const []),
+       _savedHistory = null,
+       _commands = CommandHistory(),
        remotePaths = null {
     _configureTerminal();
   }
@@ -315,7 +325,19 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
   ZModemTransfer? zmodemTransfer;
   Timer? _zmodemClear;
   final _browseStack = <_BrowseFrame>[];
-  final _commands = CommandHistory();
+  final CommandHistory _commands;
+
+  /// Commands this host or shell kept from earlier sessions, when the user turned saving on.
+  final PersistedCommandHistory? _savedHistory;
+
+  void _loadSavedHistory() {
+    final saved = _savedHistory?.load() ?? const [];
+    for (final command in saved.reversed) {
+      _commands.remember(command);
+    }
+    if (saved.isNotEmpty) _history.value = _commands.commands;
+  }
+
   final _aiHistory = <TerminalAiHistoryEntry>[];
 
   /// Finished inline tasks of this shell generation, newest last, so a short request can follow up on them.
@@ -350,6 +372,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
   void clearCommandHistory() {
     if (_closed) return;
     _commands.clear();
+    _savedHistory?.clear();
     _clearAiHistory();
     _history.value = const [];
     _invalidateCommandDraft();

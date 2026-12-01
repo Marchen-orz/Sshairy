@@ -11,6 +11,7 @@ import '../adapters/terminal_session.dart';
 import '../adapters/zmodem_files.dart';
 import '../domain/command_assistance.dart';
 import '../domain/terminal_target.dart';
+import 'command_history_store.dart';
 import 'local_terminal.dart';
 
 final terminalSnippetsProvider = Provider<List<CommandSnippet>>((_) => const []);
@@ -60,6 +61,7 @@ class TerminalSessions extends Notifier<Map<SessionId, TerminalSession>> {
       scrollback: ref.read(settingsProvider).get(SettingKeys.scrollback),
       autoReconnect: () => ref.read(settingsProvider).get(SettingKeys.autoReconnect),
       snippets: () => ref.read(terminalSnippetsProvider),
+      savedHistory: ref.read(commandHistoryStoreProvider).forKey('ssh:${host.id.value}'),
     );
     _owned[session.id] = session;
     state = {...state, session.id: session};
@@ -83,6 +85,7 @@ class TerminalSessions extends Notifier<Map<SessionId, TerminalSession>> {
       zmodemFiles: const SystemZModemFiles(),
       scrollback: ref.read(settingsProvider).get(SettingKeys.scrollback),
       snippets: () => ref.read(terminalSnippetsProvider),
+      savedHistory: ref.read(commandHistoryStoreProvider).forKey('local:${shell.kind.name}'),
     );
     _owned[session.id] = session;
     state = {...state, session.id: session};

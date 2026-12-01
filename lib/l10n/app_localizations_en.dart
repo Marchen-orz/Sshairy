@@ -4164,4 +4164,7 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return 'This session: $requests requests · $suggested suggested · $abstained abstained · $rejected rejected · $accepted accepted';
   }
+
+  @override
+  String get persistentHistory => 'Save command history';
 }
