@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:markdown/markdown.dart' as md;
 
 import '../../../design/theme.dart';
 import '../../../foundation/open_external.dart';
@@ -15,12 +16,16 @@ class AiMarkdown extends StatelessWidget {
     this.openLink = openExternal,
     this.executionReferences = const {},
     this.onExecution,
+    this.onFill,
   });
 
   final String data;
   final Future<bool> Function(String) openLink;
   final Map<String, String> executionReferences;
   final ValueChanged<String>? onExecution;
+
+  /// Puts a shell code block at the focused terminal's prompt; the user still presses Enter.
+  final ValueChanged<String>? onFill;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +71,10 @@ class AiMarkdown extends StatelessWidget {
             border: Border(top: BorderSide(color: scheme.outlineVariant)),
           ),
         ),
-        builders: {if (onExecution != null) 'code': _ExecutionReferenceBuilder(executionReferences, onExecution!)},
+        builders: {
+          if (onExecution != null) 'code': _ExecutionReferenceBuilder(executionReferences, onExecution!),
+          if (onFill != null) 'pre': _ShellBlockBuilder(code, onFill!),
+        },
         imageBuilder: (_, _, alt) => Text(alt ?? '', style: text?.copyWith(color: scheme.onSurfaceVariant)),
         onTapLink: (_, href, _) {
           final uri = href == null ? null : Uri.tryParse(href);
@@ -89,6 +97,66 @@ class _CodeTextStyle extends SyntaxHighlighter {
 
   @override
   TextSpan format(String source) => TextSpan(text: source, style: style);
+}
+
+const _shellLanguages = {
+  '',
+  'sh',
+  'bash',
+  'shell',
+  'zsh',
+  'fish',
+  'console',
+  'powershell',
+  'pwsh',
+  'ps1',
+  'cmd',
+  'bat',
+};
+
+/// A shell or untagged code block with a corner button that fills it into the terminal.
+class _ShellBlockBuilder extends MarkdownElementBuilder {
+  _ShellBlockBuilder(this.style, this.onFill);
+  final TextStyle style;
+  final ValueChanged<String> onFill;
+
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    final code = element.children?.whereType<md.Element>().firstOrNull;
+    final language = (code?.attributes['class'] ?? '').replaceFirst('language-', '').toLowerCase();
+    final source = element.textContent.replaceFirst(RegExp(r'\n$'), '');
+    if (!_shellLanguages.contains(language) || source.trim().isEmpty) return null;
+    final command = [for (final line in source.split('\n')) line.startsWith(r'$ ') ? line.substring(2) : line]
+        .join('\n');
+    return Stack(
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.sm + 24, Space.sm),
+          child: Text(source, style: style),
+        ),
+        Positioned(
+          top: 2,
+          right: 2,
+          child: IconButton(
+            key: const ValueKey('ai-code-fill'),
+            tooltip: AppLocalizations.of(context).aiAgentFillTerminal,
+            visualDensity: VisualDensity.compact,
+            iconSize: 14,
+            style: IconButton.styleFrom(minimumSize: const Size.square(24), fixedSize: const Size.square(24)),
+            padding: EdgeInsets.zero,
+            onPressed: () => onFill(command),
+            icon: const Icon(Icons.keyboard_return_rounded),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _ExecutionReferenceBuilder extends MarkdownElementBuilder {

@@ -3995,4 +3995,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String terminalAiHandoffGoal(String instruction) {
     return '继续这个终端任务：$instruction';
   }
+
+  @override
+  String get aiAgentFillTerminal => '填入终端';
+
+  @override
+  String get aiAgentApproveSession => '本会话允许';
 }

@@ -4187,4 +4187,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String terminalAiHandoffGoal(String instruction) {
     return 'Continue this terminal task: $instruction';
   }
+
+  @override
+  String get aiAgentFillTerminal => 'Put in terminal';
+
+  @override
+  String get aiAgentApproveSession => 'Allow in this chat';
 }

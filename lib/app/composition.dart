@@ -63,6 +63,20 @@ List<Override> appOverrides() => [
     final host = tab == null ? null : sessions[tab.layout.focusedLeaf.session]?.sshHost;
     return host == null || host.transient ? null : host.id;
   }),
+  agentTerminalFillProvider.overrideWith((ref) {
+    final tab = ref.watch(workspaceProvider).activeTab;
+    final session = tab == null ? null : ref.watch(terminalSessionsProvider)[tab.layout.focusedLeaf.session];
+    if (session == null) return null;
+    return (text) async {
+      final confirm = ref.read(terminalInsertUiProvider).confirm;
+      if (confirm == null) return;
+      await session.insert(
+        text,
+        confirm: confirm,
+        confirmMultiline: ref.read(settingsProvider).get(SettingKeys.confirmPaste),
+      );
+    };
+  }),
   agentConversationRoutesProvider.overrideWith((ref) {
     var bindings = <HostId, ({String signature, String session})>{};
     // Observe every saved snapshot so changing a route back cannot revive an old grant.

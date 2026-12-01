@@ -351,6 +351,10 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                               historyTruncated: conversations.current?.historyTruncated ?? false,
                               canRegenerate: enabled && !changedBinding && conversations.canRegenerate,
                               canWithdraw: conversations.canWithdraw,
+                              onFill: switch (ref.watch(agentTerminalFillProvider)) {
+                                final fill? => (text) => unawaited(fill(text)),
+                                null => null,
+                              },
                               onRegenerate: () => _regenerate(selectedHost),
                               onWithdraw: () {
                                 if (conversations.withdrawLastTurn()) {
@@ -1122,10 +1126,12 @@ class _Conversation extends StatefulWidget {
     required this.canWithdraw,
     required this.onRegenerate,
     required this.onWithdraw,
+    this.onFill,
   });
   final AgentRuntime runtime;
   final String conversationId;
   final bool historyTruncated;
+  final ValueChanged<String>? onFill;
   final bool canRegenerate, canWithdraw;
   final VoidCallback onRegenerate, onWithdraw;
 
@@ -1436,7 +1442,12 @@ class _ConversationState extends State<_Conversation> {
                       )
                     else ...[
                       if (message.reasoningReceived) _ReasoningSummary(message: message),
-                      AiMarkdown(data: message.text, executionReferences: references, onExecution: _reveal),
+                      AiMarkdown(
+                        data: message.text,
+                        executionReferences: references,
+                        onExecution: _reveal,
+                        onFill: widget.onFill,
+                      ),
                       if (finalAssistants.contains(message))
                         _actions(message, entryIndex, latest: entryIndex == lastAssistant && entryIndex > lastUser),
                     ],
@@ -1465,6 +1476,7 @@ class _ConversationState extends State<_Conversation> {
                 child: _ApprovalCard(
                   approval: approval,
                   onApprove: () => widget.runtime.approve(true, expected: approval),
+                  onApproveSession: () => widget.runtime.approve(true, expected: approval, remember: true),
                   onReject: () => widget.runtime.approve(false, expected: approval),
                 ),
               );
@@ -1926,9 +1938,14 @@ String _templateLabel(AppLocalizations l, String template) => switch (template) 
 };
 
 class _ApprovalCard extends StatelessWidget {
-  const _ApprovalCard({required this.approval, required this.onApprove, required this.onReject});
+  const _ApprovalCard({
+    required this.approval,
+    required this.onApprove,
+    required this.onApproveSession,
+    required this.onReject,
+  });
   final AgentApproval approval;
-  final VoidCallback onApprove, onReject;
+  final VoidCallback onApprove, onApproveSession, onReject;
 
   @override
   Widget build(BuildContext context) {
@@ -1996,6 +2013,12 @@ class _ApprovalCard extends StatelessWidget {
               runSpacing: Space.sm,
               children: [
                 TextButton(onPressed: onReject, child: Text(l.aiAgentReject)),
+                if (approval.rememberable)
+                  OutlinedButton(
+                    key: const ValueKey('ai-agent-approve-session'),
+                    onPressed: onApproveSession,
+                    child: Text(l.aiAgentApproveSession),
+                  ),
                 FilledButton.tonal(onPressed: onApprove, child: Text(l.aiAgentApprove)),
               ],
             ),

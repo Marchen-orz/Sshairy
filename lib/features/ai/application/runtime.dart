@@ -186,10 +186,14 @@ class AgentApproval {
     this.template,
     this.timeoutSeconds,
     this.purpose = '',
+    this.rememberable = false,
   });
   final String target, command, cwd, capability;
   final String? template;
   final int? timeoutSeconds;
+
+  /// An exact command the user may allow for the rest of this conversation (docs/AI.md §4.1).
+  final bool rememberable;
 
   /// Model-supplied description of the pending command, shown instead of fixed approval boilerplate.
   final String purpose;
@@ -219,6 +223,9 @@ class _ConversationAccess {
 
   /// User-granted local roots, memory only (docs/AI.md §7.1).
   final localGrants = <String, LocalGrant>{};
+
+  /// Exact commands allowed for this conversation, keyed with their host route; memory only.
+  final approvals = <String>{};
 }
 
 String _bounded(String value, int bytes) {
@@ -344,6 +351,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
   final _grantedThisTurn = <HostId>{}, _deniedHosts = <HostId>{};
   final _usedHostRoutes = <HostId, String?>{};
   _ConversationAccess? _access;
+  var _approvalRemembered = false;
   String? _pendingHostRoute;
   final _messages = <AgentChatEntry>[];
   final _executions = <AgentExecution>[];
@@ -1406,6 +1414,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
           host: hosts.single,
           timeoutSeconds: (args['timeoutSeconds'] as num?)?.toInt() ?? 60,
           purpose: _purpose(args['purpose']),
+          rememberable: true,
         );
         currentTurn();
         if (outcome == _ApprovalOutcome.notExposed) return const Err(AppError('notExposed'));
@@ -2079,9 +2088,14 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     String? template,
     String purpose = '',
     bool alwaysAsk = false,
+    bool rememberable = false,
   }) async {
-    final token = _cancel, owner = _owner;
+    final token = _cancel, owner = _owner, access = _access;
     _checkTurn(token, owner);
+    final remember = rememberable && host != null && access != null
+        ? jsonEncode([capability.id, capability.version, host.value, access.grants[host], cwd, command, timeoutSeconds])
+        : null;
+    if (remember != null && access!.approvals.contains(remember)) return _ApprovalOutcome.approved;
     if (!alwaysAsk && permissionMode == AgentPermissionMode.auto) return _ApprovalOutcome.approved;
     if (!alwaysAsk && permissionMode == AgentPermissionMode.review) {
       final decision = await _review({
@@ -2111,12 +2125,15 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       template: template,
       timeoutSeconds: timeoutSeconds,
       purpose: purpose,
+      rememberable: remember != null,
     );
     final result = _approvalResult = Completer<bool>();
+    _approvalRemembered = false;
     _phase(AgentPhase.awaitingApproval);
     try {
       final accepted = await _decision(result.future, false, cancel: token);
       _checkTurn(token, owner);
+      if (accepted && _approvalRemembered && remember != null) access!.approvals.add(remember);
       return accepted ? _ApprovalOutcome.approved : _ApprovalOutcome.denied;
     } finally {
       if (identical(approval, pending) && identical(_approvalResult, result)) {
@@ -2184,8 +2201,11 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
   }
 
   static String _quote(String value) => "'${value.replaceAll("'", "'\\''")}'";
-  void approve(bool allowed, {required AgentApproval expected}) {
+
+  /// [remember] also allows the same exact command on the same host route for the rest of this conversation.
+  void approve(bool allowed, {required AgentApproval expected, bool remember = false}) {
     if (identical(approval, expected) && _approvalResult?.isCompleted == false) {
+      _approvalRemembered = allowed && remember && expected.rememberable;
       _approvalResult!.complete(allowed);
     }
   }
@@ -2199,6 +2219,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
   void invalidateHostApprovals() {
     for (final access in _conversationAccess.values) {
       access.grants.clear();
+      access.approvals.clear();
     }
     _grantedThisTurn.clear();
     stop();

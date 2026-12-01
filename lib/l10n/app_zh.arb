@@ -1281,5 +1281,7 @@
   "hostAiNotes": "AI 备注",
   "hostAiNotesHint": "应用在 /srv/app，用 pm2 管理",
   "terminalAiHandoff": "交给 Airy",
-  "terminalAiHandoffGoal": "继续这个终端任务：{instruction}"
+  "terminalAiHandoffGoal": "继续这个终端任务：{instruction}",
+  "aiAgentFillTerminal": "填入终端",
+  "aiAgentApproveSession": "本会话允许"
 }

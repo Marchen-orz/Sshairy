@@ -7549,6 +7549,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Continue this terminal task: {instruction}'**
   String terminalAiHandoffGoal(String instruction);
+
+  /// No description provided for @aiAgentFillTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Put in terminal'**
+  String get aiAgentFillTerminal;
+
+  /// No description provided for @aiAgentApproveSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow in this chat'**
+  String get aiAgentApproveSession;
 }
 
 class _AppLocalizationsDelegate
