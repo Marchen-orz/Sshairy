@@ -392,6 +392,12 @@ abstract class AppLocalizations {
   /// **'History'**
   String get completionHistory;
 
+  /// No description provided for @completionHistoryMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More history'**
+  String get completionHistoryMore;
+
   /// No description provided for @completionTruncated.
   ///
   /// In en, this message translates to:

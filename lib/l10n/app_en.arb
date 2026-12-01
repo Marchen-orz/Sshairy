@@ -54,6 +54,7 @@
   "completionFailed": "Could not list this folder",
   "completionEmpty": "No matches",
   "completionHistory": "History",
+  "completionHistoryMore": "More history",
   "completionTruncated": "Type more to narrow the list",
   "completionCommand": "Command",
   "completionSubcommand": "Subcommand",

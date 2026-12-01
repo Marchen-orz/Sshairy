@@ -363,11 +363,19 @@ extension _AssistancePane on _TerminalPaneState {
                   (hasBranch ? Space.xs + 14 : 0))
               .clamp(CompletionSize.minWidth, CompletionSize.width)
               .toDouble();
-      // Hidden history stays discoverable through one row on top; tapping it acts like Up.
+      // One small centered line on top says what Up does next: enter the hidden history, or, with its rows shown and
+      // more matching, open the full history. Tapping it does the same.
       final hiddenHistory = _firstShown(state);
+      final historyRows = _historyRows(state);
+      final historyMatches = historyRows > 0 ? _historyMatches(state) : 0;
+      final hint = hiddenHistory > 0
+          ? l.completionHistory
+          : historyMatches > historyRows
+          ? l.completionHistoryMore
+          : null;
       final hintStyle = Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.2);
-      final hintHeight = MediaQuery.textScalerOf(context).scale(hintStyle?.fontSize ?? 10) * 1.2 + Space.xs;
-      final headerHeight = (browse == null ? 0.0 : rowHeight) + (hiddenHistory > 0 ? hintHeight : 0.0);
+      final hintHeight = MediaQuery.textScalerOf(context).scale(hintStyle?.fontSize ?? 10) * 1.2 + Space.sm;
+      final headerHeight = (browse == null ? 0.0 : rowHeight) + (hint != null ? hintHeight : 0.0);
       final status = browse == null
           ? null
           : switch (browse.load) {
@@ -432,7 +440,7 @@ extension _AssistancePane on _TerminalPaneState {
                           ],
                         ),
                       ),
-                    if (hiddenHistory > 0)
+                    if (hint != null)
                       SizedBox(
                         key: const ValueKey('command-completion-history-hint'),
                         height: hintHeight,
@@ -441,24 +449,48 @@ extension _AssistancePane on _TerminalPaneState {
                           child: InkWell(
                             canRequestFocus: false,
                             onTap: () {
-                              final candidate = state.candidates[hiddenHistory - 1];
-                              _update(() {
-                                _candidateIndex = hiddenHistory - 1;
-                                _candidateText = candidate.identity;
-                                _candidateMode = true;
-                              });
-                              _focus.requestFocus();
+                              if (hiddenHistory > 0) {
+                                final candidate = state.candidates[hiddenHistory - 1];
+                                _update(() {
+                                  _candidateIndex = hiddenHistory - 1;
+                                  _candidateText = candidate.identity;
+                                  _candidateMode = true;
+                                });
+                                _focus.requestFocus();
+                              } else {
+                                _showHistory(null, state.request?.text ?? '');
+                              }
                             },
                             child: Padding(
-                              padding: EdgeInsetsDirectional.only(start: Space.sm, end: rowEndPadding + Space.sm),
-                              child: Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: Text(
-                                  '↑ ${l.completionHistory} ${_historyMatches(state)}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: hintStyle,
-                                ),
+                              padding: EdgeInsetsDirectional.only(start: Space.md, end: rowEndPadding + Space.md),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Container(height: 1, color: scheme.outlineVariant.withValues(alpha: .5)),
+                                  ),
+                                  const SizedBox(width: Space.sm),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(color: scheme.outlineVariant),
+                                      borderRadius: BorderRadius.circular(Space.xs),
+                                    ),
+                                    child: Text('↑', style: hintStyle?.copyWith(fontWeight: FontWeight.w600)),
+                                  ),
+                                  const SizedBox(width: Space.xs),
+                                  Flexible(
+                                    child: Text(
+                                      '$hint $historyMatches',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: hintStyle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: Space.sm),
+                                  Expanded(
+                                    child: Container(height: 1, color: scheme.outlineVariant.withValues(alpha: .5)),
+                                  ),
+                                ],
                               ),
                             ),
                           ),

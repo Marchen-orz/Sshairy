@@ -54,6 +54,7 @@
   "completionFailed": "无法读取此目录",
   "completionEmpty": "没有匹配项",
   "completionHistory": "历史记录",
+  "completionHistoryMore": "更多历史",
   "completionTruncated": "继续输入以缩小范围",
   "completionCommand": "命令",
   "completionSubcommand": "子命令",

@@ -189,6 +189,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get completionHistory => 'History';
 
   @override
+  String get completionHistoryMore => 'More history';
+
+  @override
   String get completionTruncated => 'Type more to narrow the list';
 
   @override

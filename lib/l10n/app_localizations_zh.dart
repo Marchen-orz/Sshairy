@@ -169,6 +169,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get completionHistory => '历史记录';
 
   @override
+  String get completionHistoryMore => '更多历史';
+
+  @override
   String get completionTruncated => '继续输入以缩小范围';
 
   @override
