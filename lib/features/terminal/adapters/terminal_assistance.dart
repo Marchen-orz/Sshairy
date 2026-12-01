@@ -23,7 +23,9 @@ extension _CommandAssistance on TerminalSession {
     final line = _terminal.buffer.lines[row];
     final text = StringBuffer();
     for (var x = start; x < end; x++) {
-      if (line.getWidth(x) == 0) continue;
+      // Width 0 is either the right half of a wide character or a cell the shell skipped over (ConPTY draws the
+      // prompt after `cls` without its trailing space); only the first is no column of its own.
+      if (line.getWidth(x) == 0 && x > 0 && line.getWidth(x - 1) == 2) continue;
       final code = line.getCodePoint(x);
       text.writeCharCode(code == 0 ? 32 : code);
       final combining = line.getCombiningCharacters(x);
