@@ -180,6 +180,47 @@ List<Capability> fileCapabilities(Ref ref) {
       (a, c) => on(a, c, (fs, c) => writeTextFile(fs, a, context: c)),
     ),
     FunctionCapability(
+      'file.edit',
+      Effect.remoteWrite,
+      inputSchema: const {
+        'type': 'object',
+        'properties': {
+          'hostId': _hostProp,
+          'path': _pathProp,
+          'oldText': {'type': 'string', 'minLength': 1, 'maxLength': 16384},
+          'newText': {'type': 'string', 'maxLength': 16384},
+          'expectedSha256': {
+            'type': 'string',
+            'minLength': 64,
+            'maxLength': 64,
+            'pattern': r'^[0-9a-f]{64}$',
+            'description': 'Full-file sha256 returned by files_read',
+          },
+        },
+        'required': ['path', 'oldText', 'newText'],
+      },
+      agentExposed: true,
+      externalAgentExposed: true,
+      (a, c) => on(a, c, (fs, c) => editTextFile(fs, a, context: c)),
+    ),
+    FunctionCapability(
+      'file.search',
+      Effect.query,
+      inputSchema: const {
+        'type': 'object',
+        'properties': {
+          'hostId': _hostProp,
+          'path': _pathProp,
+          'name': {'type': 'string', 'minLength': 1, 'maxLength': 128, 'description': 'file name pattern with * and ?'},
+          'query': {'type': 'string', 'minLength': 1, 'maxLength': 256, 'description': 'case-insensitive text'},
+        },
+        'required': ['path'],
+      },
+      agentExposed: true,
+      externalAgentExposed: true,
+      (a, c) => on(a, c, (fs, c) => searchFiles(fs, a, context: c)),
+    ),
+    FunctionCapability(
       'file.mkdir',
       Effect.remoteWrite,
       inputSchema: const {
@@ -667,6 +708,122 @@ Future<Object?> writeTextFile(FileSystem fs, Args a, {RequestContext? context}) 
       await fs.delete(temp).timeout(const Duration(seconds: 5)).then((_) {}, onError: (Object _) {});
     }
   }
+}
+
+/// Replaces the single exact occurrence of `oldText`; the write rechecks the baseline that was read.
+Future<Object?> editTextFile(FileSystem fs, Args a, {RequestContext? context}) async {
+  final path = a.require<String>('path');
+  final oldText = a.require<String>('oldText'), newText = a.require<String>('newText');
+  if (oldText.isEmpty || oldText == newText) throw const OpFailure('invalidArgument');
+  final canonical = await _checkedPath(fs, path, context: context);
+  final raw = await _readTextBytes(fs, canonical, context);
+  final baseline = fileTextSha256(raw);
+  if (a.optional<String>('expectedSha256') case final expected? when expected != baseline) {
+    throw const OpFailure('conflict');
+  }
+  final text = utf8.decode(raw), at = text.indexOf(oldText);
+  if (at < 0) throw const OpFailure('noMatch');
+  if (text.indexOf(oldText, at + 1) >= 0) throw const OpFailure('notUnique');
+  final written = await writeTextFile(
+    fs,
+    Args({
+      'path': path,
+      'text': text.replaceRange(at, at + oldText.length, newText),
+      'overwrite': true,
+      'expectedSha256': baseline,
+    }),
+    context: context,
+  );
+  return {...written! as Map<String, Object?>, 'line': '\n'.allMatches(text.substring(0, at)).length + 1};
+}
+
+const _searchDepth = 8, _searchEntries = 5000, _searchFiles = 300, _searchMatches = 50, _searchBytes = 20000;
+
+/// A bounded read-only walk below one directory, by file name and/or text; refused paths and files are skipped.
+Future<Object?> searchFiles(FileSystem fs, Args a, {RequestContext? context}) async {
+  final name = a.optional<String>('name'), query = a.optional<String>('query');
+  if ((name == null || name.isEmpty) && (query == null || query.isEmpty) ||
+      query != null && query.contains(RegExp(r'[\r\n]')) ||
+      name != null && name.contains('/')) {
+    throw const OpFailure('invalidArgument');
+  }
+  final root = await _checkedPath(fs, a.require<String>('path'), context: context);
+  if ((await fs.stat(root))?.kind != FileKind.directory) throw const FsError(FsFailure.unsupported, 'notDirectory');
+  final pattern = name == null
+      ? null
+      : RegExp('^${RegExp.escape(name).replaceAll(r'\*', '.*').replaceAll(r'\?', '.')}\$');
+  final needle = query?.toLowerCase();
+  final matches = <Map<String, Object?>>[];
+  final queue = [(root, 0)];
+  var scanned = 0, read = 0, bytes = 2, complete = true;
+  bool add(Map<String, Object?> match) {
+    final size = utf8.encode(jsonEncode(match)).length + 1;
+    if (matches.length == _searchMatches || bytes + size > _searchBytes) return complete = false;
+    matches.add(match);
+    bytes += size;
+    return true;
+  }
+
+  walk:
+  while (queue.isNotEmpty) {
+    final (dir, depth) = queue.removeAt(0);
+    _checkRequest(context);
+    final List<FileEntry> entries;
+    try {
+      entries = await fs.list(dir);
+    } on FsError {
+      continue;
+    }
+    _checkRequest(context);
+    for (final entry in entries) {
+      if (entry.name == '.' || entry.name == '..') continue;
+      if (++scanned > _searchEntries) {
+        complete = false;
+        break walk;
+      }
+      final path = fs.style.join(dir, entry.name);
+      try {
+        _checkAgentPath(path);
+      } on OpFailure {
+        continue;
+      }
+      if (entry.kind == FileKind.directory) {
+        if (depth < _searchDepth) {
+          queue.add((path, depth + 1));
+        } else {
+          complete = false;
+        }
+        continue;
+      }
+      if (entry.kind != FileKind.file || pattern != null && !pattern.hasMatch(entry.name)) continue;
+      if (needle == null) {
+        if (!add({'path': path})) break walk;
+        continue;
+      }
+      if (entry.size case final size? when size > _maxTextBytes) continue;
+      if (++read > _searchFiles) {
+        complete = false;
+        break walk;
+      }
+      final String text;
+      try {
+        text = utf8.decode(await _readTextBytes(fs, path, context));
+      } on FsError {
+        continue;
+      } on OpFailure catch (e) {
+        if (e.code != 'sensitive') rethrow;
+        continue;
+      }
+      final lines = text.split('\n');
+      for (var i = 0; i < lines.length; i++) {
+        if (!lines[i].toLowerCase().contains(needle)) continue;
+        final line = lines[i].trimRight();
+        final shown = line.length > 200 ? '${String.fromCharCodes(line.runes.take(200))}…' : line;
+        if (!add({'path': path, 'line': i + 1, 'text': shown})) break walk;
+      }
+    }
+  }
+  return {'matches': matches, 'scanned': scanned, 'filesRead': read, 'complete': complete};
 }
 
 List<PaletteEntry> filesPaletteEntries(PaletteContext c) {

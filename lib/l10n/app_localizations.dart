@@ -7561,6 +7561,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow in this chat'**
   String get aiAgentApproveSession;
+
+  /// No description provided for @aiAgentToolFilesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit file'**
+  String get aiAgentToolFilesEdit;
+
+  /// No description provided for @aiAgentToolFilesSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search files'**
+  String get aiAgentToolFilesSearch;
 }
 
 class _AppLocalizationsDelegate

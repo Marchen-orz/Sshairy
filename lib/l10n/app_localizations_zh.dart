@@ -4001,4 +4001,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiAgentApproveSession => '本会话允许';
+
+  @override
+  String get aiAgentToolFilesEdit => '编辑文件';
+
+  @override
+  String get aiAgentToolFilesSearch => '搜索文件';
 }

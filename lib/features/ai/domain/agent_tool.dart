@@ -127,6 +127,19 @@ const agentTools = <AgentTool>[
     hostFields: ['hostId'],
   ),
   AgentTool(
+    'files_edit',
+    'file.edit',
+    'Replace one exact occurrence of oldText with newText in one remote UTF-8 text file. Requires a saved hostId and an absolute remote POSIX path. oldText must appear exactly once: include enough surrounding lines to make it unique. Zero matches return noMatch and several return notUnique; read the file again and retry with a corrected oldText. Optional expectedSha256 from files_read guards against concurrent changes. Same refusals and atomic replacement as files_write.',
+    hostFields: ['hostId'],
+  ),
+  AgentTool(
+    'files_search',
+    'file.search',
+    'Search below one remote directory by file name pattern (name, with * and ?) and/or a case-insensitive single-line text (query) inside files. Requires a saved hostId and an absolute remote POSIX directory. Bounded breadth-first walk: depth 8, 5000 entries, 300 files read, 50 matches; links are not followed and refused files are skipped. complete=false means a limit was reached; narrow the directory or pattern.',
+    readOnly: true,
+    hostFields: ['hostId'],
+  ),
+  AgentTool(
     'files_mkdir',
     'file.mkdir',
     'Create one remote directory. Requires a saved hostId and an absolute remote POSIX path.',

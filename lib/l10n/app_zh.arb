@@ -1283,5 +1283,7 @@
   "terminalAiHandoff": "交给 Airy",
   "terminalAiHandoffGoal": "继续这个终端任务：{instruction}",
   "aiAgentFillTerminal": "填入终端",
-  "aiAgentApproveSession": "本会话允许"
+  "aiAgentApproveSession": "本会话允许",
+  "aiAgentToolFilesEdit": "编辑文件",
+  "aiAgentToolFilesSearch": "搜索文件"
 }

@@ -1267,6 +1267,22 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
   ]);
 
   String _approvalSummary(AgentTool tool, Map<String, Object?> args, AgentResourceSnapshot? resource) {
+    if (tool.capability == 'file.edit') {
+      // The path and the exact replacement as removed and added lines; long sides end with a marker.
+      String side(String sign, String text) {
+        final shown = _bounded(text, 2048);
+        return [
+          for (final line in shown.split('\n')) '$sign $line',
+          if (shown.length != text.length) '$sign …',
+        ].join('\n');
+      }
+
+      return [
+        args['path'] as String? ?? '',
+        side('-', args['oldText'] as String? ?? ''),
+        side('+', args['newText'] as String? ?? ''),
+      ].join('\n');
+    }
     if (tool.capability == 'file.write') {
       final text = args['text'] as String? ?? '';
       return jsonEncode({

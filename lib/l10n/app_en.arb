@@ -1469,5 +1469,7 @@
   "@terminalAiHandoffGoal": {"placeholders": {"instruction": {"type": "String"}}},
   "terminalAiHandoffGoal": "Continue this terminal task: {instruction}",
   "aiAgentFillTerminal": "Put in terminal",
-  "aiAgentApproveSession": "Allow in this chat"
+  "aiAgentApproveSession": "Allow in this chat",
+  "aiAgentToolFilesEdit": "Edit file",
+  "aiAgentToolFilesSearch": "Search files"
 }

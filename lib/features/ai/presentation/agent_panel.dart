@@ -1778,6 +1778,8 @@ class _ExecutionCardState extends State<_ExecutionCard> {
       'file.stat' => (l.aiAgentToolFilesStat, l.aiAgentToolFilesHint),
       'file.read' => (l.aiAgentToolFilesRead, l.aiAgentToolFilesHint),
       'file.write' => (l.aiAgentToolFilesWrite, l.aiAgentToolFilesHint),
+      'file.edit' => (l.aiAgentToolFilesEdit, l.aiAgentToolFilesHint),
+      'file.search' => (l.aiAgentToolFilesSearch, l.aiAgentToolFilesHint),
       'file.mkdir' => (l.aiAgentToolFilesMkdir, l.aiAgentToolFilesHint),
       'file.rename' => (l.aiAgentToolFilesRename, l.aiAgentToolFilesHint),
       'file.delete' => (l.aiAgentToolFilesDelete, l.aiAgentToolFilesHint),
@@ -1953,7 +1955,13 @@ class _ApprovalCard extends StatelessWidget {
     final theme = Theme.of(context);
     final terminalHistory = approval.capability == 'agent.terminalHistory';
     final terminalScreen = approval.capability == 'agent.terminalScreen';
-    final contentRead = const {'file.list', 'file.stat', 'file.read', 'agent.jobs.read'}.contains(approval.capability);
+    final contentRead = const {
+      'file.list',
+      'file.stat',
+      'file.read',
+      'file.search',
+      'agent.jobs.read',
+    }.contains(approval.capability);
     final shell = const {'agent.execute', 'agent.jobs.start', 'agent.diagnose'}.contains(approval.capability);
     final reading = terminalHistory || terminalScreen || contentRead || approval.template != null;
     return Padding(

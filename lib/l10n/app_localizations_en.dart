@@ -4193,4 +4193,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAgentApproveSession => 'Allow in this chat';
+
+  @override
+  String get aiAgentToolFilesEdit => 'Edit file';
+
+  @override
+  String get aiAgentToolFilesSearch => 'Search files';
 }
