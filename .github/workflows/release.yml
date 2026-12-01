@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       macos_self_sign:
-        description: 'Use the self-signed macOS certificate (test only, main branch)'
+        description: 'Build only macOS with the self-signed certificate (test only, main branch)'
         type: boolean
         default: false
 
@@ -63,6 +63,7 @@ jobs:
   # Flutter publishes only an x64 Windows SDK, so there is no native arm64 build to make here.
   # Windows on ARM runs this x64 build through the system's x64 emulation.
   windows:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.macos_self_sign }}
     needs: [prepare, analyze]
     runs-on: windows-latest
     steps:
@@ -154,6 +155,7 @@ jobs:
   # Flutter publishes only an x64 Linux SDK and refuses x64-to-arm64 cross-builds.
   # An arm64 package needs a Flutter SDK running natively on arm64, which does not exist upstream.
   linux:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.macos_self_sign }}
     needs: [prepare, analyze]
     runs-on: ubuntu-latest
     container: ubuntu:22.04
@@ -195,6 +197,7 @@ jobs:
           if-no-files-found: error
 
   android:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.macos_self_sign }}
     needs: [prepare, analyze]
     runs-on: ubuntu-latest
     steps:
