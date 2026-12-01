@@ -36,6 +36,7 @@
 
 - MCP 访问本机已知路径时先请求确认，已有授权直接复用（`afbf8e6`）
 - 偶尔显示一张不打断操作的 GitHub Star 邀请卡，可选「不再提醒」（`214293d`）
+- 「关于」中 Logo 旁新增官网和 GitHub 入口（`57becf1`）
 
 ## 下载
 
@@ -83,6 +84,7 @@ This release adds encrypted WebDAV sync and backups, a movable data folder, and 
 
 - MCP asks before using known local paths and reuses existing grants (`afbf8e6`)
 - An occasional, non-blocking card invites you to star Sshairy on GitHub, with "Don't remind me" (`214293d`)
+- About has website and GitHub links beside the logo (`57becf1`)
 
 ## Downloads
 
