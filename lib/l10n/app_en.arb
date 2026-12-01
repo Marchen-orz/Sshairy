@@ -53,6 +53,7 @@
   "completionUnavailable": "Path unavailable",
   "completionFailed": "Could not list this folder",
   "completionEmpty": "No matches",
+  "completionHistory": "History",
   "completionTruncated": "Type more to narrow the list",
   "completionCommand": "Command",
   "completionSubcommand": "Subcommand",

@@ -386,6 +386,12 @@ abstract class AppLocalizations {
   /// **'No matches'**
   String get completionEmpty;
 
+  /// No description provided for @completionHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get completionHistory;
+
   /// No description provided for @completionTruncated.
   ///
   /// In en, this message translates to:

@@ -186,6 +186,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get completionEmpty => 'No matches';
 
   @override
+  String get completionHistory => 'History';
+
+  @override
   String get completionTruncated => 'Type more to narrow the list';
 
   @override

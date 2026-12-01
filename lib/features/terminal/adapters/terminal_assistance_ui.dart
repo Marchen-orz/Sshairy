@@ -145,9 +145,12 @@ extension _AssistancePane on _TerminalPaneState {
     }
     if (_candidateIndex > 0) return _candidateIndex - 1;
     if (history == 0) return length - 1;
+    return _historyMatches(state) > history ? null : 0;
+  }
+
+  int _historyMatches(CommandAssistanceState state) {
     final prefix = state.request?.text ?? '';
-    final matches = _session.commandHistory.value.where((c) => c.startsWith(prefix) && c != prefix).length;
-    return matches > history ? null : 0;
+    return _session.commandHistory.value.where((c) => c.startsWith(prefix) && c != prefix).length;
   }
 
   void _syncCandidateSelection(CommandAssistanceState state) {
@@ -360,7 +363,9 @@ extension _AssistancePane on _TerminalPaneState {
                   (hasBranch ? Space.xs + 14 : 0))
               .clamp(CompletionSize.minWidth, CompletionSize.width)
               .toDouble();
-      final headerHeight = browse == null ? 0.0 : rowHeight;
+      // Hidden history stays discoverable through one row on top; tapping it acts like Up.
+      final hiddenHistory = _firstShown(state);
+      final headerHeight = (browse == null ? 0.0 : rowHeight) + (hiddenHistory > 0 ? rowHeight : 0.0);
       final status = browse == null
           ? null
           : switch (browse.load) {
@@ -369,7 +374,7 @@ extension _AssistancePane on _TerminalPaneState {
               CompletionLoad.unavailable => l.completionUnavailable,
               CompletionLoad.ready => state.candidates.isEmpty ? l.completionEmpty : null,
             };
-      final shown = _firstShown(state);
+      final shown = hiddenHistory;
       final rows = state.candidates.isNotEmpty ? state.candidates.length - shown : (status == null ? 0 : 1);
       return Positioned.fill(
         child: CustomSingleChildLayout(
@@ -423,6 +428,51 @@ extension _AssistancePane on _TerminalPaneState {
                                 ),
                               ),
                           ],
+                        ),
+                      ),
+                    if (hiddenHistory > 0)
+                      SizedBox(
+                        key: const ValueKey('command-completion-history-hint'),
+                        height: rowHeight,
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            canRequestFocus: false,
+                            onTap: () {
+                              final candidate = state.candidates[hiddenHistory - 1];
+                              _update(() {
+                                _candidateIndex = hiddenHistory - 1;
+                                _candidateText = candidate.identity;
+                                _candidateMode = true;
+                              });
+                              _focus.requestFocus();
+                            },
+                            child: Padding(
+                              padding: EdgeInsetsDirectional.only(start: Space.sm, end: rowEndPadding + Space.sm),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.history, size: 14, color: scheme.onSurfaceVariant),
+                                  const SizedBox(width: Space.sm),
+                                  Icon(Icons.keyboard_arrow_up, size: 14, color: scheme.onSurfaceVariant),
+                                  const SizedBox(width: Space.xs),
+                                  Expanded(
+                                    child: Text(
+                                      l.completionHistory,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context).textTheme.bodySmall
+                                          ?.copyWith(color: scheme.onSurfaceVariant),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${_historyMatches(state)}',
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(color: scheme.onSurfaceVariant),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     if (state.candidates.isEmpty && status != null)
