@@ -1272,5 +1272,7 @@
   "syncRestorePublish": "恢复会替换本机所选类别，并发布为新的云端版本。",
   "syncProtectedOwners": "部分条目依赖未选类别中的数据，已保留。",
   "syncPurgeWarning": "只清除当前云端版本里的凭据。历史版本仍可能含有凭据，其他设备也可能重新上传。",
-  "syncRestoreLocalWrite": "已发布新的云端版本，但本机恢复未完成。"
+  "syncRestoreLocalWrite": "已发布新的云端版本，但本机恢复未完成。",
+  "historyGhost": "历史命令提示",
+  "aiCompletionStats": "本次运行：请求 {requests} · 建议 {suggested} · 放弃 {abstained} · 拒收 {rejected} · 采纳 {accepted}"
 }

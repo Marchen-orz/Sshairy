@@ -4150,4 +4150,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncRestoreLocalWrite =>
       'A new cloud version was saved, but the local restore did not finish.';
+
+  @override
+  String get historyGhost => 'History suggestions';
+
+  @override
+  String aiCompletionStats(
+    int requests,
+    int suggested,
+    int abstained,
+    int rejected,
+    int accepted,
+  ) {
+    return 'This session: $requests requests · $suggested suggested · $abstained abstained · $rejected rejected · $accepted accepted';
+  }
 }

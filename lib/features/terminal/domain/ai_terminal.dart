@@ -291,6 +291,9 @@ abstract interface class TerminalAiService {
     void Function(String message)? onMessage,
   });
 
+  /// The user took a shown AI completion; only a local count.
+  void recordCompletionAccepted();
+
   /// A still valid earlier completion that the current draft extends; answered locally without a request.
   String? cachedCompletion(TerminalAiContext context);
   Future<String?> complete(

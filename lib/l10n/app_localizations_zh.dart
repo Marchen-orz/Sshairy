@@ -3958,4 +3958,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get syncRestoreLocalWrite => '已发布新的云端版本，但本机恢复未完成。';
+
+  @override
+  String get historyGhost => '历史命令提示';
+
+  @override
+  String aiCompletionStats(
+    int requests,
+    int suggested,
+    int abstained,
+    int rejected,
+    int accepted,
+  ) {
+    return '本次运行：请求 $requests · 建议 $suggested · 放弃 $abstained · 拒收 $rejected · 采纳 $accepted';
+  }
 }

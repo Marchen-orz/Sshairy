@@ -39,6 +39,13 @@ extension _AssistancePane on _TerminalPaneState {
       _scheduleAi();
       return KeyEventResult.handled;
     }
+    // Ctrl+Right (Cmd+Right on macOS) takes one word of the ghost text; without ghost text it stays the shell's.
+    if (modifier && !keys.isShiftPressed && !keys.isAltPressed && event.logicalKey == LogicalKeyboardKey.arrowRight) {
+      if (_ghost case final ghost? when !_popupAvailable(state) || !_candidateMode) {
+        unawaited(_acceptGhostWord(ghost));
+        return KeyEventResult.handled;
+      }
+    }
     // xterm's text input owns composing events; modified arrows keep shell/application shortcuts.
     if (keys.isControlPressed || keys.isMetaPressed || keys.isAltPressed || keys.isShiftPressed) return null;
     // Backspace right after an accepted completion removes the whole inserted suffix.

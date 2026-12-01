@@ -87,6 +87,7 @@ Map<String, Object?> settingDescription(SettingDef<Object?> d, AppLocalizations 
     'rightClick' => l.rightClick,
     'aiTextStyle' => l.aiTextStyle,
     'aiCompletionDelay' => l.aiCompletionDelay,
+    'historyGhost' => l.historyGhost,
     'connectTimeout' => l.connectTimeout,
     'keepAlive' => l.keepAlive,
     'idleTtl' => l.idleTtl,

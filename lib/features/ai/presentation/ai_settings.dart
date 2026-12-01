@@ -756,6 +756,25 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
               l.aiConfigCompletionHint,
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
+            ValueListenableBuilder(
+              valueListenable: ref.watch(aiTerminalServiceProvider).completionStats,
+              builder: (context, stats, _) => stats.requests == 0
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: Space.xs),
+                      child: Text(
+                        key: const ValueKey('ai-config-completion-stats'),
+                        l.aiCompletionStats(
+                          stats.requests,
+                          stats.suggested,
+                          stats.abstained,
+                          stats.rejected,
+                          stats.accepted,
+                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ),
+            ),
             const SizedBox(height: Space.sm),
             AiModelPicker(
               key: const ValueKey('ai-config-completion-model'),

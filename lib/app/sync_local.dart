@@ -39,6 +39,7 @@ const syncedSettings = <SettingDef<Object?>>[
   SettingKeys.aiTextStyle,
   SettingKeys.aiTaskSteps,
   SettingKeys.aiCompletionDelay,
+  SettingKeys.historyGhost,
   SettingKeys.completionTranslation,
   SettingKeys.completionTranslationConcurrency,
   SettingKeys.completionTranslationConfig,

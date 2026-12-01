@@ -99,7 +99,7 @@ extension _TerminalAiPane on _TerminalPaneState {
         candidate.length <= draft.length ||
         !candidate.startsWith(draft) ||
         !sameTerminalAiContext(expected, current, draft: false) ||
-        !_completionEligible(current)) {
+        !(_ghostFromHistory ? _ghostEligible(current) : _completionEligible(current))) {
       return false;
     }
     _aiCompletionContext = current;
@@ -123,9 +123,16 @@ extension _TerminalAiPane on _TerminalPaneState {
     _aiCompletionCancel = null;
     _aiCompletionContext = null;
     _aiCandidate = null;
+    _ghostFromHistory = false;
   }
 
+  bool _historyGhostEnabled() => ref.read(settingsProvider).get(SettingKeys.historyGhost);
+
   bool _completionEligible(TerminalAiContext context) =>
+      _ghostEligible(context) && (_aiService?.canComplete(context) ?? false);
+
+  /// Where ghost text of any source may show: an editable, echoed, focused prompt with nothing else open.
+  bool _ghostEligible(TerminalAiContext context) =>
       widget.active &&
       widget.visible &&
       _applicationActive &&
@@ -138,8 +145,7 @@ extension _TerminalAiPane on _TerminalPaneState {
       !_session._historyBrowsing &&
       context.ready &&
       _terminalCompositionReady &&
-      (context.draft!.isEmpty || !identical(_dismissedCandidateRequest, _session.commandAssistance.value.request)) &&
-      (_aiService?.canComplete(context) ?? false);
+      (context.draft!.isEmpty || !identical(_dismissedCandidateRequest, _session.commandAssistance.value.request));
 
   void _syncAi() {
     final context = _session.readAiContext();
@@ -151,19 +157,21 @@ extension _TerminalAiPane on _TerminalPaneState {
       task == null ? null : (task.auto, task.thinking),
     );
     if (_aiPresentation != presentation) _update(() => _aiPresentation = presentation);
-    final eligible = _completionEligible(context);
+    final ghostEligible = _ghostEligible(context);
+    final eligible = ghostEligible && (_aiService?.canComplete(context) ?? false);
+    final history = _historyGhostEnabled();
     final observes =
         widget.active &&
         widget.visible &&
         _applicationActive &&
-        ((_aiService?.canGenerate(context) ?? false) || (_aiService?.canComplete(context) ?? false));
+        (history || (_aiService?.canGenerate(context) ?? false) || (_aiService?.canComplete(context) ?? false));
     if (observes && !_aiFrameListening) {
       _AiFrames.add(_aiFrameCallback);
       _aiFrameListening = true;
     } else if (!observes) {
       _stopAiFrames();
     }
-    if (!eligible) {
+    if (!ghostEligible || !eligible && !history) {
       final had = _aiCandidate != null;
       _cancelAiCompletion();
       if (had && mounted) _update(() {});
@@ -177,6 +185,20 @@ extension _TerminalAiPane on _TerminalPaneState {
     final had = _aiCandidate != null;
     _cancelAiCompletion();
     _aiCompletionContext = context;
+    // Local history answers first, at once and without sending anything; the model only fills what it cannot.
+    if (history) {
+      if (_session.historyGhostFor(context.draft!) case final local?) {
+        _update(() {
+          _aiCandidate = local;
+          _ghostFromHistory = true;
+        });
+        return;
+      }
+    }
+    if (!eligible) {
+      if (had) _update(() {});
+      return;
+    }
     // An earlier answer this draft still extends shows at once, without the pause or a request.
     if (_aiService!.cachedCompletion(context) case final cached?) {
       _update(() => _aiCandidate = cached);
@@ -227,7 +249,7 @@ extension _TerminalAiPane on _TerminalPaneState {
     final candidate = _aiCandidate, expected = _aiCompletionContext;
     if (candidate == null ||
         expected == null ||
-        !_completionEligible(expected) ||
+        !(_ghostFromHistory ? _ghostEligible(expected) : _completionEligible(expected)) ||
         !sameTerminalAiContext(expected, _session.readAiContext())) {
       return null;
     }
@@ -236,8 +258,18 @@ extension _TerminalAiPane on _TerminalPaneState {
 
   Future<void> _acceptGhost(String suffix) async {
     final expected = _aiCompletionContext!;
+    if (!_ghostFromHistory) _aiService?.recordCompletionAccepted();
     _update(_cancelAiCompletion);
     await _session.acceptAiDraft(expected, suffix, suffix: true);
+  }
+
+  /// Takes only the next word of the ghost; the rest returns from history or the completion cache.
+  Future<void> _acceptGhostWord(String suffix) async {
+    final word = RegExp(r'^\s*\S+').firstMatch(suffix)?.group(0) ?? suffix;
+    if (word.length == suffix.length) return _acceptGhost(suffix);
+    final expected = _aiCompletionContext!;
+    _update(_cancelAiCompletion);
+    await _session.acceptAiDraft(expected, word, suffix: true);
   }
 
   Widget _ghostText() => ValueListenableBuilder<Rect?>(

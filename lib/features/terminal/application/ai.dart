@@ -25,6 +25,8 @@ class _DisabledTerminalAi implements TerminalAiService {
     void Function(String message)? onMessage,
   }) async => const TerminalAiGeneration(TerminalAiGenerationKind.done);
   @override
+  void recordCompletionAccepted() {}
+  @override
   String? cachedCompletion(TerminalAiContext context) => null;
   @override
   Future<String?> complete(

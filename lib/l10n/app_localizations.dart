@@ -7489,6 +7489,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A new cloud version was saved, but the local restore did not finish.'**
   String get syncRestoreLocalWrite;
+
+  /// No description provided for @historyGhost.
+  ///
+  /// In en, this message translates to:
+  /// **'History suggestions'**
+  String get historyGhost;
+
+  /// No description provided for @aiCompletionStats.
+  ///
+  /// In en, this message translates to:
+  /// **'This session: {requests} requests · {suggested} suggested · {abstained} abstained · {rejected} rejected · {accepted} accepted'**
+  String aiCompletionStats(
+    int requests,
+    int suggested,
+    int abstained,
+    int rejected,
+    int accepted,
+  );
 }
 
 class _AppLocalizationsDelegate

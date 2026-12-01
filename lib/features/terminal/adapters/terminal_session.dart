@@ -356,6 +356,15 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     _syncCommandDraft();
   }
 
+  /// The newest remembered command that extends [draft], drawn as ghost text without asking the model.
+  String? historyGhostFor(String draft) {
+    if (draft.isEmpty || _closed) return null;
+    for (final command in _commands.commands) {
+      if (command.length > draft.length && command.startsWith(draft) && validTerminalAiCommand(command)) return command;
+    }
+    return null;
+  }
+
   Future<InsertResult> acceptCommand(CommandCompletionRequest request, String text) => _acceptCommand(request, text);
   bool undoAcceptedCommand() => _undoAcceptedCommand();
 

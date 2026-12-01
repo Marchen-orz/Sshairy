@@ -345,6 +345,9 @@ abstract final class SettingKeys {
   /// How many commands one inline AI task may run; the AI must not raise its own limit.
   static const aiTaskSteps = IntSetting('aiTaskSteps', 12, 1, 100, agentExposed: false);
   static const aiCompletionDelay = IntSetting('aiCompletionDelay', 500, 200, 3000);
+
+  /// Draws the newest matching history entry after the cursor at once; local only, no AI.
+  static const historyGhost = BoolSetting('historyGhost', true);
   static const completionTranslation = BoolSetting('completionTranslation', true, agentExposed: false);
   static const completionTranslationConcurrency = IntSetting(
     'completionTranslationConcurrency',
@@ -472,6 +475,7 @@ abstract final class SettingKeys {
     aiTextStyle,
     aiTaskSteps,
     aiCompletionDelay,
+    historyGhost,
     completionTranslation,
     completionTranslationConcurrency,
     completionTranslationConfig,

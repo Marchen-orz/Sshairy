@@ -79,6 +79,9 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
   TerminalAiContext? _aiCompletionContext;
   (bool, bool, (bool, bool)?)? _aiPresentation;
   String? _aiCandidate;
+
+  /// The ghost came from local history rather than the model; it needs no AI permission and counts no acceptance.
+  var _ghostFromHistory = false;
   bool? _aiLastCompositionReady;
   bool _inlineAiOpen = false, _aiScheduled = false, _aiFrameListening = false, _applicationActive = true;
   late final VoidCallback _aiFrameCallback = _aiFrame;

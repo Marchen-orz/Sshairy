@@ -491,6 +491,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
             ),
           ),
         _Field(l.confirmPaste, toggle(SettingKeys.confirmPaste)),
+        _Field(l.historyGhost, toggle(SettingKeys.historyGhost)),
         _Field(
           l.aiTextStyle,
           segmented(SettingKeys.aiTextStyle, {
