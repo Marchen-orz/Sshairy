@@ -102,6 +102,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Package
+        timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_self_sign && 15 || 60 }}
         env:
           SSHAIRY_BUILD_STAMP: ''
           SELF_SIGN: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_self_sign }}
@@ -115,12 +116,7 @@ jobs:
             signing=$(mktemp -d "$RUNNER_TEMP/macos-signing.XXXXXX")
             export SSHAIRY_MACOS_SIGNING_KEYCHAIN="$signing/build.keychain-db"
             system_keychain=/Library/Keychains/System.keychain
-            fingerprint=''
             cleanup() {
-              if [[ -n "$fingerprint" ]]; then
-                sudo security remove-trusted-cert -d "$signing/cert.pem" || true
-                sudo security delete-certificate -Z "$fingerprint" "$system_keychain" || true
-              fi
               security delete-keychain "$SSHAIRY_MACOS_SIGNING_KEYCHAIN" || true
               rm -rf -- "$signing"
             }
@@ -136,9 +132,23 @@ jobs:
             security find-certificate -p "$SSHAIRY_MACOS_SIGNING_KEYCHAIN" > "$signing/cert.pem"
             fingerprint=$(openssl x509 -in "$signing/cert.pem" -noout -sha1 -fingerprint | cut -d= -f2 | tr -d ':')
             [[ "$fingerprint" =~ ^[[:xdigit:]]{40}$ ]]
-            # Only trust the certificate for code signing on this disposable runner.
-            sudo security add-trusted-cert -d -r trustRoot -p codeSign -k "$system_keychain" "$signing/cert.pem"
+            # System trust is only for code signing and disappears with the hosted runner.
+            sudo -n security add-trusted-cert -d -r trustRoot -p codeSign -k "$system_keychain" "$signing/cert.pem"
+            keychains=("$SSHAIRY_MACOS_SIGNING_KEYCHAIN")
+            existing_keychains=$(security list-keychains -d user)
+            while IFS= read -r entry; do
+              [[ "$entry" == *\"*\" ]] || continue
+              entry=${entry#*\"}
+              entry=${entry%\"}
+              [[ "$entry" != "$SSHAIRY_MACOS_SIGNING_KEYCHAIN" ]] || continue
+              keychains+=("$entry")
+            done <<< "$existing_keychains"
+            security list-keychains -d user -s "${keychains[@]}"
             security find-identity -v -p codesigning "$SSHAIRY_MACOS_SIGNING_KEYCHAIN" | grep -F "$fingerprint"
+            echo 'Checking the signing identity before building'
+            cp /usr/bin/true "$signing/probe"
+            codesign --force --keychain "$SSHAIRY_MACOS_SIGNING_KEYCHAIN" --sign "$fingerprint" "$signing/probe"
+            codesign --verify --strict -R="certificate leaf = H\"$fingerprint\"" "$signing/probe"
             export SSHAIRY_MACOS_SIGNING_IDENTITY="$fingerprint"
           fi
           unset SIGNING_P12 SIGNING_PASSWORD keychain_password
