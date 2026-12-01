@@ -29,6 +29,12 @@ bool _sameEntries(List<FileEntry> a, List<FileEntry> b) {
   return true;
 }
 
+bool _sameNames(List<FileEntry> a, List<FileEntry> b) {
+  if (a.length != b.length) return false;
+  final kinds = {for (final entry in b) entry.name: entry.kind};
+  return a.every((entry) => kinds[entry.name] == entry.kind);
+}
+
 /// What one pane browses, on its own SFTP channel (docs/CONTRACTS.md §2): disposing the browser releases it.
 class FileBrowser extends ChangeNotifier {
   FileBrowser(this._connections, {this.showHidden = false});
@@ -316,7 +322,8 @@ class FileBrowser extends ChangeNotifier {
       if (quiet) {
         final listingChanged = changed || !_sameEntries(entries, list);
         if (!listingChanged && listError == null) return true;
-        if (listingChanged) {
+        // A shell may rewrite its history file after every command, so metadata alone updates without the bar.
+        if (changed || !_sameNames(entries, list)) {
           _refreshPulse?.cancel();
           _refreshPulse = Timer(quietRefreshPulse, _notify);
         }
