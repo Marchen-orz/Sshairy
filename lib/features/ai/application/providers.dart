@@ -91,6 +91,7 @@ final agentRuntimeProvider = Provider<AgentRuntime>((ref) {
     hostRoutes: () => ref.read(agentConversationRoutesProvider)(),
     reviewProfile: () => ref.read(aiConfigurationProvider).profileForReview ?? ref.read(effectiveAgentProfileProvider),
     language: ref.read(aiResponseLanguageProvider),
+    rules: () => ref.read(aiConfigurationProvider).rules,
     configuration: () {
       final value = ref.read(aiConfigurationProvider);
       return (enabled: value.enabled, profile: ref.read(effectiveAgentProfileProvider), revision: value.revision);

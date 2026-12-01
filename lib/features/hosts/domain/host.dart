@@ -27,6 +27,7 @@ class Host {
     this.overrides,
     this.authPolicy,
     this.filesDirectory,
+    this.aiNotes,
   });
 
   final HostId id;
@@ -62,6 +63,10 @@ class Host {
 
   /// Where file panes on this host open instead of home, such as the target's folder in a bastion's own SFTP.
   final String? filesDirectory;
+
+  /// What the user tells the AI lanes about this host, such as where the app lives; sent as untrusted data.
+  final String? aiNotes;
+  static const aiNotesLimit = 1024;
   AuthPolicy get policy =>
       authPolicy ??
       AuthPolicy(
@@ -106,6 +111,7 @@ class Host {
     overrides: overrides == null ? this.overrides : overrides(),
     authPolicy: authPolicy,
     filesDirectory: filesDirectory,
+    aiNotes: aiNotes,
   );
 
   factory Host.fromJson(Map<String, dynamic> j) => Host(
@@ -137,6 +143,10 @@ class Host {
       final String path when path.trim().isNotEmpty => path.trim(),
       _ => null,
     },
+    aiNotes: switch (j['aiNotes']) {
+      final String notes when notes.trim().isNotEmpty => notes.trim(),
+      _ => null,
+    },
   );
 
   Map<String, dynamic> toJson() => {
@@ -159,6 +169,7 @@ class Host {
     if (overrides != null) 'overrides': overrides!.toJson(),
     if (authPolicy != null) 'authPolicy': authPolicy!.toJson(),
     if (filesDirectory != null) 'filesDirectory': filesDirectory,
+    if (aiNotes != null) 'aiNotes': aiNotes,
   };
 }
 

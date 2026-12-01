@@ -353,6 +353,7 @@ class HostLibrary {
         legacy: connection.legacy,
         overrides: own,
         filesDirectory: host.filesDirectory,
+        aiNotes: host.aiNotes,
       ),
       connection.sources,
     );

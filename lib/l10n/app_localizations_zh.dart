@@ -3975,4 +3975,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get persistentHistory => '保存命令历史';
+
+  @override
+  String get aiRules => '规则';
+
+  @override
+  String get aiRulesHint => '用 podman 而不是 docker\n回答简短些';
+
+  @override
+  String get hostAiNotes => 'AI 备注';
+
+  @override
+  String get hostAiNotesHint => '应用在 /srv/app，用 pm2 管理';
 }

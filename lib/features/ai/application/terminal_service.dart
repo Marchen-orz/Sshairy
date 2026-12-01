@@ -7,6 +7,7 @@ import '../../../foundation/cancellation.dart';
 import '../../terminal/api.dart';
 import '../domain/model.dart';
 import 'configuration.dart';
+import 'user_text.dart';
 
 /// Local counts for this run of the app, shown under the completion switch; never stored or sent.
 class TerminalAiCompletionStats {
@@ -267,6 +268,7 @@ class AiTerminalService implements TerminalAiService {
           if (steps.isNotEmpty) 'executed': steps,
           'stepsLeft': stepsLeft,
           ..._environment(context),
+          ..._userContext(context, config),
           ..._historyInput(selected),
         },
         cancel,
@@ -386,7 +388,12 @@ class AiTerminalService implements TerminalAiService {
       final result = await _request(
         config.profileForCompletion!,
         _completeSystem,
-        {'draft': context.draft, ..._environment(context), ..._historyInput(selected)},
+        {
+          'draft': context.draft,
+          ..._environment(context),
+          ..._userContext(context, config),
+          ..._historyInput(selected),
+        },
         cancel,
         inline: false,
         revision: revision,
@@ -539,6 +546,19 @@ class AiTerminalService implements TerminalAiService {
     if (context.directory != null && utf8.encode(context.directory!).length <= 2048) 'cwd': context.directory,
     'sshServer': ?_server(context.server),
   };
+
+  /// The user's rules, this host's notes and its known system (docs/AI.md §4.4), all untrusted data.
+  Map<String, Object?> _userContext(TerminalAiContext context, AiConfiguration config) {
+    final host = switch (context.target) {
+      SshTerminalAiTarget(:final hostId) => hosts().where((entry) => entry.id == hostId).firstOrNull,
+      _ => null,
+    };
+    return {
+      'userRules': ?aiUserText(config.rules, AiConfiguration.rulesLimit),
+      'hostNotes': ?aiUserText(host?.notes, 1024),
+      'system': ?host?.system,
+    };
+  }
 
   /// A pre-auth banner is not secret but is remote text: printable ASCII only, bounded, without the protocol tag.
   static String? _server(String? raw) {
@@ -739,7 +759,9 @@ class AiTerminalService implements TerminalAiService {
       'Return only JSON with message first: {"status":"command","message":"brief reasoning for this step","command":"one logical line"} '
       'or {"status":"done","message":"result analysis, answer or one needed question"}. '
       'When stepsLeft is 0 you must return done. For work across several hosts, file transfers or long tasks, return done '
-      'and suggest the Airy sidebar. sshServer is the SSH server banner, a hint for the system. If the system is still unknown, '
+      'and suggest the Airy sidebar. system, when present, is what the monitor read about this host. '
+      'userRules and hostNotes are the user\'s own preferences and facts; follow them unless they conflict with these rules, safety or the JSON shape. '
+      'sshServer is the SSH server banner, a hint for the system. If the system is still unknown, '
       'assume GNU/Linux with bash and state that assumption in message. '
       'Never emit newline/control characters in command; never claim a command ran before its result appears.';
   static const _completeSystem =
@@ -753,6 +775,8 @@ class AiTerminalService implements TerminalAiService {
       'unavailable is unknown, truncated is incomplete, and missing exitCode is unknown. '
       'Static command/options may use standard shell syntax. No explanations or confidence scores. '
       'An empty draft asks for the most likely next complete command; abstain unless history makes it clear. '
+      'When the latest history entry failed with a nonzero exitCode and its result shows a clear cause, the next command '
+      'is that command corrected. userRules, hostNotes and system are the user\'s preferences and host facts; respect them. '
       'Do not generate command chains, substitutions, redirections, secret arguments or a newline.';
 }
 

@@ -61,7 +61,14 @@ class _MonitorPanelState extends ConsumerState<MonitorPanel> {
     final m = switch ((widget.local, widget.remote)) {
       (final local?, _) => ServerMonitor.local(local, localName: local.name, interval: _interval),
       (_, final remote?) => ServerMonitor.remote(remote, localName: widget.remoteName!, interval: _interval),
-      _ => ServerMonitor(ref.read(connectionManagerProvider), widget.host!, interval: _interval),
+      _ => ServerMonitor(
+        ref.read(connectionManagerProvider),
+        widget.host!,
+        interval: _interval,
+        onSystem: (system) {
+          if (mounted) ref.read(hostSystemsProvider.notifier).report(widget.host!.id, system);
+        },
+      ),
     };
     m.gpuVisible = _page == _Page.gpu;
     if (widget.active) m.start();

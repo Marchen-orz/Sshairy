@@ -4167,4 +4167,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get persistentHistory => 'Save command history';
+
+  @override
+  String get aiRules => 'Rules';
+
+  @override
+  String get aiRulesHint => 'Use podman instead of docker\nAnswer briefly';
+
+  @override
+  String get hostAiNotes => 'AI notes';
+
+  @override
+  String get hostAiNotesHint => 'App in /srv/app, managed by pm2';
 }

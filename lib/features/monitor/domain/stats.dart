@@ -30,7 +30,10 @@ const _linux =
     'echo @@proc; $_processes'
     'echo @@gpus; command -v nvidia-smi >/dev/null 2>&1 && echo nvidia; '
     'for d in /sys/class/drm/card[0-9]*; do case \$d in *-*) continue;; esac; '
-    '[ "\$(cat \$d/device/vendor 2>/dev/null)" = 0x1002 ] && { echo amd; break; }; done; ';
+    '[ "\$(cat \$d/device/vendor 2>/dev/null)" = 0x1002 ] && { echo amd; break; }; done; '
+    'echo @@os; grep -E "^(ID|VERSION_ID|PRETTY_NAME)=" /etc/os-release 2>/dev/null; '
+    'for p in apt-get dnf yum zypper pacman apk; do command -v \$p >/dev/null 2>&1 && { echo pm=\$p; break; }; done; '
+    '[ -d /run/systemd/system ] && echo init=systemd; ';
 
 /// Owners and full command lines, for the process window and the GPU page.
 const _owners = 'echo @@ps; ps -eo pid,user:32,args --cols 600 2>/dev/null || ps -o pid,user,args 2>/dev/null; ';
@@ -117,7 +120,9 @@ const _darwin =
     '{ name = \$7; for (i = 8; i <= NF; i++) name = name " " \$i; et = secs(\$6); '
     'start = int((up - et) * 100); if (start < 0) start = 0; '
     'printf "%d %s %d %d 0 %d %d %s\\n", \$1, \$2, \$3, int(secs(\$4) * 100), start, \$5, name }'
-    '$_quote; ';
+    '$_quote; '
+    'echo @@os; echo "PRETTY_NAME=macOS \$(sw_vers -productVersion 2>/dev/null)"; '
+    'command -v brew >/dev/null 2>&1 && echo pm=brew; ';
 
 /// Owners and full command lines for the process window; BSD ps needs `-ww` to keep them untruncated.
 const _darwinOwners = 'echo @@ps; ps axww -o pid=,user=,args= 2>/dev/null; ';
@@ -190,7 +195,11 @@ class StatsSample {
     this.owners = const {},
     this.gpuVendors = const {},
     this.gpus = const [],
+    this.system,
   });
+
+  /// Such as `Ubuntu 24.04.1 LTS; package manager apt-get; systemd`, from [parseHostSystem].
+  final String? system;
 
   final CpuTimes? cpu;
   final List<CpuTimes> coreTimes;
@@ -459,7 +468,30 @@ StatsSample parseStats(String output) {
     owners: owners,
     gpuVendors: vendors,
     gpus: parseGpus(sections, names: {for (final p in processes.values) p.pid: p.name}, owners: owners),
+    system: parseHostSystem(of('os')),
   );
+}
+
+/// One printable line naming the system, its package manager and init, from the probe's @@os section.
+String? parseHostSystem(List<String> lines) {
+  final values = <String, String>{};
+  for (final line in lines) {
+    final i = line.indexOf('=');
+    if (i <= 0) continue;
+    var value = line.substring(i + 1).trim();
+    if (value.length >= 2 && (value[0] == '"' || value[0] == "'") && value.endsWith(value[0])) {
+      value = value.substring(1, value.length - 1).trim();
+    }
+    if (value.isNotEmpty) values[line.substring(0, i).trim()] = value;
+  }
+  final name = values['PRETTY_NAME'] ?? [?values['ID'], ?values['VERSION_ID']].join(' ');
+  final text = [
+    if (name.isNotEmpty) name,
+    if (values['pm'] case final pm?) 'package manager $pm',
+    ?values['init'],
+  ].join('; ').replaceAll(RegExp(r'[^\x20-\x7e]'), '').trim();
+  if (text.isEmpty) return null;
+  return text.length > 160 ? text.substring(0, 160) : text;
 }
 
 /// Rates between [previous] and [current], taken [elapsed] apart. Counters that went backwards (a reboot or a

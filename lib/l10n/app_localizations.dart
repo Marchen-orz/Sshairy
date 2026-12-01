@@ -7513,6 +7513,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save command history'**
   String get persistentHistory;
+
+  /// No description provided for @aiRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules'**
+  String get aiRules;
+
+  /// No description provided for @aiRulesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use podman instead of docker\nAnswer briefly'**
+  String get aiRulesHint;
+
+  /// No description provided for @hostAiNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'AI notes'**
+  String get hostAiNotes;
+
+  /// No description provided for @hostAiNotesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'App in /srv/app, managed by pm2'**
+  String get hostAiNotesHint;
 }
 
 class _AppLocalizationsDelegate

@@ -31,6 +31,7 @@ class AiSettings extends ConsumerStatefulWidget {
 class _AiSettingsState extends ConsumerState<AiSettings> {
   final _endpoint = TextEditingController(), _model = TextEditingController(), _key = TextEditingController();
   final _contextWindow = TextEditingController(), _maxOutput = TextEditingController();
+  final _rules = TextEditingController();
   final _form = GlobalKey<FormState>();
   late AiConfiguration _initial;
   late bool _enabled, _inlineEnabled, _completionEnabled, _predictionEnabled;
@@ -145,6 +146,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
       _inlineModel != (_initial.inlineModel ?? _initial.profile?.model ?? '') ||
       _completionModel != (_initial.completionModel ?? _initial.profile?.model ?? '') ||
       _reviewModel != (_initial.reviewModel ?? '') ||
+      _rules.text.trim() != (_initial.rules ?? '') ||
       jsonEncode(_profile?.toJson()) != jsonEncode(_initial.profile?.toJson()) ||
       _key.text.isNotEmpty ||
       _removeKey ||
@@ -178,6 +180,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
     _inlineModel = config.inlineModel ?? config.profile?.model ?? '';
     _completionModel = config.completionModel ?? config.profile?.model ?? '';
     _reviewModel = config.reviewModel ?? '';
+    _rules.text = config.rules ?? '';
     _contextWindow.text = '${config.profile?.contextWindow ?? 1000000}';
     _customContext = !{1000000, 256000}.contains(int.tryParse(_contextWindow.text));
     _maxOutput.text = '${config.profile?.maxOutputTokens ?? 4096}';
@@ -195,7 +198,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
     _checkTimer?.cancel();
     _autoSaveTimer?.cancel();
     _generation++;
-    for (final controller in [_endpoint, _model, _key, _contextWindow, _maxOutput]) {
+    for (final controller in [_endpoint, _model, _key, _contextWindow, _maxOutput, _rules]) {
       controller.dispose();
     }
     super.dispose();
@@ -305,6 +308,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
     final inlineModel = _inlineModel.isEmpty ? profile?.model : _inlineModel;
     final completionModel = _completionModel.isEmpty ? profile?.model : _completionModel;
     final reviewModel = _reviewModel.isEmpty ? null : _reviewModel;
+    final rules = _rules.text.trim();
     final revision = _initial.revision;
     final notifier = ref.read(aiConfigurationProvider.notifier);
     var credentialChanged = false;
@@ -357,6 +361,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
         inlineModel: inlineModel,
         completionModel: completionModel,
         reviewModel: reviewModel,
+        rules: () => rules.isEmpty ? null : rules,
       );
       if (!mounted) return;
       final saved = ref.read(aiConfigurationProvider);
@@ -813,6 +818,24 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
                 onExpanded: (value) => setState(() => _completionAdvanced = value),
               ),
             ],
+            gap,
+            AppFormField(
+              label: l.aiRules,
+              child: TextFormField(
+                key: const ValueKey('ai-config-rules'),
+                controller: _rules,
+                enabled: !locked,
+                minLines: 2,
+                maxLines: 6,
+                maxLength: AiConfiguration.rulesLimit,
+                decoration: AppFormField.decoration(context).copyWith(
+                  hintText: l.aiRulesHint,
+                  counterText: '',
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: Space.sm),
+                ),
+                onChanged: (_) => _scheduleAutoSave(),
+              ),
+            ),
             if (_error != null || _conflict) ...[
               const SizedBox(height: Space.sm),
               Text(_error ?? l.aiConfigConflict, style: TextStyle(color: theme.colorScheme.error)),

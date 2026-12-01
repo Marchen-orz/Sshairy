@@ -12,6 +12,12 @@ void validateHost(Host host) {
   if (host.filesDirectory case final path? when path.trim().isEmpty || RegExp(r'[\x00-\x1f\x7f]').hasMatch(path)) {
     throw ArgumentError('invalid files directory');
   }
+  if (host.aiNotes case final notes?
+      when notes.trim().isEmpty ||
+          notes.length > Host.aiNotesLimit ||
+          RegExp(r'[\x00-\x09\x0b-\x1f\x7f]').hasMatch(notes)) {
+    throw ArgumentError('invalid AI notes');
+  }
   if (host.proxy case final proxy?) {
     if (!address(proxy.address) ||
         !port(proxy.port) ||

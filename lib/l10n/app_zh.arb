@@ -1275,5 +1275,9 @@
   "syncRestoreLocalWrite": "已发布新的云端版本，但本机恢复未完成。",
   "historyGhost": "历史命令提示",
   "aiCompletionStats": "本次运行：请求 {requests} · 建议 {suggested} · 放弃 {abstained} · 拒收 {rejected} · 采纳 {accepted}",
-  "persistentHistory": "保存命令历史"
+  "persistentHistory": "保存命令历史",
+  "aiRules": "规则",
+  "aiRulesHint": "用 podman 而不是 docker\n回答简短些",
+  "hostAiNotes": "AI 备注",
+  "hostAiNotesHint": "应用在 /srv/app，用 pm2 管理"
 }

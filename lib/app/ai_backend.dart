@@ -9,16 +9,21 @@ import '../foundation/ids.dart';
 
 /// Agent connections use the same trust and authentication path as terminals, without answering challenges.
 class SshAgentBackend implements AgentBackend {
-  SshAgentBackend(this._connections, this._hosts);
+  SshAgentBackend(this._connections, this._hosts, {Map<HostId, String> Function()? systems})
+    : _systems = systems ?? (() => const {});
 
   final ConnectionManager _connections;
   final List<Host> Function() _hosts;
+  final Map<HostId, String> Function() _systems;
 
   @override
-  List<AgentHost> get hosts => List.unmodifiable([
-    for (final host in _hosts())
-      if (!host.transient) AgentHost(host.id, host.label),
-  ]);
+  List<AgentHost> get hosts {
+    final systems = _systems();
+    return List.unmodifiable([
+      for (final host in _hosts())
+        if (!host.transient) AgentHost(host.id, host.label, notes: host.aiNotes, system: systems[host.id]),
+    ]);
+  }
 
   @override
   Future<AgentTarget> prepare(HostId host, CancellationToken cancel) async {

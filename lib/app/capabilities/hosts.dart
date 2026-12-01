@@ -86,6 +86,8 @@ List<Capability> hostCapabilities(Ref ref) {
       lastUsed: existing?.lastUsed,
       overrides: overrides,
       filesDirectory: existing?.filesDirectory,
+      // The user's notes to the AI are theirs alone; no capability, and so no agent, can write them.
+      aiNotes: existing?.aiNotes,
     );
   }
 

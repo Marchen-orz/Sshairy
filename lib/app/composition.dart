@@ -10,6 +10,7 @@ import '../features/hosts/api.dart';
 import '../features/files/api.dart';
 import '../features/forwarding/api.dart';
 import '../features/link/api.dart';
+import '../features/monitor/api.dart';
 import '../features/settings/api.dart';
 import '../features/snippets/api.dart';
 import '../features/sync/api.dart';
@@ -37,7 +38,9 @@ import 'mcp/settings.dart';
 
 /// The composition root: the one place that knows every feature and registers what each one offers.
 List<Override> appOverrides() => [
-  aiTerminalHostsProvider.overrideWith((ref) => aiTerminalHosts(ref.watch(hostsProvider))),
+  aiTerminalHostsProvider.overrideWith(
+    (ref) => aiTerminalHosts(ref.watch(hostsProvider), ref.watch(hostSystemsProvider)),
+  ),
   agentTerminalHistoryProvider.overrideWith(
     (ref) =>
         WorkspaceTerminalHistoryReader(() => ref.read(workspaceProvider), () => ref.read(terminalSessionsProvider)),
@@ -88,7 +91,11 @@ List<Override> appOverrides() => [
   }),
   terminalAiServiceProvider.overrideWith((ref) => ref.watch(aiTerminalServiceProvider)),
   agentBackendProvider.overrideWith(
-    (ref) => SshAgentBackend(ref.read(connectionManagerProvider), () => ref.read(hostsProvider)),
+    (ref) => SshAgentBackend(
+      ref.read(connectionManagerProvider),
+      () => ref.read(hostsProvider),
+      systems: () => ref.read(hostSystemsProvider),
+    ),
   ),
   configStoresProvider.overrideWith(
     (ref) => [

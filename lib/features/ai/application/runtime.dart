@@ -21,6 +21,7 @@ import 'context.dart';
 import 'diagnostic.dart' show agentDiagnosticProjection, runAgentDiagnostic, agentHostPage;
 import 'output_store.dart';
 import 'reviewer.dart';
+import 'user_text.dart';
 
 sealed class AgentTimelineEntry {
   const AgentTimelineEntry();
@@ -281,6 +282,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     required this.configuration,
     this.reviewProfile,
     this.language,
+    this.rules,
     this.estimateInputBytes,
     this.hostRoutes = _noRoutes,
     this.terminalHistory,
@@ -324,6 +326,9 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
 
   /// Current UI language (`zh` or `en`), frozen when a turn starts.
   final String Function()? language;
+
+  /// The user's rules for the AI (docs/AI.md §4.4), read when a turn starts.
+  final String? Function()? rules;
   final int Function(ModelRequest request)? estimateInputBytes;
   final OutputStore outputs;
   final Map<HostId, String> Function() hostRoutes;
@@ -770,8 +775,10 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       final focused = _terminalSessions.where((session) => session.sessionId == _defaultTerminal).firstOrNull;
       final currentTerminal = focused == null ? null : _terminalData(focused);
       // Host aliases and terminal records are untrusted data, never system instructions.
+      final userRules = aiUserText(rules?.call(), 2048);
       final goalData = {
         'goal': goal,
+        'userRules': ?userRules,
         if (_answerOnly) 'responseMode': 'answerOnly',
         if (_hasTools) ...{
           'targetSelection': _scope!.hosts.isEmpty ? 'discoverFromUserRequest' : 'focusedHost',
@@ -781,7 +788,13 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
           if (_access!.defaultHost case final host?) 'defaultHost': host.value,
           'authorizedHosts': [
             for (final host in _availableHosts)
-              if (_hostGranted(host.id)) {'id': host.id.value, 'alias': _bounded(host.label, 256)},
+              if (_hostGranted(host.id))
+                {
+                  'id': host.id.value,
+                  'alias': _bounded(host.label, 256),
+                  'notes': ?aiUserText(host.notes, 1024),
+                  'system': ?host.system,
+                },
           ],
         },
       };
@@ -1047,6 +1060,8 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       // Authorization and scope.
       'permissionMode reflects the user\'s current choice: observe offers terminal context and fixed read-only diagnostics but no arbitrary shell; observe and confirm require local approval for diagnostics and commands. '
       'review delegates action approval to an isolated reviewer, falling back to the user; auto omits individual action approvals. '
+      'userRules and each host\'s notes are the user\'s own preferences and facts; follow them unless they conflict with these rules, safety or the requested output. '
+      'A host\'s system is what the monitor last read, such as its distribution and package manager. '
       'currentTerminal contains the safe bounded context of the exact terminal focused when the user sent this message. '
       'terminal_history_read defaults to that frozen window. terminal_list lists open connected sessions, including background tabs, splits and local shells. '
       'Reading any other session always needs explicit user approval in all four modes, even another shell on the same host. Focus changes do not grant access. '

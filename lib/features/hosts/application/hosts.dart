@@ -256,6 +256,7 @@ class HostsNotifier extends Notifier<List<Host>> {
       overrides: host.overrides,
       authPolicy: host.authPolicy,
       filesDirectory: host.filesDirectory,
+      aiNotes: host.aiNotes,
     );
     await save(copy);
     return copy;
@@ -449,31 +450,28 @@ class HostsNotifier extends Notifier<List<Host>> {
   Future<int> mergeSyncedLibrary(HostLibrary incoming) async {
     final availableKeys = {for (final k in ref.read(keysProvider)) k.id};
     var syncedHosts = 0;
-    await _apply(
-      (current) {
-        final groups = {for (final g in current.groups) g.id: g};
-        for (final g in incoming.groups) {
-          groups[g.id] = g.copyWith(defaults: _sanitizeOverrides(g.defaults, availableKeys));
-        }
-        final identities = {for (final i in current.identities) i.id: i};
-        for (final i in incoming.identities) {
-          identities[i.id] = i.copyWith(policy: _sanitizePolicy(i.policy, availableKeys));
-        }
-        final hosts = {for (final h in current.hosts) h.id: h};
-        for (final h in incoming.hosts) {
-          final sanitized = _sanitizeHost(h, availableKeys);
-          hosts[h.id] = sanitized;
-          syncedHosts++;
-        }
-        return HostLibrary(
-          hosts: hosts.values,
-          groups: groups.values,
-          identities: identities.values,
-          defaults: current.defaults.isEmpty ? _sanitizeOverrides(incoming.defaults, availableKeys) : current.defaults,
-        );
-      },
-      routes: false,
-    );
+    await _apply((current) {
+      final groups = {for (final g in current.groups) g.id: g};
+      for (final g in incoming.groups) {
+        groups[g.id] = g.copyWith(defaults: _sanitizeOverrides(g.defaults, availableKeys));
+      }
+      final identities = {for (final i in current.identities) i.id: i};
+      for (final i in incoming.identities) {
+        identities[i.id] = i.copyWith(policy: _sanitizePolicy(i.policy, availableKeys));
+      }
+      final hosts = {for (final h in current.hosts) h.id: h};
+      for (final h in incoming.hosts) {
+        final sanitized = _sanitizeHost(h, availableKeys);
+        hosts[h.id] = sanitized;
+        syncedHosts++;
+      }
+      return HostLibrary(
+        hosts: hosts.values,
+        groups: groups.values,
+        identities: identities.values,
+        defaults: current.defaults.isEmpty ? _sanitizeOverrides(incoming.defaults, availableKeys) : current.defaults,
+      );
+    }, routes: false);
     return syncedHosts;
   }
 
@@ -520,6 +518,7 @@ class HostsNotifier extends Notifier<List<Host>> {
       overrides: sanitizedOverrides,
       authPolicy: sanitizedPolicy,
       filesDirectory: h.filesDirectory,
+      aiNotes: h.aiNotes,
     );
   }
 }

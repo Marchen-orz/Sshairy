@@ -7,9 +7,12 @@ import '../adapters/config_store.dart';
 import '../domain/model_profile.dart';
 
 class AiTerminalHost {
-  const AiTerminalHost(this.id, this.label, this.signature);
+  const AiTerminalHost(this.id, this.label, this.signature, {this.notes, this.system});
   final HostId id;
   final String label, signature;
+
+  /// The user's notes on this host and what the monitor read about its system; both untrusted text.
+  final String? notes, system;
 }
 
 /// The app supplies effective nonsecret hosts; changes cancel affected terminal requests.
@@ -29,7 +32,12 @@ class AiConfiguration {
     this.inlineModel,
     this.completionModel,
     this.reviewModel,
+    this.rules,
   });
+
+  /// The user's own instructions to every AI lane, sent as untrusted data (docs/AI.md §4.4).
+  final String? rules;
+  static const rulesLimit = 2048;
 
   final bool enabled, loadFailed;
   final ModelProfile? profile;
@@ -75,6 +83,7 @@ class AiConfigurationController extends Notifier<AiConfiguration> {
         inlineModel: value.inlineModel,
         completionModel: value.completionModel,
         reviewModel: value.reviewModel,
+        rules: value.rules,
       );
     } on JsonFileError catch (error) {
       _loadError = error;
@@ -98,6 +107,7 @@ class AiConfigurationController extends Notifier<AiConfiguration> {
     String? inlineModel,
     String? completionModel,
     String? reviewModel,
+    String? Function()? rules,
   }) {
     final inlineExcluded = inlineExcludedHosts == null ? null : Set<HostId>.unmodifiable(inlineExcludedHosts);
     final completionExcluded = completionExcludedHosts == null
@@ -127,6 +137,7 @@ class AiConfigurationController extends Notifier<AiConfiguration> {
         inlineModel: selectedInline,
         completionModel: selectedCompletion,
         reviewModel: selectedReview,
+        rules: rules == null ? state.rules : rules(),
       );
       state = _read();
     });
@@ -153,6 +164,7 @@ class AiConfigurationController extends Notifier<AiConfiguration> {
         inlineModel: value.inlineModel,
         completionModel: value.completionModel,
         reviewModel: value.reviewModel,
+        rules: value.rules,
       );
       state = _read();
     });

@@ -152,6 +152,7 @@ class AppSyncLocal implements SyncLocal, SyncLocalProtection {
     'inlineModel': ai.inlineModel,
     'completionModel': ai.completionModel,
     'reviewModel': ai.reviewModel,
+    'rules': ?ai.rules,
   };
 
   static AiConfiguration _aiFrom(Object? raw) {
@@ -170,6 +171,7 @@ class AppSyncLocal implements SyncLocal, SyncLocalProtection {
       inlineModel: json['inlineModel'] as String?,
       completionModel: json['completionModel'] as String?,
       reviewModel: json['reviewModel'] as String?,
+      rules: json['rules'] as String?,
     );
   }
 

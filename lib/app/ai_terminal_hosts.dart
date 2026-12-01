@@ -6,14 +6,15 @@ import '../features/hosts/api.dart';
 import '../foundation/ids.dart';
 
 /// A local grant follows the complete effective route, never a label or a mutable host ID alone.
-List<AiTerminalHost> aiTerminalHosts(List<Host> hosts) {
+List<AiTerminalHost> aiTerminalHosts(List<Host> hosts, [Map<HostId, String> systems = const {}]) {
   final byId = {
     for (final host in hosts)
       if (!host.transient) host.id: host,
   };
   return [
     for (final host in byId.values)
-      if (_signature(host, byId) case final signature?) AiTerminalHost(host.id, host.label, signature),
+      if (_signature(host, byId) case final signature?)
+        AiTerminalHost(host.id, host.label, signature, notes: host.aiNotes, system: systems[host.id]),
   ];
 }
 

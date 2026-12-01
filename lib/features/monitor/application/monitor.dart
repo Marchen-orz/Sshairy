@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../foundation/cancellation.dart';
 import '../../../foundation/ids.dart';
@@ -30,8 +31,21 @@ typedef MonitorSample = Future<ExecResult> Function({
 /// Polls one target with [statsCommand] (docs/MODULES.md §8, ADR-14). For a host it uses an exec lease and never
 /// dials: with no live connection it reports [MonitorState.offline] and looks again on the next tick. For this
 /// computer it runs the same probe locally.
+/// What the monitor last read about each host's system, for the AI lanes (docs/AI.md §4.4); this run only.
+final hostSystemsProvider = NotifierProvider<HostSystems, Map<HostId, String>>(HostSystems.new);
+
+class HostSystems extends Notifier<Map<HostId, String>> {
+  @override
+  Map<HostId, String> build() => const {};
+
+  void report(HostId host, String system) {
+    if (state[host] == system) return;
+    state = Map.unmodifiable({...state, host: system});
+  }
+}
+
 class ServerMonitor extends ChangeNotifier {
-  ServerMonitor(this._connections, this.host, {Duration interval = const Duration(seconds: 3)})
+  ServerMonitor(this._connections, this.host, {Duration interval = const Duration(seconds: 3), this.onSystem})
     : _local = null,
       _remote = null,
       localName = null,
@@ -39,6 +53,7 @@ class ServerMonitor extends ChangeNotifier {
 
   ServerMonitor.local(MonitorExec local, {required this.localName, Duration interval = const Duration(seconds: 3)})
     : _connections = null,
+      onSystem = null,
       host = null,
       _local = local,
       _remote = null,
@@ -46,6 +61,7 @@ class ServerMonitor extends ChangeNotifier {
 
   ServerMonitor.remote(MonitorSample sample, {required this.localName, Duration interval = const Duration(seconds: 3)})
     : _connections = null,
+      onSystem = null,
       host = null,
       _local = null,
       _remote = sample,
@@ -53,6 +69,10 @@ class ServerMonitor extends ChangeNotifier {
 
   final ConnectionManager? _connections;
   final Host? host;
+
+  /// Called when a sample names the host's system differently from the last one.
+  final void Function(String system)? onSystem;
+  String? _system;
   final MonitorExec? _local;
   final MonitorSample? _remote;
   bool get canSignal => _remote == null;
@@ -267,6 +287,10 @@ class ServerMonitor extends ChangeNotifier {
     _previous = sample;
     _previousAt = now;
     snapshot = snap;
+    if (sample.system case final system? when system != _system) {
+      _system = system;
+      onSystem?.call(system);
+    }
     void push(List<double> list, double? v) {
       if (v == null) return;
       list.add(v);

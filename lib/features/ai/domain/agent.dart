@@ -21,9 +21,12 @@ enum OperationState { intent, completed, failed, outcomeUnknown }
 enum AgentPermissionMode { observe, confirm, review, auto }
 
 class AgentHost {
-  const AgentHost(this.id, this.label);
+  const AgentHost(this.id, this.label, {this.notes, this.system});
   final HostId id;
   final String label;
+
+  /// The user's notes on this host and the monitor's reading of its system; untrusted text.
+  final String? notes, system;
 }
 
 class AgentScope {

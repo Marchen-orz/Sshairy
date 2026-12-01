@@ -23,6 +23,7 @@ class AiConfigStore {
     'inlineModel',
     'completionModel',
     'reviewModel',
+    'rules',
   };
   static const _legacyKeys = {'completionHistory', 'completionPosix', 'completionHosts', 'terminalDestination'};
   static final _hostControls = RegExp(r'[\x00-\x20\x7f-\x9f]');
@@ -44,6 +45,14 @@ class AiConfigStore {
     }
     for (final key in ['inlineEnabled', 'completionEnabled', 'predictionEnabled']) {
       if (json.containsKey(key) && json[key] is! bool) throw const FormatException('invalid AI terminal setting');
+    }
+    final rules = json['rules'];
+    if (rules != null &&
+        (rules is! String ||
+            rules.trim().isEmpty ||
+            rules.length > 2048 ||
+            RegExp(r'[\x00-\x09\x0b-\x1f\x7f]').hasMatch(rules))) {
+      throw const FormatException('invalid AI rules');
     }
     for (final key in ['inlineModel', 'completionModel', 'reviewModel']) {
       final model = json[key];
@@ -127,6 +136,7 @@ class AiConfigStore {
     String? inlineModel,
     String? completionModel,
     String? reviewModel,
+    String? rules,
   })
   read({bool reload = false}) {
     if (reload) _file = _open(path);
@@ -148,6 +158,7 @@ class AiConfigStore {
       inlineModel: json?['inlineModel'] as String? ?? profile?.model,
       completionModel: json?['completionModel'] as String? ?? profile?.model,
       reviewModel: json?['reviewModel'] as String?,
+      rules: json?['rules'] as String?,
     );
   }
 
@@ -163,6 +174,7 @@ class AiConfigStore {
     String? inlineModel,
     String? completionModel,
     String? reviewModel,
+    String? rules,
   }) => _file.write({
     'schemaVersion': 2,
     'enabled': enabled,
@@ -175,6 +187,7 @@ class AiConfigStore {
     'inlineModel': inlineModel,
     'completionModel': completionModel,
     'reviewModel': reviewModel,
+    if (rules != null && rules.trim().isNotEmpty) 'rules': rules.trim(),
   }, expectedRevision: expectedRevision);
 
   int get revision => _file.revision;
