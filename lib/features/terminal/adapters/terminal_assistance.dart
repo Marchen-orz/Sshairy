@@ -435,7 +435,7 @@ extension _CommandAssistance on TerminalSession {
     if (validTerminalAiCommand(text) && !text.startsWith(' ') && !terminalAiSensitiveText(text)) {
       final entry = TerminalAiHistoryEntry(text: text, at: DateTime.now(), generation: _shellGeneration);
       _aiHistory.add(entry);
-      final bounded = boundedTerminalAiHistory(_aiHistory);
+      final bounded = _storedAiHistory(_aiHistory);
       _aiHistory
         ..clear()
         ..addAll(bounded);

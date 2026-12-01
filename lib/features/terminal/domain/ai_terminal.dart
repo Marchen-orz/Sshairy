@@ -191,11 +191,15 @@ Map<String, Object?> terminalAiHistoryData(TerminalAiHistoryEntry entry) => {
 };
 
 /// Keeps complete command records and shares the remaining encoded budget between their results.
-List<TerminalAiHistoryEntry> boundedTerminalAiHistory(Iterable<TerminalAiHistoryEntry> history) {
+List<TerminalAiHistoryEntry> boundedTerminalAiHistory(
+  Iterable<TerminalAiHistoryEntry> history, {
+  int maxEntries = 8,
+  int maxBytes = 4096,
+}) {
   final selected = <TerminalAiHistoryEntry>[], originals = <TerminalAiHistoryEntry>[];
   var bytes = 2;
   for (final entry in history.toList().reversed) {
-    if (selected.length == 8) break;
+    if (selected.length == maxEntries) break;
     if (!validTerminalAiCommand(entry.text) ||
         entry.text.startsWith(' ') ||
         terminalAiSensitiveText(entry.text) ||
@@ -216,7 +220,7 @@ List<TerminalAiHistoryEntry> boundedTerminalAiHistory(Iterable<TerminalAiHistory
             boundary: entry.boundary,
           );
     final size = utf8.encode(jsonEncode(terminalAiHistoryData(empty))).length + (selected.isEmpty ? 0 : 1);
-    if (bytes + size > 4096) continue;
+    if (bytes + size > maxBytes) continue;
     originals.add(entry);
     selected.add(empty);
     bytes += size;
@@ -227,7 +231,7 @@ List<TerminalAiHistoryEntry> boundedTerminalAiHistory(Iterable<TerminalAiHistory
   for (var i = 0; i < selected.length; i++) {
     final entry = originals[i];
     if (entry.output.isEmpty || entry.resultStatus == TerminalAiHistoryResultStatus.unavailable) continue;
-    final allowance = (4096 - bytes) ~/ remaining--;
+    final allowance = (maxBytes - bytes) ~/ remaining--;
     final text = StringBuffer();
     var added = 0;
     for (final rune in entry.output.runes) {
@@ -265,6 +269,13 @@ bool _terminalAiHistoryOutputValid(String text) => !text.runes.any(
       r >= 0x2066 && r <= 0x2069,
 );
 
+/// An earlier inline task in the same shell: what was asked and the last note shown for it.
+class TerminalAiExchange {
+  const TerminalAiExchange({required this.request, required this.reply, required this.generation});
+  final String request, reply;
+  final int generation;
+}
+
 abstract interface class TerminalAiService {
   bool canGenerate(TerminalAiContext context);
   bool canComplete(TerminalAiContext context);
@@ -276,7 +287,12 @@ abstract interface class TerminalAiService {
     List<TerminalAiHistoryEntry> history = const [],
     List<String> steps = const [],
     int stepsLeft = 12,
+    List<TerminalAiExchange> previous = const [],
+    void Function(String message)? onMessage,
   });
+
+  /// A still valid earlier completion that the current draft extends; answered locally without a request.
+  String? cachedCompletion(TerminalAiContext context);
   Future<String?> complete(
     TerminalAiContext context,
     List<TerminalAiHistoryEntry> history,

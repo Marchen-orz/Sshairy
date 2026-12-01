@@ -21,7 +21,11 @@ class _DisabledTerminalAi implements TerminalAiService {
     List<TerminalAiHistoryEntry> history = const [],
     List<String> steps = const [],
     int stepsLeft = 12,
+    List<TerminalAiExchange> previous = const [],
+    void Function(String message)? onMessage,
   }) async => const TerminalAiGeneration(TerminalAiGenerationKind.done);
+  @override
+  String? cachedCompletion(TerminalAiContext context) => null;
   @override
   Future<String?> complete(
     TerminalAiContext context,

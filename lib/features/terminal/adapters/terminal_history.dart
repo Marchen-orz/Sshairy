@@ -200,6 +200,7 @@ extension _TerminalHistoryResults on TerminalSession {
   void _clearAiHistory() {
     _discardPendingCommandResult();
     _aiHistory.clear();
+    _aiExchanges.clear();
     _historyRevision++;
   }
 
@@ -355,7 +356,7 @@ extension _TerminalHistoryResults on TerminalSession {
       boundary: pending.boundary,
     );
     pending.done.complete(result);
-    final bounded = boundedTerminalAiHistory(_aiHistory);
+    final bounded = _storedAiHistory(_aiHistory);
     _aiHistory
       ..clear()
       ..addAll(bounded);

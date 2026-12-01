@@ -22,6 +22,10 @@ class _AiTask {
   _PendingCommandResult? pending;
   var auto = false, thinking = false, awaiting = false, submitted = false;
 
+  /// The last note shown, remembered for follow-ups; [streamed] is how much of the current note is on screen.
+  String? reply;
+  var streamed = '';
+
   /// Our ✦ text holds the cursor on a line the shell does not know about, since input sequence [printedAt].
   var lineOpen = false, printedAt = 0;
 
@@ -45,6 +49,8 @@ class _AiTask {
 
 final _aiTaskUnsafe = RegExp(r'[\x00-\x09\x0b-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]');
 
+String _aiClean(String text) => String.fromCharCodes(text.replaceAll(_aiTaskUnsafe, '').trim().runes.take(1024));
+
 extension _TerminalAiTask on TerminalSession {
   /// [restore] gives the shell back a fresh prompt when our ✦ text still holds its line.
   void _stopAiTask({bool restore = false}) {
@@ -52,6 +58,7 @@ extension _TerminalAiTask on TerminalSession {
     if (task == null) return;
     _aiTask = null;
     task.cancel.cancel();
+    _rememberAiExchange(task);
     unawaited(task.changes?.cancel());
     task.wake();
     if (_closed) return;
@@ -72,12 +79,40 @@ extension _TerminalAiTask on TerminalSession {
     if (identical(_aiTask, task) && !_closed) _aiTaskChanged();
   }
 
+  void _rememberAiExchange(_AiTask task) {
+    final reply = task.reply;
+    if (reply == null || reply.isEmpty) return;
+    _aiExchanges.add(TerminalAiExchange(request: task.instruction, reply: reply, generation: _shellGeneration));
+    while (_aiExchanges.length > 3) {
+      _aiExchanges.removeAt(0);
+    }
+  }
+
   /// Local-only text between commands: never sent to the shell and outside every command's result interval.
   void _aiPrint(_AiTask task, String text) {
-    final clean = text.replaceAll(_aiTaskUnsafe, '').trim();
+    final clean = _aiClean(text);
     if (clean.isEmpty) return;
-    final bounded = String.fromCharCodes(clean.runes.take(1024)).replaceAll('\n', '\r\n  ');
-    final data = '${task.lineOpen ? '\r\n' : '\r\x1b[K'}\x1b[35m✦\x1b[0m ${task.sgr}$bounded\x1b[0m';
+    _aiEmit(task, clean, start: true);
+  }
+
+  /// Writes the part of a note not yet on screen, opening its ✦ line with the first part.
+  void _aiStream(_AiTask task, String text) {
+    var clean = String.fromCharCodes(text.replaceAll(_aiTaskUnsafe, '').trimLeft().runes.take(1024));
+    // A partial reply may end inside a surrogate pair; its second half comes with the next part.
+    if (clean.isNotEmpty && clean.codeUnitAt(clean.length - 1) & 0xfc00 == 0xd800) {
+      clean = clean.substring(0, clean.length - 1);
+    }
+    final shown = task.streamed;
+    if (clean.length <= shown.length || !clean.startsWith(shown)) return;
+    _aiEmit(task, clean.substring(shown.length), start: shown.isEmpty);
+    task.streamed = clean;
+  }
+
+  void _aiEmit(_AiTask task, String text, {required bool start}) {
+    final body = text.replaceAll('\n', '\r\n  ');
+    final data = start
+        ? '${task.lineOpen ? '\r\n' : '\r\x1b[K'}\x1b[35m✦\x1b[0m ${task.sgr}$body\x1b[0m'
+        : '${task.sgr}$body\x1b[0m';
     if (!task.lineOpen) task.printedAt = _inputSequence;
     task.lineOpen = true;
     _terminal.write(data);
@@ -168,9 +203,12 @@ extension _TerminalAiTask on TerminalSession {
       var heading = task.instruction;
       while (identical(_aiTask, task) && context.ready && context.draft!.isEmpty) {
         final sequence = _inputSequence, history = readAiHistory(context);
+        final previous = task.executed.isEmpty ? readAiExchanges(context) : const <TerminalAiExchange>[];
         _aiPrint(task, heading);
         _setAiTaskThinking(task, true);
+        task.streamed = '';
         TerminalAiGeneration step;
+        var failed = false;
         try {
           step = await service.generate(
             context,
@@ -179,16 +217,28 @@ extension _TerminalAiTask on TerminalSession {
             history: history,
             steps: List.unmodifiable(task.executed),
             stepsLeft: task.maxSteps - task.executed.length,
+            previous: previous,
+            onMessage: (partial) {
+              if (identical(_aiTask, task) && _inputSequence == sequence) _aiStream(task, partial);
+            },
           );
         } on TerminalAiFailure catch (failure) {
           if (failure.reason == TerminalAiFailureReason.cancelled) return;
+          failed = true;
           step = TerminalAiGeneration(TerminalAiGenerationKind.done, message: describe(failure));
         } finally {
           _setAiTaskThinking(task, false);
         }
         // A `cd` result may still be resolving the directory; reconnects stop the task in _resetCommandDraft.
         if (!identical(_aiTask, task) || _inputSequence != sequence) return;
-        _aiPrint(task, step.message ?? '');
+        final message = _aiClean(step.message ?? '');
+        if (!failed && task.streamed.isNotEmpty && message.startsWith(task.streamed.trimRight())) {
+          _aiStream(task, message);
+        } else {
+          _aiPrint(task, message);
+        }
+        task.streamed = '';
+        if (!failed && message.isNotEmpty) task.reply = message;
         final command = step.kind == TerminalAiGenerationKind.command && task.executed.length < task.maxSteps
             ? step.command
             : null;

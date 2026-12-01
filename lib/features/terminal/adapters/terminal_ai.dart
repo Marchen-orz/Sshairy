@@ -76,11 +76,34 @@ extension _TerminalAiPane on _TerminalPaneState {
         _scheduleAi();
       });
     }
-    final expected = _aiCompletionContext;
-    if (expected != null && (!ready || !sameTerminalAiContext(expected, _session.readAiContext()))) {
+    final expected = _aiCompletionContext, current = _session.readAiContext();
+    if (expected != null && (!ready || !sameTerminalAiContext(expected, current))) {
+      if (ready && _carryAiCandidate(current)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _update(() {});
+        });
+        return;
+      }
       _cancelAiCompletion();
       _scheduleAi();
     }
+  }
+
+  /// Typing along the ghost text keeps it and only shortens it, as editors do; any other change drops it.
+  bool _carryAiCandidate(TerminalAiContext current) {
+    final candidate = _aiCandidate, expected = _aiCompletionContext, draft = current.draft;
+    if (candidate == null ||
+        expected == null ||
+        draft == null ||
+        draft.isEmpty ||
+        candidate.length <= draft.length ||
+        !candidate.startsWith(draft) ||
+        !sameTerminalAiContext(expected, current, draft: false) ||
+        !_completionEligible(current)) {
+      return false;
+    }
+    _aiCompletionContext = current;
+    return true;
   }
 
   void _scheduleAi() {
@@ -147,10 +170,19 @@ extension _TerminalAiPane on _TerminalPaneState {
       return;
     }
     if (_aiCompletionContext != null && sameTerminalAiContext(_aiCompletionContext!, context)) return;
+    if (_carryAiCandidate(context)) {
+      _update(() {});
+      return;
+    }
     final had = _aiCandidate != null;
     _cancelAiCompletion();
-    if (had) _update(() {});
     _aiCompletionContext = context;
+    // An earlier answer this draft still extends shows at once, without the pause or a request.
+    if (_aiService!.cachedCompletion(context) case final cached?) {
+      _update(() => _aiCandidate = cached);
+      return;
+    }
+    if (had) _update(() {});
     final cancel = _aiCompletionCancel = CancellationToken();
     final delay = Duration(milliseconds: ref.read(settingsProvider).get(SettingKeys.aiCompletionDelay));
     _aiTimer = Timer(delay, () => _requestAiCompletion(context, cancel));

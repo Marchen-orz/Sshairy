@@ -60,6 +60,10 @@ part 'terminal_ai.dart';
 part 'terminal_history.dart';
 part 'terminal_ai_task.dart';
 
+/// What one shell remembers for its AI lane; each request then takes its own smaller share (docs/AI.md §9).
+List<TerminalAiHistoryEntry> _storedAiHistory(Iterable<TerminalAiHistoryEntry> history) =>
+    boundedTerminalAiHistory(history, maxEntries: 16, maxBytes: 16384);
+
 /// [idle] has never connected; a restored tab waits there until the user connects.
 enum SessionStatus { idle, connecting, connected, failed, disconnected }
 
@@ -313,6 +317,9 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
   final _browseStack = <_BrowseFrame>[];
   final _commands = CommandHistory();
   final _aiHistory = <TerminalAiHistoryEntry>[];
+
+  /// Finished inline tasks of this shell generation, newest last, so a short request can follow up on them.
+  final _aiExchanges = <TerminalAiExchange>[];
   final _historyBinding = Object();
   _PendingCommandResult? _pendingCommandResult;
   var _historyRevision = 0;
@@ -386,7 +393,12 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
 
   List<TerminalAiHistoryEntry> readAiHistory(TerminalAiContext expected) {
     if (!_aiContextCurrent(expected)) return const [];
-    return boundedTerminalAiHistory(_aiHistory.where((entry) => entry.generation == expected.generation));
+    return _storedAiHistory(_aiHistory.where((entry) => entry.generation == expected.generation));
+  }
+
+  List<TerminalAiExchange> readAiExchanges(TerminalAiContext expected) {
+    if (!_aiContextCurrent(expected)) return const [];
+    return List.unmodifiable(_aiExchanges.where((exchange) => exchange.generation == expected.generation));
   }
 
   TerminalHistorySession? get historySession {
