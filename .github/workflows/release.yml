@@ -105,13 +105,14 @@ jobs:
         timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_self_sign && 15 || 60 }}
         env:
           SSHAIRY_BUILD_STAMP: ''
-          SELF_SIGN: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_self_sign }}
-          SIGNING_P12: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.macos_self_sign && secrets.MACOS_SIGNING_P12_BASE64 || '' }}
-          SIGNING_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.macos_self_sign && secrets.MACOS_SIGNING_P12_PASSWORD || '' }}
+          # Tag releases always sign with the certificate; manual runs only when asked, from main.
+          SELF_SIGN: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' && inputs.macos_self_sign }}
+          SIGNING_P12: ${{ (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.macos_self_sign) && secrets.MACOS_SIGNING_P12_BASE64 || '' }}
+          SIGNING_PASSWORD: ${{ (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.macos_self_sign) && secrets.MACOS_SIGNING_P12_PASSWORD || '' }}
         run: |
           set -euo pipefail
           if [[ "$SELF_SIGN" == true ]]; then
-            [[ "$GITHUB_REF" == refs/heads/main ]] || { echo 'Signing tests must run on main.' >&2; exit 1; }
+            [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/tags/v* ]] || { echo 'Signing runs only on main or a v* tag.' >&2; exit 1; }
             : "${SIGNING_P12:?Missing MACOS_SIGNING_P12_BASE64}" "${SIGNING_PASSWORD:?Missing MACOS_SIGNING_P12_PASSWORD}"
             signing=$(mktemp -d "$RUNNER_TEMP/macos-signing.XXXXXX")
             export SSHAIRY_MACOS_SIGNING_KEYCHAIN="$signing/build.keychain-db"
