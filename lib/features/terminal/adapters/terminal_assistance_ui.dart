@@ -365,7 +365,9 @@ extension _AssistancePane on _TerminalPaneState {
               .toDouble();
       // Hidden history stays discoverable through one row on top; tapping it acts like Up.
       final hiddenHistory = _firstShown(state);
-      final headerHeight = (browse == null ? 0.0 : rowHeight) + (hiddenHistory > 0 ? rowHeight : 0.0);
+      final hintStyle = Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.2);
+      final hintHeight = MediaQuery.textScalerOf(context).scale(hintStyle?.fontSize ?? 10) * 1.2 + Space.xs;
+      final headerHeight = (browse == null ? 0.0 : rowHeight) + (hiddenHistory > 0 ? hintHeight : 0.0);
       final status = browse == null
           ? null
           : switch (browse.load) {
@@ -433,7 +435,7 @@ extension _AssistancePane on _TerminalPaneState {
                     if (hiddenHistory > 0)
                       SizedBox(
                         key: const ValueKey('command-completion-history-hint'),
-                        height: rowHeight,
+                        height: hintHeight,
                         child: Material(
                           color: Colors.transparent,
                           child: InkWell(
@@ -449,27 +451,14 @@ extension _AssistancePane on _TerminalPaneState {
                             },
                             child: Padding(
                               padding: EdgeInsetsDirectional.only(start: Space.sm, end: rowEndPadding + Space.sm),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.history, size: 14, color: scheme.onSurfaceVariant),
-                                  const SizedBox(width: Space.sm),
-                                  Icon(Icons.keyboard_arrow_up, size: 14, color: scheme.onSurfaceVariant),
-                                  const SizedBox(width: Space.xs),
-                                  Expanded(
-                                    child: Text(
-                                      l.completionHistory,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context).textTheme.bodySmall
-                                          ?.copyWith(color: scheme.onSurfaceVariant),
-                                    ),
-                                  ),
-                                  Text(
-                                    '${_historyMatches(state)}',
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(color: scheme.onSurfaceVariant),
-                                  ),
-                                ],
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Text(
+                                  '↑ ${l.completionHistory} ${_historyMatches(state)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: hintStyle,
+                                ),
                               ),
                             ),
                           ),
