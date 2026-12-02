@@ -174,7 +174,9 @@ class CompletionSpecs {
           (syntax.isWindows &&
               (completionCommandMetadata(normalized) != null || _windowsBuiltinSpec(normalized) != null));
     }
-    final suggestions = (await complete(prefix, syntax: syntax)).result.suggestions;
+    // An empty token lists each option by its first name only; after `-` every name of every option is offered.
+    final draft = word.startsWith('-') ? '$prefix-' : prefix;
+    final suggestions = (await complete(draft, syntax: syntax)).result.suggestions;
     return suggestions.any(
       (suggestion) =>
           suggestion.value == word || (syntax.isWindows && suggestion.value.toLowerCase() == word.toLowerCase()),
