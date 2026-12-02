@@ -573,7 +573,11 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
       anchor: anchorAt(globalPosition),
       items: [
         if (link != null) ...[
-          item(l.openLink, Icons.open_in_new, () => openExternal(link)),
+          item(
+            l.openLink,
+            Icons.open_in_new,
+            () => isMobilePlatform ? MobilePlatform.openUrl(link) : openExternal(link),
+          ),
           item(l.copyLink, Icons.link, () => unawaited(_copyText(link))),
           const AppMenuDivider(),
         ],

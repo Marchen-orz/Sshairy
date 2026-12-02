@@ -68,7 +68,8 @@ final starPromptClockProvider = Provider<DateTime Function()>((_) => DateTime.no
 final starPromptScheduleProvider = Provider<StarPromptSchedule>((_) => const StarPromptSchedule());
 
 final starPromptOpenUrlProvider = Provider<Future<bool> Function(String)>(
-  (_) => (url) => isAndroidPlatform ? MobilePlatform.openUrl(url) : openExternal(url),
+  (_) =>
+      (url) => isMobilePlatform ? MobilePlatform.openUrl(url) : openExternal(url),
 );
 
 class StarPromptViewState {

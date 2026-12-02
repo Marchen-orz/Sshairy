@@ -112,7 +112,7 @@ abstract final class MobilePlatform {
   }
 
   static Future<bool> openUrl(String url) async {
-    if (!isAndroidPlatform) return false;
+    if (!isMobilePlatform) return false;
     final uri = Uri.tryParse(url);
     if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http') || uri.host.isEmpty) return false;
     try {

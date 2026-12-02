@@ -267,9 +267,40 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
+  # Unsigned: users sign and install it themselves (docs/MOBILE.md §2).
+  ios:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.macos_self_sign }}
+    needs: [prepare, analyze]
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Build
+        run: flutter build ios --release --no-codesign --build-number "$GITHUB_RUN_NUMBER"
+      - name: Package unsigned IPA
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          staging=$(mktemp -d "$RUNNER_TEMP/ipa.XXXXXX")
+          mkdir -p "$staging/Payload" dist
+          cp -R build/ios/iphoneos/Runner.app "$staging/Payload/"
+          (cd "$staging" && zip -qry "$GITHUB_WORKSPACE/dist/sshairy-$VERSION-ios-unsigned.ipa" Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: dist/*.ipa
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [prepare, windows, macos, linux, android]
+    needs: [prepare, windows, macos, linux, android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -22,6 +22,8 @@ import '../../../foundation/file_system.dart';
 import '../../../foundation/shortcuts.dart';
 import '../../../foundation/open_external.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../platform/device_form_factor.dart';
+import '../../../platform/mobile_platform.dart';
 import '../../connections/api.dart';
 import '../../hosts/api.dart';
 import '../../settings/api.dart';
