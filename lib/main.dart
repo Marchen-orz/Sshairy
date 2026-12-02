@@ -133,7 +133,10 @@ class _SshairyAppState extends ConsumerState<SshairyApp> {
         child: ImageCacheBudget(
           child: WindowBrandIcon(
             window: widget.window,
-            child: InterfaceScale(scale: settings.uiScale, child: child ?? const SizedBox.shrink()),
+            child: InterfaceScale(
+              scale: settings.uiScale,
+              child: MobileLockGate(child: child ?? const SizedBox.shrink()),
+            ),
           ),
         ),
       ),

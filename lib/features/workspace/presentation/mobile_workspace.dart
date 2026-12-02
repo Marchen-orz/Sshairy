@@ -44,9 +44,6 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> with WidgetsB
   _MobileNavTab _tab = _MobileNavTab.hosts;
   var _airyBuilt = false;
   var _terminalRouteOpen = false;
-  var _locked = false;
-  var _authenticating = false;
-  var _pausedForLock = false;
   (bool, int)? _lastKeepAlive;
 
   Workspace get _workspace => ref.read(workspaceProvider.notifier);
@@ -56,12 +53,8 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> with WidgetsB
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (isMobilePlatform) {
-      if (ref.read(settingsProvider).get(SettingKeys.mobileBiometricLock)) {
-        _locked = true;
-      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (_locked) unawaited(_authenticate());
         unawaited(ref.read(linkClientControllerProvider).ensureConnected());
       });
     }
@@ -81,31 +74,6 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> with WidgetsB
     if (!isMobilePlatform) return;
     if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(linkClientControllerProvider).ensureConnected());
-    }
-    final biometricEnabled = ref.read(settingsProvider).get(SettingKeys.mobileBiometricLock);
-    if (!biometricEnabled) return;
-    if (state == AppLifecycleState.paused) {
-      _pausedForLock = true;
-    } else if (state == AppLifecycleState.resumed && _pausedForLock) {
-      _pausedForLock = false;
-      if (!_locked) {
-        setState(() => _locked = true);
-        unawaited(_authenticate());
-      }
-    }
-  }
-
-  Future<void> _authenticate() async {
-    if (_authenticating || !mounted) return;
-    _authenticating = true;
-    try {
-      final l = AppLocalizations.of(context);
-      final ok = await MobilePlatform.authenticateBiometric(title: l.mobileUnlockPrompt);
-      if (mounted && ok) {
-        setState(() => _locked = false);
-      }
-    } finally {
-      _authenticating = false;
     }
   }
 
@@ -427,49 +395,7 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> with WidgetsB
       ],
     );
 
-    return Stack(
-      children: [
-        shell,
-        Positioned.fill(
-          child: IgnorePointer(
-            ignoring: !_locked,
-            child: AnimatedSwitcher(
-              duration: Motion.overlay(context, Motion.normal),
-              switchInCurve: Motion.enter,
-              switchOutCurve: Motion.exit,
-              child: !_locked
-                  ? const SizedBox.shrink()
-                  : Material(
-                      key: const ValueKey('mobile-lock-overlay'),
-                      color: palette.background,
-                      child: SafeArea(
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(Space.xl),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const BrandIllustration(pose: BrandPose.security, size: 132),
-                                const SizedBox(height: Space.lg),
-                                Text(l.mobileUnlockPrompt, style: Theme.of(context).textTheme.titleMedium),
-                                const SizedBox(height: Space.lg),
-                                FilledButton.icon(
-                                  style: FilledButton.styleFrom(minimumSize: const Size(180, 48)),
-                                  onPressed: _authenticate,
-                                  icon: const Icon(Icons.fingerprint_rounded),
-                                  label: Text(l.mobileUnlockAction),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-            ),
-          ),
-        ),
-      ],
-    );
+    return shell;
   }
 }
 
