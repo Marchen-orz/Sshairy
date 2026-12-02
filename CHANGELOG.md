@@ -33,6 +33,8 @@
 - AI 补全把 `--short` 等长选项误判为不存在而拒收（`41fa37d`）
 - 补全弹窗中的历史提示没有居中（`28e2610`）
 - 手机开启生物识别锁后，从终端页切回时锁屏没有盖住终端（`9e6d8b7`）
+- iOS 终端中输入法的退格键无法删除文字（`1c09c76`）
+- macOS 的 Dock 图标比其他应用大一圈，且与 Windows、安卓图标不一致；现在三端使用同一套图标，并按苹果规范缩放（`18e6cda`，#7）
 
 ## 手机、平板与平台
 
@@ -85,6 +87,8 @@ This release greatly improves terminal AI completion and inline tasks, removes t
 - AI completion rejected long options such as `--short` as unknown (`41fa37d`)
 - The history hint on the completion popup was not centered (`28e2610`)
 - With the biometric lock on, returning to the app on the terminal page left the terminal uncovered (`9e6d8b7`)
+- The soft keyboard Backspace did not delete text in the iOS terminal (`1c09c76`)
+- The macOS Dock icon was larger than other apps' and differed from the Windows and Android icons; all three now share one icon, scaled to Apple's icon grid (`18e6cda`, #7)
 
 ## Phones, tablets, and platforms
 
