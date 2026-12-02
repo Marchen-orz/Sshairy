@@ -7573,6 +7573,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search files'**
   String get aiAgentToolFilesSearch;
+
+  /// No description provided for @shortcutAiCandidatePrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous AI completion'**
+  String get shortcutAiCandidatePrevious;
+
+  /// No description provided for @shortcutAiCandidateNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next AI completion'**
+  String get shortcutAiCandidateNext;
 }
 
 class _AppLocalizationsDelegate

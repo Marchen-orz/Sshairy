@@ -201,7 +201,7 @@ extension _TerminalAiPane on _TerminalPaneState {
       return;
     }
     // An earlier answer this draft still extends shows at once, without the pause or a request.
-    if (_aiService!.cachedCompletion(context) case final cached?) {
+    if (_aiService!.cachedCompletions(context).firstOrNull case final cached?) {
       _update(() => _aiCandidate = cached);
       return;
     }
@@ -257,6 +257,24 @@ extension _TerminalAiPane on _TerminalPaneState {
     return candidate.substring(expected.draft!.length);
   }
 
+  /// The cached AI candidates the shown ghost can switch between; empty for a history ghost.
+  List<String> get _aiAlternatives {
+    final service = _aiService;
+    if (service == null || _ghostFromHistory || _aiCandidate == null) return const [];
+    return service.cachedCompletions(_session.readAiContext());
+  }
+
+  /// Shows the next or previous cached candidate in rank order, wrapping; false leaves the key to the shell.
+  bool _cycleAiCandidate(int step) {
+    if (_ghost == null) return false;
+    final alternatives = _aiAlternatives;
+    if (alternatives.length < 2) return false;
+    final index = alternatives.indexOf(_aiCandidate!);
+    final next = alternatives[((index < 0 ? 0 : index) + step) % alternatives.length];
+    _update(() => _aiCandidate = next);
+    return true;
+  }
+
   Future<void> _acceptGhost(String suffix) async {
     final expected = _aiCompletionContext!;
     if (!_ghostFromHistory) _aiService?.recordCompletionAccepted();
@@ -288,6 +306,8 @@ extension _TerminalAiPane on _TerminalPaneState {
                   }) ==
               TerminalCursorType.block;
       final first = String.fromCharCodes(suffix.runes.take(1));
+      final alternatives = _aiAlternatives, position = alternatives.indexOf(_aiCandidate!) + 1;
+      final color = Theme.of(context).colorScheme.onSurfaceVariant;
       final ghost = Text.rich(
         TextSpan(
           children: [
@@ -297,6 +317,11 @@ extension _TerminalAiPane on _TerminalPaneState {
               style: block ? TextStyle(color: TerminalPalette.of(Theme.of(context)).background) : null,
             ),
             TextSpan(text: suffix.substring(first.length)),
+            if (alternatives.length > 1 && position > 0)
+              TextSpan(
+                text: '  $position/${alternatives.length}',
+                style: TextStyle(color: color.withValues(alpha: .35)),
+              ),
           ],
         ),
         key: const ValueKey('terminal-ai-ghost'),
@@ -308,7 +333,7 @@ extension _TerminalAiPane on _TerminalPaneState {
           fontFamilyFallback: AppFonts.monoFallback,
           fontSize: _liveFontSize ?? settings.fontSize,
           height: 1.2,
-          color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: .6),
+          color: color.withValues(alpha: .6),
         ),
       );
       return Positioned(

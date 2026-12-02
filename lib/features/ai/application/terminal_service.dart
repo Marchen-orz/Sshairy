@@ -336,7 +336,7 @@ class AiTerminalService implements TerminalAiService {
     void Function(Duration)? onDeferred,
   }) async {
     if (!canComplete(context) || cancel.isCancelled) return null;
-    if (cachedCompletion(context) case final cached?) return cached;
+    if (cachedCompletions(context).firstOrNull case final cached?) return cached;
     if (_active != null || _pendingGeneration != null) return null;
     final config = configuration(), revision = _revision, now = _now();
     if (_cooldown != null && now.isBefore(_cooldown!)) return null;
@@ -518,20 +518,20 @@ class AiTerminalService implements TerminalAiService {
   ]);
 
   @override
-  String? cachedCompletion(TerminalAiContext context) {
+  List<String> cachedCompletions(TerminalAiContext context) {
     final draft = context.draft;
-    if (draft == null || draft.isEmpty || !canComplete(context)) return null;
+    if (draft == null || draft.isEmpty || !canComplete(context)) return const [];
     final key = _cacheKey(context, configuration()), now = _now();
     _cache.removeWhere((entry) => now.difference(entry.at) >= const Duration(seconds: 30));
-    for (final entry in _cache.reversed) {
-      if (entry.key == key &&
-          draft.startsWith(entry.draft) &&
-          entry.command.startsWith(draft) &&
-          entry.command.length > draft.length) {
-        return entry.command;
-      }
-    }
-    return null;
+    // Each answer is stored lowest rank first, so newest-first reading yields the newest answer in rank order.
+    return {
+      for (final entry in _cache.reversed)
+        if (entry.key == key &&
+            draft.startsWith(entry.draft) &&
+            entry.command.startsWith(draft) &&
+            entry.command.length > draft.length)
+          entry.command,
+    }.toList();
   }
 
   static Map<String, Object?> _historyInput(List<TerminalAiHistoryEntry> history) => {

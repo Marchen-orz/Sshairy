@@ -27,7 +27,7 @@ class _DisabledTerminalAi implements TerminalAiService {
   @override
   void recordCompletionAccepted() {}
   @override
-  String? cachedCompletion(TerminalAiContext context) => null;
+  List<String> cachedCompletions(TerminalAiContext context) => const [];
   @override
   Future<String?> complete(
     TerminalAiContext context,

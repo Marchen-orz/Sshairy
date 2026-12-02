@@ -46,6 +46,14 @@ extension _AssistancePane on _TerminalPaneState {
         return KeyEventResult.handled;
       }
     }
+    // Ctrl+Down/Up (Cmd on macOS) switch between cached AI candidates; with fewer than two the key stays the shell's.
+    final shortcuts = ref.read(settingsProvider).shortcuts;
+    for (final (action, step) in const [
+      (AppShortcutAction.aiCandidateNext, 1),
+      (AppShortcutAction.aiCandidatePrevious, -1),
+    ]) {
+      if (AppShortcuts.matches(shortcuts, action, event) && _cycleAiCandidate(step)) return KeyEventResult.handled;
+    }
     // xterm's text input owns composing events; modified arrows keep shell/application shortcuts.
     if (keys.isControlPressed || keys.isMetaPressed || keys.isAltPressed || keys.isShiftPressed) return null;
     // Backspace right after an accepted completion removes the whole inserted suffix.

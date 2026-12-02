@@ -4199,4 +4199,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAgentToolFilesSearch => 'Search files';
+
+  @override
+  String get shortcutAiCandidatePrevious => 'Previous AI completion';
+
+  @override
+  String get shortcutAiCandidateNext => 'Next AI completion';
 }

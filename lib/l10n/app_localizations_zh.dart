@@ -4007,4 +4007,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiAgentToolFilesSearch => '搜索文件';
+
+  @override
+  String get shortcutAiCandidatePrevious => '上一个 AI 补全候选';
+
+  @override
+  String get shortcutAiCandidateNext => '下一个 AI 补全候选';
 }

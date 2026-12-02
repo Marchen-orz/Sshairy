@@ -294,8 +294,8 @@ abstract interface class TerminalAiService {
   /// The user took a shown AI completion; only a local count.
   void recordCompletionAccepted();
 
-  /// A still valid earlier completion that the current draft extends; answered locally without a request.
-  String? cachedCompletion(TerminalAiContext context);
+  /// Still valid earlier completions that the current draft extends, best first; answered locally without a request.
+  List<String> cachedCompletions(TerminalAiContext context);
   Future<String?> complete(
     TerminalAiContext context,
     List<TerminalAiHistoryEntry> history,

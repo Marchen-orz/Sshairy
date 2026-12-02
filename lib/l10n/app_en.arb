@@ -1471,5 +1471,7 @@
   "aiAgentFillTerminal": "Put in terminal",
   "aiAgentApproveSession": "Allow in this chat",
   "aiAgentToolFilesEdit": "Edit file",
-  "aiAgentToolFilesSearch": "Search files"
+  "aiAgentToolFilesSearch": "Search files",
+  "shortcutAiCandidatePrevious": "Previous AI completion",
+  "shortcutAiCandidateNext": "Next AI completion"
 }

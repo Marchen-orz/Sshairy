@@ -1285,5 +1285,7 @@
   "aiAgentFillTerminal": "填入终端",
   "aiAgentApproveSession": "本会话允许",
   "aiAgentToolFilesEdit": "编辑文件",
-  "aiAgentToolFilesSearch": "搜索文件"
+  "aiAgentToolFilesSearch": "搜索文件",
+  "shortcutAiCandidatePrevious": "上一个 AI 补全候选",
+  "shortcutAiCandidateNext": "下一个 AI 补全候选"
 }
