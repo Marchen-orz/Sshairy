@@ -317,21 +317,21 @@ extension _TerminalAiPane on _TerminalPaneState {
               style: block ? TextStyle(color: TerminalPalette.of(Theme.of(context)).background) : null,
             ),
             TextSpan(text: suffix.substring(first.length)),
-            // Which of the model's candidates shows: a small AI mark with the position raised beside it.
+            // Which of the model's candidates shows: a small AI mark with the position at its lower right.
             if (alternatives.length > 1 && position > 0)
               WidgetSpan(
-                alignment: PlaceholderAlignment.top,
+                alignment: PlaceholderAlignment.middle,
                 child: Padding(
                   padding: EdgeInsets.only(left: fontSize * .4),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Icon(Icons.auto_awesome_outlined, size: fontSize * .7, color: color.withValues(alpha: .45)),
+                      Icon(Icons.auto_awesome_outlined, size: fontSize * .7, color: color),
                       Text(
                         '$position/${alternatives.length}',
                         key: const ValueKey('terminal-ai-candidate-position'),
-                        style: TextStyle(fontSize: fontSize * .5, height: 1, color: color.withValues(alpha: .55)),
+                        style: TextStyle(fontSize: fontSize * .5, height: 1, color: color),
                       ),
                     ],
                   ),
