@@ -1,97 +1,105 @@
-# Sshairy 0.3.5
+# Sshairy 0.3.8
 
 <!-- zh -->
-本版本加入加密 WebDAV 同步与备份、可更改的数据目录和 `sz`/`rz` 文件传输，新增 Netcatty 主机导入，历史命令改为按 ↑ 进入、不再挤占补全，并修复终端拖选丢起点、默认渲染器和旧版算法服务器无法连接的问题。
+本版本大幅增强终端 AI 补全与行内任务，Agent 不再默认限制步数，新增 AI 规则与主机备注、Airy 文件编辑与搜索，SFTP 支持最多四栏和按主机起始目录，并首次提供未签名的 iOS 安装包。
 
-## 同步与数据
+## 终端补全
 
-- 新增加密 WebDAV 同步：主机、密钥、片段、转发、书签、known_hosts、设置、AI 配置及可选的凭据经 Argon2id + XSalsa20-Poly1305 加密后存入 WebDAV 文件夹，支持三方合并、冲突选择、历史恢复和证书固定（`e60ca9c`，#6）
-- 连接前可「测试连接」，保存后可修改连接，密码留空沿用已保存的；服务器忽略 If-Match 等条件请求时提示风险，可手动「允许不安全写入」（`bf731c1`、`2b31f68`、`aa1d7ad`）
-- 「导入与导出」可设定口令导出加密备份并按类别勾选，导入时解锁后按文件实际内容勾选（`9bcf131`、`5f1250b`）
-- 「关于」中可更改数据目录或恢复默认，下次启动时迁移并校验，失败自动回滚；便携版数据默认放在启动程序旁的 `sshairy-data`（`e052f9d`、`fa0c13a`，#6）
+- 新增历史灰字：输入与历史命令匹配时直接显示灰色补全，不请求模型，可在设置中关闭（`9de137c`）
+- AI 补全一次最多给出 3 个候选，Ctrl+↓/↑（macOS 为 Cmd+↓/↑）在候选间切换，灰字后的角标显示当前序号；Ctrl/Cmd+→ 只接受下一个词（`9de137c`、`5ac1c72`、`106aae7`、`98ca58d`）
+- 沿灰字继续输入时保留建议，相同前缀复用已有回答，同一命令的历史优先，可引用前面输出中出现过的名称，响应更快（`c10e506`）
+- 上一条命令失败且提示符为空时，优先给出修正后的命令（`7b27ad0`）
+- AI 设置中显示本次运行的补全请求、建议与采纳次数（`9de137c`）
+- 终端设置新增「保存命令历史」，默认关闭：开启后按主机保存命令历史，新会话可直接用于补全，疑似含秘密的命令不保存，也不发给 AI（`8f14942`）
 
-## 连接与终端
+## 终端 AI 与 Airy
 
-- 终端支持 ZMODEM：在远端运行 `sz` 下载、`rz` 上传，显示传输进度和结果（`9683147`，#5）
-- 补全弹窗不再预选候选：用 ↑/↓ 选中后按 Tab 插入，未选中时 Tab 交给 shell；插入后紧接着的退格删除整段补全（`176c41f`、`6c8b43e`）
-- 历史命令不再挤占补全候选：默认隐藏，顶部一行小字提示，按 ↑ 才进入（最新在前，最多 5 条），↓ 只在其余候选中移动；匹配的历史更多时提示变为「更多历史」，继续 ↑ 打开带当前输入的命令历史（`bf057ed`、`19260c0`、`4ca2b51`、`2c76b63`）
-- 拖选时视图滚动（边缘自动滚动、滚轮或新输出）不再丢掉选区起点（`c1b0357`）
-- 服务器只提供 SHA-1、CBC 等旧版算法时直接说明原因，并可一键为该主机启用旧版算法后重试（`a0792e4`）
-- 未选择过渲染器时，三个桌面平台默认改回 Skia。此前默认 Impeller，疑与部分核显上的闪烁和花屏有关；需要时仍可在设置中切换（`3cd79c7`）
+- Agent 默认不再限制步数和总时长，上下文将满时自动压缩；设置中可选「每隔几步暂停」，到达后点「继续」接着执行；「单次回复工具数」默认 25，超出部分交给模型分批调用；上下文放不下、单条内容过大和范围过多分别给出提示（`dc34388`）
+- 行内任务记住当前 shell 最近 3 次请求与回复，可直接追问，✦ 说明随回复流式显示（`c10e506`）
+- 行内任务可转交 Airy：需求、已执行的命令和最后一条说明会填进 Airy 输入框，不自动发送（`99abfbe`）
+- AI 设置新增「规则」，主机新增「AI 备注」，监控还会读取服务器的发行版、包管理器与 init 系统；这些信息供行内任务、补全和 Airy 使用，疑似秘密的行会被剔除（`7b27ad0`）
+- Airy 回复中的 shell 代码块可一键「填入终端」，不会自动回车；审批精确命令时可选「本会话允许」（`c0466a5`）
+- Airy 新增 `files_edit` 精确替换与 `files_search` 有界搜索，审批卡显示改动差异（`6d22a53`）
 
-## 主机与文件
+## 文件
 
-- 主机导入新增 Netcatty：读取其主机列表导出的 CSV，含分组、跳板和密钥路径，可将保存的密码迁移进系统安全存储；设了代理的主机不导入，避免变成直连（`c89db1b`、`adbe7fb`）
-- 登录设置和密钥面板可通过系统对话框选择私钥文件（`051a55c`）
-- 停靠文件面板新增「跟随终端目录」开关，关闭后不再跟随目录和自动刷新（`5ccc261`）
-- 终端中运行程序时，文件面板不再跳到其他目录（`9279c00`）
+- 主机可设置文件面板的起始目录，适合 SFTP 根目录很深的堡垒机；目录无法列出时回到家目录（`bb1700b`）
+- SFTP 页面最多可开四栏，以可调整大小的网格排列，「发送到」按栏列出（`bb1700b`、`c0559ff`）
+- shell 每次执行命令都改写历史文件时，停靠文件面板不再每次闪出刷新提示（`c39b3a3`）
 
-## 手机与平板
+## 修复
 
-- 触控键栏的 CTRL/ALT 也作用于输入法输入，新增 SHIFT（SHIFT+TAB 发送反向 Tab），长按可锁定修饰键（`f30f7ff`）
-- 长按补全条目或点触控键栏的补全片段时插入目录路径，不再进入该目录（`176c41f`）
-- 停靠文件列表触摸滚动不再误触发拖动（`5965c43`）
+- 本地 PowerShell 执行 `cls` 后，提示符无法识别，补全和 AI 补全都不再出现（`77e2234`）
+- AI 补全把 `--short` 等长选项误判为不存在而拒收（`41fa37d`）
+- 补全弹窗中的历史提示没有居中（`28e2610`）
+- 手机开启生物识别锁后，从终端页切回时锁屏没有盖住终端（`9e6d8b7`）
 
-## MCP 与其他
+## 手机、平板与平台
 
-- MCP 访问本机已知路径时先请求确认，已有授权直接复用（`afbf8e6`）
-- 偶尔显示一张不打断操作的 GitHub Star 邀请卡，可选「不再提醒」（`214293d`）
-- 「关于」中 Logo 旁新增官网和 GitHub 入口（`57becf1`）
+- 触摸长按终端会选中单词，可拖动扩展选区，松手后弹出复制、粘贴、全选菜单（`e8cf071`、`0de7487`）
+- macOS 去掉系统标题栏，交通灯按钮移到横跨窗口的应用顶栏上（`ee3fbd2`）
+- 新增 iOS 版（iPhone 与 iPad），支持 Face ID 锁、互联发现与「文件」App 访问；检查到更新时可在浏览器中打开下载页（`fb73b1c`、`cfc62b5`）
+- GitHub 新增问题反馈与功能建议表单（`569a999`）
 
 ## 下载
 
 - Windows x64 提供安装版和便携版 EXE
-- macOS 提供适用于 Apple 芯片和 Intel 的通用 DMG 与 ZIP
+- macOS 提供适用于 Apple 芯片和 Intel 的通用 DMG 与 ZIP，改用自签名证书签名（`3f6815e`）
 - Linux x64 提供 AppImage 和 deb
 - Android 8.0 及以上可选择 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` APK，沿用预览版签名，可直接覆盖安装
+- iOS 提供未签名 IPA，需要自行签名后安装；尚未在真机上验证
 
-[查看自 v0.3.2 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.3.2...v0.3.5)
+[查看自 v0.3.5 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.3.5...v0.3.8)
 <!-- /zh -->
 
 <!-- en -->
-This release adds encrypted WebDAV sync and backups, a movable data folder, and `sz`/`rz` file transfers, brings host import from Netcatty, keeps history out of completions until Up enters it, and fixes drag selections losing their start, the default renderer, and connecting to servers with only legacy algorithms.
+This release greatly improves terminal AI completion and inline tasks, removes the default Agent step limit, adds AI rules and host notes plus file editing and search for Airy, opens up to four SFTP columns with a per-host start folder, and ships the first unsigned iOS package.
 
-## Sync and data
+## Terminal completion
 
-- Encrypted WebDAV sync: hosts, keys, snippets, forwards, bookmarks, known_hosts, settings, AI configuration, and optionally credentials are encrypted with Argon2id + XSalsa20-Poly1305 into a WebDAV folder, with three-way merge, conflict choices, history restore, and certificate pinning (`e60ca9c`, #6)
-- "Test connection" before connecting, edit the connection after saving, and leave the password blank to keep the saved one; when the server ignores If-Match and other preconditions you are warned and can choose "Allow unsafe writes" (`bf731c1`, `2b31f68`, `aa1d7ad`)
-- "Import and export" saves an encrypted backup under a passphrase with the categories you pick, and import unlocks it and lists what the file actually holds (`9bcf131`, `5f1250b`)
-- Change the data folder or reset it in About; the move runs at the next start, is verified, and rolls back on failure. Portable builds keep their data in `sshairy-data` beside the launcher (`e052f9d`, `fa0c13a`, #6)
+- History ghost: when what you type matches a history command, the rest shows in gray without asking the model; it can be turned off in settings (`9de137c`)
+- AI completion offers up to 3 candidates; Ctrl+Down/Up (Cmd+Down/Up on macOS) switches between them and a badge after the ghost shows the position; Ctrl/Cmd+Right accepts only the next word (`9de137c`, `5ac1c72`, `106aae7`, `98ca58d`)
+- Typing along the ghost keeps the suggestion, answers are reused by prefix, history of the same command comes first, names from earlier output may be suggested, and suggestions arrive sooner (`c10e506`)
+- After a failed command at an empty prompt, a corrected command is suggested first (`7b27ad0`)
+- AI settings show this run's completion requests, suggestions, and acceptances (`9de137c`)
+- "Save command history" in terminal settings, off by default, keeps history per host so new sessions can complete from it; commands that look like secrets are not saved, and the history is never sent to AI (`8f14942`)
 
-## Connections and terminal
+## Terminal AI and Airy
 
-- ZMODEM in the terminal: run `sz` on the server to download and `rz` to upload, with progress and results (`9683147`, #5)
-- The completion popup no longer preselects a candidate: pick one with Up/Down and press Tab to insert it, otherwise Tab goes to the shell; the first Backspace after an insertion removes the whole suffix (`176c41f`, `6c8b43e`)
-- History no longer crowds out completions: it stays hidden behind a small hint on top until Up enters it (newest first, up to 5), and Down moves only through the other candidates; when more history matches, the hint turns into "More history" and the next Up opens the command history searched by what you typed (`bf057ed`, `19260c0`, `4ca2b51`, `2c76b63`)
-- A drag selection keeps its start when the view scrolls (edge auto-scroll, the wheel, or new output) (`c1b0357`)
-- When a server offers only legacy algorithms such as SHA-1 and CBC, the error says so and can allow them for that host and retry in one click (`a0792e4`)
-- Desktop builds start with Skia unless you chose a renderer. The previous Impeller default is suspected of flicker and garbled output on some integrated GPUs; you can still switch in settings (`3cd79c7`)
+- The Agent no longer has a default step or time limit and compacts its context when it gets full. "Pause every N steps" in settings stops for "Continue"; "Tool calls per reply" defaults to 25, and extra calls go back to the model to batch. Running out of context, oversized content, and too large a scope now each have their own message (`dc34388`)
+- Inline tasks remember the last three requests and replies of this shell for follow-ups, and the ✦ note streams as it arrives (`c10e506`)
+- Hand an inline task over to Airy: the request, the commands run, and the last note fill Airy's input without sending (`99abfbe`)
+- "Rules" in AI settings, "AI notes" on hosts, and the distribution, package manager, and init system read by the monitor feed inline tasks, completion, and Airy; lines that look like secrets are dropped (`7b27ad0`)
+- Shell code blocks in Airy's replies have "Fill terminal", which never presses Enter; exact command approvals add "Allow for this session" (`c0466a5`)
+- Airy gains `files_edit` exact replacement and bounded `files_search`, and the approval card shows the diff (`6d22a53`)
 
-## Hosts and files
+## Files
 
-- Import hosts from Netcatty: reads the CSV its host list exports, including groups, jump hosts, and key paths, and can move saved passwords into OS secure storage; hosts behind a proxy are left out rather than imported as direct (`c89db1b`, `adbe7fb`)
-- Choose private key files from the system dialog in the login editor and the keys panel (`051a55c`)
-- The docked files panel has a "Follow terminal directory" switch; off stops following and automatic refresh (`5ccc261`)
-- The files panel no longer jumps to another folder while a program runs in the terminal (`9279c00`)
+- A host can set the folder its file panes start in, for bastions whose SFTP tree starts deep; panes fall back to home when it cannot be listed (`bb1700b`)
+- The SFTP page opens up to four columns in a resizable grid, and Send to lists each column (`bb1700b`, `c0559ff`)
+- The docked files panel no longer flashes the refresh bar when the shell rewrites its history file after every command (`c39b3a3`)
 
-## Phones and tablets
+## Fixes
 
-- The touch key bar's CTRL/ALT now apply to input-method typing, SHIFT is added (SHIFT+TAB sends back-tab), and a long press locks a modifier (`f30f7ff`)
-- Long-pressing a completion entry or tapping a touch bar completion chip inserts a folder path instead of entering it (`176c41f`)
-- Touch scrolling the docked file list no longer starts a drag (`5965c43`)
+- After `cls` in local PowerShell, the prompt was not recognized and completions and AI completion stopped appearing (`77e2234`)
+- AI completion rejected long options such as `--short` as unknown (`41fa37d`)
+- The history hint on the completion popup was not centered (`28e2610`)
+- With the biometric lock on, returning to the app on the terminal page left the terminal uncovered (`9e6d8b7`)
 
-## MCP and more
+## Phones, tablets, and platforms
 
-- MCP asks before using known local paths and reuses existing grants (`afbf8e6`)
-- An occasional, non-blocking card invites you to star Sshairy on GitHub, with "Don't remind me" (`214293d`)
-- About has website and GitHub links beside the logo (`57becf1`)
+- A touch long press on the terminal selects a word, dragging extends it, and releasing opens a Copy, Paste, Select all menu (`e8cf071`, `0de7487`)
+- macOS drops the system title bar and puts the traffic lights on an app top bar that spans the window (`ee3fbd2`)
+- New iOS build for iPhone and iPad with the Face ID lock, Link discovery, and access from the Files app; when an update is found, the download page opens in the browser (`fb73b1c`, `cfc62b5`)
+- GitHub has bug report and feature request forms (`569a999`)
 
 ## Downloads
 
 - Windows x64 has an installer and a portable EXE
-- macOS has a universal DMG and ZIP for Apple silicon and Intel
+- macOS has a universal DMG and ZIP for Apple silicon and Intel, now signed with a self-signed certificate (`3f6815e`)
 - Linux x64 has an AppImage and a deb
 - Android 8.0 and later has separate `arm64-v8a`, `armeabi-v7a`, and `x86_64` APKs signed with the existing preview certificate, so they install over earlier versions
+- iOS has an unsigned IPA that you sign yourself before installing; it has not been tested on a device yet
 
-[View all commits since v0.3.2](https://github.com/Marchen-orz/sshairy/compare/v0.3.2...v0.3.5)
+[View all commits since v0.3.5](https://github.com/Marchen-orz/sshairy/compare/v0.3.5...v0.3.8)
 <!-- /en -->
