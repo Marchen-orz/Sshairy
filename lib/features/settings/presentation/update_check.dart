@@ -10,6 +10,7 @@ import '../../../foundation/cancellation.dart';
 import '../../../foundation/open_external.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../platform/desktop_window.dart';
+import '../../../platform/device_form_factor.dart';
 import '../../../platform/mobile_platform.dart';
 import '../adapters/release_notes_view.dart';
 import '../application/update_download.dart';
@@ -403,6 +404,12 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
     }
   }
 
+  void _openReleasePage() {
+    final url = widget.latest.url;
+    unawaited(isMobilePlatform ? MobilePlatform.openUrl(url) : openExternal(url));
+    Navigator.maybePop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -412,6 +419,8 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
     final delivery = widget.available ? ref.watch(updateDeliveryProvider).value : null;
     final asset = delivery?.assetFor(latest.assets);
     final android = delivery?.operatingSystem == 'android';
+    // iOS installs go through the user's own signing, so the release page is the update path.
+    final browserOnly = delivery?.operatingSystem == 'ios';
     final relay = android ? ref.watch(updateRelayProvider) : null;
     final downloading = status == UpdateDownloadStatus.downloading || status == UpdateDownloadStatus.verifying;
     final installNotice = switch (_installResult) {
@@ -427,7 +436,7 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (delivery != null && asset == null) ...[
+            if (delivery != null && asset == null && !browserOnly) ...[
               Text(l.updateNoPackage, style: theme.textTheme.bodySmall),
               const SizedBox(height: Space.md),
             ],
@@ -464,13 +473,10 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
           onPressed: () => Navigator.maybePop(context),
           child: Text(status == UpdateDownloadStatus.ready ? l.later : l.close),
         ),
-        TextButton(
-          onPressed: () {
-            openExternal(latest.url);
-            Navigator.maybePop(context);
-          },
-          child: Text(l.openReleasePage),
-        ),
+        if (browserOnly)
+          FilledButton(onPressed: _openReleasePage, child: Text(l.openReleasePage))
+        else
+          TextButton(onPressed: _openReleasePage, child: Text(l.openReleasePage)),
         if (asset != null) ...[
           if (status == UpdateDownloadStatus.ready)
             FilledButton(

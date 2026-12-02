@@ -1406,7 +1406,7 @@ class _MobileMeTab extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (isAndroidPlatform) const UpdateCheckControl(alignment: WrapAlignment.end, compact: true),
+              if (isMobilePlatform) const UpdateCheckControl(alignment: WrapAlignment.end, compact: true),
             ],
           ),
           const SizedBox(height: Space.sm),

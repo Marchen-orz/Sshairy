@@ -248,6 +248,22 @@ Future<List<DiscoveredDesktop>> discoverLanDesktops({
     final probe = utf8.encode(_discoveryProbeMagic);
     final addresses = await localLinkAddresses();
     void sendProbe() {
+      // iOS blocks broadcasts without Apple's multicast entitlement, so it probes each other address of its /24 instead.
+      if (Platform.isIOS) {
+        for (final address in addresses) {
+          final prefix = address.substring(0, address.lastIndexOf('.'));
+          for (var host = 1; host < 255; host++) {
+            final target = '$prefix.$host';
+            if (target == address) continue;
+            try {
+              socket!.send(probe, InternetAddress(target), discoveryPort);
+            } on Object {
+              // best effort
+            }
+          }
+        }
+        return;
+      }
       try {
         socket!.send(probe, InternetAddress('255.255.255.255'), discoveryPort);
       } on Object {
