@@ -50,6 +50,11 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
   final _scroll = ScrollController();
   final _terminalOwnsBackground = ValueNotifier<bool>(false);
   final _completionCursor = ValueNotifier<Rect?>(null);
+  // A touch held in place: xterm selects the word under it; lifting the finger then opens the terminal menu.
+  Timer? _touchHold;
+  int? _touchPointer;
+  Offset? _touchStart;
+  var _touchHeld = false;
   Rect? _imeRect;
   var _imeRectScheduled = false;
   var _searching = false;
@@ -248,6 +253,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
 
   @override
   void dispose() {
+    _touchHold?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _session.commandAssistance.removeListener(_scheduleAi);
     _session._directory.changes.removeListener(_scheduleAi);
@@ -516,14 +522,54 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
         !HardwareKeyboard.instance.isShiftPressed) {
       return _paste();
     }
+    return _showTerminalMenu(details.globalPosition, cell);
+  }
+
+  void _onTouchDown(PointerDownEvent event) {
+    if (event.kind != PointerDeviceKind.touch) return;
+    if (_touchPointer != null) {
+      // A second finger is a pinch, not a hold.
+      _touchHold?.cancel();
+      _touchHeld = false;
+      return;
+    }
+    _touchPointer = event.pointer;
+    _touchStart = event.position;
+    _touchHeld = false;
+    _touchHold = Timer(kLongPressTimeout, () {
+      _touchHeld = true;
+      if (ref.read(settingsProvider).get(SettingKeys.mobileHaptics)) unawaited(HapticFeedback.selectionClick());
+    });
+  }
+
+  void _onTouchMove(PointerMoveEvent event) {
+    if (event.pointer != _touchPointer || _touchHeld) return;
+    if ((event.position - _touchStart!).distance > kTouchSlop) _touchHold?.cancel();
+  }
+
+  /// Ends the tracked touch; true when it was held long enough to open the menu.
+  bool _endTouch(PointerEvent event) {
+    if (event.pointer != _touchPointer) return false;
+    final held = _touchHeld;
+    _touchHold?.cancel();
+    _touchPointer = _touchStart = null;
+    _touchHeld = false;
+    return held;
+  }
+
+  Future<void> _showTerminalMenu(Offset globalPosition, [CellOffset? cell]) async {
+    if (cell == null) {
+      final render = _view.currentState?.renderTerminal;
+      if (render != null) cell = render.getCellOffset(render.globalToLocal(globalPosition));
+    }
     final l = AppLocalizations.of(context);
-    final link = _linkAt(cell);
+    final link = cell == null ? null : _linkAt(cell);
     final hasSelection = _selectedText?.isNotEmpty ?? false;
     AppMenuItem<VoidCallback> item(String label, IconData icon, VoidCallback run, {bool enabled = true}) =>
         AppMenuItem(value: run, label: label, icon: icon, enabled: enabled);
     final run = await showAppMenu<VoidCallback>(
       context: context,
-      anchor: anchorAt(details.globalPosition),
+      anchor: anchorAt(globalPosition),
       items: [
         if (link != null) ...[
           item(l.openLink, Icons.open_in_new, () => openExternal(link)),
@@ -534,7 +580,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
         item(l.paste, Icons.content_paste_outlined, _paste),
         item(l.selectAll, Icons.select_all, _selectAll),
         item(l.find, Icons.search, () => setState(() => _searching = true)),
-        item(l.commandHistory, Icons.history, () => _showHistory(details.globalPosition)),
+        item(l.commandHistory, Icons.history, () => _showHistory(globalPosition)),
         item(l.terminalMultilineInput, Icons.edit_note_outlined, _showComposer, enabled: _session.canInsert),
         item(l.clearScreen, Icons.clear_all, _terminal.clear),
         if (_session.sshHost != null)
@@ -632,12 +678,18 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
                     if (event.kind == PointerDeviceKind.mouse && event.buttons & kPrimaryMouseButton != 0) {
                       _controller.press();
                     }
+                    _onTouchDown(event);
                   },
-                  onPointerUp: (_) {
+                  onPointerMove: _onTouchMove,
+                  onPointerUp: (event) {
                     _controller.release();
                     if (copyOnSelect) unawaited(_copy());
+                    if (_endTouch(event)) unawaited(_showTerminalMenu(event.position));
                   },
-                  onPointerCancel: (_) => _controller.release(),
+                  onPointerCancel: (event) {
+                    _controller.release();
+                    _endTouch(event);
+                  },
                   child: ScrollConfiguration(
                     behavior: const AppScrollBehavior(gutter: 0),
                     child: TerminalView(
