@@ -307,7 +307,7 @@ extension _TerminalAiPane on _TerminalPaneState {
               TerminalCursorType.block;
       final first = String.fromCharCodes(suffix.runes.take(1));
       final alternatives = _aiAlternatives, position = alternatives.indexOf(_aiCandidate!) + 1;
-      final color = Theme.of(context).colorScheme.onSurfaceVariant;
+      final color = Theme.of(context).colorScheme.onSurfaceVariant, fontSize = _liveFontSize ?? settings.fontSize;
       final ghost = Text.rich(
         TextSpan(
           children: [
@@ -317,10 +317,25 @@ extension _TerminalAiPane on _TerminalPaneState {
               style: block ? TextStyle(color: TerminalPalette.of(Theme.of(context)).background) : null,
             ),
             TextSpan(text: suffix.substring(first.length)),
+            // Which of the model's candidates shows: a small AI mark with the position raised beside it.
             if (alternatives.length > 1 && position > 0)
-              TextSpan(
-                text: '  $position/${alternatives.length}',
-                style: TextStyle(color: color.withValues(alpha: .35)),
+              WidgetSpan(
+                alignment: PlaceholderAlignment.top,
+                child: Padding(
+                  padding: EdgeInsets.only(left: fontSize * .4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.auto_awesome_outlined, size: fontSize * .7, color: color.withValues(alpha: .45)),
+                      Text(
+                        '$position/${alternatives.length}',
+                        key: const ValueKey('terminal-ai-candidate-position'),
+                        style: TextStyle(fontSize: fontSize * .5, height: 1, color: color.withValues(alpha: .55)),
+                      ),
+                    ],
+                  ),
+                ),
               ),
           ],
         ),
@@ -331,7 +346,7 @@ extension _TerminalAiPane on _TerminalPaneState {
         style: TextStyle(
           fontFamily: settings.terminalFontFamily ?? AppFonts.mono,
           fontFamilyFallback: AppFonts.monoFallback,
-          fontSize: _liveFontSize ?? settings.fontSize,
+          fontSize: fontSize,
           height: 1.2,
           color: color.withValues(alpha: .6),
         ),
