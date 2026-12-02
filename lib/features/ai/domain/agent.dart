@@ -8,6 +8,7 @@ enum AgentPhase {
   preparing,
   streaming,
   awaitingApproval,
+  awaitingContinue,
   executing,
   completed,
   stopping,

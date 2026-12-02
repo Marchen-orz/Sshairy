@@ -1346,8 +1346,14 @@ class _ConversationState extends State<_Conversation> {
     flushActivity();
 
     final approval = widget.runtime.approval;
-    final thinking = widget.runtime.busy && approval == null;
-    final count = items.length + (widget.historyTruncated ? 1 : 0) + (approval == null ? 0 : 1) + (thinking ? 1 : 0);
+    final paused = widget.runtime.pausedAfter;
+    final thinking = widget.runtime.busy && approval == null && paused == null;
+    final count =
+        items.length +
+        (widget.historyTruncated ? 1 : 0) +
+        (approval == null ? 0 : 1) +
+        (paused == null ? 0 : 1) +
+        (thinking ? 1 : 0);
     return SelectionArea(
       child: ListView.builder(
         key: PageStorageKey('ai-agent-conversation-${widget.conversationId}'),
@@ -1479,6 +1485,16 @@ class _ConversationState extends State<_Conversation> {
                   onApproveSession: () => widget.runtime.approve(true, expected: approval, remember: true),
                   onReject: () => widget.runtime.approve(false, expected: approval),
                 ),
+              );
+            }
+            index--;
+          }
+          if (paused != null) {
+            if (index == 0) {
+              return Entrance(
+                key: ValueKey('ai-agent-paused-$paused'),
+                offset: const Offset(0, 8),
+                child: _PausedCard(steps: paused, onContinue: widget.runtime.resume),
               );
             }
             index--;
@@ -2037,6 +2053,36 @@ class _ApprovalCard extends StatelessWidget {
   }
 }
 
+class _PausedCard extends StatelessWidget {
+  const _PausedCard({required this.steps, required this.onContinue});
+  final int steps;
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.md),
+      child: _AgentCard(
+        emphasized: true,
+        child: Row(
+          children: [
+            Expanded(
+              child: _CardTitle(icon: Icons.pause_circle_outline_rounded, label: l.aiAgentPaused(steps)),
+            ),
+            const SizedBox(width: Space.sm),
+            FilledButton.tonal(
+              key: const ValueKey('ai-agent-continue'),
+              onPressed: onContinue,
+              child: Text(l.aiAgentContinue),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CardTitle extends StatelessWidget {
   const _CardTitle({required this.icon, required this.label});
   final IconData icon;
@@ -2105,17 +2151,13 @@ String _error(AppLocalizations l, String? code) => switch (code) {
   'modelNetworkError' => l.aiAgentErrorNetwork,
   'modelHttpError' || 'modelStreamError' || 'modelRefused' => l.aiAgentErrorHttp,
   'deadline' || 'modelTimedOut' => l.aiAgentErrorTimeout,
-  'contextLimit' ||
-  'scopeLimit' ||
+  'contextLimit' || 'inputLimit' || 'modelContextTooLarge' => l.aiAgentErrorContextFull,
   'messageLimit' ||
-  'toolLimit' ||
-  'stepLimit' ||
   'outputLimit' ||
-  'inputLimit' ||
-  'modelContextTooLarge' ||
   'modelMessageTooLarge' ||
   'modelEventTooLarge' ||
-  'modelArgumentsTooLarge' => l.aiAgentErrorLimit,
+  'modelArgumentsTooLarge' => l.aiAgentErrorTooLarge,
+  'scopeLimit' => l.aiAgentErrorScopeLimit,
   'scopeChanged' => l.aiAgentErrorScope,
   'hostTrustRequired' => l.aiAgentErrorHostTrust,
   'authenticationRequired' => l.aiAgentErrorAuthentication,

@@ -2682,7 +2682,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiAgentErrorTimeout => '请求已到期限，请核对任务后再试。';
 
   @override
-  String get aiAgentErrorLimit => '任务已达到上下文、输出或步骤上限，请缩小范围后重试。';
+  String get aiAgentErrorContextFull => '上下文整理后仍然放不下，请新建对话或缩小任务范围。';
+
+  @override
+  String get aiAgentErrorTooLarge => '单条回复或工具输出过大。';
+
+  @override
+  String get aiAgentErrorScopeLimit => '可选的主机或终端过多。';
 
   @override
   String get aiAgentErrorScope => '模型配置或主机连接已变化，请新建任务以授权当前目标。';
@@ -2978,6 +2984,23 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiAgentReviewing => '审批模型正在审核…';
+
+  @override
+  String aiAgentPaused(int count) {
+    return '已执行 $count 步，已暂停';
+  }
+
+  @override
+  String get aiAgentContinue => '继续';
+
+  @override
+  String get aiAgentPauseSteps => '每隔几步暂停';
+
+  @override
+  String get aiAgentPauseOff => '不暂停';
+
+  @override
+  String get aiAgentToolBatch => '单次回复工具数';
 
   @override
   String get aiAgentReadApproveTitle => '确认读取信息';

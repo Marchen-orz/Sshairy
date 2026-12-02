@@ -277,9 +277,8 @@ enum _ApprovalOutcome { approved, denied, notExposed }
 
 /// A single owned turn. Model calls propose actions; dispatcher policy and typed handlers perform them.
 class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvocation {
-  /// Deterministic per-turn budgets. One request is reserved for the reviewer only when review mode is on.
-  static const maxModelRequests = 60, maxToolCalls = 200;
-  static const turnDuration = Duration(minutes: 30);
+  /// Tool calls one model reply may run when no setting is wired; the rest go back to the model for a later batch.
+  static const defaultToolBatch = 25;
 
   AgentRuntime({
     required this.model,
@@ -290,6 +289,8 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     this.reviewProfile,
     this.language,
     this.rules,
+    this.pauseSteps,
+    this.toolBatch,
     this.estimateInputBytes,
     this.hostRoutes = _noRoutes,
     this.terminalHistory,
@@ -336,6 +337,12 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
 
   /// The user's rules for the AI (docs/AI.md §4.4), read when a turn starts.
   final String? Function()? rules;
+
+  /// Main model requests between pauses for the user's go-ahead; 0 or null never pauses.
+  final int Function()? pauseSteps;
+
+  /// Tool calls run from one model reply; null uses [defaultToolBatch].
+  final int Function()? toolBatch;
   final int Function(ModelRequest request)? estimateInputBytes;
   final OutputStore outputs;
   final Map<HostId, String> Function() hostRoutes;
@@ -380,10 +387,12 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
   int get _outputRevision => _scope?.revision ?? 0;
   bool reviewing = false;
   final _deniedReads = <String>{};
-  DateTime? _deadline;
+  Completer<void>? _resume;
+
+  /// Main model requests run so far while the turn waits for [resume]; null when it is not paused.
+  int? pausedAfter;
   bool _disposed = false;
   bool _uncertain = false;
-  int _conversationBytes = 0;
   List<ConversationEntry>? _conversationSeed;
   bool _seedAnswerOnly = false, _seedAppendGoal = true, _answerOnly = false;
   AgentPhase phase = AgentPhase.idle;
@@ -471,9 +480,6 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         current.profile?.identity != _profile?.identity ||
         current.profile?.reasoningEffort != _profile?.reasoningEffort) {
       throw const AgentFailure('scopeChanged');
-    }
-    if (DateTime.now().isAfter(_deadline!)) {
-      throw const AgentFailure('deadline');
     }
     if (permissionMode == AgentPermissionMode.review &&
         _reviewProfile?.identity != (reviewProfile?.call() ?? current.profile)?.identity) {
@@ -680,7 +686,6 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         : AgentScope(revision: scope.revision, permissionMode: scope.permissionMode);
     _owner = newId();
     _language = language?.call() == 'zh' ? 'zh' : 'en';
-    _deadline = DateTime.now().add(turnDuration);
     _uncertain = false;
     _denied.clear();
     _activeCalls.clear();
@@ -742,7 +747,6 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         directory: attachment.isDirectory,
       );
     }
-    _conversationBytes = utf8.encode(goal).length;
     if (appendGoal) _addMessage(AgentChatEntry('user', goal, attachments: attachments));
     _phase(AgentPhase.preparing);
     final requestAttachments = _requestAttachments(attachments, seed);
@@ -770,7 +774,6 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
 
   Future<void> _run(String goal, Map<String, Object?>? previous, List<AgentAttachment> attachments) async {
     final cancel = _cancel!;
-    final timer = Timer(turnDuration, cancel.cancel);
     final validity = Timer.periodic(const Duration(milliseconds: 200), (_) {
       try {
         _check();
@@ -809,15 +812,18 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       final input = _hasTools || _answerOnly || previous != null
           ? jsonEncode({...goalData, 'conversationHistory': ?previous})
           : goal;
-      _conversationBytes = utf8.encode(input).length;
       final goalInput = _hasTools || _answerOnly ? jsonEncode(goalData) : goal;
       final history = AgentContext(input: input, goalInput: goalInput, previous: previous, attachments: attachments);
-      var toolCount = 0, messageCount = 1;
+      var sincePause = 0;
       while (true) {
         _check();
+        final pause = pauseSteps?.call() ?? 0;
+        if (pause > 0 && sincePause >= pause) {
+          await _pauseForUser(cancel);
+          sincePause = 0;
+        }
         // The user can change permission mode mid-turn, so each request offers the current catalog.
         var tools = _currentTools();
-        if (_modelRequests >= maxModelRequests) throw const AgentFailure('stepLimit');
         final profile = _profile!;
         final int Function(List<ModelMessage>)? estimate = estimateInputBytes == null
             ? null
@@ -834,10 +840,10 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         _phase(AgentPhase.streaming);
         final visible = AgentChatEntry('assistant', '');
         _addMessage(visible);
-        messageCount++;
         ModelMessage? complete;
         var messageBytes = 0;
         _modelRequests++;
+        sincePause++;
         for (var attempt = 0; ; attempt++) {
           if (attempt > 0) tools = _currentTools();
           try {
@@ -855,10 +861,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
                 visible.reasoningActive = false;
                 final bytes = utf8.encode(event.text).length;
                 messageBytes += bytes;
-                _conversationBytes += bytes;
-                if (messageBytes > 1 << 20 || _conversationBytes > 1 << 20) {
-                  throw const AgentFailure('messageLimit');
-                }
+                if (messageBytes > 1 << 20) throw const AgentFailure('messageLimit');
                 visible.text += event.text;
                 contextUsedTokens = inputTokens + (messageBytes + 1) ~/ 2;
                 _queueEmit();
@@ -872,7 +875,6 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
             // Only a response that delivered no complete message, and so ran no tools, is sent again.
             final delay = complete == null && !cancel.isCancelled ? _retryDelay(failure, attempt) : null;
             if (delay == null) rethrow;
-            _conversationBytes -= messageBytes;
             messageBytes = 0;
             visible
               ..text = ''
@@ -890,10 +892,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         }
         _check();
         if (complete == null) throw const AgentFailure('incomplete');
-        _conversationBytes += utf8.encode(complete.text).length - messageBytes;
-        if (_conversationBytes > 1 << 20) {
-          throw const AgentFailure('messageLimit');
-        }
+        if (utf8.encode(complete.text).length > 1 << 20) throw const AgentFailure('messageLimit');
         visible.text = complete.text;
         visible.reasoningActive = false;
         contextUsedTokens = history.estimatedTokens(
@@ -904,9 +903,6 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
           estimateBytes: estimate,
         );
         _queueEmit();
-        if (complete.calls.length > 8 || toolCount + complete.calls.length > maxToolCalls || messageCount >= 200) {
-          throw const AgentFailure('toolLimit');
-        }
         if (complete.calls.isEmpty) {
           _phase(AgentPhase.completed);
           return;
@@ -917,12 +913,10 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
           throw const AgentFailure('protocol');
         }
         history.add(complete);
+        final batch = (toolBatch?.call() ?? defaultToolBatch).clamp(1, 100);
         final calls = [
-          for (final call in complete.calls)
-            (
-              call: call,
-              context: RequestContext(Origin.agent, authority: this, cancellation: cancel, deadline: _deadline),
-            ),
+          for (final call in complete.calls.take(batch))
+            (call: call, context: RequestContext(Origin.agent, authority: this, cancellation: cancel)),
         ];
         for (final (:call, :context) in calls) {
           final execution = AgentExecution(
@@ -941,7 +935,6 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         _emit();
         for (final (:call, :context) in calls) {
           _check();
-          toolCount++;
           final id = toolIds[call.name];
           final permitted = tools.any((t) => t.name == call.name);
           final execution = _executions.firstWhere((entry) => entry.id == context.operationId.value);
@@ -979,6 +972,17 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
           if (utf8.encode(text).length > 262144) throw const AgentFailure('outputLimit');
           history.add(ModelMessage(ModelRole.tool, text: text, toolCallId: call.id, isError: result is Err));
         }
+        // Every call still needs a result; the skipped ones tell the model to send them again in smaller groups.
+        for (final call in complete.calls.skip(batch)) {
+          history.add(
+            ModelMessage(
+              ModelRole.tool,
+              text: jsonEncode({'error': 'batchLimit', 'callsRunPerReply': batch}),
+              toolCallId: call.id,
+              isError: true,
+            ),
+          );
+        }
       }
     } on Object catch (failure) {
       error = switch (failure) {
@@ -994,8 +998,9 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
             : AgentPhase.failed,
       );
     } finally {
-      timer.cancel();
       validity.cancel();
+      _resume = null;
+      pausedAfter = null;
       final jobs = _jobs.values.toList();
       for (final job in jobs) {
         job.cancel.cancel();
@@ -1552,11 +1557,11 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     final hosts = tool == null ? null : _hostsFor(tool, args, resource: resource);
     if (hosts == null) return const Err(AppError('outsideScope'));
     final routes = {for (final host in hosts) host: hostRoutes()[host]};
-    final configRevision = _configRevision, profile = _profile!, deadline = _deadline!;
+    final configRevision = _configRevision, profile = _profile!;
     final token = _cancel!;
     final reviewer = permissionMode == AgentPermissionMode.review ? _reviewProfile?.identity : null;
     final guarded = context.withAuthorization(() {
-      if (_disposed || token.isCancelled || !DateTime.now().isBefore(deadline)) return false;
+      if (_disposed || token.isCancelled) return false;
       final current = configuration();
       if (!current.enabled ||
           current.revision != configRevision ||
@@ -2069,9 +2074,6 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     if (selected == null || selected.protocol != _profile!.protocol || selected.endpoint != _profile!.endpoint) {
       return AgentReviewDecision.ask;
     }
-    // Leave one request for the main model to explain completed work after manual decisions.
-    if (_modelRequests >= maxModelRequests - 1) return AgentReviewDecision.ask;
-    _modelRequests++;
     reviewing = true;
     _phase(AgentPhase.awaitingApproval);
     try {
@@ -2224,6 +2226,26 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       _approvalRemembered = allowed && remember && expected.rememberable;
       _approvalResult!.complete(allowed);
     }
+  }
+
+  /// Lets a turn paused by [pauseSteps] go on with a fresh count.
+  void resume() {
+    if (_resume?.isCompleted == false) _resume!.complete();
+  }
+
+  Future<void> _pauseForUser(CancellationToken cancel) async {
+    final resume = _resume = Completer<void>();
+    pausedAfter = _modelRequests;
+    _phase(AgentPhase.awaitingContinue);
+    try {
+      await Future.any([resume.future, cancel.whenCancelled]);
+    } finally {
+      if (identical(_resume, resume)) {
+        _resume = null;
+        pausedAfter = null;
+      }
+    }
+    _check();
   }
 
   void decideHost(AgentHostApproval expected, bool allowed) {

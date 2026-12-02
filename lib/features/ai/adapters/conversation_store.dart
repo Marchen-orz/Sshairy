@@ -52,7 +52,7 @@ AgentConversationRecord _copy(
   historyTruncated: truncated,
 );
 
-/// Drops old whole turns and old conversations; the newest turn is never silently shortened.
+/// Drops old whole turns and old conversations; an oversized newest turn loses its oldest steps and is marked truncated.
 List<AgentConversationRecord> boundedConversationRecords(Iterable<AgentConversationRecord> records, {DateTime? now}) {
   final cutoff = (now ?? DateTime.now()).toUtc().subtract(conversationHistoryAge);
   final normalized = <AgentConversationRecord>[];
@@ -82,7 +82,14 @@ List<AgentConversationRecord> boundedConversationRecords(Iterable<AgentConversat
     while (entries.length > maxConversationEntries || _textBytes(next) > maxConversationTextBytes) {
       final nextTurn = entries.indexWhere((entry) => entry.kind == ConversationEntryKind.user, 1);
       if (nextTurn < 0) {
-        throw const FormatException('latest conversation turn exceeds history capacity');
+        // A turn with no step limit can outgrow the record alone: keep its request and drop its oldest steps.
+        final keep = entries.first.kind == ConversationEntryKind.user ? 1 : 0;
+        if (entries.length <= keep + 1) {
+          throw const FormatException('latest conversation turn exceeds history capacity');
+        }
+        entries = [...entries.take(keep), ...entries.skip(keep + 1)];
+        next = _copy(record, entries, truncated: true);
+        continue;
       }
       entries = entries.sublist(nextTurn);
       next = _copy(record, entries, truncated: true);

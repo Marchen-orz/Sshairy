@@ -14,6 +14,7 @@ import '../../../foundation/ids.dart';
 import '../../../foundation/secret.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../credentials/api.dart';
+import '../../settings/api.dart';
 import '../application/configuration.dart';
 import '../application/model_credentials.dart';
 import '../application/model_selection.dart';
@@ -439,6 +440,42 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
     );
   }
 
+  /// Device settings, not part of ai.json: when Airy pauses for a go-ahead and how many tools one reply may run.
+  Widget _agentLimits(bool locked) {
+    final l = AppLocalizations.of(context);
+    final settings = ref.watch(settingsProvider);
+    final writer = ref.read(settingsProvider.notifier);
+    final pause = settings.get(SettingKeys.aiAgentPauseSteps), batch = settings.get(SettingKeys.aiAgentToolBatch);
+    return Row(
+      children: [
+        Expanded(
+          child: AppSelect<int>(
+            key: const ValueKey('ai-config-pause-steps'),
+            label: l.aiAgentPauseSteps,
+            value: pause,
+            options: [
+              for (final n in ({0, 20, 50, 100, 200, pause}.toList()..sort()))
+                AppOption(n, n == 0 ? l.aiAgentPauseOff : '$n'),
+            ],
+            onChanged: locked ? null : (v) => writer.set(SettingKeys.aiAgentPauseSteps, v),
+          ),
+        ),
+        const SizedBox(width: Space.md),
+        Expanded(
+          child: AppSelect<int>(
+            key: const ValueKey('ai-config-tool-batch'),
+            label: l.aiAgentToolBatch,
+            value: batch,
+            options: [
+              for (final n in ({8, 16, 25, 50, 100, batch}.toList()..sort())) AppOption(n, '$n'),
+            ],
+            onChanged: locked ? null : (v) => writer.set(SettingKeys.aiAgentToolBatch, v),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(aiConfigurationProvider, _configurationChanged);
@@ -836,6 +873,8 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
                 onChanged: (_) => _scheduleAutoSave(),
               ),
             ),
+            gap,
+            _agentLimits(locked),
             if (_error != null || _conflict) ...[
               const SizedBox(height: Space.sm),
               Text(_error ?? l.aiConfigConflict, style: TextStyle(color: theme.colorScheme.error)),

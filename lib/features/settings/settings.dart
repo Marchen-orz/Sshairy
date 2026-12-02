@@ -346,6 +346,12 @@ abstract final class SettingKeys {
   static const aiTaskSteps = IntSetting('aiTaskSteps', 12, 1, 100, agentExposed: false);
   static const aiCompletionDelay = IntSetting('aiCompletionDelay', 500, 200, 3000);
 
+  /// Airy stops for the user's go-ahead after this many model requests; 0 never pauses. The AI must not change it.
+  static const aiAgentPauseSteps = IntSetting('aiAgentPauseSteps', 0, 0, 1000, agentExposed: false);
+
+  /// Tool calls beyond this many in one model reply are handed back for a later batch.
+  static const aiAgentToolBatch = IntSetting('aiAgentToolBatch', 25, 1, 100, agentExposed: false);
+
   /// Draws the newest matching history entry after the cursor at once; local only, no AI.
   static const historyGhost = BoolSetting('historyGhost', true);
 
@@ -478,6 +484,8 @@ abstract final class SettingKeys {
     aiTextStyle,
     aiTaskSteps,
     aiCompletionDelay,
+    aiAgentPauseSteps,
+    aiAgentToolBatch,
     historyGhost,
     persistentHistory,
     completionTranslation,

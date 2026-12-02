@@ -5102,11 +5102,23 @@ abstract class AppLocalizations {
   /// **'The request reached its time limit. Review the task before trying again.'**
   String get aiAgentErrorTimeout;
 
-  /// No description provided for @aiAgentErrorLimit.
+  /// No description provided for @aiAgentErrorContextFull.
   ///
   /// In en, this message translates to:
-  /// **'This task reached its context, output or step limit. Start a smaller task.'**
-  String get aiAgentErrorLimit;
+  /// **'The context is still full after tidying. Start a new conversation or narrow the task.'**
+  String get aiAgentErrorContextFull;
+
+  /// No description provided for @aiAgentErrorTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'A single reply or tool result was too large.'**
+  String get aiAgentErrorTooLarge;
+
+  /// No description provided for @aiAgentErrorScopeLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many hosts or terminals to choose from.'**
+  String get aiAgentErrorScopeLimit;
 
   /// No description provided for @aiAgentErrorScope.
   ///
@@ -5665,6 +5677,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Approval model reviewing…'**
   String get aiAgentReviewing;
+
+  /// No description provided for @aiAgentPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused after {count} steps'**
+  String aiAgentPaused(int count);
+
+  /// No description provided for @aiAgentContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get aiAgentContinue;
+
+  /// No description provided for @aiAgentPauseSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause every N steps'**
+  String get aiAgentPauseSteps;
+
+  /// No description provided for @aiAgentPauseOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get aiAgentPauseOff;
+
+  /// No description provided for @aiAgentToolBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool calls per reply'**
+  String get aiAgentToolBatch;
 
   /// No description provided for @aiAgentReadApproveTitle.
   ///

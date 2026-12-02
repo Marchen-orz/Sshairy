@@ -2799,8 +2799,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'The request reached its time limit. Review the task before trying again.';
 
   @override
-  String get aiAgentErrorLimit =>
-      'This task reached its context, output or step limit. Start a smaller task.';
+  String get aiAgentErrorContextFull =>
+      'The context is still full after tidying. Start a new conversation or narrow the task.';
+
+  @override
+  String get aiAgentErrorTooLarge =>
+      'A single reply or tool result was too large.';
+
+  @override
+  String get aiAgentErrorScopeLimit =>
+      'Too many hosts or terminals to choose from.';
 
   @override
   String get aiAgentErrorScope =>
@@ -3132,6 +3140,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAgentReviewing => 'Approval model reviewing…';
+
+  @override
+  String aiAgentPaused(int count) {
+    return 'Paused after $count steps';
+  }
+
+  @override
+  String get aiAgentContinue => 'Continue';
+
+  @override
+  String get aiAgentPauseSteps => 'Pause every N steps';
+
+  @override
+  String get aiAgentPauseOff => 'Never';
+
+  @override
+  String get aiAgentToolBatch => 'Tool calls per reply';
 
   @override
   String get aiAgentReadApproveTitle => 'Approve reading information';
