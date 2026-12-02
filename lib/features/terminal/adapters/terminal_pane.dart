@@ -522,7 +522,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
         !HardwareKeyboard.instance.isShiftPressed) {
       return _paste();
     }
-    return _showTerminalMenu(details.globalPosition, cell);
+    return _showTerminalMenu(details.globalPosition, cell: cell);
   }
 
   void _onTouchDown(PointerDownEvent event) {
@@ -557,7 +557,8 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
     return held;
   }
 
-  Future<void> _showTerminalMenu(Offset globalPosition, [CellOffset? cell]) async {
+  /// A long press on a touch screen gets only the clipboard items; the rest stay on the key bar and right click.
+  Future<void> _showTerminalMenu(Offset globalPosition, {CellOffset? cell, bool touch = false}) async {
     if (cell == null) {
       final render = _view.currentState?.renderTerminal;
       if (render != null) cell = render.getCellOffset(render.globalToLocal(globalPosition));
@@ -579,18 +580,20 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
         item(l.copy, Icons.copy_outlined, _copy, enabled: hasSelection),
         item(l.paste, Icons.content_paste_outlined, _paste),
         item(l.selectAll, Icons.select_all, _selectAll),
-        item(l.find, Icons.search, () => setState(() => _searching = true)),
-        item(l.commandHistory, Icons.history, () => _showHistory(globalPosition)),
-        item(l.terminalMultilineInput, Icons.edit_note_outlined, _showComposer, enabled: _session.canInsert),
-        item(l.clearScreen, Icons.clear_all, _terminal.clear),
-        if (_session.sshHost != null)
-          item(
-            _session.shellIntegrated ? l.shellIntegrationRemove : l.shellIntegrationInstall,
-            Icons.integration_instructions_outlined,
-            () => _setShellIntegration(!_session.shellIntegrated),
-          ),
-        if (widget.actions.isNotEmpty) const AppMenuDivider(),
-        for (final a in widget.actions) item(a.label, a.icon, a.run),
+        if (!touch) ...[
+          item(l.find, Icons.search, () => setState(() => _searching = true)),
+          item(l.commandHistory, Icons.history, () => _showHistory(globalPosition)),
+          item(l.terminalMultilineInput, Icons.edit_note_outlined, _showComposer, enabled: _session.canInsert),
+          item(l.clearScreen, Icons.clear_all, _terminal.clear),
+          if (_session.sshHost != null)
+            item(
+              _session.shellIntegrated ? l.shellIntegrationRemove : l.shellIntegrationInstall,
+              Icons.integration_instructions_outlined,
+              () => _setShellIntegration(!_session.shellIntegrated),
+            ),
+          if (widget.actions.isNotEmpty) const AppMenuDivider(),
+          for (final a in widget.actions) item(a.label, a.icon, a.run),
+        ],
       ],
     );
     run?.call();
@@ -684,7 +687,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
                   onPointerUp: (event) {
                     _controller.release();
                     if (copyOnSelect) unawaited(_copy());
-                    if (_endTouch(event)) unawaited(_showTerminalMenu(event.position));
+                    if (_endTouch(event)) unawaited(_showTerminalMenu(event.position, touch: true));
                   },
                   onPointerCancel: (event) {
                     _controller.release();
