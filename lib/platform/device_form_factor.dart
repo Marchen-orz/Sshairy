@@ -15,6 +15,8 @@ bool get isMobilePlatform =>
 
 bool get isAndroidPlatform => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+bool get isIosPlatform => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
 /// True on Android/iOS phones (shortestSide < 600dp regardless of orientation).
 bool isPhoneWorkspace(BuildContext context) {
   if (!isMobilePlatform) return false;

@@ -706,6 +706,8 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
                       controller: _controller,
                       scrollController: _scroll,
                       onKeyEvent: _onKey,
+                      // iOS sends no Backspace key for an empty input field, so the editing text keeps two spaces to delete.
+                      deleteDetection: isIosPlatform,
                       padding: widget.compact
                           ? const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm)
                           : const EdgeInsets.all(Space.sm),
