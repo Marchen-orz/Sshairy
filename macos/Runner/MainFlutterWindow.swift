@@ -188,21 +188,10 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     result(files)
   }
 
+  /// The theme's app icon from the asset catalog: Windows' artwork on Apple's icon grid (tool/import_brand.py).
   private func brandIcon(theme: String, dark: Bool) -> NSImage? {
-    guard let index = themes.firstIndex(of: theme), let frameworks = Bundle.main.privateFrameworksURL else { return nil }
-    let path = frameworks.appendingPathComponent("App.framework/Resources/flutter_assets/assets/brand/\(theme)/mark.png")
-    guard let mark = NSImage(contentsOf: path) else { return nil }
-    let light = [0xF1F7FF, 0xF1FAF6, 0xF7F3FD, 0xFFF7EE, 0xF0F6FC, 0xFFF4F8]
-    let night = [0x121418, 0x0C1916, 0x14111E, 0x1D1510, 0x0A131F, 0x1D121A]
-    let rgb = (dark ? night : light)[index]
-    let image = NSImage(size: NSSize(width: 512, height: 512))
-    image.lockFocus()
-    NSColor(srgbRed: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
-            blue: CGFloat(rgb & 255) / 255, alpha: 1).setFill()
-    NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: 512, height: 512), xRadius: 108, yRadius: 108).fill()
-    mark.draw(in: NSRect(x: 48, y: 100, width: 416, height: 312))
-    image.unlockFocus()
-    return image
+    guard themes.contains(theme) else { return nil }
+    return NSImage(named: "brand-\(theme)-\(dark ? "dark" : "light")")
   }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {

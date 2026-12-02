@@ -7,7 +7,7 @@ import argparse
 import json
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFilter
 
 THEMES = [
     ("blue", "01-IceBlue-Mint"),
@@ -109,6 +109,40 @@ def export_png(source, destination, size, crop=False, compact_wind=False):
     image.save(destination, optimize=True)
 
 
+def mac_icon(source, size):
+    """Apple's icon grid: the artwork fills the central 824 of a 1024 canvas over a soft drop shadow."""
+    canvas, body = 1024, 824
+    art = Image.open(source).convert("RGBA").resize((body, body), Image.Resampling.LANCZOS)
+    offset = (canvas - body) // 2
+    shadow = Image.new("RGBA", (canvas, canvas))
+    alpha = Image.new("L", (canvas, canvas))
+    alpha.paste(art.getchannel("A").point(lambda a: a * 77 // 255), (offset, offset + 12))
+    shadow.putalpha(alpha.filter(ImageFilter.GaussianBlur(14)))
+    shadow.alpha_composite(art, (offset, offset))
+    return shadow if size == canvas else shadow.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def export_mac_icons(root, pack):
+    # Installed icon: the official default identity, like every other platform.
+    mac = root / "macos/Runner/Assets.xcassets/AppIcon.appiconset"
+    default = pack / THEMES[0][1] / "app-icons/app-icon-1024.png"
+    for n in (16, 32, 64, 128, 256, 512, 1024):
+        mac_icon(default, n).save(mac / f"app_icon_{n}.png", optimize=True)
+    # Theme icons switched at run time: the same artwork as Windows' .ico files.
+    catalog = root / "macos/Runner/Assets.xcassets"
+    for key, folder in THEMES:
+        for mode, relative in {"light": "app-icons/app-icon-1024.png", "dark": "dark/app-icons/app-icon-1024.png"}.items():
+            name = f"brand-{key}-{mode}"
+            output = catalog / f"{name}.imageset"
+            output.mkdir(parents=True, exist_ok=True)
+            mac_icon(pack / folder / relative, 512).save(output / f"{name}.png", optimize=True)
+            contents = {
+                "images": [{"idiom": "mac", "filename": f"{name}.png", "scale": "2x"}],
+                "info": {"author": "xcode", "version": 1},
+            }
+            (output / "Contents.json").write_text(json.dumps(contents, indent=2) + "\n", encoding="utf-8")
+
+
 def dart_color(value):
     if len(value) != 7 or value[0] != "#":
         raise ValueError(f"Invalid sRGB token {value}")
@@ -122,10 +156,15 @@ def main():
     parser.add_argument("--pack", type=Path)
     parser.add_argument("--only-speed", action="store_true", help="Re-export only the six speed pose PNGs")
     parser.add_argument("--only-ai", action="store_true", help="Import only the six AI pose PNGs and their source mapping")
+    parser.add_argument("--only-mac-icons", action="store_true", help="Re-export only the macOS installed and theme icons")
     args = parser.parse_args()
     root = args.repository.resolve()
     pack = (args.pack or root / "Sshairy-Brand-Asset-Pack").resolve()
     brand = root / "assets/brand"
+    if args.only_mac_icons:
+        export_mac_icons(root, pack)
+        print("Exported macOS icons on Apple's icon grid.")
+        return
     if args.only_ai:
         manifest_path = brand / "sources.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -210,9 +249,7 @@ def main():
     default = Image.open(pack / THEMES[0][1] / "app-icons/app-icon-1024.png").convert("RGBA")
     default.save(brand / "icon.png", optimize=True)
     default.save(root / "windows/runner/resources/app_icon.ico", sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
-    mac = root / "macos/Runner/Assets.xcassets/AppIcon.appiconset"
-    for n in (16, 32, 64, 128, 256, 512, 1024):
-        default.resize((n, n), Image.Resampling.LANCZOS).save(mac / f"app_icon_{n}.png", optimize=True)
+    export_mac_icons(root, pack)
     print("Imported six light/dark palettes, selected artwork and default platform icons.")
 
 
