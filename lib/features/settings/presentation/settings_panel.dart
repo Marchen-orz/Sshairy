@@ -366,11 +366,12 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
             onChanged: (v) => notifier.set(d, v),
           ),
         ),
-        SizedBox(
-          width: percent ? Space.xxl + Space.xs : Space.xl,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: Space.xl),
           child: Text(
             percent ? '${(settings.get(d) * 100).round()}%' : '${settings.get(d).round()}',
             textAlign: TextAlign.end,
+            softWrap: false,
           ),
         ),
       ],
