@@ -172,6 +172,7 @@ extension _AssistancePane on _TerminalPaneState {
     final depth = state.browse?.depth ?? 0;
     final sameRequest = identical(_candidateRequest, state.request);
     if (!sameRequest || depth != _candidateBrowseDepth) {
+      _completionPosition = null;
       // Browsing a level keeps an explicit selection going; a new draft starts with nothing selected.
       _candidatePreselect = sameRequest && state.request != null && (_candidateMode || _candidatePreselect);
       _candidateRequest = state.request;
@@ -300,9 +301,11 @@ extension _AssistancePane on _TerminalPaneState {
         _completionPosition = pane.globalToLocal(popup.localToGlobal(Offset.zero));
       },
       onPanUpdate: (details) {
+        final position = _completionPosition;
+        if (position == null) return;
         final pane = context.findRenderObject() as RenderBox;
         final popup = _completionSurface.currentContext!.findRenderObject() as RenderBox;
-        final target = _completionPosition! + details.delta;
+        final target = position + details.delta;
         final maxX = max(Space.sm, pane.size.width - popup.size.width - Space.sm);
         final maxY = max(Space.sm, pane.size.height - popup.size.height - Space.sm);
         _update(() {
@@ -323,7 +326,10 @@ extension _AssistancePane on _TerminalPaneState {
       final state = _session.commandAssistance.value;
       _syncCandidateSelection(state);
       _scheduleCandidateTranslations();
-      if (!_popupAvailable(state)) return const SizedBox.shrink();
+      if (!_popupAvailable(state)) {
+        _completionPosition = null;
+        return const SizedBox.shrink();
+      }
       final scheme = Theme.of(context).colorScheme;
       final l = AppLocalizations.of(context);
       final rowHeight = max(CompletionSize.row, MediaQuery.textScalerOf(context).scale(13) + Space.lg);
