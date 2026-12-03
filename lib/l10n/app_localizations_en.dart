@@ -1452,6 +1452,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editSynced => 'Synced';
 
   @override
+  String get editReplaceWith => 'Replace with';
+
+  @override
+  String get editReplaceAll => 'Replace all';
+
+  @override
+  String get editFormatJson => 'Format JSON';
+
+  @override
+  String get editInvalidJson => 'Fix the JSON syntax before formatting.';
+
+  @override
+  String get editCloseFind => 'Close find';
+
+  @override
   String get overwrite => 'Overwrite';
 
   @override

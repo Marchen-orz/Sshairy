@@ -1393,6 +1393,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editSynced => '已同步';
 
   @override
+  String get editReplaceWith => '替换为';
+
+  @override
+  String get editReplaceAll => '全部替换';
+
+  @override
+  String get editFormatJson => '格式化 JSON';
+
+  @override
+  String get editInvalidJson => '请修正 JSON 语法后再格式化。';
+
+  @override
+  String get editCloseFind => '关闭查找';
+
+  @override
   String get overwrite => '覆盖';
 
   @override

@@ -2666,6 +2666,36 @@ abstract class AppLocalizations {
   /// **'Synced'**
   String get editSynced;
 
+  /// No description provided for @editReplaceWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace with'**
+  String get editReplaceWith;
+
+  /// No description provided for @editReplaceAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace all'**
+  String get editReplaceAll;
+
+  /// No description provided for @editFormatJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Format JSON'**
+  String get editFormatJson;
+
+  /// No description provided for @editInvalidJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix the JSON syntax before formatting.'**
+  String get editInvalidJson;
+
+  /// No description provided for @editCloseFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Close find'**
+  String get editCloseFind;
+
   /// No description provided for @overwrite.
   ///
   /// In en, this message translates to:
