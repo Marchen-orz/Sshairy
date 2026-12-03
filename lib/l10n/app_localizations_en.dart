@@ -683,6 +683,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get completionPopupDraggable => 'Allow dragging the completion popup';
+
+  @override
+  String get completionPopupPosition => 'Drag position';
+
+  @override
+  String get completionPopupTemporary => 'Temporary';
+
+  @override
+  String get completionPopupSession => 'This session';
+
+  @override
+  String get completionPopupOpacity => 'Completion popup opacity';
+
+  @override
   String get completionTranslation =>
       'Translate completion descriptions automatically';
 

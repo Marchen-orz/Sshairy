@@ -652,6 +652,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get completionPopupDraggable => '允许拖动补全弹窗';
+
+  @override
+  String get completionPopupPosition => '拖动位置';
+
+  @override
+  String get completionPopupTemporary => '临时';
+
+  @override
+  String get completionPopupSession => '本次会话';
+
+  @override
+  String get completionPopupOpacity => '补全弹窗不透明度';
+
+  @override
   String get completionTranslation => '自动翻译补全说明';
 
   @override

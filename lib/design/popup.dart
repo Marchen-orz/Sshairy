@@ -161,17 +161,24 @@ class _AnchorLayout extends SingleChildLayoutDelegate {
 
 /// The rounded, bordered, shadowed card every popup draws on.
 class PopupSurface extends StatelessWidget {
-  const PopupSurface({super.key, required this.child, this.radius = Radii.card, this.padding = EdgeInsets.zero});
+  const PopupSurface({
+    super.key,
+    required this.child,
+    this.radius = Radii.card,
+    this.padding = EdgeInsets.zero,
+    this.opacity = 1,
+  });
 
   final Widget child;
   final double radius;
   final EdgeInsetsGeometry padding;
+  final double opacity;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return DecoratedBox(
+    final surface = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
         boxShadow: overlayShadow(theme.brightness),
@@ -186,6 +193,7 @@ class PopupSurface extends StatelessWidget {
         child: Padding(padding: padding, child: child),
       ),
     );
+    return opacity < 1 ? Opacity(opacity: opacity, child: surface) : surface;
   }
 }
 

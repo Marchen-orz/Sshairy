@@ -1490,6 +1490,36 @@ class _MobileMeTab extends ConsumerWidget {
             onChanged: (v) => unawaited(writer.set(SettingKeys.mobileKeepScreenOn, v)),
           ),
           SwitchListTile.adaptive(
+            title: Text(l.completionPopupDraggable),
+            value: settings.get(SettingKeys.completionPopupDraggable),
+            onChanged: (v) => unawaited(writer.set(SettingKeys.completionPopupDraggable, v)),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(Space.md),
+            child: Column(
+              children: [
+                if (settings.get(SettingKeys.completionPopupDraggable))
+                  choice(l.completionPopupPosition, settings.get(SettingKeys.completionPopupRememberPosition), [
+                    AppOption(false, l.completionPopupTemporary),
+                    AppOption(true, l.completionPopupSession),
+                  ], (v) => unawaited(writer.set(SettingKeys.completionPopupRememberPosition, v))),
+                Row(
+                  children: [
+                    Expanded(child: Text(l.completionPopupOpacity)),
+                    Text('${(settings.get(SettingKeys.completionPopupOpacity) * 100).round()}%'),
+                  ],
+                ),
+                Slider(
+                  min: SettingKeys.completionPopupOpacity.min,
+                  max: SettingKeys.completionPopupOpacity.max,
+                  divisions: 14,
+                  value: settings.get(SettingKeys.completionPopupOpacity),
+                  onChanged: (v) => unawaited(writer.set(SettingKeys.completionPopupOpacity, v)),
+                ),
+              ],
+            ),
+          ),
+          SwitchListTile.adaptive(
             title: Text(l.completionTranslation),
             value: settings.get(SettingKeys.completionTranslation),
             onChanged: (v) => unawaited(writer.set(SettingKeys.completionTranslation, v)),

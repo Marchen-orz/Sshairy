@@ -356,6 +356,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
   void _aiTaskChanged() => notifyListeners();
   final _history = ValueNotifier<List<String>>(const []);
   final _assistance = ValueNotifier<CommandAssistanceState>(const CommandAssistanceState());
+  Offset? _rememberedCompletionPosition;
   Timer? _completionTimer;
   CancellationToken? _completionCancel;
   var _shellGeneration = 0, _draftRevision = 0, _inputSequence = 0;

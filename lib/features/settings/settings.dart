@@ -357,6 +357,13 @@ abstract final class SettingKeys {
 
   /// Keeps submitted commands per host in command_history.json; turning it off deletes the file.
   static const persistentHistory = BoolSetting('persistentHistory', false, agentExposed: false);
+  static const completionPopupDraggable = BoolSetting('completionPopupDraggable', true, agentExposed: false);
+  static const completionPopupRememberPosition = BoolSetting(
+    'completionPopupRememberPosition',
+    false,
+    agentExposed: false,
+  );
+  static const completionPopupOpacity = DoubleSetting('completionPopupOpacity', 1, .3, 1, agentExposed: false);
   static const completionTranslation = BoolSetting('completionTranslation', true, agentExposed: false);
   static const completionTranslationConcurrency = IntSetting(
     'completionTranslationConcurrency',
@@ -488,6 +495,9 @@ abstract final class SettingKeys {
     aiAgentToolBatch,
     historyGhost,
     persistentHistory,
+    completionPopupDraggable,
+    completionPopupRememberPosition,
+    completionPopupOpacity,
     completionTranslation,
     completionTranslationConcurrency,
     completionTranslationConfig,

@@ -16,9 +16,10 @@ class CursorPopupLayout extends SingleChildLayoutDelegate {
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final below = max(0.0, constraints.maxHeight - cursor.bottom - Space.xs - Space.sm);
     final above = max(0.0, cursor.top - Space.xs - Space.sm);
+    final maxHeight = position == null ? max(above, below) : max(0.0, constraints.maxHeight - Space.sm * 2);
     return BoxConstraints(
       maxWidth: max(0, min(preferredSize.width, constraints.maxWidth - Space.sm * 2)),
-      maxHeight: min(preferredSize.height, max(above, below)),
+      maxHeight: min(preferredSize.height, maxHeight),
     );
   }
 

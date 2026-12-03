@@ -355,20 +355,23 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
 
     Widget toggle(BoolSetting d) => AppSwitch(value: settings.get(d), onChanged: (v) => notifier.set(d, v));
 
-    Widget slider(DoubleSetting d) => Row(
+    Widget slider(DoubleSetting d, {bool percent = false}) => Row(
       children: [
         Expanded(
           child: Slider(
             value: settings.get(d),
             min: d.min,
             max: d.max,
-            divisions: (d.max - d.min).round(),
+            divisions: ((d.max - d.min) * (percent ? 20 : 1)).round(),
             onChanged: (v) => notifier.set(d, v),
           ),
         ),
         SizedBox(
-          width: Space.xl,
-          child: Text('${settings.get(d).round()}', textAlign: TextAlign.end),
+          width: percent ? Space.xxl + Space.xs : Space.xl,
+          child: Text(
+            percent ? '${(settings.get(d) * 100).round()}%' : '${settings.get(d).round()}',
+            textAlign: TextAlign.end,
+          ),
         ),
       ],
     );
@@ -493,6 +496,16 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
         _Field(l.confirmPaste, toggle(SettingKeys.confirmPaste)),
         _Field(l.historyGhost, toggle(SettingKeys.historyGhost)),
         _Field(l.persistentHistory, toggle(SettingKeys.persistentHistory)),
+        _Field(l.completionPopupDraggable, toggle(SettingKeys.completionPopupDraggable)),
+        if (settings.get(SettingKeys.completionPopupDraggable))
+          _Field(
+            l.completionPopupPosition,
+            choices(settings.get(SettingKeys.completionPopupRememberPosition), {
+              false: l.completionPopupTemporary,
+              true: l.completionPopupSession,
+            }, (v) => notifier.set(SettingKeys.completionPopupRememberPosition, v)),
+          ),
+        _Field.stacked(l.completionPopupOpacity, slider(SettingKeys.completionPopupOpacity, percent: true)),
         _Field(
           l.aiTextStyle,
           segmented(SettingKeys.aiTextStyle, {

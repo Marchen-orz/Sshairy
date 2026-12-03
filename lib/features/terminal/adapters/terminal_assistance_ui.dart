@@ -285,12 +285,23 @@ extension _AssistancePane on _TerminalPaneState {
   }
 
   Widget _completionOverlay() {
-    final enabled = ref.watch(settingsProvider.select((settings) => settings.get(SettingKeys.completionTranslation)));
+    final settings = ref.watch(settingsProvider);
     final translations = _session._translations ?? ref.watch<CompletionTranslations>(completionTranslationsProvider);
-    return ScrollGutterScope(child: _completionList(translations, enabled));
+    return ScrollGutterScope(child: _completionList(translations, settings));
   }
 
-  Widget _completionDragHandle(ColorScheme scheme) => MouseRegion(
+  Offset? _draggedCompletionPosition(bool remember) =>
+      remember ? _session._rememberedCompletionPosition : _completionPosition;
+
+  void _setCompletionPosition(bool remember, Offset position) {
+    if (remember) {
+      _session._rememberedCompletionPosition = position;
+    } else {
+      _completionPosition = position;
+    }
+  }
+
+  Widget _completionDragHandle(ColorScheme scheme, bool remember) => MouseRegion(
     cursor: SystemMouseCursors.move,
     child: GestureDetector(
       key: const ValueKey('command-completion-drag'),
@@ -298,10 +309,10 @@ extension _AssistancePane on _TerminalPaneState {
       onPanStart: (_) {
         final pane = context.findRenderObject() as RenderBox;
         final popup = _completionSurface.currentContext!.findRenderObject() as RenderBox;
-        _completionPosition = pane.globalToLocal(popup.localToGlobal(Offset.zero));
+        _setCompletionPosition(remember, pane.globalToLocal(popup.localToGlobal(Offset.zero)));
       },
       onPanUpdate: (details) {
-        final position = _completionPosition;
+        final position = _draggedCompletionPosition(remember);
         if (position == null) return;
         final pane = context.findRenderObject() as RenderBox;
         final popup = _completionSurface.currentContext!.findRenderObject() as RenderBox;
@@ -309,7 +320,7 @@ extension _AssistancePane on _TerminalPaneState {
         final maxX = max(Space.sm, pane.size.width - popup.size.width - Space.sm);
         final maxY = max(Space.sm, pane.size.height - popup.size.height - Space.sm);
         _update(() {
-          _completionPosition = Offset(target.dx.clamp(Space.sm, maxX), target.dy.clamp(Space.sm, maxY));
+          _setCompletionPosition(remember, Offset(target.dx.clamp(Space.sm, maxX), target.dy.clamp(Space.sm, maxY)));
         });
       },
       child: SizedBox(
@@ -320,7 +331,7 @@ extension _AssistancePane on _TerminalPaneState {
     ),
   );
 
-  Widget _completionList(CompletionTranslations translations, bool enabled) => ListenableBuilder(
+  Widget _completionList(CompletionTranslations translations, Settings settings) => ListenableBuilder(
     listenable: Listenable.merge([_session.commandAssistance, _completionCursor, translations]),
     builder: (context, _) {
       final state = _session.commandAssistance.value;
@@ -332,6 +343,9 @@ extension _AssistancePane on _TerminalPaneState {
       }
       final scheme = Theme.of(context).colorScheme;
       final l = AppLocalizations.of(context);
+      final draggable = settings.get(SettingKeys.completionPopupDraggable);
+      final remember = settings.get(SettingKeys.completionPopupRememberPosition);
+      final enabled = settings.get(SettingKeys.completionTranslation);
       final rowHeight = max(CompletionSize.row, MediaQuery.textScalerOf(context).scale(13) + Space.lg);
       final browse = state.browse;
       final locale = l.localeName.toLowerCase().replaceAll('_', '-').split('-').first;
@@ -424,7 +438,8 @@ extension _AssistancePane on _TerminalPaneState {
           : null;
       final hintStyle = Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.2);
       final hintHeight = MediaQuery.textScalerOf(context).scale(hintStyle?.fontSize ?? 10) * 1.2 + Space.sm;
-      final headerHeight = Space.lg + (browse == null ? 0.0 : rowHeight) + (hint != null ? hintHeight : 0.0);
+      final headerHeight =
+          (draggable ? Space.lg : 0.0) + (browse == null ? 0.0 : rowHeight) + (hint != null ? hintHeight : 0.0);
       final status = browse == null
           ? null
           : switch (browse.load) {
@@ -440,7 +455,7 @@ extension _AssistancePane on _TerminalPaneState {
           delegate: CursorPopupLayout(
             cursor: _completionCursor.value!,
             preferredSize: Size(width, min(CompletionSize.maxHeight, headerHeight + rowHeight * rows + Space.sm)),
-            position: _completionPosition,
+            position: draggable ? _draggedCompletionPosition(remember) : null,
           ),
           // A quick fade, as it opens while typing.
           child: Entrance(
@@ -450,12 +465,13 @@ extension _AssistancePane on _TerminalPaneState {
             child: PopupSurface(
               key: const ValueKey('command-completion-popup'),
               padding: const EdgeInsets.symmetric(vertical: Space.xs),
+              opacity: settings.get(SettingKeys.completionPopupOpacity),
               child: SizedBox(
                 width: width,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _completionDragHandle(scheme),
+                    if (draggable) _completionDragHandle(scheme, remember),
                     if (browse != null)
                       SizedBox(
                         height: rowHeight,

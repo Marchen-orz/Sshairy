@@ -1310,6 +1310,36 @@ abstract class AppLocalizations {
   /// **'{n} ms'**
   String milliseconds(int n);
 
+  /// No description provided for @completionPopupDraggable.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow dragging the completion popup'**
+  String get completionPopupDraggable;
+
+  /// No description provided for @completionPopupPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag position'**
+  String get completionPopupPosition;
+
+  /// No description provided for @completionPopupTemporary.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary'**
+  String get completionPopupTemporary;
+
+  /// No description provided for @completionPopupSession.
+  ///
+  /// In en, this message translates to:
+  /// **'This session'**
+  String get completionPopupSession;
+
+  /// No description provided for @completionPopupOpacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Completion popup opacity'**
+  String get completionPopupOpacity;
+
   /// No description provided for @completionTranslation.
   ///
   /// In en, this message translates to:
