@@ -50,6 +50,8 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
   final _scroll = ScrollController();
   final _terminalOwnsBackground = ValueNotifier<bool>(false);
   final _completionCursor = ValueNotifier<Rect?>(null);
+  final _completionSurface = GlobalKey();
+  Offset? _completionPosition;
   // A touch held in place: xterm selects the word under it; lifting the finger then opens the terminal menu.
   Timer? _touchHold;
   int? _touchPointer;

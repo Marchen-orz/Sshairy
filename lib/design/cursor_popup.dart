@@ -6,10 +6,11 @@ import 'theme.dart';
 
 /// Places a non-modal candidate list beside a caret, within its own terminal pane.
 class CursorPopupLayout extends SingleChildLayoutDelegate {
-  const CursorPopupLayout({required this.cursor, required this.preferredSize});
+  const CursorPopupLayout({required this.cursor, required this.preferredSize, this.position});
 
   final Rect cursor;
   final Size preferredSize;
+  final Offset? position;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
@@ -27,10 +28,12 @@ class CursorPopupLayout extends SingleChildLayoutDelegate {
     final maxX = max(Space.sm, size.width - Space.sm - childSize.width);
     final below = size.height - cursor.bottom - Space.xs - Space.sm;
     final y = below >= childSize.height ? cursor.bottom + Space.xs : cursor.top - Space.xs - childSize.height;
-    return Offset(x.clamp(Space.sm, maxX), y.clamp(Space.sm, max(Space.sm, size.height - Space.sm - childSize.height)));
+    final target = position ?? Offset(x, y);
+    final maxY = max(Space.sm, size.height - Space.sm - childSize.height);
+    return Offset(target.dx.clamp(Space.sm, maxX), target.dy.clamp(Space.sm, maxY));
   }
 
   @override
   bool shouldRelayout(CursorPopupLayout oldDelegate) =>
-      cursor != oldDelegate.cursor || preferredSize != oldDelegate.preferredSize;
+      cursor != oldDelegate.cursor || preferredSize != oldDelegate.preferredSize || position != oldDelegate.position;
 }
