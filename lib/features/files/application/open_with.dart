@@ -30,7 +30,7 @@ class EditorAppsNotifier extends Notifier<EditorApps> {
 
   Future<void> get saved => _file.idle.then((_) {}, onError: (Object _) {});
 
-  /// Makes [app] the program for the type of [fileName]; null or the system association goes back to the system.
+  /// Makes [app] the program for the type of [fileName]; null restores its default.
   /// The choice applies at once; the error is only about keeping it for the next start.
   Future<Result<void>> setDefault(String fileName, OpenWithApp? app) async {
     state = state.withDefault(fileName, app);

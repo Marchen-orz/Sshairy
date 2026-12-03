@@ -1430,6 +1430,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editConflict => 'Changed on the server since it was downloaded';
 
   @override
+  String get builtInEditor => 'Built-in editor';
+
+  @override
+  String get editDiscardInput => 'Discard unsaved changes?';
+
+  @override
+  String get editNotUtf8 => 'The built-in editor requires UTF-8 text.';
+
+  @override
+  String get editTextTooLarge =>
+      'The built-in editor can open and save files up to 512 KiB.';
+
+  @override
+  String get editBusy => 'This file is already being edited or synchronised.';
+
+  @override
+  String get editSyncPending => 'Saved to the draft. Upload is still pending.';
+
+  @override
+  String get editSynced => 'Synced';
+
+  @override
   String get overwrite => 'Overwrite';
 
   @override

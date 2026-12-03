@@ -270,7 +270,7 @@ class PlatformEditorLauncher implements EditorLauncher {
 
   @override
   Future<EditorLaunch> launch(OpenWithApp app, String path) async {
-    if (!File(path).existsSync()) return const EditorLaunch.failed();
+    if (app.isBuiltIn || !File(path).existsSync()) return const EditorLaunch.failed();
     final windows = _windows;
     if (windows == null) {
       final unix = _unix;

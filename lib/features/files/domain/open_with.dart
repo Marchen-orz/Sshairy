@@ -5,6 +5,7 @@ class OpenWithApp {
   const OpenWithApp(this.id, this.name, this.executable);
 
   const OpenWithApp.system() : this('system', '', null);
+  const OpenWithApp.builtIn() : this('builtIn', '', null);
 
   /// A program at [executable]. The id follows the path, so the same program found twice is one entry.
   factory OpenWithApp.program(String executable, {String? name}) => OpenWithApp(
@@ -15,10 +16,11 @@ class OpenWithApp {
 
   final String id, name;
 
-  /// Null for the system association.
+  /// Null for the built-in editor and the system association.
   final String? executable;
 
-  bool get isSystem => executable == null;
+  bool get isSystem => id == 'system';
+  bool get isBuiltIn => id == 'builtIn';
 
   @override
   bool operator ==(Object other) => other is OpenWithApp && other.id == id;
@@ -28,10 +30,12 @@ class OpenWithApp {
 
   /// Only what is needed to find the program again: how it is started is worked out at launch, because it can
   /// change with the program's own updates.
-  Map<String, Object?> toJson() => {'name': name, 'executable': executable};
+  Map<String, Object?> toJson() => isBuiltIn || isSystem ? {'kind': id} : {'name': name, 'executable': executable};
 
   static OpenWithApp? tryFromJson(Object? json) {
     if (json is! Map) return null;
+    if (json['kind'] == 'system') return const OpenWithApp.system();
+    if (json['kind'] == 'builtIn') return const OpenWithApp.builtIn();
     final executable = json['executable'];
     if (executable is! String || !isAbsoluteProgramPath(executable)) return null;
     final name = json['name'];
@@ -81,12 +85,105 @@ abstract interface class EditorLauncher {
 /// What a default program applies to: the extension, or the whole name for files without one (`Dockerfile`, `.bashrc`).
 String fileTypeKey(String name) {
   final lower = name.toLowerCase();
+  if (lower.startsWith('.env.')) return 'name:$lower';
   final dot = lower.lastIndexOf('.');
   return dot > 0 && dot < lower.length - 1 ? 'ext:${lower.substring(dot + 1)}' : 'name:$lower';
 }
 
 /// [key] as the user knows it: `.txt`, or the file name.
 String fileTypeLabel(String key) => key.startsWith('ext:') ? '.${key.substring(4)}' : key.substring(5);
+
+/// File names the built-in editor handles by default. Contents are checked separately before opening.
+bool isCommonTextFile(String name) {
+  final key = fileTypeKey(name);
+  if (key.startsWith('ext:')) return _textExtensions.contains(key.substring(4));
+  return _textNames.contains(key.substring(5)) || key.startsWith('name:.env.');
+}
+
+const _textExtensions = {
+  'txt',
+  'text',
+  'md',
+  'markdown',
+  'rst',
+  'log',
+  'csv',
+  'tsv',
+  'json',
+  'jsonc',
+  'yaml',
+  'yml',
+  'toml',
+  'xml',
+  'ini',
+  'cfg',
+  'conf',
+  'properties',
+  'env',
+  'sh',
+  'bash',
+  'zsh',
+  'fish',
+  'ps1',
+  'cmd',
+  'bat',
+  'py',
+  'js',
+  'jsx',
+  'ts',
+  'tsx',
+  'mjs',
+  'cjs',
+  'html',
+  'htm',
+  'css',
+  'scss',
+  'vue',
+  'svelte',
+  'c',
+  'h',
+  'cpp',
+  'hpp',
+  'cs',
+  'go',
+  'rs',
+  'java',
+  'kt',
+  'dart',
+  'swift',
+  'rb',
+  'php',
+  'lua',
+  'sql',
+  'service',
+  'socket',
+  'timer',
+  'desktop',
+  'diff',
+  'patch',
+};
+
+const _textNames = {
+  'dockerfile',
+  'containerfile',
+  'makefile',
+  'readme',
+  'license',
+  'hosts',
+  'sshd_config',
+  'ssh_config',
+  '.env',
+  '.bashrc',
+  '.bash_profile',
+  '.zshrc',
+  '.profile',
+  '.gitignore',
+  '.gitattributes',
+  '.gitconfig',
+  '.editorconfig',
+  '.dockerignore',
+  '.npmrc',
+};
 
 const _runnable = {
   'exe', 'com', 'bat', 'cmd', 'ps1', 'psm1', 'vbs', 'vbe', 'js', 'jse', 'wsf', 'wsh', 'msi', 'msp', 'msc', 'scr', //
@@ -110,16 +207,19 @@ class EditorApps {
 
   bool get isEmpty => _byType.isEmpty;
 
-  /// The program chosen for this file's type; null follows the system.
+  /// The explicit choice for this file type, if any.
   OpenWithApp? forFile(String fileName) => _byType[fileTypeKey(fileName)];
 
-  /// Null or the system association clears the choice.
+  OpenWithApp defaultForFile(String fileName) =>
+      forFile(fileName) ?? (isCommonTextFile(fileName) ? const OpenWithApp.builtIn() : const OpenWithApp.system());
+
+  /// Null restores the default for this file type.
   EditorApps withDefault(String fileName, OpenWithApp? app) {
     final key = fileTypeKey(fileName);
     // A type that the stored form could not hold (control characters in a remote name) is not kept.
     if (!_typeKey.hasMatch(key)) return this;
     final next = {..._byType};
-    if (app == null || app.isSystem) {
+    if (app == null || app.isSystem && !isCommonTextFile(fileName) || app.isBuiltIn && isCommonTextFile(fileName)) {
       next.remove(key);
     } else {
       next.remove(key);

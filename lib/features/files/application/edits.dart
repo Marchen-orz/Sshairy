@@ -14,6 +14,7 @@ import '../domain/open_with.dart';
 import 'file_ops.dart';
 import 'file_systems.dart';
 import 'open_with.dart';
+import 'text_editor.dart';
 import 'transfers.dart';
 
 /// [conflict]: the remote file changed since it was downloaded; the user decides what wins.
@@ -31,6 +32,7 @@ class ExternalEdit {
     required this.baseline,
     this.state = EditState.clean,
     this.autoUpload = false,
+    this.builtInDraft = false,
     this.error,
   });
 
@@ -42,6 +44,7 @@ class ExternalEdit {
   final FileEntry baseline;
   final EditState state;
   final bool autoUpload;
+  final bool builtInDraft;
   final String? error;
 
   String get name => PathStyle.posix.name(remotePath);
@@ -52,6 +55,7 @@ class ExternalEdit {
     FileEntry? baseline,
     EditState? state,
     bool? autoUpload,
+    bool? builtInDraft,
     String? Function()? error,
   }) => ExternalEdit(
     id: id,
@@ -62,6 +66,7 @@ class ExternalEdit {
     baseline: baseline ?? this.baseline,
     state: state ?? this.state,
     autoUpload: autoUpload ?? this.autoUpload,
+    builtInDraft: builtInDraft ?? this.builtInDraft,
     error: error == null ? this.error : error(),
   );
 
@@ -75,6 +80,7 @@ class ExternalEdit {
     if (baseline.modified != null) 'modified': baseline.modified!.millisecondsSinceEpoch,
     'unsaved': unsaved,
     if (autoUpload) 'autoUpload': true,
+    if (builtInDraft) 'builtInDraft': true,
   };
 
   factory ExternalEdit.fromJson(Map<String, dynamic> j) => ExternalEdit(
@@ -91,6 +97,7 @@ class ExternalEdit {
     ),
     state: j['unsaved'] == true ? EditState.modified : EditState.clean,
     autoUpload: j['autoUpload'] == true,
+    builtInDraft: j['builtInDraft'] == true,
   );
 }
 
@@ -98,6 +105,9 @@ class ExternalEdit {
 const maxEditSize = 64 * 1024 * 1024;
 
 final editsProvider = NotifierProvider<ExternalEdits, List<ExternalEdit>>(ExternalEdits.new);
+
+/// Presents a draft. Saving commits to the draft first and returns any subsequent sync failure.
+typedef PresentEditText = Future<void> Function(String text, Future<String?> Function(String) save, bool pending);
 
 /// An edit's download or upload in flight; kept for this session only.
 class EditProgress {
@@ -169,6 +179,8 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
   final _watching = <String, int>{};
   final _launching = <String, int>{};
   final _settling = <String>{};
+  final _editingText = <String>{};
+  final _opening = <(HostId, String), Future<Result<ExternalEdit>>>{};
 
   /// Edits whose file may be open somewhere the app cannot see: opened by the system, handed to a program that was
   /// already running, or started before the app did. They end only when the user ends them.
@@ -194,7 +206,7 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
       if (File(e.localPath).existsSync()) {
         edits.add(e);
         // Whatever program had it open belonged to the previous run.
-        _unobserved.add(e.id);
+        if (!e.builtInDraft) _unobserved.add(e.id);
       }
     }
     Future.microtask(() {
@@ -278,49 +290,78 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
   /// edit already open for the same file is reopened, not downloaded over. Saves are uploaded as they happen
   /// unless the user turns that off for this edit.
   Future<Result<void>> open(Host host, String remotePath, {OpenWithApp? app}) async {
+    final prepared = await _prepare(host, remotePath);
+    return switch (prepared) {
+      Ok(:final value) => await _launch(value, app) ? const Ok(null) : const Err(AppError('launchFailed')),
+      Err(:final error) => Err(error),
+    };
+  }
+
+  Future<Result<void>> openText(Host host, String remotePath, PresentEditText present) async {
+    final prepared = await _prepare(host, remotePath, builtIn: true);
+    return switch (prepared) {
+      Ok(:final value) => reopenText(value.id, present),
+      Err(:final error) => Err(error),
+    };
+  }
+
+  Future<Result<ExternalEdit>> _prepare(Host host, String remotePath, {bool builtIn = false}) async {
     if (_closing) return const Err(AppError('closing'));
     final existing = state.where((e) => e.host == host.id && e.remotePath == remotePath).firstOrNull;
-    if (existing != null) {
-      _checkCopy(existing);
-      return await _launch(existing, app) ? const Ok(null) : const Err(AppError('launchFailed'));
-    }
-    return _tracked(
-      host.id,
-      host.title,
-      remotePath,
-      upload: false,
-      run: (sized, progressed) async {
-        _pool.remember(host);
-        final FsHandle handle;
-        try {
-          handle = await _pool.acquire(host.id, _prompts);
-        } on Object catch (e) {
-          return Err(AppError('connect', detail: '$e'));
-        }
-        return _download(host, remotePath, handle, sized, progressed, app);
-      },
+    if (existing != null) return Ok(existing);
+    final key = (host.id, remotePath);
+    return _opening.putIfAbsent(
+      key,
+      () => _tracked<Result<ExternalEdit>>(
+        host.id,
+        host.title,
+        remotePath,
+        upload: false,
+        run: (sized, progressed) async {
+          _pool.remember(host);
+          final FsHandle handle;
+          try {
+            handle = await _pool.acquire(host.id, _prompts);
+          } on Object catch (e) {
+            return Err(AppError('connect', detail: '$e'));
+          }
+          return _download(host, remotePath, handle, sized, progressed, builtIn: builtIn);
+        },
+      ).whenComplete(() {
+        _opening.remove(key);
+      }),
     );
   }
 
-  Future<Result<void>> _download(
+  Future<Result<ExternalEdit>> _download(
     Host host,
     String remotePath,
     FsHandle handle,
     void Function(int? total) sized,
-    void Function(int bytes) progressed,
-    OpenWithApp? app,
-  ) async {
+    void Function(int bytes) progressed, {
+    required bool builtIn,
+  }) async {
     final id = newId();
     final dir = Directory('$_root${Platform.pathSeparator}$id');
     var registered = false;
     try {
       final remote = await handle.fs.stat(remotePath);
       if (remote == null || remote.kind != FileKind.file) return const Err(AppError('notAFile'));
+      if (builtIn && (remote.size ?? 0) > maxTextEditorBytes) return const Err(AppError('textTooLarge'));
       if ((remote.size ?? 0) > maxEditSize) return const Err(AppError('tooLarge'));
       sized(remote.size);
       await dir.create(recursive: true);
       final local = '${dir.path}${Platform.pathSeparator}${_safeName(remote.name)}';
-      final written = await localFiles.create(local, handle.fs.read(remotePath), onProgress: progressed);
+      var read = 0;
+      final written = await localFiles.create(
+        local,
+        handle.fs.read(remotePath).map((chunk) {
+          read += chunk.length;
+          if (builtIn && read > maxTextEditorBytes) throw const OpFailure('textTooLarge');
+          return chunk;
+        }),
+        onProgress: progressed,
+      );
       if (remote.size != null && written != remote.size) throw const OpFailure('sizeMismatch');
       final edit = ExternalEdit(
         id: id,
@@ -330,17 +371,17 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
         localPath: local,
         baseline: remote,
         autoUpload: true,
+        builtInDraft: builtIn,
       );
+      await _remember(edit);
       _set([...state, edit]);
       registered = true;
       await saved;
-      _remember(edit);
       _watch(edit);
-      // A program that does not start leaves the copy registered, to be opened again or ended by hand.
-      return await _launch(edit, app) ? const Ok(null) : const Err(AppError('launchFailed'));
+      return Ok(edit);
     } on Object catch (e) {
       if (!registered) await dir.delete(recursive: true).then((_) {}, onError: (Object _) {});
-      return Err(e is FsError ? AppError(e.kind.name, detail: e.detail) : AppError('failed', detail: '$e'));
+      return Err(_editError(e));
     } finally {
       handle.release();
     }
@@ -352,6 +393,52 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
     return e != null && await _launch(e, app);
   }
 
+  Future<Result<void>> reopenText(String id, PresentEditText present) async {
+    final edit = _byId(id);
+    if (edit == null) return const Err(AppError('notFound'));
+    if (_editingText.contains(id)) return const Ok(null);
+    if (_closing ||
+        _finishing.containsKey(id) ||
+        _settling.contains(id) ||
+        _launching.containsKey(id) ||
+        _watching.containsKey(id) ||
+        _uploading.contains(id)) {
+      return const Err(AppError('editBusy'));
+    }
+    _editingText.add(id);
+    try {
+      _checkCopy(edit);
+      final document = await TextFileDocument.open(localFiles, edit.localPath);
+      await present(document.text, (value) async {
+        _checkCopy(edit);
+        await document.save(value);
+        final stamp = await _stamp(edit.localPath);
+        if (stamp != null) _localStamp[id] = stamp;
+        _change(id, (e) => e.copyWith(state: EditState.modified, error: () => null));
+        await saved;
+        await _upload(id);
+        final current = _byId(id);
+        return switch (current?.state) {
+          EditState.clean => null,
+          EditState.conflict => 'editConflict',
+          _ => current?.error ?? 'syncPending',
+        };
+      }, edit.unsaved);
+      return const Ok(null);
+    } on Object catch (error) {
+      return Err(_editError(error));
+    } finally {
+      _editingText.remove(id);
+      await _settleAndFinish(id);
+    }
+  }
+
+  AppError _editError(Object error) => switch (error) {
+    FsError(:final kind, :final detail) => AppError(kind.name, detail: detail),
+    OpFailure(:final code) => AppError(code),
+    _ => const AppError('failed'),
+  };
+
   void setAutoUpload(String id, bool on) {
     _change(id, (e) => e.copyWith(autoUpload: on));
     if (!on) _again.remove(id);
@@ -362,17 +449,22 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
   /// Starts [app], else the program chosen for the file's type, else the system's. A chosen default that cannot
   /// start falls back to the system's so that double clicking still opens the file; a program picked just now does not.
   Future<bool> _launch(ExternalEdit edit, OpenWithApp? app) async {
-    if (_disposed || _closing || _finishing.containsKey(edit.id)) return false;
+    if (_disposed || _closing || _finishing.containsKey(edit.id) || _editingText.contains(edit.id)) return false;
+    _checkCopy(edit);
     _launching[edit.id] = (_launching[edit.id] ?? 0) + 1;
     try {
       final launcher = ref.read(editorLauncherProvider);
       final preferred = app ?? ref.read(editorAppsProvider).forFile(edit.name);
-      var launch = await launcher.launch(preferred ?? const OpenWithApp.system(), edit.localPath);
+      var launch = await launcher.launch(
+        preferred == null || preferred.isBuiltIn ? const OpenWithApp.system() : preferred,
+        edit.localPath,
+      );
       if (_disposed) return false;
       if (!launch.started && app == null && preferred != null) {
         launch = await launcher.launch(const OpenWithApp.system(), edit.localPath);
       }
       if (_disposed || !launch.started) return false;
+      if (edit.builtInDraft) _change(edit.id, (e) => e.copyWith(builtInDraft: false));
       _track(edit.id, launch);
       return true;
     } finally {
@@ -415,7 +507,12 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
   /// edit only if nothing is left unsynchronised. Changes that are not on the server, a conflict and a failure all
   /// keep the copy and its record.
   bool _canAutoFinish(String id) =>
-      !_disposed && !_closing && !_watching.containsKey(id) && !_launching.containsKey(id) && !_unobserved.contains(id);
+      !_disposed &&
+      !_closing &&
+      !_watching.containsKey(id) &&
+      !_launching.containsKey(id) &&
+      !_unobserved.contains(id) &&
+      !_editingText.contains(id);
 
   Future<void> _settleAndFinish(String id) async {
     if (!_canAutoFinish(id) || _finishing.containsKey(id) || _byId(id) == null || !_settling.add(id)) return;
@@ -444,7 +541,10 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
 
   /// Uploads the local copy over the remote file if that is still the one downloaded; otherwise marks a
   /// conflict. [force] overwrites anyway, [asCopy] uploads beside it and keeps editing the copy.
-  Future<void> upload(String id, {bool force = false, bool asCopy = false}) async {
+  Future<void> upload(String id, {bool force = false, bool asCopy = false}) =>
+      _editingText.contains(id) ? Future.value() : _upload(id, force: force, asCopy: asCopy);
+
+  Future<void> _upload(String id, {bool force = false, bool asCopy = false}) async {
     if (_closing || _finishing.containsKey(id)) return;
     if (_uploading.contains(id)) {
       _again.add(id);
@@ -486,6 +586,7 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
             localFiles.read(edit.localPath),
             expectedSize: stamp?.$1,
             replacing: replacing,
+            preservePermissions: edit.builtInDraft || _editingText.contains(id),
             onProgress: progressed,
           );
         },
@@ -520,7 +621,7 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
 
   /// Throws the local changes away and downloads the remote file again.
   Future<void> redownload(String id) async {
-    if (_closing || _finishing.containsKey(id) || _uploading.contains(id)) return;
+    if (_closing || _finishing.containsKey(id) || _uploading.contains(id) || _editingText.contains(id)) return;
     final edit = _byId(id);
     final host = edit == null ? null : _pool.host(edit.host);
     if (edit == null || host == null) return;
@@ -553,12 +654,14 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
   }
 
   /// Ends the edit and removes the local copy; the caller confirms first when it holds unsaved changes.
-  Future<void> finish(String id) => _finishing.putIfAbsent(
-    id,
-    () => _finishCopy(id).whenComplete(() {
-      _finishing.remove(id);
-    }),
-  );
+  Future<void> finish(String id) => _editingText.contains(id)
+      ? Future.value()
+      : _finishing.putIfAbsent(
+          id,
+          () => _finishCopy(id).whenComplete(() {
+            _finishing.remove(id);
+          }),
+        );
 
   Future<void> _finishCopy(String id) async {
     // No new upload for this copy may start while its in-flight upload and watcher are being stopped.
@@ -613,6 +716,7 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
       baseline: edit.baseline,
       state: edit.state,
       autoUpload: edit.autoUpload,
+      builtInDraft: edit.builtInDraft,
       error: edit.error,
     );
   }
@@ -661,11 +765,11 @@ class ExternalEdits extends Notifier<List<ExternalEdit>> {
   }
 
   Future<void> _changed(String id) async {
-    if (_finishing.containsKey(id)) return;
+    if (_finishing.containsKey(id) || _editingText.contains(id)) return;
     final edit = _byId(id);
     if (edit == null) return;
     final now = await _stamp(edit.localPath);
-    if (now == null || now == _localStamp[id]) return;
+    if (now == null || now == _localStamp[id] || _editingText.contains(id)) return;
     _localStamp[id] = now;
     if (edit.state == EditState.clean || edit.state == EditState.failed) {
       _change(id, (e) => e.copyWith(state: EditState.modified));

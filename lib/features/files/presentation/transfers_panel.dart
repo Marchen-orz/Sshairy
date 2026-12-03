@@ -15,9 +15,11 @@ import '../application/edits.dart';
 import '../application/file_systems.dart' show localFiles;
 import '../application/open_with.dart';
 import '../application/transfers.dart';
+import '../domain/open_with.dart';
 import '../domain/transfer.dart';
 import 'file_text.dart';
 import 'open_with_dialog.dart';
+import 'text_editor.dart';
 
 /// Asks through dialogs in [context], the window's; registered once so queued work can ask from any page.
 class DialogTransferUi implements TransferUi {
@@ -398,8 +400,18 @@ class _EditRow extends ConsumerWidget {
       }
     }
 
-    Future<void> reopen() async {
-      if (!await edits.reopen(e.id)) report(const AppError('launchFailed'));
+    Future<void> reopen([OpenWithApp? app]) async {
+      final preferred = app ?? ref.read(editorAppsProvider).defaultForFile(e.name);
+      if (preferred.isBuiltIn) {
+        final result = await edits.reopenText(e.id, (text, save, pending) async {
+          if (context.mounted) {
+            await showTextEditor(context, name: e.name, text: text, save: save, remote: true, pending: pending);
+          }
+        });
+        if (result case Err(:final error)) report(error);
+      } else if (!await edits.reopen(e.id, app: app)) {
+        report(const AppError('launchFailed'));
+      }
     }
 
     Future<void> openWith() async {
@@ -410,7 +422,7 @@ class _EditRow extends ConsumerWidget {
         final saved = await apps.setDefault(e.name, choice.app);
         if (saved case Err(:final error)) report(error);
       }
-      if (!await edits.reopen(e.id, app: choice.app)) report(const AppError('launchFailed'));
+      if (context.mounted) await reopen(choice.app);
     }
 
     final status = switch (e.state) {
@@ -470,7 +482,7 @@ class _EditRow extends ConsumerWidget {
                 icon: const Icon(Icons.more_horiz, size: 16),
                 onSelected: (run) => run(),
                 items: () => [
-                  if (canChoose) AppMenuItem(value: openWith, label: l.openWith),
+                  if (canChoose || isCommonTextFile(e.name)) AppMenuItem(value: openWith, label: l.openWith),
                   AppMenuItem(value: () => edits.redownload(e.id), label: l.redownload),
                   if (!settled) AppMenuItem(value: finish, label: l.finishEdit),
                 ],

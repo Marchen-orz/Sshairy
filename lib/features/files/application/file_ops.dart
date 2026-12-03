@@ -35,6 +35,7 @@ Future<int> writeVerified(
   Stream<Uint8List> data, {
   int? expectedSize,
   FileEntry? replacing,
+  bool preservePermissions = false,
   String? part,
   void Function(int written)? onProgress,
   void Function(TransferPhase phase)? onPhase,
@@ -74,6 +75,12 @@ Future<int> writeVerified(
     // A length check catches truncation, not corruption; it is not a hash.
     if (copied?.size != written || (expectedSize != null && written != expectedSize)) {
       throw OpFailure('sizeMismatch', '$written/${expectedSize ?? '?'}');
+    }
+    final mode = replacing?.mode;
+    if (preservePermissions && fs.canChmod && mode != null) {
+      // Preserve ordinary permissions without inheriting special privilege bits.
+      checkCurrent?.call();
+      await fs.chmod(partPath, mode & 0x1ff);
     }
     onPhase?.call(TransferPhase.publishing);
     if (replacing != null) {

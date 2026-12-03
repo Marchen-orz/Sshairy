@@ -1372,6 +1372,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editConflict => '下载后服务器上的文件已被修改';
 
   @override
+  String get builtInEditor => '内置编辑器';
+
+  @override
+  String get editDiscardInput => '舍弃尚未保存的修改？';
+
+  @override
+  String get editNotUtf8 => '内置编辑器仅支持 UTF-8 文本。';
+
+  @override
+  String get editTextTooLarge => '内置编辑器可打开和保存不超过 512 KiB 的文件。';
+
+  @override
+  String get editBusy => '此文件正在编辑或同步。';
+
+  @override
+  String get editSyncPending => '已保存到草稿，等待上传。';
+
+  @override
+  String get editSynced => '已同步';
+
+  @override
   String get overwrite => '覆盖';
 
   @override

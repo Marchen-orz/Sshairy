@@ -23,8 +23,7 @@ Future<OpenWithChoice?> showOpenWithDialog(BuildContext context, String fileName
   builder: (_) => OpenWithDialog(fileName: fileName),
 );
 
-/// The programs the computer offers for a file, the system's own first. Choosing one is the choice of a default
-/// unless the box is cleared.
+/// The built-in editor and the programs the computer offers for a file.
 class OpenWithDialog extends ConsumerStatefulWidget {
   const OpenWithDialog({super.key, required this.fileName, this.pick = pickProgram});
 
@@ -48,11 +47,11 @@ class _OpenWithDialogState extends ConsumerState<OpenWithDialog> {
   @override
   void initState() {
     super.initState();
-    final chosen = ref.read(editorAppsProvider).forFile(widget.fileName);
-    _current = chosen ?? const OpenWithApp.system();
+    final choices = ref.read(editorAppsProvider);
+    _current = choices.defaultForFile(widget.fileName);
     _selected = _current;
     // A default that the system's list does not name (a program picked by hand) still has to show.
-    _extra = [?chosen];
+    _extra = [_current];
     _load();
   }
 
@@ -87,18 +86,35 @@ class _OpenWithDialogState extends ConsumerState<OpenWithDialog> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
-    final rows = {const OpenWithApp.system(), ...?_found, ..._extra}.toList();
+    final rows = {
+      if (isCommonTextFile(widget.fileName)) const OpenWithApp.builtIn(),
+      const OpenWithApp.system(),
+      ...?_found,
+      ..._extra,
+    };
     Widget row(OpenWithApp app) {
       final selected = app == _selected;
       final body = Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
         child: Row(
           children: [
-            Icon(app.isSystem ? Icons.desktop_windows_outlined : Icons.apps, size: 16, color: scheme.onSurfaceVariant),
+            Icon(
+              app.isBuiltIn
+                  ? Icons.edit_outlined
+                  : app.isSystem
+                  ? Icons.desktop_windows_outlined
+                  : Icons.apps,
+              size: 16,
+              color: scheme.onSurfaceVariant,
+            ),
             const SizedBox(width: Space.sm),
             Expanded(
               child: Text(
-                app.isSystem ? l.systemDefaultApp : app.name,
+                app.isBuiltIn
+                    ? l.builtInEditor
+                    : app.isSystem
+                    ? l.systemDefaultApp
+                    : app.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurface),

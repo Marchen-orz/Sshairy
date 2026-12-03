@@ -2624,6 +2624,48 @@ abstract class AppLocalizations {
   /// **'Changed on the server since it was downloaded'**
   String get editConflict;
 
+  /// No description provided for @builtInEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in editor'**
+  String get builtInEditor;
+
+  /// No description provided for @editDiscardInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard unsaved changes?'**
+  String get editDiscardInput;
+
+  /// No description provided for @editNotUtf8.
+  ///
+  /// In en, this message translates to:
+  /// **'The built-in editor requires UTF-8 text.'**
+  String get editNotUtf8;
+
+  /// No description provided for @editTextTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The built-in editor can open and save files up to 512 KiB.'**
+  String get editTextTooLarge;
+
+  /// No description provided for @editBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is already being edited or synchronised.'**
+  String get editBusy;
+
+  /// No description provided for @editSyncPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to the draft. Upload is still pending.'**
+  String get editSyncPending;
+
+  /// No description provided for @editSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get editSynced;
+
   /// No description provided for @overwrite.
   ///
   /// In en, this message translates to:

@@ -27,10 +27,13 @@ import '../application/edits.dart';
 import '../application/file_ops.dart';
 import '../application/file_systems.dart';
 import '../application/open_with.dart';
+import '../application/text_editor.dart';
 import '../application/transfers.dart';
+import '../domain/open_with.dart';
 import '../domain/transfer.dart';
 import 'file_text.dart';
 import 'open_with_dialog.dart';
+import 'text_editor.dart';
 
 const _rowHeight = 28.0;
 
@@ -79,6 +82,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
   final _filter = TextEditingController();
   final _pathField = TextEditingController();
   var _editingPath = false, _dropping = false;
+  final _localEditors = <String>{};
   var _editedPath = '';
   var _typed = '';
   Timer? _typedReset;
@@ -131,29 +135,71 @@ class _FilePaneState extends ConsumerState<FilePane> {
 
   Future<void> _open(FileEntry e) async {
     if (e.browsable) return b.enter(e);
-    if (e.kind != FileKind.file) return;
-    final host = b.host;
-    if (host == null) {
-      if (b.location == null) await openFile(b.pathOf(e));
-      return;
-    }
-    final result = await ref.read(editsProvider.notifier).open(host, b.pathOf(e));
-    if (result case Err(:final error)) _toast(fileErrorCode(l, error.code));
+    if (e.kind != FileKind.file || b.location != null) return;
+    await _openPath(e.name, b.pathOf(e), b.host);
   }
 
-  /// Opens a remote file in a program picked now; the pick also becomes the file type's default unless declined.
   Future<void> _openWith(FileEntry e) async {
     final host = b.host;
-    if (host == null) return;
+    final path = b.pathOf(e);
     final choice = await showOpenWithDialog(context, e.name);
     if (choice == null || !mounted) return;
     if (choice.remember) {
       final saved = await ref.read(editorAppsProvider.notifier).setDefault(e.name, choice.app);
-      if (saved case Err(:final error)) _toast(fileErrorCode(l, error.code));
       if (!mounted) return;
+      if (saved case Err(:final error)) _toast(fileErrorCode(l, error.code));
     }
-    final result = await ref.read(editsProvider.notifier).open(host, b.pathOf(e), app: choice.app);
-    if (result case Err(:final error)) _toast(fileErrorCode(l, error.code));
+    await _openPath(e.name, path, host, app: choice.app);
+  }
+
+  Future<void> _openPath(String name, String path, Host? host, {OpenWithApp? app}) async {
+    final preferred = app ?? ref.read(editorAppsProvider).defaultForFile(name);
+    if (host != null) {
+      final edits = ref.read(editsProvider.notifier);
+      final result = preferred.isBuiltIn
+          ? await edits.openText(host, path, (text, save, pending) async {
+              if (mounted) {
+                await showTextEditor(context, name: name, text: text, save: save, remote: true, pending: pending);
+              }
+            })
+          : await edits.open(host, path, app: app);
+      if (result case Err(:final error) when mounted) {
+        _toast(fileErrorCode(l, error.code));
+      }
+      return;
+    }
+    if (!preferred.isBuiltIn) {
+      if (app == null && !isCommonTextFile(name)) {
+        await openFile(path);
+        return;
+      }
+      final launcher = ref.read(editorLauncherProvider);
+      var opened = (await launcher.launch(preferred, path)).started;
+      if (!opened && app == null && !preferred.isSystem) {
+        opened = (await launcher.launch(const OpenWithApp.system(), path)).started;
+      }
+      if (mounted && !opened) _toast(l.errLaunchFailed);
+      return;
+    }
+    if (!_localEditors.add(path)) return;
+    try {
+      final document = await TextFileDocument.open(localFiles, path);
+      if (mounted) {
+        await showTextEditor(
+          context,
+          name: name,
+          text: document.text,
+          save: (text) async {
+            await document.save(text);
+            return null;
+          },
+        );
+      }
+    } on Object catch (error) {
+      if (mounted) _report(error);
+    } finally {
+      _localEditors.remove(path);
+    }
   }
 
   List<FileEntry> _targets(FileEntry? clicked) {
@@ -260,7 +306,9 @@ class _FilePaneState extends ConsumerState<FilePane> {
             single.browsable ? Icons.folder_open_outlined : Icons.edit_outlined,
             single.browsable || single.kind == FileKind.file && b.location == null ? () => _open(single) : null,
           ),
-          if (single.kind == FileKind.file && b.host != null && ref.read(editorLauncherProvider).canChoose)
+          if (single.kind == FileKind.file &&
+              b.location == null &&
+              (isCommonTextFile(single.name) || b.host != null && ref.read(editorLauncherProvider).canChoose))
             item(l.openWith, Icons.open_in_new, () => _openWith(single)),
         ],
         if (items.isNotEmpty) ...[
