@@ -137,6 +137,8 @@ class AppLinkDesktopBridge implements LinkDesktopBridge {
       error: _agent.error,
       mode: _agent.permissionMode.name,
       host: host?.title ?? '',
+      pausedAfter: _agent.pausedAfter,
+      reviewing: _agent.reviewing,
       entries: [
         for (final entry in _agent.timeline)
           switch (entry) {
@@ -148,6 +150,10 @@ class AppLinkDesktopBridge implements LinkDesktopBridge {
               target: entry.target,
               command: entry.command,
               state: entry.state,
+              id: entry.id,
+              capability: entry.capability,
+              failure: entry.failure,
+              exitCode: entry.exitCode,
             ),
             AgentContextNotice() => null,
           },

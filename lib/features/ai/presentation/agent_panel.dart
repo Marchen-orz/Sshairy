@@ -15,6 +15,7 @@ import '../../../foundation/ids.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../platform/file_drop.dart';
 import '../../settings/api.dart';
+import '../application/agent_view.dart';
 import '../application/composer.dart';
 import '../application/conversations.dart';
 import '../application/configuration.dart';
@@ -618,6 +619,180 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
   }
 }
 
+/// The same Airy layout over a paired computer's Agent: [view] is its mirrored state, [onSend] and [onStop] control it.
+class RemoteAgentPanel extends StatefulWidget {
+  const RemoteAgentPanel({
+    super.key,
+    required this.view,
+    required this.listenable,
+    required this.enabled,
+    required this.target,
+    required this.onSend,
+    required this.onStop,
+    this.error,
+  });
+
+  final AgentConversationView view;
+  final Listenable listenable;
+  final bool enabled;
+  final String target;
+  final String? error;
+  final ValueChanged<String> onSend;
+  final VoidCallback onStop;
+
+  @override
+  State<RemoteAgentPanel> createState() => _RemoteAgentPanelState();
+}
+
+class _RemoteAgentPanelState extends State<RemoteAgentPanel> {
+  final _goal = TextEditingController();
+
+  @override
+  void dispose() {
+    _goal.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    final text = _goal.text.trim();
+    if (text.isEmpty || widget.view.busy || !widget.enabled) return;
+    _goal.clear();
+    widget.onSend(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([widget.listenable, _goal]),
+      builder: (context, _) => LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxHeight < 440;
+          final view = widget.view;
+          final actionStyle = IconButton.styleFrom(
+            minimumSize: const Size.square(WorkspaceSize.tabHeight),
+            fixedSize: const Size.square(WorkspaceSize.tabHeight),
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.standard,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control)),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.sm),
+                child: Row(
+                  children: [
+                    Icon(Icons.auto_awesome_outlined, size: 18, color: theme.colorScheme.primary),
+                    const SizedBox(width: Space.xs),
+                    Text(l.aiAgentTitle, style: theme.textTheme.titleSmall),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: Text(
+                        widget.target.isEmpty ? l.aiAgentAutoTarget : widget.target,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurface.withValues(alpha: .55),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: view.timeline.isEmpty && !view.busy
+                    ? _Welcome(
+                        enabled: widget.enabled,
+                        failed: false,
+                        compact: compact,
+                        onExample: (text) => _goal.text = text,
+                      )
+                    : _Conversation(
+                        runtime: view,
+                        conversationId: 'remote',
+                        canRegenerate: false,
+                        canWithdraw: false,
+                        onRegenerate: () {},
+                        onWithdraw: () {},
+                      ),
+              ),
+              if (widget.error != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.md, Space.xs, Space.md, 0),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.info_outline_rounded, size: 16, color: theme.colorScheme.error),
+                      const SizedBox(width: Space.sm),
+                      Expanded(
+                        child: Text(
+                          _error(l, widget.error),
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: _goal,
+                      enabled: widget.enabled,
+                      minLines: compact ? 2 : 3,
+                      maxLines: compact ? 3 : 6,
+                      maxLength: 4096,
+                      decoration: const InputDecoration(
+                        counterText: '',
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                        filled: false,
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(vertical: Space.sm, horizontal: Space.xs),
+                      ),
+                    ),
+                    const SizedBox(height: Space.sm),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: view.busy
+                          ? IconButton.filledTonal(
+                              tooltip: l.stop,
+                              onPressed: widget.onStop,
+                              style: actionStyle,
+                              icon: const Icon(Icons.stop_rounded, size: 16),
+                            )
+                          : IconButton.filled(
+                              tooltip: l.aiAgentSendShortcut,
+                              onPressed: !widget.enabled || _goal.text.trim().isEmpty ? null : _send,
+                              style: actionStyle.merge(
+                                IconButton.styleFrom(foregroundColor: theme.colorScheme.onPrimary),
+                              ),
+                              icon: const Icon(Icons.arrow_upward_rounded, size: 16),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _AttachmentPasteAction extends Action<PasteTextIntent> {
   _AttachmentPasteAction(this.paste);
   final Future<void> Function(VoidCallback) paste;
@@ -1128,7 +1303,7 @@ class _Conversation extends StatefulWidget {
     required this.onWithdraw,
     this.onFill,
   });
-  final AgentRuntime runtime;
+  final AgentConversationView runtime;
   final String conversationId;
   final bool historyTruncated;
   final ValueChanged<String>? onFill;

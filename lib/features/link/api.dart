@@ -19,4 +19,3 @@ export 'application/link_service.dart'
         linkClientControllerProvider;
 export 'presentation/link_settings.dart' show LinkSettings, LinkCredentialCatalog, linkCredentialCatalogProvider;
 export 'presentation/mobile_link_page.dart' show MobileLinkPage;
-export 'presentation/remote_agent_view.dart' show RemoteAgentView;

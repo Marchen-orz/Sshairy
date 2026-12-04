@@ -5,6 +5,7 @@ export 'domain/resources.dart';
 export 'domain/model.dart';
 export 'domain/conversation.dart';
 export 'application/runtime.dart';
+export 'application/agent_view.dart';
 export 'application/composer.dart';
 export 'application/target.dart';
 export 'application/permission_mode.dart';

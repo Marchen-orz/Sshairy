@@ -21,6 +21,7 @@ import 'context.dart';
 import 'diagnostic.dart' show agentDiagnosticProjection, runAgentDiagnostic, agentHostPage;
 import 'output_store.dart';
 import 'reviewer.dart';
+import 'agent_view.dart';
 import 'user_text.dart';
 
 sealed class AgentTimelineEntry {
@@ -276,7 +277,7 @@ class _Prepared {
 enum _ApprovalOutcome { approved, denied, notExposed }
 
 /// A single owned turn. Model calls propose actions; dispatcher policy and typed handlers perform them.
-class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvocation {
+class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvocation, AgentConversationView {
   /// Tool calls one model reply may run when no setting is wired; the rest go back to the model for a later batch.
   static const defaultToolBatch = 25;
 
@@ -389,11 +390,13 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
   bool Function()? _externalCurrent;
   String get _outputDestination => _externalCurrent == null ? _profile!.identity : _owner;
   int get _outputRevision => _scope?.revision ?? 0;
+  @override
   bool reviewing = false;
   final _deniedReads = <String>{};
   Completer<void>? _resume;
 
   /// Main model requests run so far while the turn waits for [resume]; null when it is not paused.
+  @override
   int? pausedAfter;
   bool _disposed = false;
   bool _uncertain = false;
@@ -402,12 +405,15 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
   AgentPhase phase = AgentPhase.idle;
   String? error;
   bool contextCompacted = false;
+  @override
   AgentApproval? approval;
   AgentHostApproval? hostApproval;
   AgentLocalAccessRequest? localAccessRequest;
   List<AgentChatEntry> get messages => List.unmodifiable(_messages);
   List<AgentExecution> get executions => List.unmodifiable(_executions);
+  @override
   List<AgentTimelineEntry> get timeline => List.unmodifiable(_timeline);
+  @override
   bool get busy => _cancel != null;
   HostId? get resolvedHost => _resolvedHost;
 
@@ -2229,6 +2235,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
   static String _quote(String value) => "'${value.replaceAll("'", "'\\''")}'";
 
   /// [remember] also allows the same exact command on the same host route for the rest of this conversation.
+  @override
   void approve(bool allowed, {required AgentApproval expected, bool remember = false}) {
     if (identical(approval, expected) && _approvalResult?.isCompleted == false) {
       _approvalRemembered = allowed && remember && expected.rememberable;
@@ -2237,6 +2244,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
   }
 
   /// Lets a turn paused by [pauseSteps] go on with a fresh count.
+  @override
   void resume() {
     if (_resume?.isCompleted == false) _resume!.complete();
   }

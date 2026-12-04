@@ -26,6 +26,7 @@ import '../../snippets/api.dart';
 import '../../terminal/api.dart';
 import '../application/workspace.dart';
 import 'mobile_terminal_screen.dart';
+import 'remote_airy.dart';
 import 'workspace_page.dart' show SessionStatusIcon;
 
 enum _MobileNavTab { hosts, airy, link, me }
@@ -1219,7 +1220,7 @@ class _MobileAiryTabState extends ConsumerState<_MobileAiryTab> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: MobileSize.wideContentMaxWidth),
               child: desktop
-                  ? const RemoteAgentView()
+                  ? const RemoteAiryPanel()
                   : Column(
                       children: [
                         SizedBox(

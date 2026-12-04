@@ -374,11 +374,23 @@ class LinkApprovalItem {
 
 /// One row of the desktop Airy Agent timeline shown on a paired phone. Never carries command output.
 class LinkAgentEntry {
-  const LinkAgentEntry({required this.kind, this.text = '', this.target = '', this.command = '', this.state = ''});
+  const LinkAgentEntry({
+    required this.kind,
+    this.text = '',
+    this.target = '',
+    this.command = '',
+    this.state = '',
+    this.id = '',
+    this.capability = '',
+    this.failure,
+    this.exitCode,
+  });
 
   /// `user`, `assistant` or `exec`.
   final String kind;
-  final String text, target, command, state;
+  final String text, target, command, state, id, capability;
+  final String? failure;
+  final int? exitCode;
 
   static const maxText = 4000, maxCommand = 1000;
 
@@ -388,6 +400,10 @@ class LinkAgentEntry {
     'target': target,
     'command': command.length > maxCommand ? command.substring(0, maxCommand) : command,
     'state': state,
+    'id': id,
+    'capability': capability,
+    'failure': failure,
+    'exitCode': exitCode,
   };
 
   factory LinkAgentEntry.fromJson(Map<String, dynamic> j) => LinkAgentEntry(
@@ -396,6 +412,10 @@ class LinkAgentEntry {
     target: j['target'] as String? ?? '',
     command: j['command'] as String? ?? '',
     state: j['state'] as String? ?? '',
+    id: j['id'] as String? ?? '',
+    capability: j['capability'] as String? ?? '',
+    failure: j['failure'] as String?,
+    exitCode: j['exitCode'] as int?,
   );
 }
 
@@ -409,13 +429,16 @@ class LinkAgentSnapshot {
     this.mode = '',
     this.host = '',
     this.entries = const [],
+    this.pausedAfter,
+    this.reviewing = false,
   });
 
   static const maxEntries = 60;
   static const empty = LinkAgentSnapshot();
 
   final String phase, mode, host;
-  final bool busy, configured;
+  final bool busy, configured, reviewing;
+  final int? pausedAfter;
   final String? error;
   final List<LinkAgentEntry> entries;
 
@@ -426,6 +449,8 @@ class LinkAgentSnapshot {
     'error': error,
     'mode': mode,
     'host': host,
+    'pausedAfter': pausedAfter,
+    'reviewing': reviewing,
     'entries': [
       for (final e in entries.length > maxEntries ? entries.sublist(entries.length - maxEntries) : entries) e.toJson(),
     ],
@@ -438,6 +463,8 @@ class LinkAgentSnapshot {
     error: j['error'] as String?,
     mode: j['mode'] as String? ?? '',
     host: j['host'] as String? ?? '',
+    pausedAfter: j['pausedAfter'] as int?,
+    reviewing: j['reviewing'] == true,
     entries: [
       for (final e in j['entries'] as List<dynamic>? ?? const [])
         if (e is Map) LinkAgentEntry.fromJson(e.cast<String, dynamic>()),
