@@ -240,7 +240,8 @@ Future<void> _deleteUpdateStaging(Directory staging) async {
 String? expectedSha256(String sums, String name) {
   for (final line in const LineSplitter().convert(sums)) {
     final parts = line.trim().split(RegExp(r'\s+'));
-    if (parts.length >= 2 && parts.last == name) {
+    // `sha256sum` marks binary-mode entries with a leading `*` on the file name.
+    if (parts.length >= 2 && (parts.last == name || parts.last == '*$name')) {
       return parts.first.toLowerCase();
     }
   }
