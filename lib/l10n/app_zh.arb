@@ -446,6 +446,8 @@
   "editFormatJson": "格式化 JSON",
   "editInvalidJson": "请修正 JSON 语法后再格式化。",
   "editCloseFind": "关闭查找",
+  "editCursorPosition": "行 {line}，列 {column}",
+  "@editCursorPosition": {"placeholders": {"line": {"type": "int"}, "column": {"type": "int"}}},
   "overwrite": "覆盖",
   "uploadAsCopy": "另存为副本",
   "redownload": "重新下载",
@@ -1312,5 +1314,7 @@
   "aiAgentToolFilesEdit": "编辑文件",
   "aiAgentToolFilesSearch": "搜索文件",
   "shortcutAiCandidatePrevious": "上一个 AI 补全候选",
-  "shortcutAiCandidateNext": "下一个 AI 补全候选"
+  "shortcutAiCandidateNext": "下一个 AI 补全候选",
+  "aiStreamOutput": "AI 流式输出",
+  "aiStreamOutputHint": "在 Airy 对话和终端行内任务中逐字实时显示回复；关闭后等待整段回复完成后一次呈现"
 }

@@ -403,9 +403,11 @@ class _EditRow extends ConsumerWidget {
     Future<void> reopen([OpenWithApp? app]) async {
       final preferred = app ?? ref.read(editorAppsProvider).defaultForFile(e.name);
       if (preferred.isBuiltIn) {
+        final id = (e.host, e.remotePath);
+        if (revealTextEditor(id)) return;
         final result = await edits.reopenText(e.id, (text, save, pending) async {
           if (context.mounted) {
-            await showTextEditor(context, name: e.name, text: text, save: save, remote: true, pending: pending);
+            await showTextEditor(context, id: id, name: e.name, text: text, save: save, remote: true, pending: pending);
           }
         });
         if (result case Err(:final error)) report(error);

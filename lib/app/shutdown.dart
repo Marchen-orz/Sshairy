@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/dialog.dart';
+import '../design/floating_window.dart';
 import '../features/ai/api.dart';
 import '../features/connections/api.dart';
 import '../features/credentials/api.dart';
@@ -53,6 +54,10 @@ class _ShutdownGuardState extends ConsumerState<ShutdownGuard> {
   Future<AppExitResponse> _onExit() async {
     if (_asking) return AppExitResponse.cancel;
     _asking = true;
+    if (!await confirmCloseFloatingWindows()) {
+      _asking = false;
+      return AppExitResponse.cancel;
+    }
     final transfers = ref.read(transfersProvider.notifier);
     final edits = ref.read(editsProvider.notifier);
     final forwards = ref.read(forwardsProvider.notifier);

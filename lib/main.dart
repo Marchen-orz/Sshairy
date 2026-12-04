@@ -22,6 +22,7 @@ import 'app/shutdown.dart';
 import 'app/window_brand_icon.dart';
 import 'design/theme.dart';
 import 'design/scrolling.dart';
+import 'design/floating_window.dart';
 import 'design/interface_scale.dart';
 import 'features/settings/api.dart';
 import 'features/sync/api.dart';
@@ -159,7 +160,9 @@ class _SshairyAppState extends ConsumerState<SshairyApp> {
                   child: LinkHostLifecycle(
                     window: widget.window,
                     child: McpPrompts(
-                      child: AgentHostApprovalPrompts(child: WorkspacePage(openPalette: showCommandPalette)),
+                      child: AgentHostApprovalPrompts(
+                        child: FloatingWindowHost(child: WorkspacePage(openPalette: showCommandPalette)),
+                      ),
                     ),
                   ),
                 ),

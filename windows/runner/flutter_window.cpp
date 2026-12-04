@@ -160,6 +160,8 @@ bool FlutterWindow::OnCreate() {
       [this](const auto& call, auto result) {
         HandleWindowMethod(call, std::move(result));
       });
+  file_drag_out_ = std::make_unique<FileDragOut>(
+      flutter_controller_->engine()->messenger(), GetHandle(), content);
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     if (!RestorePlacement(GetHandle())) {
@@ -172,6 +174,10 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (file_drag_out_) {
+    file_drag_out_->Shutdown();
+    file_drag_out_.reset();
+  }
   window_channel_.reset();
   if (flutter_controller_) {
     RemoveWindowSubclass(flutter_controller_->view()->GetNativeWindow(),
@@ -371,6 +377,10 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
   // Alt+F4, the taskbar and the system menu ask Dart, which confirms and shuts down as the close button does and
   // quits the message loop itself. The engine's own close handling let the window go without asking.
+  if (message == FileDragOut::kTaskMessage) {
+    if (file_drag_out_) file_drag_out_->DrainTasks();
+    return 0;
+  }
   if (message == WM_CLOSE && dart_handles_close_ && window_channel_) {
     window_channel_->InvokeMethod("closeRequested", nullptr);
     return 0;

@@ -2696,6 +2696,12 @@ abstract class AppLocalizations {
   /// **'Close find'**
   String get editCloseFind;
 
+  /// No description provided for @editCursorPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Ln {line}, Col {column}'**
+  String editCursorPosition(int line, int column);
+
   /// No description provided for @overwrite.
   ///
   /// In en, this message translates to:
@@ -7729,6 +7735,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next AI completion'**
   String get shortcutAiCandidateNext;
+
+  /// No description provided for @aiStreamOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'AI streaming output'**
+  String get aiStreamOutput;
+
+  /// No description provided for @aiStreamOutputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show replies incrementally as they arrive in Airy and inline terminal tasks'**
+  String get aiStreamOutputHint;
 }
 
 class _AppLocalizationsDelegate

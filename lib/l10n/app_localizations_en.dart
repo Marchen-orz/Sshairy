@@ -1467,6 +1467,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editCloseFind => 'Close find';
 
   @override
+  String editCursorPosition(int line, int column) {
+    return 'Ln $line, Col $column';
+  }
+
+  @override
   String get overwrite => 'Overwrite';
 
   @override
@@ -4282,4 +4287,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shortcutAiCandidateNext => 'Next AI completion';
+
+  @override
+  String get aiStreamOutput => 'AI streaming output';
+
+  @override
+  String get aiStreamOutputHint =>
+      'Show replies incrementally as they arrive in Airy and inline terminal tasks';
 }

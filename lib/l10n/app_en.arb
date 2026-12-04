@@ -475,6 +475,8 @@
   "editFormatJson": "Format JSON",
   "editInvalidJson": "Fix the JSON syntax before formatting.",
   "editCloseFind": "Close find",
+  "editCursorPosition": "Ln {line}, Col {column}",
+  "@editCursorPosition": {"placeholders": {"line": {"type": "int"}, "column": {"type": "int"}}},
   "overwrite": "Overwrite",
   "uploadAsCopy": "Upload as a copy",
   "redownload": "Download again",
@@ -1498,5 +1500,7 @@
   "aiAgentToolFilesEdit": "Edit file",
   "aiAgentToolFilesSearch": "Search files",
   "shortcutAiCandidatePrevious": "Previous AI completion",
-  "shortcutAiCandidateNext": "Next AI completion"
+  "shortcutAiCandidateNext": "Next AI completion",
+  "aiStreamOutput": "AI streaming output",
+  "aiStreamOutputHint": "Show replies incrementally as they arrive in Airy and inline terminal tasks"
 }

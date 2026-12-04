@@ -1408,6 +1408,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editCloseFind => '关闭查找';
 
   @override
+  String editCursorPosition(int line, int column) {
+    return '行 $line，列 $column';
+  }
+
+  @override
   String get overwrite => '覆盖';
 
   @override
@@ -4087,4 +4092,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get shortcutAiCandidateNext => '下一个 AI 补全候选';
+
+  @override
+  String get aiStreamOutput => 'AI 流式输出';
+
+  @override
+  String get aiStreamOutputHint => '在 Airy 对话和终端行内任务中逐字实时显示回复；关闭后等待整段回复完成后一次呈现';
 }

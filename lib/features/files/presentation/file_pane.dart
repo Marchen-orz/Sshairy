@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,6 +17,7 @@ import '../../../foundation/file_system.dart';
 import '../../../foundation/open_external.dart';
 import '../../../foundation/result.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../platform/file_drag_out.dart';
 import '../../../platform/file_drop.dart';
 import '../../connections/api.dart';
 import '../../hosts/api.dart';
@@ -23,6 +25,7 @@ import '../../settings/api.dart';
 import '../adapters/desktop.dart';
 import '../application/bookmarks.dart';
 import '../application/browser.dart';
+import '../application/drag_out.dart';
 import '../application/edits.dart';
 import '../application/file_ops.dart';
 import '../application/file_systems.dart';
@@ -81,7 +84,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
   final _scroll = ScrollController();
   final _filter = TextEditingController();
   final _pathField = TextEditingController();
-  var _editingPath = false, _dropping = false;
+  var _editingPath = false, _dropping = false, _nativeDragging = false;
   final _localEditors = <String>{};
   var _editedPath = '';
   var _typed = '';
@@ -90,6 +93,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
   FileBrowser get b => widget.browser;
   AppLocalizations get l => AppLocalizations.of(context);
   TransferManager get _transfers => ref.read(transfersProvider.notifier);
+  FileDragOut get _dragOut => ref.read(fileDragOutProvider);
 
   @override
   void initState() {
@@ -156,10 +160,20 @@ class _FilePaneState extends ConsumerState<FilePane> {
     final preferred = app ?? ref.read(editorAppsProvider).defaultForFile(name);
     if (host != null) {
       final edits = ref.read(editsProvider.notifier);
+      final id = (host.id, path);
+      if (preferred.isBuiltIn && revealTextEditor(id)) return;
       final result = preferred.isBuiltIn
           ? await edits.openText(host, path, (text, save, pending) async {
               if (mounted) {
-                await showTextEditor(context, name: name, text: text, save: save, remote: true, pending: pending);
+                await showTextEditor(
+                  context,
+                  id: id,
+                  name: name,
+                  text: text,
+                  save: save,
+                  remote: true,
+                  pending: pending,
+                );
               }
             })
           : await edits.open(host, path, app: app);
@@ -181,12 +195,13 @@ class _FilePaneState extends ConsumerState<FilePane> {
       if (mounted && !opened) _toast(l.errLaunchFailed);
       return;
     }
-    if (!_localEditors.add(path)) return;
+    if (revealTextEditor(path) || !_localEditors.add(path)) return;
     try {
       final document = await TextFileDocument.open(localFiles, path);
       if (mounted) {
         await showTextEditor(
           context,
+          id: path,
           name: name,
           text: document.text,
           save: (text) async {
@@ -222,6 +237,78 @@ class _FilePaneState extends ConsumerState<FilePane> {
   }
 
   void _send(List<FileEntry> items, FileBrowser to) => _report(FilePaneSend(FileDrag(b, items), to).run(_transfers));
+
+  void _maybeStartNativeDragOut(Offset globalPosition, FileDrag drag) {
+    if (_nativeDragging || !b.ready || drag.entries.isEmpty) return;
+    final view = View.of(context);
+    final size = view.physicalSize / view.devicePixelRatio;
+    if (globalPosition.dx >= 0 &&
+        globalPosition.dy >= 0 &&
+        globalPosition.dx <= size.width &&
+        globalPosition.dy <= size.height) {
+      return;
+    }
+    unawaited(_startNativeDragOut(drag));
+  }
+
+  Future<void> _startNativeDragOut(FileDrag drag) async {
+    if (_nativeDragging || !mounted) return;
+    _nativeDragging = true;
+    try {
+      final FileDragOutResult result;
+      if (b.local) {
+        final paths = [for (final e in drag.entries) b.pathOf(e)];
+        result = await _dragOut.startLocal(paths);
+      } else {
+        final fileSystems = ref.read(fileSystemsProvider);
+        final FsHandle handle;
+        if (b.location != null) {
+          handle = await b.location!.acquire();
+        } else {
+          final host = b.host;
+          if (host == null) return;
+          fileSystems.remember(host);
+          handle = await fileSystems.acquire(host.id, const NoPrompts());
+        }
+        final CollectedDragOut collected;
+        try {
+          collected = await collectDragOutItems(handle.fs, b.path, drag.entries);
+        } on Object {
+          handle.release();
+          rethrow;
+        }
+        if (collected.items.isEmpty) {
+          handle.release();
+          return;
+        }
+        final source = FsDragOutSource(handle, collected.remotePaths);
+        result = await _dragOut.startVirtual(collected.items, source);
+      }
+      if (result.outcome == FileDragOutOutcome.internal && result.clientPhysicalPosition != null && mounted) {
+        _dropInternal(drag, result.clientPhysicalPosition!);
+      }
+    } on Object catch (error) {
+      if (mounted) _report(error);
+    } finally {
+      _nativeDragging = false;
+    }
+  }
+
+  void _dropInternal(FileDrag drag, Offset physicalClientPosition) {
+    final view = View.of(context);
+    final logical = physicalClientPosition / view.devicePixelRatio;
+    final hit = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(hit, logical, view.viewId);
+    for (final entry in hit.path) {
+      final target = entry.target;
+      if (target is _RenderFilePaneDropSurface) {
+        if (target.browser != b && target.browser.ready) {
+          _report(FilePaneSend(drag, target.browser).run(_transfers));
+        }
+        return;
+      }
+    }
+  }
 
   Future<void> _downloadTo(List<FileEntry> items) async {
     final dir = await pickDirectory();
@@ -450,7 +537,9 @@ class _FilePaneState extends ConsumerState<FilePane> {
         enabled: b.ready,
         onHover: (on) => setState(() => _dropping = on),
         onDrop: (paths, _) => _upload(paths),
-        child: DragTarget<FileDrag>(
+        child: _FilePaneDropSurface(
+          browser: b,
+          child: DragTarget<FileDrag>(
           onWillAcceptWithDetails: (d) => d.data.from != b && b.ready,
           onAcceptWithDetails: (d) => _report(FilePaneSend(d.data, b).run(_transfers)),
           builder: (context, candidates, _) => DecoratedBox(
@@ -481,6 +570,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -763,7 +853,8 @@ class _FilePaneState extends ConsumerState<FilePane> {
                               onTap: () => _tap(e),
                               onSecondaryTap: (p) => _menu(p, e),
                             );
-                            if (_others.isEmpty) return row;
+                            final canDragOut = _dragOut.supported;
+                            if (_others.isEmpty && !canDragOut) return row;
                             final targets = _targets(e);
                             void onStart() {
                               if (!b.selected.contains(e.name)) b.select(e.name);
@@ -789,6 +880,9 @@ class _FilePaneState extends ConsumerState<FilePane> {
                               data: FileDrag(b, targets),
                               dragAnchorStrategy: pointerDragAnchorStrategy,
                               onDragStarted: onStart,
+                              onDragUpdate: canDragOut
+                                  ? (details) => _maybeStartNativeDragOut(details.globalPosition, FileDrag(b, targets))
+                                  : null,
                               feedback: _DragFeedback(targets),
                               child: row,
                             );
@@ -816,6 +910,27 @@ class FilePaneSend {
     if (drag.entries.isEmpty || !to.ready) return null;
     return queueCopy(transfers, from, [for (final e in drag.entries) from.pathOf(e)], to, to.path);
   }
+}
+
+/// Marks a [FilePane] in the render tree so native drag-out returned inside the window routes to the right pane.
+class _FilePaneDropSurface extends SingleChildRenderObjectWidget {
+  const _FilePaneDropSurface({required this.browser, required super.child});
+
+  final FileBrowser browser;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderFilePaneDropSurface(browser);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderFilePaneDropSurface renderObject) {
+    renderObject.browser = browser;
+  }
+}
+
+class _RenderFilePaneDropSurface extends RenderProxyBoxWithHitTestBehavior {
+  _RenderFilePaneDropSurface(this.browser) : super(behavior: HitTestBehavior.translucent);
+
+  FileBrowser browser;
 }
 
 /// Queues [paths] on [from] into [targetDir] on [to], either null for this device; the failure, if any.

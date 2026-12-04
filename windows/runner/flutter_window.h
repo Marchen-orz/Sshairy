@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 
+#include "file_drag_out.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -40,6 +41,7 @@ class FlutterWindow : public Win32Window {
                                             UINT_PTR id, DWORD_PTR data);
 
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> window_channel_;
+  std::unique_ptr<FileDragOut> file_drag_out_;
   std::optional<RECT> maximize_button_;
   bool maximize_hovered_ = false;
   // Set once Dart listens on the window channel; from then on Dart decides whether a close request quits.

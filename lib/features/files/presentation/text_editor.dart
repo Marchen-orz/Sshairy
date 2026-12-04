@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../design/dialog.dart';
+import '../../../design/floating_window.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/text_editor.dart' show maxTextEditorBytes;
@@ -10,23 +13,30 @@ import '../domain/open_with.dart' show fileTypeKey;
 import 'editor_highlight.dart';
 import 'file_text.dart';
 
+/// Opens [text] in a floating editor window (docs/UI.md §6) and completes when that window closes. With [id], a
+/// second call for the same file raises the open window instead.
 Future<void> showTextEditor(
   BuildContext context, {
+  Object? id,
   required String name,
   required String text,
   required Future<String?> Function(String) save,
   bool remote = false,
   bool pending = false,
-}) async {
-  await showAppDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _TextEditor(name: name, text: text, save: save, remote: remote, pending: pending),
-  );
-}
+}) => showFloatingWindow(
+  context,
+  id: ('textEditor', id ?? Object()),
+  label: name,
+  builder: (context, window) =>
+      _TextEditor(window: window, name: name, text: text, save: save, remote: remote, pending: pending),
+);
+
+/// Restores and raises the editor already open for [id]; false when there is none.
+bool revealTextEditor(Object id) => revealFloatingWindow(('textEditor', id));
 
 class _TextEditor extends StatefulWidget {
   const _TextEditor({
+    required this.window,
     required this.name,
     required this.text,
     required this.save,
@@ -34,6 +44,7 @@ class _TextEditor extends StatefulWidget {
     required this.pending,
   });
 
+  final FloatingWindow window;
   final String name, text;
   final Future<String?> Function(String) save;
   final bool remote, pending;
@@ -49,6 +60,7 @@ class _TextEditorState extends State<_TextEditor> {
   late final _canFormat = fileTypeKey(widget.name) == 'ext:json';
   final _query = TextEditingController(), _replacement = TextEditingController();
   final _editorFocus = FocusNode(), _queryFocus = FocusNode();
+  final _scroll = ScrollController();
   List<int> _matches = const [];
   int _active = -1;
   var _showFind = false, _showReplace = false;
@@ -57,19 +69,62 @@ class _TextEditorState extends State<_TextEditor> {
   late bool _pending = widget.pending;
   var _saving = false, _confirming = false, _saved = false;
   String? _error;
+  String? _linesOf;
+  List<int> _starts = const [0];
 
   bool get _dirty => _text.text != _savedText;
   bool get _canSave => !_saving && (_dirty || _error != null || _pending);
 
+  /// Where each line begins.
+  List<int> get _lineStarts {
+    final text = _text.text;
+    if (!identical(text, _linesOf)) {
+      _linesOf = text;
+      final starts = [0];
+      for (var i = 0; i < text.length; i++) {
+        if (text.codeUnitAt(i) == 10) starts.add(i + 1);
+      }
+      _starts = starts;
+    }
+    return _starts;
+  }
+
+  /// The 1-based line holding [offset].
+  int _lineOf(int offset) {
+    final starts = _lineStarts;
+    var lo = 0, hi = starts.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (starts[mid] <= offset) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return math.max(1, lo);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _text.selection = const TextSelection.collapsed(offset: 0);
+    _text.addListener(_label);
+    widget.window.confirmClose = () async => (!_dirty && !_saving) || await _confirmDiscard();
+  }
+
   @override
   void dispose() {
+    widget.window.confirmClose = null;
     _text.dispose();
     _query.dispose();
     _replacement.dispose();
     _editorFocus.dispose();
     _queryFocus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
+
+  void _label() => widget.window.label.value = _dirty ? '● ${widget.name}' : widget.name;
 
   void _openFind({bool replace = false}) {
     final selection = _text.selection;
@@ -85,10 +140,7 @@ class _TextEditorState extends State<_TextEditor> {
   }
 
   void _escape() {
-    if (!_showFind) {
-      _close();
-      return;
-    }
+    if (!_showFind) return;
     setState(() {
       _showFind = false;
       if (_toolError == _ToolError.tooLarge) _toolError = null;
@@ -151,6 +203,22 @@ class _TextEditorState extends State<_TextEditor> {
     _refreshMatches(at: caret, reveal: reveal);
   }
 
+  /// Tab indents the way the file already does: tabs, else its first run of leading spaces, else four spaces.
+  void _indent() {
+    if (_saving) return;
+    final value = _text.value;
+    final selection = value.selection;
+    if (!selection.isValid) return;
+    final text = value.text;
+    final unit = RegExp(r'^\t', multiLine: true).hasMatch(text)
+        ? '\t'
+        : ' ' * (RegExp(r'^( +)\S', multiLine: true).firstMatch(text)?.group(1)!.length.clamp(2, 8) ?? 4);
+    final next = value.replaced(selection, unit);
+    if (next.text.length > maxTextEditorBytes) return;
+    _text.value = next;
+    _textChanged(next.text);
+  }
+
   void _replace({required bool all}) {
     if (_saving || _active < 0) return;
     final before = _text.text;
@@ -199,61 +267,64 @@ class _TextEditorState extends State<_TextEditor> {
     icon: Icon(icon, size: Space.lg),
   );
 
-  Widget _findBar(AppLocalizations l) => Column(
-    children: [
-      Row(
-        children: [
-          Expanded(
-            child: CallbackShortcuts(
-              bindings: {const SingleActivator(LogicalKeyboardKey.enter, shift: true): () => _moveMatch(-1)},
-              child: TextField(
-                controller: _query,
-                focusNode: _queryFocus,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(hintText: l.find, isDense: true),
-                onChanged: (_) {
-                  if (_toolError == _ToolError.tooLarge) _toolError = null;
-                  _refreshMatches(reveal: true);
-                },
-                onEditingComplete: () {},
-                onSubmitted: (_) => _moveMatch(1),
-              ),
-            ),
-          ),
-          if (_query.text.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(l.matchCount(_active + 1, _matches.length), softWrap: false),
-              ),
-            ),
-          _tool(l.previous, Icons.keyboard_arrow_up, _active < 0 ? null : () => _moveMatch(-1)),
-          _tool(l.next, Icons.keyboard_arrow_down, _active < 0 ? null : () => _moveMatch(1)),
-          _tool(l.editCloseFind, Icons.close, _escape),
-        ],
-      ),
-      if (_showReplace)
+  Widget _findBar(AppLocalizations l) => Padding(
+    padding: const EdgeInsets.fromLTRB(Space.sm, Space.xs, Space.xs, Space.xs),
+    child: Column(
+      spacing: Space.xs,
+      children: [
         Row(
           children: [
             Expanded(
-              child: TextField(
-                controller: _replacement,
-                textInputAction: TextInputAction.done,
-                decoration: InputDecoration(hintText: l.editReplaceWith, isDense: true),
-                onChanged: (_) {
-                  if (_toolError == _ToolError.tooLarge) setState(() => _toolError = null);
-                },
-                onEditingComplete: () {},
-                onSubmitted: (_) => _replace(all: false),
+              child: CallbackShortcuts(
+                bindings: {const SingleActivator(LogicalKeyboardKey.enter, shift: true): () => _moveMatch(-1)},
+                child: TextField(
+                  controller: _query,
+                  focusNode: _queryFocus,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(hintText: l.find, isDense: true),
+                  onChanged: (_) {
+                    if (_toolError == _ToolError.tooLarge) _toolError = null;
+                    _refreshMatches(reveal: true);
+                  },
+                  onEditingComplete: () {},
+                  onSubmitted: (_) => _moveMatch(1),
+                ),
               ),
             ),
-            _tool(l.replace, Icons.find_replace, _saving || _active < 0 ? null : () => _replace(all: false)),
-            _tool(l.editReplaceAll, Icons.done_all, _saving || _active < 0 ? null : () => _replace(all: true)),
+            if (_query.text.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(l.matchCount(_active + 1, _matches.length), softWrap: false),
+                ),
+              ),
+            _tool(l.previous, Icons.keyboard_arrow_up, _active < 0 ? null : () => _moveMatch(-1)),
+            _tool(l.next, Icons.keyboard_arrow_down, _active < 0 ? null : () => _moveMatch(1)),
+            _tool(l.editCloseFind, Icons.close, _escape),
           ],
         ),
-      const SizedBox(height: Space.sm),
-    ],
+        if (_showReplace)
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _replacement,
+                  textInputAction: TextInputAction.done,
+                  decoration: InputDecoration(hintText: l.editReplaceWith, isDense: true),
+                  onChanged: (_) {
+                    if (_toolError == _ToolError.tooLarge) setState(() => _toolError = null);
+                  },
+                  onEditingComplete: () {},
+                  onSubmitted: (_) => _replace(all: false),
+                ),
+              ),
+              _tool(l.replace, Icons.find_replace, _saving || _active < 0 ? null : () => _replace(all: false)),
+              _tool(l.editReplaceAll, Icons.done_all, _saving || _active < 0 ? null : () => _replace(all: true)),
+            ],
+          ),
+      ],
+    ),
   );
 
   Future<void> _save() async {
@@ -269,6 +340,7 @@ class _TextEditorState extends State<_TextEditor> {
         _saved = error == null;
         _error = error == null ? null : fileErrorCode(AppLocalizations.of(context), error);
       });
+      _label();
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -280,31 +352,35 @@ class _TextEditorState extends State<_TextEditor> {
     }
   }
 
+  Future<bool> _confirmDiscard() async {
+    if (_confirming || !mounted) return false;
+    final l = AppLocalizations.of(context);
+    _confirming = true;
+    final discard = await showAppDialog<bool>(
+      context: context,
+      builder: (context) => AppDialog(
+        content: Text(l.editDiscardInput),
+        actions: [
+          TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l.discard)),
+        ],
+      ),
+    );
+    _confirming = false;
+    return discard == true;
+  }
+
   Future<void> _close() async {
     if (_saving || _confirming) return;
-    if (_dirty) {
-      final l = AppLocalizations.of(context);
-      _confirming = true;
-      final discard = await showAppDialog<bool>(
-        context: context,
-        builder: (context) => AppDialog(
-          content: Text(l.editDiscardInput),
-          actions: [
-            TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l.discard)),
-          ],
-        ),
-      );
-      _confirming = false;
-      if (!mounted || discard != true) return;
-    }
-    Navigator.pop(context);
+    if (_dirty && !await _confirmDiscard()) return;
+    if (mounted) widget.window.close();
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final toolError = switch (_toolError) {
       _ToolError.invalidJson => l.editInvalidJson,
       _ToolError.tooLarge => l.editTextTooLarge,
@@ -313,80 +389,221 @@ class _TextEditorState extends State<_TextEditor> {
     final status = _saving
         ? (widget.remote ? l.esUploading : l.save)
         : toolError ?? _error ?? (_saved && !_dirty ? (widget.remote ? l.editSynced : l.mobileFileSaved) : null);
-    return PopScope(
-      canPop: !_dirty && !_saving,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _close();
+    final textStyle = mono(context, theme.textTheme.bodyMedium);
+    final small = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
+    const divider = Divider(height: 1, thickness: 1);
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): _save,
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _save,
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): _openFind,
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _openFind,
+        const SingleActivator(LogicalKeyboardKey.keyH, control: true): () => _openFind(replace: true),
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true, alt: true): () => _openFind(replace: true),
+        const SingleActivator(LogicalKeyboardKey.escape): _escape,
       },
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyS, control: true): _save,
-          const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _save,
-          const SingleActivator(LogicalKeyboardKey.keyF, control: true): _openFind,
-          const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _openFind,
-          const SingleActivator(LogicalKeyboardKey.keyH, control: true): () => _openFind(replace: true),
-          const SingleActivator(LogicalKeyboardKey.keyF, meta: true, alt: true): () => _openFind(replace: true),
-          const SingleActivator(LogicalKeyboardKey.escape): _escape,
-        },
-        child: AppDialog(
-          width: 900,
-          title: Row(
-            children: [
-              Expanded(
-                child: Tooltip(
-                  message: widget.name,
-                  child: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FloatingWindowBar(
+            onClose: _saving ? () {} : _close,
+            title: ListenableBuilder(
+              listenable: _text,
+              builder: (context, _) => Row(
+                children: [
+                  if (_dirty) ...[
+                    Icon(Icons.circle, size: Space.sm, color: scheme.primary),
+                    const SizedBox(width: Space.sm),
+                  ],
+                  Flexible(
+                    child: Tooltip(
+                      message: widget.name,
+                      child: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                ],
               ),
+            ),
+            actions: [
               _tool(l.find, Icons.search, _openFind),
               _tool(l.editReplaceWith, Icons.find_replace, () => _openFind(replace: true)),
               if (_canFormat) _tool(l.editFormatJson, Icons.format_align_left, _saving ? null : _format),
+              ListenableBuilder(
+                listenable: _text,
+                builder: (context, _) => _tool(l.save, Icons.save_outlined, _canSave ? _save : null),
+              ),
             ],
           ),
-          content: SizedBox(
-            height: MediaQuery.sizeOf(context).height * .65,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_showFind) _findBar(l),
-                Expanded(
-                  child: TextField(
-                    controller: _text,
-                    focusNode: _editorFocus,
-                    autofocus: true,
-                    readOnly: _saving,
-                    expands: true,
-                    maxLines: null,
-                    textAlignVertical: TextAlignVertical.top,
-                    style: mono(context, theme.textTheme.bodyMedium),
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: const InputDecoration(border: OutlineInputBorder()),
-                    onChanged: _textChanged,
+          divider,
+          if (_showFind) ...[_findBar(l), divider],
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, _) => Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _LineGutter(
+                    text: _text,
+                    scroll: _scroll,
+                    style: textStyle.copyWith(color: scheme.onSurfaceVariant),
+                    current: textStyle.copyWith(color: scheme.onSurface),
+                    lineStarts: () => _lineStarts,
+                    lineOf: _lineOf,
+                    editor: () => _editorFocus.context?.findAncestorStateOfType<EditableTextState>(),
                   ),
-                ),
-                if (status != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: Space.sm),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        status,
-                        style: (toolError != null || _error != null) && !_saving
-                            ? TextStyle(color: theme.colorScheme.error)
-                            : null,
+                  Expanded(
+                    child: CallbackShortcuts(
+                      bindings: {const SingleActivator(LogicalKeyboardKey.tab): _indent},
+                      child: TextField(
+                        controller: _text,
+                        focusNode: _editorFocus,
+                        scrollController: _scroll,
+                        autofocus: true,
+                        readOnly: _saving,
+                        expands: true,
+                        maxLines: null,
+                        textAlignVertical: TextAlignVertical.top,
+                        style: textStyle,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        decoration: const InputDecoration.collapsed(hintText: null),
+                        onChanged: _textChanged,
                       ),
                     ),
                   ),
-              ],
+                ],
+              ),
             ),
           ),
-          actions: [
-            TextButton(onPressed: _saving ? null : _close, child: Text(l.close)),
-            FilledButton(onPressed: _canSave ? _save : null, child: Text(l.save)),
-          ],
-        ),
+          divider,
+          SizedBox(
+            height: Space.xl,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.md),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        status ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: (toolError != null || _error != null) && !_saving
+                            ? small?.copyWith(color: scheme.error)
+                            : small,
+                      ),
+                    ),
+                  ),
+                  ListenableBuilder(
+                    listenable: _text,
+                    builder: (context, _) {
+                      final offset = _text.selection.isValid ? _text.selection.extentOffset : 0;
+                      final line = _lineOf(offset);
+                      return Text(l.editCursorPosition(line, offset - _lineStarts[line - 1] + 1), style: small);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Line numbers beside the editor, placed from the editor's own layout so wrapped lines keep theirs.
+class _LineGutter extends StatefulWidget {
+  const _LineGutter({
+    required this.text,
+    required this.scroll,
+    required this.style,
+    required this.current,
+    required this.lineStarts,
+    required this.lineOf,
+    required this.editor,
+  });
+
+  final TextEditingController text;
+  final ScrollController scroll;
+  final TextStyle style, current;
+  final List<int> Function() lineStarts;
+  final int Function(int offset) lineOf;
+  final EditableTextState? Function() editor;
+
+  @override
+  State<_LineGutter> createState() => _LineGutterState();
+}
+
+class _LineGutterState extends State<_LineGutter> {
+  final _key = GlobalKey();
+  var _scaler = TextScaler.noScaling;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.text,
+    builder: (context, _) {
+      final digits = math.max(2, '${widget.lineStarts().length}'.length);
+      _scaler = MediaQuery.textScalerOf(context);
+      final sample = TextPainter(
+        text: TextSpan(text: '0' * digits, style: widget.style),
+        textDirection: TextDirection.ltr,
+        textScaler: _scaler,
+      )..layout();
+      final width = sample.width + Space.md + Space.sm;
+      sample.dispose();
+      return ExcludeSemantics(
+        child: SizedBox(
+          width: width,
+          child: CustomPaint(key: _key, painter: _GutterPainter(this, Listenable.merge([widget.text, widget.scroll]))),
+        ),
+      );
+    },
+  );
+}
+
+class _GutterPainter extends CustomPainter {
+  _GutterPainter(this.gutter, Listenable repaint) : super(repaint: repaint);
+
+  final _LineGutterState gutter;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final widget = gutter.widget;
+    final render = widget.editor()?.renderEditable;
+    final box = gutter._key.currentContext?.findRenderObject();
+    if (render == null || box is! RenderBox || !render.attached || !render.hasSize || !box.attached) return;
+    final top = box.globalToLocal(render.localToGlobal(Offset.zero)).dy;
+    final starts = widget.lineStarts();
+    final text = widget.text;
+    final current = widget.lineOf(text.selection.isValid ? text.selection.extentOffset : 0) - 1;
+    final textLength = text.text.length;
+    Rect caret(int line) => render.getLocalRectForCaret(TextPosition(offset: math.min(starts[line], textLength)));
+    var lo = 0, hi = starts.length - 1;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (caret(mid).bottom < 0) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(0, math.max(0, top), size.width, math.min(size.height, top + render.size.height)));
+    for (var line = lo; line < starts.length; line++) {
+      final rect = caret(line);
+      if (rect.top > render.size.height) break;
+      final number = TextPainter(
+        text: TextSpan(text: '${line + 1}', style: line == current ? widget.current : widget.style),
+        textDirection: TextDirection.ltr,
+        textScaler: gutter._scaler,
+      )..layout();
+      number.paint(canvas, Offset(size.width - Space.md - number.width, top + rect.center.dy - number.height / 2));
+      number.dispose();
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_GutterPainter old) => true;
 }
