@@ -19,12 +19,16 @@ class SidebarFrame extends StatefulWidget {
     required this.onResize,
     required this.resizeLabel,
     this.sidebar,
+    this.overlay = false,
   });
 
   final Widget child;
 
   /// Null while hidden.
   final Widget? sidebar;
+
+  /// Covers the page instead of sharing the row, for windows too narrow to give the page [WorkspaceSize.terminalMin].
+  final bool overlay;
 
   /// The stored width, not yet limited by the space there is.
   final double width;
@@ -77,10 +81,11 @@ class _SidebarFrameState extends State<SidebarFrame> with SingleTickerProviderSt
     builder: (context, constraints) {
       final scheme = Theme.of(context).colorScheme;
       final available = constraints.maxWidth;
-      final width = SidebarFrame.clampWidth(widget.width, available);
+      final fitted = SidebarFrame.clampWidth(widget.width, available);
+      final width = widget.overlay ? min(fitted, available - WorkspaceSize.divider) : fitted;
       final sidebar = widget.sidebar;
       final visible = sidebar ?? (shown ? _leaving : null);
-      final room = width + WorkspaceSize.divider;
+      final room = widget.overlay ? 0.0 : width + WorkspaceSize.divider;
       const grab = WorkspaceSize.dividerGrab, step = Space.xl;
       double clamp(double w) => SidebarFrame.clampWidth(w, available);
       void resize(double w) {
@@ -107,7 +112,9 @@ class _SidebarFrameState extends State<SidebarFrame> with SingleTickerProviderSt
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(child: visible),
+                      Expanded(
+                        child: widget.overlay ? Material(color: scheme.surface, child: visible) : visible,
+                      ),
                       const VerticalDivider(width: WorkspaceSize.divider),
                     ],
                   ),

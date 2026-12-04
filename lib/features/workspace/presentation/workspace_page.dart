@@ -83,6 +83,8 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
   late var _navigationExpanded = ref.read(settingsProvider).get(SettingKeys.navigationExpanded);
   late var _navigationWidth = ref.read(settingsProvider).get(SettingKeys.navigationWidth);
   late var _monitorWidth = ref.read(settingsProvider).get(SettingKeys.monitorWidth);
+  // Below the wide breakpoint the monitor covers the terminal, so it opens on request and is not remembered.
+  var _monitorOverlay = false;
   var _windowWidth = 0.0;
   final _surfaceKey = GlobalKey();
 
@@ -435,6 +437,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     _windowWidth = WorkspacePage.effectiveWindowWidth(_windowWidth, size);
     final wide = _windowWidth >= WorkspaceSize.wideBreakpoint;
     final showMonitor = settings.get(SettingKeys.showMonitor);
+    final monitorShown = wide ? showMonitor : _monitorOverlay;
     final showFiles = settings.get(SettingKeys.showFiles);
     final dock = settings.get(SettingKeys.filesDock);
     final settingsNotifier = ref.read(settingsProvider.notifier);
@@ -545,7 +548,8 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
         width: _monitorWidth,
         onResize: _setMonitorWidth,
         resizeLabel: l.resizeMonitor,
-        sidebar: monitored && showMonitor && wide
+        overlay: !wide,
+        sidebar: monitored && monitorShown
             ? host != null
                   ? MonitorPanel(key: ValueKey('monitor-${tab.id.value}'), host: host, active: state.active == tab.id)
                   : MonitorPanel.local(
@@ -639,12 +643,14 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
             spacing: Space.xs / 2,
             children: [
               if (activeTab != null) ...[
-                if (activeMonitored && wide)
+                if (activeMonitored)
                   _BarToggle(
                     tooltip: l.monitor,
                     icon: Icons.monitor_heart_outlined,
-                    selected: showMonitor,
-                    onPressed: () => settingsNotifier.set(SettingKeys.showMonitor, !showMonitor),
+                    selected: monitorShown,
+                    onPressed: () => wide
+                        ? settingsNotifier.set(SettingKeys.showMonitor, !showMonitor)
+                        : setState(() => _monitorOverlay = !_monitorOverlay),
                   ),
                 if (activeSession != null)
                   _BarToggle(
