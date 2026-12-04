@@ -742,6 +742,20 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
               },
             ),
             gap,
+            AppToggleRow(
+              key: const ValueKey('ai-config-stream-output'),
+              title: l.aiStreamOutput,
+              value: ref.watch(settingsProvider).get(SettingKeys.aiStreamOutput),
+              onChanged: locked
+                  ? null
+                  : (v) => ref.read(settingsProvider.notifier).set(SettingKeys.aiStreamOutput, v),
+            ),
+            const SizedBox(height: Space.xs),
+            Text(
+              l.aiStreamOutputHint,
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            gap,
             const Divider(),
             gap,
             AppToggleRow(

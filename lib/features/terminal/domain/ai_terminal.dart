@@ -179,6 +179,28 @@ final _terminalAiSensitive = RegExp(
 /// Auxiliary filtering only; it cannot identify every unknown secret.
 bool terminalAiSensitiveText(String text) => _terminalAiSensitive.hasMatch(text);
 
+final _terminalAiErrorOutput = RegExp(
+  r'(?:command not found|not recognized as (?:the name of a cmdlet|an internal or external command)|'
+  r'no such file or directory|permission denied|operation not permitted|'
+  r'is not a git command|unknown (?:option|flag|command)|unrecognized option|invalid option|'
+  r'syntax error|commandnotfoundexception|cannot find path|cannot access|fatal:|error:|failed:)',
+  caseSensitive: false,
+);
+
+/// Conservative error-text check used only when no semantic OSC 133 exit code is available.
+bool terminalAiOutputLooksFailed(String output) {
+  final trimmed = output.trim();
+  if (trimmed.isEmpty) return false;
+  return _terminalAiErrorOutput.hasMatch(trimmed);
+}
+
+/// Whether [entry] represents a failed run. With semantic integration, exitCode is authoritative.
+bool terminalAiEntryFailed(TerminalAiHistoryEntry entry, {required bool semantic}) {
+  if (entry.exitCode != null) return entry.exitCode != 0;
+  if (semantic) return false;
+  return entry.resultStatus != TerminalAiHistoryResultStatus.unavailable && terminalAiOutputLooksFailed(entry.output);
+}
+
 Map<String, Object?> terminalAiHistoryData(TerminalAiHistoryEntry entry) => {
   'text': entry.text,
   'at': entry.at.toUtc().toIso8601String(),
@@ -208,9 +230,14 @@ List<TerminalAiHistoryEntry> boundedTerminalAiHistory(
       continue;
     }
     final empty = entry.resultStatus == TerminalAiHistoryResultStatus.unavailable
-        ? entry.output.isEmpty && entry.exitCode == null && entry.boundary == null
+        ? entry.output.isEmpty
               ? entry
-              : entry.withResult(status: TerminalAiHistoryResultStatus.unavailable, output: '')
+              : entry.withResult(
+                  status: TerminalAiHistoryResultStatus.unavailable,
+                  output: '',
+                  exitCode: entry.exitCode,
+                  boundary: entry.boundary,
+                )
         : entry.output.isEmpty
         ? entry
         : entry.withResult(

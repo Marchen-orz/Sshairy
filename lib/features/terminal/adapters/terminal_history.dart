@@ -235,15 +235,37 @@ extension _TerminalHistoryResults on TerminalSession {
         _logicalLinePrefix(pending.submitted.y, pending.submitted.x) == pending.prefix;
   }
 
+  void _recordExitCodeOnly(_PendingCommandResult pending, int exitCode, TerminalAiHistoryBoundary boundary) {
+    final index = _aiHistory.indexWhere((entry) => identical(entry, pending.entry));
+    if (index < 0 || pending.sensitive) {
+      _discardPendingCommandResult();
+      return;
+    }
+    final result = _aiHistory[index] = pending.entry.withResult(
+      status: TerminalAiHistoryResultStatus.unavailable,
+      output: '',
+      exitCode: exitCode,
+      boundary: boundary,
+    );
+    pending.done.complete(result);
+    final bounded = _storedAiHistory(_aiHistory);
+    _aiHistory
+      ..clear()
+      ..addAll(bounded);
+    _historyRevision++;
+    _discardPendingCommandResult();
+  }
+
   void _historyOsc(String code, List<String> arguments) {
     if (code != '133' && code != '633' || arguments.isEmpty) return;
     final pending = _pendingCommandResult;
     if (pending == null) return;
-    if (!_resultBoundaryCurrent(pending)) {
+    final boundary = code == '133' ? TerminalAiHistoryBoundary.osc133 : TerminalAiHistoryBoundary.osc633;
+    final current = _resultBoundaryCurrent(pending);
+    if (!current && arguments.first != 'D') {
       _discardPendingCommandResult();
       return;
     }
-    final boundary = code == '133' ? TerminalAiHistoryBoundary.osc133 : TerminalAiHistoryBoundary.osc633;
     switch (arguments.first) {
       case 'C':
         if (pending.start != null) {
@@ -254,13 +276,18 @@ extension _TerminalHistoryResults on TerminalSession {
         pending.boundary = boundary;
         break;
       case 'D':
-        if (pending.start == null || pending.boundary != boundary) {
-          _discardPendingCommandResult();
-          return;
-        }
         final exitCode = arguments.length > 1 && RegExp(r'^-?\d{1,10}$').hasMatch(arguments[1])
             ? int.tryParse(arguments[1])
             : null;
+        if (!current || pending.start == null || pending.boundary != boundary) {
+          // Screen cursor/scroll mutations or syntax errors without 133;C still have a reliable exit code.
+          if (pending.entry.generation == _shellGeneration && exitCode != null) {
+            _recordExitCodeOnly(pending, exitCode, boundary);
+          } else {
+            _discardPendingCommandResult();
+          }
+          return;
+        }
         _finishCommandResult(_terminal.mainBuffer.absoluteCursorY, _terminal.mainBuffer.cursorX, exitCode: exitCode);
         break;
       case 'A' || 'B' || 'N':

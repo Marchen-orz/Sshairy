@@ -208,6 +208,7 @@ extension _TerminalAiTask on TerminalSession {
     String Function(TerminalAiFailure) describe, {
     int maxSteps = 12,
     AiTextStyle style = AiTextStyle.italicFaint,
+    bool streamOutput = true,
   }) async {
     var context = readAiContext();
     if (_aiTask != null || instruction.trim().isEmpty || !service.canGenerate(context)) return;
@@ -240,9 +241,11 @@ extension _TerminalAiTask on TerminalSession {
             steps: List.unmodifiable(task.executed),
             stepsLeft: task.maxSteps - task.executed.length,
             previous: previous,
-            onMessage: (partial) {
-              if (identical(_aiTask, task) && _inputSequence == sequence) _aiStream(task, partial);
-            },
+            onMessage: streamOutput
+                ? (partial) {
+                    if (identical(_aiTask, task) && _inputSequence == sequence) _aiStream(task, partial);
+                  }
+                : null,
           );
         } on TerminalAiFailure catch (failure) {
           if (failure.reason == TerminalAiFailureReason.cancelled) return;

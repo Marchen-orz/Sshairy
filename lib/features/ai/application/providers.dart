@@ -94,6 +94,7 @@ final agentRuntimeProvider = Provider<AgentRuntime>((ref) {
     rules: () => ref.read(aiConfigurationProvider).rules,
     pauseSteps: () => ref.read(settingsProvider).get(SettingKeys.aiAgentPauseSteps),
     toolBatch: () => ref.read(settingsProvider).get(SettingKeys.aiAgentToolBatch),
+    streamOutput: () => ref.read(settingsProvider).get(SettingKeys.aiStreamOutput),
     configuration: () {
       final value = ref.read(aiConfigurationProvider);
       return (enabled: value.enabled, profile: ref.read(effectiveAgentProfileProvider), revision: value.revision);

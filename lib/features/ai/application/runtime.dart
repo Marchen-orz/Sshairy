@@ -291,6 +291,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     this.rules,
     this.pauseSteps,
     this.toolBatch,
+    this.streamOutput,
     this.estimateInputBytes,
     this.hostRoutes = _noRoutes,
     this.terminalHistory,
@@ -343,6 +344,9 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
 
   /// Tool calls run from one model reply; null uses [defaultToolBatch].
   final int Function()? toolBatch;
+
+  /// Whether text and reasoning deltas render incrementally; null defaults to true.
+  final bool Function()? streamOutput;
   final int Function(ModelRequest request)? estimateInputBytes;
   final OutputStore outputs;
   final Map<HostId, String> Function() hostRoutes;
@@ -855,16 +859,20 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
               if (event is ModelReasoningDelta) {
                 visible.reasoningReceived = true;
                 visible.reasoningActive = true;
-                visible.reasoningSummary = _bounded('${visible.reasoningSummary}${event.summary}', 2048);
+                if (streamOutput?.call() ?? true) {
+                  visible.reasoningSummary = _bounded('${visible.reasoningSummary}${event.summary}', 2048);
+                }
                 _queueEmit();
               } else if (event is ModelTextDelta) {
                 visible.reasoningActive = false;
                 final bytes = utf8.encode(event.text).length;
                 messageBytes += bytes;
                 if (messageBytes > 1 << 20) throw const AgentFailure('messageLimit');
-                visible.text += event.text;
-                contextUsedTokens = inputTokens + (messageBytes + 1) ~/ 2;
-                _queueEmit();
+                if (streamOutput?.call() ?? true) {
+                  visible.text += event.text;
+                  contextUsedTokens = inputTokens + (messageBytes + 1) ~/ 2;
+                  _queueEmit();
+                }
               } else if (event is ModelMessageComplete) {
                 if (complete != null) throw const AgentFailure('protocol');
                 complete = event.message;

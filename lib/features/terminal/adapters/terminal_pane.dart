@@ -84,7 +84,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
   Timer? _aiTimer;
   CancellationToken? _aiCompletionCancel;
   TerminalAiContext? _aiCompletionContext;
-  (bool, bool, (bool, bool)?, bool)? _aiPresentation;
+  (bool, bool, bool, (bool, bool)?, bool)? _aiPresentation;
   String? _aiCandidate;
 
   /// The ghost came from local history rather than the model; it needs no AI permission and counts no acceptance.

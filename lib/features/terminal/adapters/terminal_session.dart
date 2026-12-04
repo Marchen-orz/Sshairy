@@ -385,11 +385,27 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     _syncCommandDraft();
   }
 
+  /// Whether the most recent recorded run of [command] in this shell generation failed.
+  bool _lastExecutionFailed(String command) {
+    for (var i = _aiHistory.length - 1; i >= 0; i--) {
+      final entry = _aiHistory[i];
+      if (entry.generation != _shellGeneration || entry.text != command) continue;
+      return terminalAiEntryFailed(entry, semantic: _semanticSeen);
+    }
+    return false;
+  }
+
   /// The newest remembered command that extends [draft], drawn as ghost text without asking the model.
+  /// Commands whose latest run in this shell generation exited nonzero are skipped so errors do not shadow AI.
   String? historyGhostFor(String draft) {
     if (draft.isEmpty || _closed) return null;
     for (final command in _commands.commands) {
-      if (command.length > draft.length && command.startsWith(draft) && validTerminalAiCommand(command)) return command;
+      if (command.length > draft.length &&
+          command.startsWith(draft) &&
+          validTerminalAiCommand(command) &&
+          !_lastExecutionFailed(command)) {
+        return command;
+      }
     }
     return null;
   }

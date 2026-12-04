@@ -153,6 +153,7 @@ extension _TerminalAiPane on _TerminalPaneState {
     final task = _session._aiTask;
     final presentation = (
       inline,
+      inline && _fixAvailable,
       inline && terminalInputIntent(context.draft ?? '') == TerminalInputIntent.naturalLanguage,
       task == null ? null : (task.auto, task.thinking),
       widget.onAskAgent != null && _session._aiHandoff != null,
@@ -367,14 +368,15 @@ extension _TerminalAiPane on _TerminalPaneState {
     },
   );
 
-  /// The last command in this shell generation exited nonzero by a reliable OSC 133 D and can be sent.
+  /// The last command in this shell generation failed (by OSC 133 D nonzero exit code, or clear error output on a
+  /// recognized prompt without shell integration) and can be sent to the inline fix task.
   bool get _fixAvailable {
     final context = _session.readAiContext(), last = _session._aiHistory.lastOrNull;
-    return context.prompt == TerminalAiPrompt.semantic &&
+    return context.ready &&
         context.draft?.isEmpty == true &&
         last != null &&
         last.generation == context.generation &&
-        (last.exitCode ?? 0) != 0 &&
+        terminalAiEntryFailed(last, semantic: context.prompt == TerminalAiPrompt.semantic) &&
         boundedTerminalAiHistory([last]).isNotEmpty;
   }
 
@@ -522,6 +524,7 @@ extension _TerminalAiPane on _TerminalPaneState {
         (failure) => _failureText(l, failure),
         maxSteps: settings.get(SettingKeys.aiTaskSteps),
         style: settings.get(SettingKeys.aiTextStyle),
+        streamOutput: settings.get(SettingKeys.aiStreamOutput),
       ),
     );
   }

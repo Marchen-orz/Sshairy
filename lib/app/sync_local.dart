@@ -37,6 +37,7 @@ const syncedSettings = <SettingDef<Object?>>[
   SettingKeys.rightClick,
   SettingKeys.confirmPaste,
   SettingKeys.aiTextStyle,
+  SettingKeys.aiStreamOutput,
   SettingKeys.aiTaskSteps,
   SettingKeys.aiCompletionDelay,
   SettingKeys.aiAgentPauseSteps,
