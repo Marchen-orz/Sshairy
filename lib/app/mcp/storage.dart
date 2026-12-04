@@ -468,10 +468,10 @@ class McpClients {
     }
     if (blocks.isNotEmpty) {
       final match = blocks.single;
-      final body = match[1]!.replaceAll('\r\n', '\n');
+      final body = match[1]!.replaceAll('\r\n', '\n').trim();
       final url = RegExp(r'http://127\.0\.0\.1:\d+/mcp').firstMatch(body)?.group(0);
       final token = RegExp(r'Bearer ([A-Za-z0-9_-]{43})').firstMatch(body)?.group(1);
-      if (url == null || token == null || body != '${_block(client, url, token)}\n') {
+      if (url == null || token == null || body != _block(client, url, token)) {
         throw const FormatException('edited config block');
       }
       text = text.replaceRange(match.start, match.end, '');

@@ -741,6 +741,16 @@ void main() {
       'other': {'command': 'x'},
     });
     expect(antigravitySkill.existsSync(), false);
+
+    // A YAML formatter inserting a blank line before `# sshairy:end` must not break DeepSeek management.
+    clients.connect(McpClient.deepseek, 'http://127.0.0.1:42/mcp', token);
+    patch.writeAsStringSync(patch.readAsStringSync().replaceFirst('\n# sshairy:end', '\n\n# sshairy:end'));
+    expect(clients.status(McpClient.deepseek), SkillStatus.installed);
+    clients.refresh(McpClient.deepseek, 'http://127.0.0.1:99/mcp', next);
+    expect(patch.readAsStringSync(), contains('127.0.0.1:99'));
+    clients.disconnect(McpClient.deepseek);
+    expect(clients.status(McpClient.deepseek), SkillStatus.absent);
+    expect(patch.readAsStringSync(), '# header\n- id: a\n');
   });
 
   test('client configs we cannot edit safely are left untouched', () {
