@@ -205,6 +205,16 @@ class _LocalDesktopBridge implements LinkDesktopBridge {
 
   @override
   bool decideApproval(String approvalId, bool allowed) => false;
+  @override
+  LinkAgentSnapshot agentSnapshot() => LinkAgentSnapshot.empty;
+  @override
+  Stream<void> get agentChanged => const Stream.empty();
+  @override
+  Future<void> agentSend(String goal) async {}
+  @override
+  void agentStop() {}
+  @override
+  void agentResume() {}
 
   @override
   bool handoffHost(String hostId) => false;

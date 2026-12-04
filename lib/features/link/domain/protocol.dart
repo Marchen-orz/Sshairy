@@ -18,6 +18,7 @@ class LinkPeerPermissions {
     this.allowFiles = false,
     this.allowSync = true,
     this.allowApproval = true,
+    this.allowAgent = false,
   });
 
   final bool allowMirror;
@@ -26,18 +27,23 @@ class LinkPeerPermissions {
   final bool allowSync;
   final bool allowApproval;
 
+  /// Lets this device mirror and control the desktop Airy Agent; off until the desktop user grants it.
+  final bool allowAgent;
+
   LinkPeerPermissions copyWith({
     bool? allowMirror,
     bool? allowProxy,
     bool? allowFiles,
     bool? allowSync,
     bool? allowApproval,
+    bool? allowAgent,
   }) => LinkPeerPermissions(
     allowMirror: allowMirror ?? this.allowMirror,
     allowProxy: allowProxy ?? this.allowProxy,
     allowFiles: allowFiles ?? this.allowFiles,
     allowSync: allowSync ?? this.allowSync,
     allowApproval: allowApproval ?? this.allowApproval,
+    allowAgent: allowAgent ?? this.allowAgent,
   );
 
   Map<String, Object?> toJson() => {
@@ -46,6 +52,7 @@ class LinkPeerPermissions {
     'allowFiles': allowFiles,
     'allowSync': allowSync,
     'allowApproval': allowApproval,
+    'allowAgent': allowAgent,
   };
 
   factory LinkPeerPermissions.fromJson(Map<String, dynamic> j) => LinkPeerPermissions(
@@ -54,6 +61,7 @@ class LinkPeerPermissions {
     allowFiles: j['allowFiles'] == true,
     allowSync: j['allowSync'] as bool? ?? true,
     allowApproval: j['allowApproval'] as bool? ?? true,
+    allowAgent: j['allowAgent'] == true,
   );
 }
 
@@ -361,6 +369,79 @@ class LinkApprovalItem {
     detail: j['detail'] as String? ?? '',
     actionable: j['actionable'] as bool? ?? true,
     createdAt: DateTime.tryParse(j['createdAt'] as String? ?? '') ?? DateTime.now().toUtc(),
+  );
+}
+
+/// One row of the desktop Airy Agent timeline shown on a paired phone. Never carries command output.
+class LinkAgentEntry {
+  const LinkAgentEntry({required this.kind, this.text = '', this.target = '', this.command = '', this.state = ''});
+
+  /// `user`, `assistant` or `exec`.
+  final String kind;
+  final String text, target, command, state;
+
+  static const maxText = 4000, maxCommand = 1000;
+
+  Map<String, Object?> toJson() => {
+    'kind': kind,
+    'text': text.length > maxText ? text.substring(0, maxText) : text,
+    'target': target,
+    'command': command.length > maxCommand ? command.substring(0, maxCommand) : command,
+    'state': state,
+  };
+
+  factory LinkAgentEntry.fromJson(Map<String, dynamic> j) => LinkAgentEntry(
+    kind: j['kind'] as String? ?? 'assistant',
+    text: j['text'] as String? ?? '',
+    target: j['target'] as String? ?? '',
+    command: j['command'] as String? ?? '',
+    state: j['state'] as String? ?? '',
+  );
+}
+
+/// Bounded read-only view of the desktop Airy Agent pushed to attached phones (docs/MOBILE.md §4).
+class LinkAgentSnapshot {
+  const LinkAgentSnapshot({
+    this.phase = 'idle',
+    this.busy = false,
+    this.configured = true,
+    this.error,
+    this.mode = '',
+    this.host = '',
+    this.entries = const [],
+  });
+
+  static const maxEntries = 60;
+  static const empty = LinkAgentSnapshot();
+
+  final String phase, mode, host;
+  final bool busy, configured;
+  final String? error;
+  final List<LinkAgentEntry> entries;
+
+  Map<String, Object?> toJson() => {
+    'phase': phase,
+    'busy': busy,
+    'configured': configured,
+    'error': error,
+    'mode': mode,
+    'host': host,
+    'entries': [
+      for (final e in entries.length > maxEntries ? entries.sublist(entries.length - maxEntries) : entries) e.toJson(),
+    ],
+  };
+
+  factory LinkAgentSnapshot.fromJson(Map<String, dynamic> j) => LinkAgentSnapshot(
+    phase: j['phase'] as String? ?? 'idle',
+    busy: j['busy'] == true,
+    configured: j['configured'] != false,
+    error: j['error'] as String?,
+    mode: j['mode'] as String? ?? '',
+    host: j['host'] as String? ?? '',
+    entries: [
+      for (final e in j['entries'] as List<dynamic>? ?? const [])
+        if (e is Map) LinkAgentEntry.fromJson(e.cast<String, dynamic>()),
+    ],
   );
 }
 

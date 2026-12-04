@@ -4098,4 +4098,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiStreamOutputHint => '在 Airy 对话和终端行内任务中逐字实时显示回复；关闭后等待整段回复完成后一次呈现';
+
+  @override
+  String get linkPermAgent => '控制 Airy';
+
+  @override
+  String get mobileAiryDesktop => '电脑';
+
+  @override
+  String get mobileAiryThisPhone => '本机';
+
+  @override
+  String get remoteAgentDenied => '电脑端未允许此手机控制 Airy。';
 }

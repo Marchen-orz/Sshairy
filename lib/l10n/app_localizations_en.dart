@@ -4294,4 +4294,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiStreamOutputHint =>
       'Show replies incrementally as they arrive in Airy and inline terminal tasks';
+
+  @override
+  String get linkPermAgent => 'Control Airy';
+
+  @override
+  String get mobileAiryDesktop => 'Desktop';
+
+  @override
+  String get mobileAiryThisPhone => 'This phone';
+
+  @override
+  String get remoteAgentDenied =>
+      'This desktop has not allowed Airy control from this phone.';
 }

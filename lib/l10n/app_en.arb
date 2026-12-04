@@ -1502,5 +1502,9 @@
   "shortcutAiCandidatePrevious": "Previous AI completion",
   "shortcutAiCandidateNext": "Next AI completion",
   "aiStreamOutput": "AI streaming output",
-  "aiStreamOutputHint": "Show replies incrementally as they arrive in Airy and inline terminal tasks"
+  "aiStreamOutputHint": "Show replies incrementally as they arrive in Airy and inline terminal tasks",
+  "linkPermAgent": "Control Airy",
+  "mobileAiryDesktop": "Desktop",
+  "mobileAiryThisPhone": "This phone",
+  "remoteAgentDenied": "This desktop has not allowed Airy control from this phone."
 }

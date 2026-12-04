@@ -1151,17 +1151,25 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
 }
 
 /// Tab 1: Mobile-first Airy AI Ops hub with quick ops intent chips + desktop AI config sync shortcut.
-class _MobileAiryTab extends ConsumerWidget {
+class _MobileAiryTab extends ConsumerStatefulWidget {
   const _MobileAiryTab({required this.onGoLink});
 
   final VoidCallback onGoLink;
+
+  @override
+  ConsumerState<_MobileAiryTab> createState() => _MobileAiryTabState();
+}
+
+class _MobileAiryTabState extends ConsumerState<_MobileAiryTab> {
+  /// Null follows the link: the desktop's Airy while connected, this phone's otherwise.
+  bool? _desktop;
 
   void _seedPrompt(WidgetRef ref, String prompt) {
     ref.read(agentComposerProvider.notifier).setGoal(prompt);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final palette = BrandPalette.of(context);
     final aiConfig = ref.watch(aiConfigurationProvider);
@@ -1174,6 +1182,7 @@ class _MobileAiryTab extends ConsumerWidget {
       (label: l.mobileAiQuickPorts, icon: Icons.lan_outlined),
     ];
 
+    final desktop = linkClient.connected && (_desktop ?? true);
     return Column(
       key: const ValueKey('mobile-airy-tab'),
       children: [
@@ -1183,7 +1192,19 @@ class _MobileAiryTab extends ConsumerWidget {
           trailing: ListenableBuilder(
             listenable: linkClient,
             builder: (context, _) {
-              if (aiConfig.profile != null || !linkClient.connected) return const SizedBox.shrink();
+              if (linkClient.connected) {
+                return SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                  segments: [
+                    ButtonSegment(value: true, label: Text(l.mobileAiryDesktop)),
+                    ButtonSegment(value: false, label: Text(l.mobileAiryThisPhone)),
+                  ],
+                  selected: {desktop},
+                  onSelectionChanged: (value) => setState(() => _desktop = value.first),
+                );
+              }
+              if (aiConfig.profile != null) return const SizedBox.shrink();
               return TextButton.icon(
                 onPressed: () => unawaited(linkClient.pullConfigSync()),
                 icon: const Icon(Icons.sync_rounded, size: 16),
@@ -1197,33 +1218,35 @@ class _MobileAiryTab extends ConsumerWidget {
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: MobileSize.wideContentMaxWidth),
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 46,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
-                      itemCount: quickOps.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: Space.xs),
-                      itemBuilder: (context, index) {
-                        final op = quickOps[index];
-                        return ActionChip(
-                          avatar: Icon(op.icon, size: 15, color: palette.primary),
-                          label: Text(op.label),
-                          onPressed: () => _seedPrompt(ref, op.label),
-                        );
-                      },
+              child: desktop
+                  ? const RemoteAgentView()
+                  : Column(
+                      children: [
+                        SizedBox(
+                          height: 46,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
+                            itemCount: quickOps.length,
+                            separatorBuilder: (_, _) => const SizedBox(width: Space.xs),
+                            itemBuilder: (context, index) {
+                              final op = quickOps[index];
+                              return ActionChip(
+                                avatar: Icon(op.icon, size: 15, color: palette.primary),
+                                label: Text(op.label),
+                                onPressed: () => _seedPrompt(ref, op.label),
+                              );
+                            },
+                          ),
+                        ),
+                        const Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(horizontal: Space.xs),
+                            child: AgentPanel(),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: Space.xs),
-                      child: AgentPanel(),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         ),

@@ -88,6 +88,13 @@ abstract interface class LinkDesktopBridge {
   Stream<void> get approvalsChanged;
   bool decideApproval(String approvalId, bool allowed);
 
+  /// Bounded read-only view of the desktop Airy Agent plus its change signal and the three controls a phone may use.
+  LinkAgentSnapshot agentSnapshot();
+  Stream<void> get agentChanged;
+  Future<void> agentSend(String goal);
+  void agentStop();
+  void agentResume();
+
   /// Opens a saved host directly on the desktop workspace (Mobile -> Desktop Handoff).
   bool handoffHost(String hostId);
 
@@ -169,6 +176,16 @@ class _NullDesktopBridge implements LinkDesktopBridge {
   Stream<void> get approvalsChanged => const Stream.empty();
   @override
   bool decideApproval(String approvalId, bool allowed) => false;
+  @override
+  LinkAgentSnapshot agentSnapshot() => LinkAgentSnapshot.empty;
+  @override
+  Stream<void> get agentChanged => const Stream.empty();
+  @override
+  Future<void> agentSend(String goal) async {}
+  @override
+  void agentStop() {}
+  @override
+  void agentResume() {}
   @override
   bool handoffHost(String hostId) => false;
   @override
@@ -303,6 +320,7 @@ class _ConnectedPeer {
   final LinkFiles files;
   Object? sharedFilesBinding;
   var acceptsUpdates = false;
+  var agentAttached = false;
   String? version;
   List<String> updateAbis = const [];
   final updateLifetime = CancellationToken();
@@ -381,6 +399,9 @@ class LinkHostController extends ChangeNotifier {
     _sessionsSub = bridge.sessionsChanged.listen((_) => _broadcastSessions());
     _hostsSub = bridge.hostsChanged.listen((_) => _broadcastHosts());
     _approvalsSub = bridge.approvalsChanged.listen((_) => _broadcastApprovals());
+    _agentSub = bridge.agentChanged.listen(
+      (_) => _agentTimer ??= Timer(const Duration(milliseconds: 120), _broadcastAgent),
+    );
   }
 
   final LinkCredentials credentials;
@@ -396,8 +417,8 @@ class LinkHostController extends ChangeNotifier {
   StreamSubscription<LinkTransport>? _acceptSub;
   StreamSubscription<void>? _sessionsSub;
   StreamSubscription<void>? _hostsSub;
-  StreamSubscription<void>? _approvalsSub;
-  Timer? _pairingTimer;
+  StreamSubscription<void>? _approvalsSub, _agentSub;
+  Timer? _agentTimer, _pairingTimer;
 
   List<LinkPeer> _peers = const [];
   final _connected = <String, _ConnectedPeer>{};
@@ -702,6 +723,10 @@ class LinkHostController extends ChangeNotifier {
         _pushLocalShellsTo(active);
       } else {
         unawaited(active.session.sendMessage({'type': 'localShells.list', 'items': const <Object?>[]}));
+      }
+      if (!permissions.allowAgent && active.agentAttached) {
+        active.agentAttached = false;
+        unawaited(active.session.sendMessage({'type': 'agent.state', 'attached': false}).catchError((Object _) {}));
       }
       if (permissions.allowApproval) {
         _pushApprovalsTo(active);
@@ -1225,6 +1250,21 @@ class LinkHostController extends ChangeNotifier {
           _notify();
         }
 
+      case 'agent.attach':
+        if (!perms.allowAgent) return;
+        peer.agentAttached = true;
+        _pushAgentTo(peer);
+      case 'agent.detach':
+        peer.agentAttached = false;
+      case 'agent.send':
+        if (!perms.allowAgent) return;
+        final goal = (msg['goal'] as String? ?? '').trim();
+        if (goal.isNotEmpty) unawaited(bridge.agentSend(goal.length > 4000 ? goal.substring(0, 4000) : goal));
+      case 'agent.stop':
+        if (perms.allowAgent) bridge.agentStop();
+      case 'agent.resume':
+        if (perms.allowAgent) bridge.agentResume();
+
       case 'approval.decide':
         if (!perms.allowApproval) return;
         final approvalId = msg['approvalId'] as String? ?? '';
@@ -1381,6 +1421,23 @@ class LinkHostController extends ChangeNotifier {
     unawaited(peer.session.sendMessage({'type': 'approvals.list', 'items': items}).catchError((Object _) {}));
   }
 
+  void _pushAgentTo(_ConnectedPeer peer) {
+    final record = _findPeer(peer.deviceId);
+    if (!peer.agentAttached || record == null || !record.permissions.allowAgent || peer.session.isClosed) return;
+    unawaited(
+      peer.session
+          .sendMessage({'type': 'agent.state', 'attached': true, ...bridge.agentSnapshot().toJson()})
+          .catchError((Object _) {}),
+    );
+  }
+
+  void _broadcastAgent() {
+    _agentTimer = null;
+    for (final peer in _connected.values) {
+      _pushAgentTo(peer);
+    }
+  }
+
   void _broadcastSessions() {
     for (final peer in _connected.values) {
       _pushSessionsTo(peer);
@@ -1405,6 +1462,8 @@ class LinkHostController extends ChangeNotifier {
     unawaited(_sessionsSub?.cancel());
     unawaited(_hostsSub?.cancel());
     unawaited(_approvalsSub?.cancel());
+    unawaited(_agentSub?.cancel());
+    _agentTimer?.cancel();
     unawaited(_updateSuggestions.close());
     unawaited(_stopServer());
     super.dispose();
@@ -1528,6 +1587,8 @@ class LinkClientController extends ChangeNotifier {
   List<LinkHostSummary> _desktopHosts = const [];
   List<LinkLocalShellSummary> _desktopLocalShells = const [];
   List<LinkApprovalItem> _approvals = const [];
+  LinkAgentSnapshot _agent = LinkAgentSnapshot.empty;
+  var _agentWanted = false, _agentAttached = false;
   LinkSyncSummary? _lastSync;
   LinkCredentialBundle? _pendingCredentialOffer;
   LinkPasswordSyncStatus _passwordSyncStatus = LinkPasswordSyncStatus.idle;
@@ -1576,6 +1637,32 @@ class LinkClientController extends ChangeNotifier {
   List<LinkHostSummary> get desktopHosts => List.unmodifiable(_desktopHosts);
   List<LinkLocalShellSummary> get desktopLocalShells => List.unmodifiable(_desktopLocalShells);
   List<LinkApprovalItem> get pendingApprovals => List.unmodifiable(_approvals);
+
+  /// Latest desktop Airy Agent view; [agentAttached] is false until the desktop grants the device `allowAgent`.
+  LinkAgentSnapshot get remoteAgent => _agent;
+  bool get agentAttached => _agentAttached;
+
+  /// Starts (or stops) following the desktop Airy Agent; it is re-attached after every reconnect.
+  Future<void> setAgentWatch(bool watch) async {
+    _agentWanted = watch;
+    final session = _session;
+    if (!connected || session == null) return;
+    await session.sendMessage({'type': watch ? 'agent.attach' : 'agent.detach'}).catchError((Object _) {});
+    if (!watch && _agentAttached) {
+      _agentAttached = false;
+      _notify();
+    }
+  }
+
+  Future<void> sendAgent(String type, [Map<String, Object?> extra = const {}]) async {
+    final session = _session;
+    if (!connected || session == null || !_agentAttached) return;
+    await session.sendMessage({'type': type, ...extra});
+  }
+
+  Future<void> agentSend(String goal) => sendAgent('agent.send', {'goal': goal});
+  Future<void> agentStop() => sendAgent('agent.stop');
+  Future<void> agentResume() => sendAgent('agent.resume');
   LinkSyncSummary? get lastSync => _lastSync;
   LinkCredentialBundle? get pendingCredentialOffer => _pendingCredentialOffer;
   LinkPasswordSyncStatus get passwordSyncStatus => _passwordSyncStatus;
@@ -1957,6 +2044,7 @@ class LinkClientController extends ChangeNotifier {
         onDone: disconnected,
       );
       if (_acceptAndroidUpdates) unawaited(_announceUpdates(session));
+      if (_agentWanted) unawaited(session.sendMessage({'type': 'agent.attach'}).catchError((Object _) {}));
       _notify();
       if (wasConnectedBefore && !_reconnected.isClosed) _reconnected.add(null);
       return true;
@@ -2048,6 +2136,8 @@ class LinkClientController extends ChangeNotifier {
     _desktopHosts = const [];
     _desktopLocalShells = const [];
     _approvals = const [];
+    _agent = LinkAgentSnapshot.empty;
+    _agentAttached = false;
     _pendingCredentialOffer = null;
     _passwordSyncStatus = LinkPasswordSyncStatus.idle;
     _lastImportedPasswordCount = 0;
@@ -2079,6 +2169,7 @@ class LinkClientController extends ChangeNotifier {
       session.sendMessage({'type': 'hosts.list'}).catchError((Object _) {}),
       session.sendMessage({'type': 'localShells.list'}).catchError((Object _) {}),
       session.sendMessage({'type': 'approvals.list'}).catchError((Object _) {}),
+      if (_agentWanted) session.sendMessage({'type': 'agent.attach'}).catchError((Object _) {}),
     ]);
   }
 
@@ -2464,6 +2555,11 @@ class LinkClientController extends ChangeNotifier {
           for (final item in msg['items'] as List<dynamic>? ?? const [])
             if (item is Map) LinkApprovalItem.fromJson(item.cast<String, dynamic>()),
         ];
+        _notify();
+
+      case 'agent.state':
+        _agentAttached = msg['attached'] == true;
+        _agent = _agentAttached ? LinkAgentSnapshot.fromJson(msg) : LinkAgentSnapshot.empty;
         _notify();
 
       case 'mirror.snapshot':

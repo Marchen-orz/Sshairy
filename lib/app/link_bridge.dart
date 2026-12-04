@@ -40,6 +40,7 @@ class AppLinkDesktopBridge implements LinkDesktopBridge {
     });
     _agent = _ref.read(agentRuntimeProvider);
     _agent.addListener(_onApprovalsChanged);
+    _agent.addListener(_onAgentChanged);
     _mcp = _ref.read(mcpControllerProvider);
     _mcp.addListener(_onApprovalsChanged);
   }
@@ -53,6 +54,7 @@ class AppLinkDesktopBridge implements LinkDesktopBridge {
   final _sessionsChanged = StreamController<void>.broadcast();
   final _hostsChanged = StreamController<void>.broadcast();
   final _approvalsChanged = StreamController<void>.broadcast();
+  final _agentChanged = StreamController<void>.broadcast();
   final _watchedSessions = <SessionId, TerminalSession>{};
   String _lastSessionsSignature = '';
 
@@ -104,6 +106,10 @@ class AppLinkDesktopBridge implements LinkDesktopBridge {
     _sessionsChanged.add(null);
   }
 
+  void _onAgentChanged() {
+    if (!_agentChanged.isClosed) _agentChanged.add(null);
+  }
+
   void _onApprovalsChanged() {
     if (!_approvalsChanged.isClosed) _approvalsChanged.add(null);
   }
@@ -116,6 +122,54 @@ class AppLinkDesktopBridge implements LinkDesktopBridge {
 
   @override
   Stream<void> get approvalsChanged => _approvalsChanged.stream;
+
+  @override
+  Stream<void> get agentChanged => _agentChanged.stream;
+
+  @override
+  LinkAgentSnapshot agentSnapshot() {
+    final hostId = _ref.read(agentComposerProvider).host;
+    final host = hostId == null ? null : _ref.read(hostsProvider).where((h) => h.id == hostId).firstOrNull;
+    return LinkAgentSnapshot(
+      phase: _agent.phase.name,
+      busy: _agent.busy,
+      configured: _ref.read(aiConfigurationProvider).profile != null,
+      error: _agent.error,
+      mode: _agent.permissionMode.name,
+      host: host?.title ?? '',
+      entries: [
+        for (final entry in _agent.timeline)
+          switch (entry) {
+            AgentChatEntry(retracted: true) => null,
+            AgentChatEntry() => LinkAgentEntry(kind: entry.role == 'user' ? 'user' : 'assistant', text: entry.text),
+            AgentExecution() => LinkAgentEntry(
+              kind: 'exec',
+              text: entry.purpose,
+              target: entry.target,
+              command: entry.command,
+              state: entry.state,
+            ),
+            AgentContextNotice() => null,
+          },
+      ].nonNulls.toList(),
+    );
+  }
+
+  /// Sends as the desktop panel would, with the desktop's selected host; staged desktop attachments never ride along.
+  @override
+  Future<void> agentSend(String goal) async {
+    final conversations = _ref.read(agentConversationsProvider);
+    final draft = _ref.read(agentComposerProvider);
+    if (_agent.busy || conversations.loading || draft.attachments.isNotEmpty) return;
+    if (conversations.hasHistory && !conversations.canContinue(draft.host)) return;
+    await conversations.send(goal, draft.host, continueHistory: true);
+  }
+
+  @override
+  void agentStop() => _agent.stop();
+
+  @override
+  void agentResume() => _agent.resume();
 
   @override
   List<LinkSessionSummary> listSessions() {
@@ -589,10 +643,12 @@ class AppLinkDesktopBridge implements LinkDesktopBridge {
     }
     _watchedSessions.clear();
     _agent.removeListener(_onApprovalsChanged);
+    _agent.removeListener(_onAgentChanged);
     _mcp.removeListener(_onApprovalsChanged);
     unawaited(_sessionsChanged.close());
     unawaited(_hostsChanged.close());
     unawaited(_approvalsChanged.close());
+    unawaited(_agentChanged.close());
   }
 }
 

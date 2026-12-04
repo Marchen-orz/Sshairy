@@ -903,6 +903,7 @@ class _PeerCard extends StatelessWidget {
       (Icons.folder_outlined, l.files, p.allowFiles, (v) => p.copyWith(allowFiles: v)),
       (Icons.sync_rounded, l.linkPermSync, p.allowSync, (v) => p.copyWith(allowSync: v)),
       (Icons.verified_user_outlined, l.linkPermApproval, p.allowApproval, (v) => p.copyWith(allowApproval: v)),
+      (Icons.auto_awesome_rounded, l.linkPermAgent, p.allowAgent, (v) => p.copyWith(allowAgent: v)),
     ];
     return _Card(
       padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.sm, Space.md),

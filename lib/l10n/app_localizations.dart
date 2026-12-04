@@ -7747,6 +7747,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show replies incrementally as they arrive in Airy and inline terminal tasks'**
   String get aiStreamOutputHint;
+
+  /// No description provided for @linkPermAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Control Airy'**
+  String get linkPermAgent;
+
+  /// No description provided for @mobileAiryDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop'**
+  String get mobileAiryDesktop;
+
+  /// No description provided for @mobileAiryThisPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone'**
+  String get mobileAiryThisPhone;
+
+  /// No description provided for @remoteAgentDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'This desktop has not allowed Airy control from this phone.'**
+  String get remoteAgentDenied;
 }
 
 class _AppLocalizationsDelegate
