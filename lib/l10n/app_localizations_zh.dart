@@ -4110,4 +4110,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get remoteAgentDenied => '电脑端未允许此手机控制 Airy。';
+
+  @override
+  String get updateAskedComputer => '电脑正在下载更新，完成后会自动传到手机。';
 }

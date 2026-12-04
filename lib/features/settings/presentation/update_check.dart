@@ -378,6 +378,16 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
     }
   }
 
+  /// The computer downloads the whole package, checks it and sends it; this phone only waits for the result.
+  Future<void> _askComputer(Future<bool> Function() request) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final navigator = Navigator.of(context);
+    final asked = await request();
+    messenger?.showSnackBar(SnackBar(content: Text(asked ? l.updateAskedComputer : l.updateDownloadFailed)));
+    if (asked && mounted) navigator.maybePop();
+  }
+
   void _cancelDownload() {
     _downloader?.cancel();
     setState(() => _download = const UpdateDownloadState.idle());
@@ -421,7 +431,7 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
     final android = delivery?.operatingSystem == 'android';
     // iOS installs go through the user's own signing, so the release page is the update path.
     final browserOnly = delivery?.operatingSystem == 'ios';
-    final relay = android ? ref.watch(updateRelayProvider) : null;
+    final relay = android ? ref.watch(updateRequestProvider) : null;
     final downloading = status == UpdateDownloadStatus.downloading || status == UpdateDownloadStatus.verifying;
     final installNotice = switch (_installResult) {
       MobileUpdateInstallResult.permission => l.updateAllowInstall,
@@ -488,16 +498,9 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
           else ...[
             if (widget.preferRelay && relay != null) ...[
               TextButton(onPressed: () => _startDownload(asset), child: Text(l.updateDownload)),
-              FilledButton(
-                onPressed: () => _startDownload(asset, openRelay: relay),
-                child: Text(l.updateViaComputer),
-              ),
+              FilledButton(onPressed: () => _askComputer(relay), child: Text(l.updateViaComputer)),
             ] else ...[
-              if (relay != null)
-                TextButton(
-                  onPressed: () => _startDownload(asset, openRelay: relay),
-                  child: Text(l.updateViaComputer),
-                ),
+              if (relay != null) TextButton(onPressed: () => _askComputer(relay), child: Text(l.updateViaComputer)),
               FilledButton(
                 onPressed: () => _startDownload(asset),
                 child: Text(status == UpdateDownloadStatus.failed ? l.retryAction : l.updateDownload),
@@ -525,6 +528,13 @@ class _PeerUpdateDialogState extends ConsumerState<_PeerUpdateDialog> {
   CancellationToken? _cancel;
   UpdateDownloadState _download = const UpdateDownloadState.idle();
   bool? _sent;
+
+  @override
+  void initState() {
+    super.initState();
+    // A request from the phone or from the Link settings already is the user's choice to send.
+    if (widget.peer.requested) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _start() : null);
+  }
 
   @override
   void dispose() {

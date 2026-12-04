@@ -90,6 +90,9 @@ typedef IncomingUpdate = ({
 });
 
 final updateRelayProvider = Provider<OpenUpdateRelay?>((_) => null);
+
+/// Asks the connected computer to download the update and send the finished package; null when none is connected.
+final updateRequestProvider = Provider<Future<bool> Function()?>((_) => null);
 final updateOffersProvider = Provider<Stream<void>?>((_) => null);
 final updatePushesProvider = Provider<Stream<IncomingUpdate>?>((_) => null);
 final updateSuggestionsProvider = Provider<Stream<PeerUpdate>?>((_) => null);

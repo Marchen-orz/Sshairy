@@ -20,4 +20,5 @@ export 'application/updates.dart'
         updatePushesProvider,
         updatePushProvider,
         updateRelayProvider,
+        updateRequestProvider,
         updateSuggestionsProvider;

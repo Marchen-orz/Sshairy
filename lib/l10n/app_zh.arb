@@ -1320,5 +1320,6 @@
   "linkPermAgent": "控制 Airy",
   "mobileAiryDesktop": "电脑",
   "mobileAiryThisPhone": "本机",
-  "remoteAgentDenied": "电脑端未允许此手机控制 Airy。"
+  "remoteAgentDenied": "电脑端未允许此手机控制 Airy。",
+  "updateAskedComputer": "电脑正在下载更新，完成后会自动传到手机。"
 }

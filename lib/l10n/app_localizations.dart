@@ -7771,6 +7771,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This desktop has not allowed Airy control from this phone.'**
   String get remoteAgentDenied;
+
+  /// No description provided for @updateAskedComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer is downloading the update and will send it here when it is ready.'**
+  String get updateAskedComputer;
 }
 
 class _AppLocalizationsDelegate

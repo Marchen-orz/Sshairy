@@ -1018,6 +1018,9 @@ class LinkHostController extends ChangeNotifier {
           _notify();
         }
         _suggestPeerUpdate(peer);
+      case 'update.request':
+        // The phone asked the computer to download the release itself and send the finished package.
+        _suggestPeerUpdate(peer, requested: true);
       case 'update.received':
         final staged = peer.updatePush;
         if (staged != null && msg['id'] == staged.id && !staged.receipt.isCompleted) {
@@ -2368,6 +2371,18 @@ class LinkClientController extends ChangeNotifier {
     if (_pendingCredentialOffer != null) {
       _pendingCredentialOffer = null;
       _notify();
+    }
+  }
+
+  /// Asks the connected computer to download the newest APK itself and push it back once it is complete.
+  Future<bool> requestDesktopUpdate() async {
+    final session = _session;
+    if (!connected || session == null || !_updateRelay) return false;
+    try {
+      await session.sendMessage({'type': 'update.request'});
+      return true;
+    } on Object {
+      return false;
     }
   }
 

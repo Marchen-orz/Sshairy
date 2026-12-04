@@ -4307,4 +4307,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get remoteAgentDenied =>
       'This desktop has not allowed Airy control from this phone.';
+
+  @override
+  String get updateAskedComputer =>
+      'The computer is downloading the update and will send it here when it is ready.';
 }

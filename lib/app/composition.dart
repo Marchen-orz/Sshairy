@@ -219,6 +219,18 @@ List<Override> appOverrides() => [
     ref.onDispose(() => link.removeListener(changed));
     return binding == null ? null : () => link.openUpdateRelay(binding);
   }),
+  updateRequestProvider.overrideWith((ref) {
+    if (!isAndroidPlatform) return null;
+    final link = ref.watch(linkClientControllerProvider);
+    final binding = link.updateRelayBinding;
+    void changed() {
+      if (!identical(link.updateRelayBinding, binding)) ref.invalidateSelf();
+    }
+
+    link.addListener(changed);
+    ref.onDispose(() => link.removeListener(changed));
+    return binding == null ? null : link.requestDesktopUpdate;
+  }),
   fileLocationsProvider.overrideWith(linkFileLocations),
   linkCredentialCatalogProvider.overrideWith(
     (ref) => () {
