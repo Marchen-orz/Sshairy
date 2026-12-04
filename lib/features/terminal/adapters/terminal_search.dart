@@ -103,24 +103,26 @@ class _SearchBarState extends State<_SearchBar> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                width: 200,
-                child: TextField(
-                  controller: _query,
-                  autofocus: true,
-                  style: theme.textTheme.bodyMedium,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: l.find,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    filled: false,
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 200),
+                  child: TextField(
+                    controller: _query,
+                    autofocus: true,
+                    style: theme.textTheme.bodyMedium,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: l.find,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
+                    ),
+                    onChanged: (_) => _search(),
+                    // Keeps focus in the field so Enter can be pressed again.
+                    onEditingComplete: () {},
+                    onSubmitted: (_) => _step(-1),
                   ),
-                  onChanged: (_) => _search(),
-                  // Keeps focus in the field so Enter can be pressed again.
-                  onEditingComplete: () {},
-                  onSubmitted: (_) => _step(-1),
                 ),
               ),
               SizedBox(

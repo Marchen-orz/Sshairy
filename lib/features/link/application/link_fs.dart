@@ -195,8 +195,7 @@ class _Mount {
 
   Future<Map<String, Object?>> _run(String op, Map<String, dynamic> args) async {
     final fs = handle!.fs;
-    Future<String> path(String key) async {
-      final value = args[key];
+    Future<String> checked(Object? value) async {
       if (value is! String || value.length > 4096 || value.contains('\x00')) {
         throw const FsError(FsFailure.permission);
       }
@@ -221,12 +220,24 @@ class _Mount {
       return value;
     }
 
+    Future<String> path(String key) => checked(args[key]);
+
     switch (op) {
       case 'cwd':
         final cwd = await handle!.readWorkingDirectory?.call(lifetime);
-        if (cwd == null || !cwd.startsWith('/') || cwd.length > 4096 || cwd.contains('\x00')) return const {};
-        await handle!.checkPath?.call(cwd);
-        return {'path': cwd};
+        if (cwd == null) return const {};
+        try {
+          // POSIX paths keep their old rule, which a Windows mount also accepts for MSYS shells.
+          if (cwd.startsWith('/') && cwd.length <= 4096 && !cwd.contains('\x00')) {
+            await handle!.checkPath?.call(cwd);
+            return {'path': cwd};
+          }
+          return {'path': await checked(cwd)};
+        } on FsError catch (e) {
+          // A directory the shell reports in a form this mount cannot address is simply not known.
+          if (e.kind == FsFailure.permission) return const {};
+          rethrow;
+        }
       case 'resolve':
         final resolved = await fs.resolve(await path('path'));
         await handle!.checkPath?.call(resolved);

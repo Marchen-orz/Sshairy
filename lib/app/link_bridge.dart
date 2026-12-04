@@ -257,7 +257,14 @@ class AppLinkDesktopBridge implements LinkDesktopBridge {
           if (cancel.isCancelled || !current()) throw const FsError(FsFailure.lost);
           final generation = session.shellGeneration;
           bool sameShell() => current() && session.shellGeneration == generation;
-          if (session.isLocal) return LinkFsHandle(localFiles, localFiles.close, isCurrent: sameShell);
+          if (session.isLocal) {
+            return LinkFsHandle(
+              localFiles,
+              localFiles.close,
+              isCurrent: sameShell,
+              readWorkingDirectory: (_) async => session.directory.value,
+            );
+          }
           return _linkedTerminalFiles(session.liveSshLease!, cancel, sameShell, session.readSshWorkingDirectory);
         },
       ),

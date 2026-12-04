@@ -756,14 +756,18 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
             if (_searching)
               Positioned(
                 top: Space.sm,
+                left: Space.lg,
                 right: Space.lg,
-                child: Entrance(
-                  offset: const Offset(0, -6),
-                  child: _SearchBar(
-                    terminal: _terminal,
-                    controller: _controller,
-                    reveal: _reveal,
-                    onClose: _closeSearch,
+                child: Align(
+                  alignment: Alignment.topRight,
+                  child: Entrance(
+                    offset: const Offset(0, -6),
+                    child: _SearchBar(
+                      terminal: _terminal,
+                      controller: _controller,
+                      reveal: _reveal,
+                      onClose: _closeSearch,
+                    ),
                   ),
                 ),
               ),
