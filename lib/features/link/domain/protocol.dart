@@ -76,10 +76,15 @@ class LinkPeer {
     this.lastAddress,
     this.lastPort,
     this.permissions = const LinkPeerPermissions(),
+    this.alias = '',
   });
 
   final String deviceId;
   final String name;
+
+  /// Name chosen on this device; survives the peer announcing its own name again on every connection.
+  final String alias;
+  String get label => alias.isEmpty ? name : alias;
   final String publicKey;
   final DateTime pairedAt;
   final DateTime? lastSeen;
@@ -93,8 +98,10 @@ class LinkPeer {
     String? lastAddress,
     int? lastPort,
     LinkPeerPermissions? permissions,
+    String? alias,
   }) => LinkPeer(
     deviceId: deviceId,
+    alias: alias?.trim() ?? this.alias,
     name: name ?? this.name,
     publicKey: publicKey,
     pairedAt: pairedAt,
@@ -107,6 +114,7 @@ class LinkPeer {
   Map<String, Object?> toJson() => {
     'deviceId': deviceId,
     'name': name,
+    if (alias.isNotEmpty) 'alias': alias,
     'publicKey': publicKey,
     'pairedAt': pairedAt.toUtc().toIso8601String(),
     if (lastSeen != null) 'lastSeen': lastSeen!.toUtc().toIso8601String(),
@@ -122,6 +130,7 @@ class LinkPeer {
     return LinkPeer(
       deviceId: id,
       name: j['name'] as String? ?? id,
+      alias: j['alias'] as String? ?? '',
       publicKey: pub,
       pairedAt: DateTime.parse(j['pairedAt'] as String),
       lastSeen: j['lastSeen'] == null ? null : DateTime.parse(j['lastSeen'] as String),

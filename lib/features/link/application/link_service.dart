@@ -315,7 +315,7 @@ class _ConnectedPeer {
   _ConnectedPeer(this.deviceId, this.name, this.session, this.files);
 
   final String deviceId;
-  final String name;
+  String name;
   final LinkCipherSession session;
   final LinkFiles files;
   Object? sharedFilesBinding;
@@ -749,6 +749,18 @@ class LinkHostController extends ChangeNotifier {
     await saved;
   }
 
+  /// Names a paired phone on this computer; an empty [alias] goes back to the name the phone announces.
+  Future<void> renamePeer(String deviceId, String alias) async {
+    _peers = [
+      for (final p in _peers)
+        if (p.deviceId == deviceId) p.copyWith(alias: alias) else p,
+    ];
+    _connected[deviceId]?.name = _findPeer(deviceId)?.label ?? '';
+    final saved = store.save(_peers);
+    _notify();
+    await saved;
+  }
+
   Future<void> revokePeer(String deviceId) async {
     _peers = _peers.where((p) => p.deviceId != deviceId).toList();
     final saved = store.save(_peers);
@@ -965,7 +977,7 @@ class LinkHostController extends ChangeNotifier {
           return resources.openFiles(cancel);
         },
       );
-      active = _ConnectedPeer(peerId, session.peerName, session, files);
+      active = _ConnectedPeer(peerId, _findPeer(peerId)?.label ?? session.peerName, session, files);
       connection = active;
       _connected[peerId] = active;
       _notify();
@@ -1629,7 +1641,7 @@ class LinkClientController extends ChangeNotifier {
   bool get connected => _status == LinkConnectionStatus.connected && _session != null && !_session!.isClosed;
   bool get reconnecting => _reconnecting;
   String? get reconnectingDesktopName =>
-      _reconnectPeerId == null ? null : _peers.where((p) => p.deviceId == _reconnectPeerId).firstOrNull?.name;
+      _reconnectPeerId == null ? null : _peers.where((p) => p.deviceId == _reconnectPeerId).firstOrNull?.label;
   LinkErrorKind? get lastError => _lastError;
   String? get connectedDesktopId => _connectedDesktopId;
   String? get connectedDesktopName => _connectedDesktopName;
@@ -1786,7 +1798,9 @@ class LinkClientController extends ChangeNotifier {
     return fresh;
   }
 
-  static String _defaultMobileName() {
+  static Future<String> _defaultMobileName() async {
+    final model = await MobilePlatform.deviceModel();
+    if (model.isNotEmpty) return model;
     try {
       final host = Platform.localHostname.trim();
       if (host.isNotEmpty) return host;
@@ -1993,7 +2007,7 @@ class LinkClientController extends ChangeNotifier {
       final result = await performLinkClientHandshake(
         transport: transport,
         identity: identity,
-        deviceName: (deviceName?.trim().isNotEmpty ?? false) ? deviceName!.trim() : _defaultMobileName(),
+        deviceName: (deviceName?.trim().isNotEmpty ?? false) ? deviceName!.trim() : await _defaultMobileName(),
         pairing: pairing,
         pairingCode: pairingCode,
         expectedServerPublicKey: expectedPublicKey,
@@ -2016,11 +2030,11 @@ class LinkClientController extends ChangeNotifier {
         openTarget: (_, _) => bridge.openFiles(),
       );
       _connectedDesktopId = result.session.peerDeviceId;
-      _connectedDesktopName = result.session.peerName;
+      final existing = _peers.where((p) => p.deviceId == result.session.peerDeviceId).firstOrNull;
+      _connectedDesktopName = existing?.label ?? result.session.peerName;
       _status = LinkConnectionStatus.connected;
 
       final now = DateTime.now().toUtc();
-      final existing = _peers.where((p) => p.deviceId == result.session.peerDeviceId).firstOrNull;
       final savedPeer = existing == null
           ? LinkPeer(
               deviceId: result.session.peerDeviceId,
@@ -2150,6 +2164,20 @@ class LinkClientController extends ChangeNotifier {
     }
     await incoming?.cancel();
     await session?.close();
+  }
+
+  /// Names a saved computer on this phone; an empty [alias] goes back to the name the computer announces.
+  Future<void> renameDesktop(String deviceId, String alias) async {
+    _peers = [
+      for (final p in _peers)
+        if (p.deviceId == deviceId) p.copyWith(alias: alias) else p,
+    ];
+    if (_connectedDesktopId == deviceId) {
+      _connectedDesktopName = _peers.where((p) => p.deviceId == deviceId).firstOrNull?.label ?? _connectedDesktopName;
+    }
+    final saved = store.save(_peers);
+    _notify();
+    await saved;
   }
 
   Future<void> forgetDesktop(String deviceId) async {

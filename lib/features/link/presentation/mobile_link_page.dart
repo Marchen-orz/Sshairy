@@ -8,6 +8,7 @@ import '../../../design/badges.dart';
 import '../../../design/brand.dart';
 import '../../../design/controls.dart';
 import '../../../design/dialog.dart';
+import '../../../design/text_prompt.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../platform/device_form_factor.dart';
@@ -238,6 +239,15 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
     final code = _codeController.text.replaceAll(RegExp(r'\s+'), '');
     if (host.isEmpty || code.length < 6) return;
     await ref.read(linkClientControllerProvider).pair(host: host, port: port, pairingCode: code);
+  }
+
+  Future<void> _renameDesktop(LinkClientController client, LinkPeer peer) async {
+    final name = await showAppDialog<String>(
+      context: context,
+      builder: (_) =>
+          TextPromptDialog(title: AppLocalizations.of(context).rename, initial: peer.label, hint: peer.name),
+    );
+    if (name != null) await client.renameDesktop(peer.deviceId, name);
   }
 
   Future<void> _openDiscoveredDesktop(LinkClientController client, DiscoveredDesktop desktop) async {
@@ -471,7 +481,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
             for (final peer in client.savedDesktops)
               ListTile(
                 leading: const AppIconBadge(icon: Icons.computer_rounded),
-                title: Text(peer.name, overflow: TextOverflow.ellipsis),
+                title: Text(peer.label, overflow: TextOverflow.ellipsis),
                 subtitle: peer.lastAddress == null
                     ? null
                     : Text('${peer.lastAddress}:${peer.lastPort ?? linkDefaultPort}', style: addressStyle),
@@ -481,6 +491,11 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                     TextButton(
                       onPressed: connecting ? null : () => unawaited(client.connectToPeer(peer)),
                       child: Text(l.linkReconnect),
+                    ),
+                    IconButton(
+                      tooltip: l.rename,
+                      icon: Icon(Icons.drive_file_rename_outline, size: 18, color: scheme.onSurfaceVariant),
+                      onPressed: () => unawaited(_renameDesktop(client, peer)),
                     ),
                     IconButton(
                       tooltip: l.linkRevoke,

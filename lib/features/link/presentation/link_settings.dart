@@ -10,6 +10,7 @@ import '../../../design/dialog.dart';
 import '../../../design/form_field.dart';
 import '../../../design/menu.dart';
 import '../../../design/select.dart';
+import '../../../design/text_prompt.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/result.dart';
 import '../../../l10n/app_localizations.dart';
@@ -261,7 +262,7 @@ class _LinkSettingsState extends ConsumerState<LinkSettings> {
         final l = AppLocalizations.of(context);
         return StatefulBuilder(
           builder: (context, setModal) => AppDialog(
-            title: Text(l.linkPushCredentialsTitle(peer.name)),
+            title: Text(l.linkPushCredentialsTitle(peer.label)),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -325,7 +326,16 @@ class _LinkSettingsState extends ConsumerState<LinkSettings> {
         .pushOptInCredentials(peer.deviceId, hostIds: selectedHosts, keyIds: selectedKeys, includeAiKey: includeAiKey);
     if (!mounted) return;
     final l = AppLocalizations.of(context);
-    _showNotice(sent ? l.linkPushCredentialsSent(peer.name) : l.linkPushCredentialsEmpty);
+    _showNotice(sent ? l.linkPushCredentialsSent(peer.label) : l.linkPushCredentialsEmpty);
+  }
+
+  Future<void> _renamePeer(LinkHostController host, LinkPeer peer) async {
+    final name = await showAppDialog<String>(
+      context: context,
+      builder: (_) =>
+          TextPromptDialog(title: AppLocalizations.of(context).rename, initial: peer.label, hint: peer.name),
+    );
+    if (name != null) await host.renamePeer(peer.deviceId, name);
   }
 
   @override
@@ -578,6 +588,7 @@ class _LinkSettingsState extends ConsumerState<LinkSettings> {
                             online: host.connectedDeviceIds.contains(peer.deviceId),
                             onUpdatePermissions: (perms) => unawaited(host.updatePermissions(peer.deviceId, perms)),
                             onPushCredentials: () => unawaited(_pushCredentials(peer)),
+                            onRename: () => unawaited(_renamePeer(host, peer)),
                             onOfferUpdate: host.canOfferUpdate(peer.deviceId) ? () => _offerUpdate(peer) : null,
                             onDisconnect: () => host.disconnectPeer(peer.deviceId),
                             onRevoke: () => unawaited(host.revokePeer(peer.deviceId)),
@@ -855,7 +866,7 @@ class _PairingCountdownState extends State<_PairingCountdown> {
   }
 }
 
-enum _PeerAction { pushCredentials, offerUpdate, disconnect, revoke }
+enum _PeerAction { rename, pushCredentials, offerUpdate, disconnect, revoke }
 
 /// A paired phone: who it is, whether it is here, its menu, and one chip per permission.
 class _PeerCard extends StatelessWidget {
@@ -864,6 +875,7 @@ class _PeerCard extends StatelessWidget {
     required this.online,
     required this.onUpdatePermissions,
     required this.onPushCredentials,
+    required this.onRename,
     this.onOfferUpdate,
     required this.onDisconnect,
     required this.onRevoke,
@@ -873,12 +885,15 @@ class _PeerCard extends StatelessWidget {
   final bool online;
   final ValueChanged<LinkPeerPermissions> onUpdatePermissions;
   final VoidCallback onPushCredentials;
+  final VoidCallback onRename;
   final VoidCallback? onOfferUpdate;
   final VoidCallback onDisconnect;
   final VoidCallback onRevoke;
 
   void _run(_PeerAction action) {
     switch (action) {
+      case _PeerAction.rename:
+        onRename();
       case _PeerAction.pushCredentials:
         onPushCredentials();
       case _PeerAction.offerUpdate:
@@ -918,7 +933,7 @@ class _PeerCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(peer.name, style: theme.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
+                    Text(peer.label, style: theme.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 2),
                     AppStatusLabel(label: online ? l.linkOnline : l.linkOffline, color: online ? success : null),
                   ],
@@ -927,6 +942,7 @@ class _PeerCard extends StatelessWidget {
               AppMenuButton<_PeerAction>(
                 tooltip: l.more,
                 items: () => [
+                  AppMenuItem(value: _PeerAction.rename, label: l.rename, icon: Icons.drive_file_rename_outline),
                   if (online)
                     AppMenuItem(
                       value: _PeerAction.pushCredentials,

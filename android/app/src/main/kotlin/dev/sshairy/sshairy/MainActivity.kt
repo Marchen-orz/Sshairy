@@ -49,6 +49,14 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                     }
                 }
+                "deviceModel" -> {
+                    val maker = Build.MANUFACTURER.orEmpty().trim()
+                    val model = Build.MODEL.orEmpty().trim()
+                    result.success(
+                        if (maker.isEmpty() || model.startsWith(maker, ignoreCase = true)) model
+                        else "${maker.replaceFirstChar { it.uppercase() }} $model",
+                    )
+                }
                 "updateAbis" -> result.success(Build.SUPPORTED_ABIS.toList())
                 "installUpdate" -> {
                     val path = call.argument<String>("path")

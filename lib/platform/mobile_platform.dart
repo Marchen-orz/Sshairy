@@ -20,6 +20,17 @@ abstract final class MobilePlatform {
     }
   }
 
+  /// Manufacturer and model such as "Google Pixel 8"; empty off Android or when unavailable.
+  static Future<String> deviceModel() async {
+    if (!isAndroidPlatform) return '';
+    try {
+      return (await _channel.invokeMethod<String>('deviceModel'))?.trim() ?? '';
+    } on Object {
+      // Only a nicer default name; the hostname stands in when the channel is unavailable.
+      return '';
+    }
+  }
+
   static Future<MobileUpdateInstallResult> installUpdate(String path, String version) async {
     if (!isAndroidPlatform) return MobileUpdateInstallResult.failed;
     try {
