@@ -9,7 +9,8 @@ const _keywords =
     r'export|extends|false|False|final|finally|fn|for|from|func|function|if|implements|import|in|interface|let|match|'
     r'new|None|null|package|pass|private|public|raise|return|self|static|struct|switch|then|throw|true|True|try|type|'
     r'var|void|while|with|yield)\b';
-const _number = r'\b(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b';
+// Digits inside a word or after a dot (TLSv1.2, 127.0.0.1) belong to the word or the dotted number before them.
+const _number = r'(?<![\w.])(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)*(?:[eE][+-]?\d+)?)\b';
 const _blockComment = r'/\*[\s\S]*?(?:\*/|$)';
 const _hashComment = r'#[^\r\n]*';
 

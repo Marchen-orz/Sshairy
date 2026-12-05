@@ -441,14 +441,17 @@ class _TextEditorState extends State<_TextEditor> {
               builder: (context, _) => Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _LineGutter(
-                    text: _text,
-                    scroll: _scroll,
-                    style: textStyle.copyWith(color: scheme.onSurfaceVariant),
-                    current: textStyle.copyWith(color: scheme.onSurface),
-                    lineStarts: () => _lineStarts,
-                    lineOf: _lineOf,
-                    editor: () => _editorFocus.context?.findAncestorStateOfType<EditableTextState>(),
+                  ColoredBox(
+                    color: scheme.surfaceContainerLow,
+                    child: _LineGutter(
+                      text: _text,
+                      scroll: _scroll,
+                      style: textStyle.copyWith(color: scheme.onSurfaceVariant),
+                      current: textStyle.copyWith(color: scheme.onSurface),
+                      lineStarts: () => _lineStarts,
+                      lineOf: _lineOf,
+                      editor: () => _editorFocus.context?.findAncestorStateOfType<EditableTextState>(),
+                    ),
                   ),
                   Expanded(
                     child: CallbackShortcuts(
@@ -465,7 +468,16 @@ class _TextEditorState extends State<_TextEditor> {
                         style: textStyle,
                         autocorrect: false,
                         enableSuggestions: false,
-                        decoration: const InputDecoration.collapsed(hintText: null),
+                        // The theme's outlined field border and fill do not belong on a full-window editor.
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          filled: false,
+                          isCollapsed: true,
+                          contentPadding: EdgeInsets.fromLTRB(Space.sm, Space.xs, Space.sm, Space.xs),
+                        ),
                         onChanged: _textChanged,
                       ),
                     ),
