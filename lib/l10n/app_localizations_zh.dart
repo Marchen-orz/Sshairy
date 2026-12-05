@@ -3604,7 +3604,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobileUnlockAction => '解锁';
 
   @override
-  String get mobileTrackpad => '触控板';
+  String get mobileTrackpad => '终端摇杆，上下滚动，左右移动光标';
 
   @override
   String get mobileDraftMode => '命令草稿栏';

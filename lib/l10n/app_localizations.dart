@@ -6803,7 +6803,7 @@ abstract class AppLocalizations {
   /// No description provided for @mobileTrackpad.
   ///
   /// In en, this message translates to:
-  /// **'Trackpad'**
+  /// **'Terminal joystick: scroll vertically, move the cursor horizontally'**
   String get mobileTrackpad;
 
   /// No description provided for @mobileDraftMode.

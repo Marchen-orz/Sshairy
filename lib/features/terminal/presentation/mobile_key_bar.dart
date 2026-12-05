@@ -29,7 +29,7 @@ String applyTouchModifiers(String input, {required bool ctrl, required bool alt,
   return out;
 }
 
-/// Touch-ergonomic shortcut bar + virtual cursor trackpad + optional IME/AI command draft bar (docs/MOBILE.md §3.2).
+/// Touch shortcuts, terminal joystick, and optional IME/AI command draft bar (docs/MOBILE.md §3.2).
 class MobileTerminalKeyBar extends StatefulWidget {
   const MobileTerminalKeyBar({
     super.key,
@@ -43,6 +43,7 @@ class MobileTerminalKeyBar extends StatefulWidget {
     this.onToggleShift,
     this.onLockShift,
     required this.onSendSequence,
+    required this.onScrollLines,
     required this.onPaste,
     required this.onOpenComposer,
     required this.onOpenSearch,
@@ -69,6 +70,7 @@ class MobileTerminalKeyBar extends StatefulWidget {
   final VoidCallback? onToggleShift;
   final VoidCallback? onLockShift;
   final ValueChanged<String> onSendSequence;
+  final ValueChanged<int> onScrollLines;
   final VoidCallback onPaste;
   final VoidCallback onOpenComposer;
   final VoidCallback onOpenSearch;
@@ -384,7 +386,11 @@ class _MobileTerminalKeyBarState extends State<MobileTerminalKeyBar> {
                   child: _TrackpadChip(
                     key: const ValueKey('touch-key-trackpad'),
                     tooltip: l.mobileTrackpad,
-                    onStep: _send,
+                    onMoveCursor: _send,
+                    onScrollLines: (lines) {
+                      _haptic();
+                      widget.onScrollLines(lines);
+                    },
                   ),
                 ),
                 VerticalDivider(width: 1, indent: 8, endIndent: 8, color: scheme.outlineVariant.withValues(alpha: .45)),
@@ -469,12 +475,13 @@ class _MobileTerminalKeyBarState extends State<MobileTerminalKeyBar> {
   }
 }
 
-/// Hold and drag to glide the terminal cursor smoothly in all 4 directions (Termius-style virtual trackpad).
+/// Locks onto the first axis that crosses the step distance, keeping scroll gestures out of shell input.
 class _TrackpadChip extends StatefulWidget {
-  const _TrackpadChip({super.key, required this.tooltip, required this.onStep});
+  const _TrackpadChip({super.key, required this.tooltip, required this.onMoveCursor, required this.onScrollLines});
 
   final String tooltip;
-  final ValueChanged<String> onStep;
+  final ValueChanged<String> onMoveCursor;
+  final ValueChanged<int> onScrollLines;
 
   @override
   State<_TrackpadChip> createState() => _TrackpadChipState();
@@ -482,34 +489,33 @@ class _TrackpadChip extends StatefulWidget {
 
 class _TrackpadChipState extends State<_TrackpadChip> {
   static const _stepPx = 14.0;
-  var _dx = 0.0;
-  var _dy = 0.0;
+  var _travel = Offset.zero;
+  Axis? _axis;
   var _active = false;
 
   void _onPanStart(DragStartDetails _) {
-    _dx = 0;
-    _dy = 0;
+    _travel = Offset.zero;
+    _axis = null;
     setState(() => _active = true);
   }
 
   void _onPanUpdate(DragUpdateDetails d) {
-    _dx += d.delta.dx;
-    _dy += d.delta.dy;
-    while (_dx >= _stepPx) {
-      _dx -= _stepPx;
-      widget.onStep('\x1b[C');
+    _travel += d.delta;
+    if (_axis == null && (_travel.dx.abs() >= _stepPx || _travel.dy.abs() >= _stepPx)) {
+      _axis = _travel.dy.abs() >= _travel.dx.abs() ? Axis.vertical : Axis.horizontal;
     }
-    while (_dx <= -_stepPx) {
-      _dx += _stepPx;
-      widget.onStep('\x1b[D');
-    }
-    while (_dy >= _stepPx) {
-      _dy -= _stepPx;
-      widget.onStep('\x1b[B');
-    }
-    while (_dy <= -_stepPx) {
-      _dy += _stepPx;
-      widget.onStep('\x1b[A');
+    final vertical = _axis == Axis.vertical;
+    final distance = vertical ? _travel.dy : _travel.dx;
+    final steps = distance ~/ _stepPx;
+    if (_axis == null || steps == 0) return;
+    final remainder = distance - steps * _stepPx;
+    _travel = vertical ? Offset(0, remainder) : Offset(remainder, 0);
+    if (vertical) {
+      widget.onScrollLines(steps);
+    } else {
+      for (var step = 0; step < steps.abs(); step++) {
+        widget.onMoveCursor(steps < 0 ? '\x1b[D' : '\x1b[C');
+      }
     }
   }
 
@@ -519,26 +525,30 @@ class _TrackpadChipState extends State<_TrackpadChip> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final palette = BrandPalette.of(context);
-    return Tooltip(
-      message: widget.tooltip,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: GestureDetector(
-          onPanStart: _onPanStart,
-          onPanUpdate: _onPanUpdate,
-          onPanEnd: _onPanEnd,
-          onPanCancel: () => setState(() => _active = false),
-          child: AnimatedContainer(
-            duration: Motion.of(context, Motion.quick),
-            curve: Motion.move,
-            constraints: const BoxConstraints(minWidth: 42),
-            padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-            decoration: BoxDecoration(
-              color: _active ? palette.primary : scheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(Radii.control),
+    return Semantics(
+      onScrollUp: () => widget.onScrollLines(-1),
+      onScrollDown: () => widget.onScrollLines(1),
+      child: Tooltip(
+        message: widget.tooltip,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: GestureDetector(
+            onPanStart: _onPanStart,
+            onPanUpdate: _onPanUpdate,
+            onPanEnd: _onPanEnd,
+            onPanCancel: () => setState(() => _active = false),
+            child: AnimatedContainer(
+              duration: Motion.of(context, Motion.quick),
+              curve: Motion.move,
+              constraints: const BoxConstraints(minWidth: 42),
+              padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+              decoration: BoxDecoration(
+                color: _active ? palette.primary : scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(Radii.control),
+              ),
+              alignment: Alignment.center,
+              child: Icon(Icons.open_with_rounded, size: 16, color: _active ? scheme.onPrimary : palette.primary),
             ),
-            alignment: Alignment.center,
-            child: Icon(Icons.open_with_rounded, size: 16, color: _active ? scheme.onPrimary : palette.primary),
           ),
         ),
       ),

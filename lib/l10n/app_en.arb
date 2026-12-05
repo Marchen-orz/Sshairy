@@ -1337,7 +1337,7 @@
   "mobileBiometricLock": "Biometric lock",
   "mobileUnlockPrompt": "Unlock Sshairy",
   "mobileUnlockAction": "Unlock",
-  "mobileTrackpad": "Trackpad",
+  "mobileTrackpad": "Terminal joystick: scroll vertically, move the cursor horizontally",
   "mobileDraftMode": "Command bar",
   "mobileDraftPlaceholder": "Type command or ask Airy…",
   "mobileAskAiry": "Ask Airy",

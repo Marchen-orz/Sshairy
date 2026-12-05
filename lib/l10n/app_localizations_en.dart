@@ -3785,7 +3785,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mobileUnlockAction => 'Unlock';
 
   @override
-  String get mobileTrackpad => 'Trackpad';
+  String get mobileTrackpad =>
+      'Terminal joystick: scroll vertically, move the cursor horizontally';
 
   @override
   String get mobileDraftMode => 'Command bar';

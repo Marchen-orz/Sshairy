@@ -1160,7 +1160,7 @@
   "mobileBiometricLock": "生物识别锁定",
   "mobileUnlockPrompt": "验证身份以解锁 Sshairy",
   "mobileUnlockAction": "解锁",
-  "mobileTrackpad": "触控板",
+  "mobileTrackpad": "终端摇杆，上下滚动，左右移动光标",
   "mobileDraftMode": "命令草稿栏",
   "mobileDraftPlaceholder": "输入命令，或直接描述让 Airy 生成…",
   "mobileAskAiry": "问 Airy",
