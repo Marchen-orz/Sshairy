@@ -532,10 +532,18 @@ abstract final class SettingKeys {
 }
 
 class Settings {
-  const Settings([this._values = const {}]);
+  const Settings([this._values = const {}, this._unreadable = const {}]);
 
   /// Only accepted, decoded values; anything missing is the default.
   final Map<String, Object?> _values;
+
+  /// Entries this build cannot use, kept verbatim: a setting a newer version wrote, a value this
+  /// build's range rejects, or a key that no longer exists. A rewrite must never drop them, because
+  /// the build that understands them may read the file next (docs/MODULES.md §7).
+  final Map<String, Object?> _unreadable;
+
+  /// Belongs to the file format, never to [SettingKeys].
+  static const _envelope = {'schemaVersion', 'revision'};
 
   T get<T>(SettingDef<T> d) => _values.containsKey(d.key) ? _values[d.key] as T : d.defaultValue;
 
@@ -551,15 +559,39 @@ class Settings {
   String? get terminalFontFamily => get(SettingKeys.terminalFontFamily);
   Map<String, String> get shortcuts => get(SettingKeys.shortcuts);
 
-  Settings copyWith(Map<String, Object?> decoded) => Settings({..._values, ...decoded});
+  /// A changed value replaces the raw form kept for it, so the stored file follows the choice.
+  Settings copyWith(Map<String, Object?> decoded) => Settings(
+    {..._values, ...decoded},
+    {
+      for (final entry in _unreadable.entries)
+        if (!decoded.containsKey(entry.key)) entry.key: entry.value,
+    },
+  );
 
-  /// Bad or unknown values fall back to defaults rather than failing the start.
-  factory Settings.fromJson(Map<String, dynamic> j) => Settings({
+  /// An unusable value keeps its raw form and reads as the default, rather than failing the start or
+  /// being dropped on the next write.
+  factory Settings.fromJson(Map<String, dynamic> j) {
+    final values = <String, Object?>{};
+    final unreadable = <String, Object?>{};
+    for (final MapEntry(:key, :value) in j.entries) {
+      final definition = SettingKeys.byKey(key);
+      if (definition == null) {
+        if (!_envelope.contains(key)) unreadable[key] = value;
+      } else if (definition.accepts(value)) {
+        values[key] = definition.decode(value);
+      } else {
+        unreadable[key] = value;
+      }
+    }
+    return Settings(values, unreadable);
+  }
+
+  Map<String, dynamic> toJson() => {
+    ..._unreadable,
+    'schemaVersion': 1,
     for (final d in SettingKeys.all)
-      if (j.containsKey(d.key) && d.accepts(j[d.key])) d.key: d.decode(j[d.key]),
-  });
-
-  Map<String, dynamic> toJson() => {'schemaVersion': 1, for (final d in SettingKeys.all) d.key: d.encode(get(d))};
+      if (!_unreadable.containsKey(d.key)) d.key: d.encode(get(d)),
+  };
 }
 
 final settingsProvider = NotifierProvider<SettingsNotifier, Settings>(SettingsNotifier.new);
@@ -568,13 +600,9 @@ class SettingsNotifier extends Notifier<Settings> {
   late final JsonFile _file = JsonFile(
     '${ref.read(dataDirProvider)}/settings.json',
     backups: true,
-    validate: (json) {
-      for (final definition in SettingKeys.all) {
-        if (json.containsKey(definition.key) && !definition.accepts(json[definition.key])) {
-          throw FormatException('invalid setting ${definition.key}');
-        }
-      }
-    },
+    // Only the file's structure is fatal. An unusable value is kept verbatim by [Settings] and shown
+    // as its default; rejecting it would restore an older snapshot and drop every change after it.
+    validate: (json) {},
   );
 
   /// The file behind this state, for restoring a snapshot from settings.

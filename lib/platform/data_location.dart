@@ -147,19 +147,26 @@ DataLocation resolveDataLocation({
       overridden: true,
     );
   }
-  Directory(bootstrap).createSync(recursive: true);
+  // The record beside the data is the only one: an installed copy and a portable one keep separate
+  // folders, so neither reads nor writes the other's (docs/DATA_DIRECTORY.md §2).
   final pointer = _readPointer(bootstrap);
-  var path = pointer?.path == null ? bootstrap : _absolute(pointer!.path!, portableRoot ?? bootstrap);
+  // Paths in this record are stored relative to the portable root, or to the folder itself.
+  final base = portableRoot ?? bootstrap;
+  var path = pointer?.path == null ? bootstrap : _absolute(pointer!.path!, base);
   var error = pointer?.error;
   if (pointer?.pending case final pending?) {
-    final from = _absolute(pending.from, portableRoot ?? bootstrap);
-    final to = _absolute(pending.to, portableRoot ?? bootstrap);
+    final from = _absolute(pending.from, base);
+    final to = _absolute(pending.to, base);
     final failure = pending.move ? _move(from, to) : _use(to);
     path = failure == null ? to : from;
     error = failure;
+    // The outcome replaces the request in the same record, or the next start repeats and conflicts.
     _writePointer(bootstrap, path: path, portableRoot: portableRoot, renderer: pointer?.renderer, error: failure);
     if (failure == null && pending.move) _removeCopied(from, to);
   }
+  // The two install forms keep separate folders: a portable copy never reads or writes the default
+  // one. Its launcher supplies the portable root, and Windows relaunches through that launcher.
+  if (samePath(path, bootstrap)) Directory(bootstrap).createSync(recursive: true);
   return DataLocation(
     bootstrap: bootstrap,
     path: path,
@@ -226,14 +233,16 @@ void _writePointer(
   DataMoveError? error,
 }) {
   final file = File(joinPath(bootstrap, DataLocation.pointerName));
-  if (samePath(path, bootstrap) && pending == null && error == null) {
+  final local = samePath(path, bootstrap);
+  // Nothing to record: the data is this folder and no renderer or request needs mirroring.
+  if (local && pending == null && error == null && renderer == null) {
     if (file.existsSync()) file.deleteSync();
     return;
   }
   final json = {
     'schemaVersion': 1,
-    if (!samePath(path, bootstrap)) 'path': _stored(path, portableRoot),
-    if (renderer != null && (pending != null || !samePath(path, bootstrap))) 'renderer': renderer,
+    if (!local) 'path': _stored(path, portableRoot),
+    'renderer': ?renderer,
     if (pending != null)
       'pending': {
         'from': _stored(pending.from, portableRoot),
@@ -370,7 +379,20 @@ class DataTargetRejected extends DataTarget {
   final DataTargetProblem problem;
 }
 
-const _dataMarkers = ['hosts.json', 'settings.json', 'keys.json'];
+const _dataMarkers = [
+  'hosts.json',
+  'keys.json',
+  'trust.json',
+  'snippets.json',
+  'local_terminals.json',
+  'forwards.json',
+  'transfers.json',
+  'edits.json',
+  'workspace.json',
+  'ai_conversations.json',
+  'command_history.json',
+  'settings.json',
+];
 
 bool _hasData(String dir) => _dataMarkers.any((name) => File(joinPath(dir, name)).existsSync());
 
@@ -431,11 +453,18 @@ void resetDataLocation(DataLocation current) {
   if (file.existsSync()) file.deleteSync();
 }
 
-/// Mirrors the renderer for the native runner, which only looks in the default folder (ADR-11).
+/// Mirrors the renderer for the native runner, which reads this record before a settings file (ADR-11).
+/// It is written beside the data, so the native runner never has to guess which folder holds it.
 void mirrorRenderer(DataLocation current, String renderer) {
-  if (current.overridden || current.isDefault) return;
+  if (current.overridden) return;
+  final local = samePath(current.path, current.bootstrap);
+  // An installed copy whose data is the default folder needs no record: its settings file names it.
+  if (local && current.portableRoot == null) return;
+  final system = current.system;
+  // A portable copy using the default folder leaves no folder beside its launcher and never writes there.
+  if (!local && system != null && samePath(current.path, system)) return;
   final pointer = _readPointer(current.bootstrap);
-  if (pointer?.renderer == renderer) return;
+  if (pointer?.renderer == renderer && pointer?.pending == null && local == (pointer?.path == null)) return;
   final base = current.portableRoot ?? current.bootstrap;
   _writePointer(
     current.bootstrap,

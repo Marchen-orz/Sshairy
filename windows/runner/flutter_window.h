@@ -44,6 +44,8 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<FileDragOut> file_drag_out_;
   std::optional<RECT> maximize_button_;
   bool maximize_hovered_ = false;
+  // True once this window asked the taskbar to relaunch through the portable launcher.
+  bool portable_identity_ = false;
   // Set once Dart listens on the window channel; from then on Dart decides whether a close request quits.
   bool dart_handles_close_ = false;
 
