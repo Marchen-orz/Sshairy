@@ -2,7 +2,11 @@
 
 #include <commctrl.h>
 #include <flutter/standard_method_codec.h>
+#include <propkey.h>
+#include <propsys.h>
+#include <propvarutil.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 #include <windowsx.h>
 
 #include <algorithm>
@@ -117,6 +121,56 @@ void CenterOnMonitor(HWND window) {
   SetWindowPos(window, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
+// Windows pins the exe the window belongs to. A portable copy asks the taskbar to relaunch through its
+// launcher instead, the only process that supplies the portable root (docs/DATA_DIRECTORY.md §4).
+constexpr wchar_t kPortableAppUserModelId[] = L"dev.sshairy.sshairy.portable";
+
+std::optional<std::wstring> PortableLauncher() {
+  wchar_t buffer[MAX_PATH] = {};
+  const DWORD length = ::GetEnvironmentVariableW(L"SSHAIRY_PORTABLE_EXE", buffer, MAX_PATH);
+  if (length == 0 || length >= MAX_PATH) return std::nullopt;
+  return std::wstring(buffer, length);
+}
+
+void SetWindowProperty(IPropertyStore& store, REFPROPERTYKEY key, const std::wstring& text) {
+  PROPVARIANT value;
+  ::PropVariantInit(&value);
+  if (SUCCEEDED(::InitPropVariantFromString(text.c_str(), &value))) {
+    store.SetValue(key, value);
+    ::PropVariantClear(&value);
+  }
+}
+
+void ClearWindowProperty(IPropertyStore& store, REFPROPERTYKEY key) {
+  PROPVARIANT empty;
+  ::PropVariantInit(&empty);
+  store.SetValue(key, empty);
+}
+
+// Pinning and grouping then follow the launcher, so a pinned portable copy still receives its root.
+void ApplyPortableIdentity(HWND window, const std::wstring& launcher) {
+  IPropertyStore* store = nullptr;
+  if (FAILED(::SHGetPropertyStoreForWindow(window, IID_PPV_ARGS(&store)))) return;
+  const std::wstring quoted = L"\"" + launcher + L"\"";
+  SetWindowProperty(*store, PKEY_AppUserModel_ID, kPortableAppUserModelId);
+  SetWindowProperty(*store, PKEY_AppUserModel_RelaunchCommand, quoted);
+  SetWindowProperty(*store, PKEY_AppUserModel_RelaunchDisplayNameResource, L"Sshairy");
+  SetWindowProperty(*store, PKEY_AppUserModel_RelaunchIconResource, quoted);
+  store->Commit();
+  store->Release();
+}
+
+void ClearPortableIdentity(HWND window) {
+  IPropertyStore* store = nullptr;
+  if (FAILED(::SHGetPropertyStoreForWindow(window, IID_PPV_ARGS(&store)))) return;
+  ClearWindowProperty(*store, PKEY_AppUserModel_ID);
+  ClearWindowProperty(*store, PKEY_AppUserModel_RelaunchCommand);
+  ClearWindowProperty(*store, PKEY_AppUserModel_RelaunchDisplayNameResource);
+  ClearWindowProperty(*store, PKEY_AppUserModel_RelaunchIconResource);
+  store->Commit();
+  store->Release();
+}
+
 }  // namespace
 
 void FlutterWindow::SavePlacement() {
@@ -145,6 +199,10 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  if (const auto launcher = PortableLauncher()) {
+    ApplyPortableIdentity(GetHandle(), *launcher);
+    portable_identity_ = true;
+  }
   HWND content = flutter_controller_->view()->GetNativeWindow();
   SetChildContent(content);
   // The Flutter child covers the client area, including its invisible resize border.
@@ -174,6 +232,10 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (portable_identity_) {
+    ClearPortableIdentity(GetHandle());
+    portable_identity_ = false;
+  }
   if (file_drag_out_) {
     file_drag_out_->Shutdown();
     file_drag_out_.reset();

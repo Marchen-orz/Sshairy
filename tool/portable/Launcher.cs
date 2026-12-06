@@ -42,8 +42,11 @@ internal static class PortableLauncher
             }
             if (args.Length == 1 && args[0] == "--extract-only") return 0;
             // The app keeps its data beside this launcher (docs/DATA_DIRECTORY.md); restarts inherit the variable.
+            // Windows pins the unpacked exe, so the window also learns this launcher and pins that instead.
             var start = new ProcessStartInfo(executable) { UseShellExecute = false, WorkingDirectory = root };
-            start.EnvironmentVariables["SSHAIRY_PORTABLE_ROOT"] = Path.GetDirectoryName(Path.GetFullPath(Application.ExecutablePath));
+            var launcherPath = Path.GetFullPath(Application.ExecutablePath);
+            start.EnvironmentVariables["SSHAIRY_PORTABLE_ROOT"] = Path.GetDirectoryName(launcherPath);
+            start.EnvironmentVariables["SSHAIRY_PORTABLE_EXE"] = launcherPath;
             if (args.Length > 0)
             {
                 var arguments = new StringBuilder();
