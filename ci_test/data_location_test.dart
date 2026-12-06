@@ -61,15 +61,27 @@ void main() {
     expect(record(system.path)?['path'], elsewhere.path, reason: 'the installed copy keeps its own record');
   });
 
-  test('a portable copy records the renderer beside its data', () {
+  test('a portable copy mirrors the renderer only when moved elsewhere, without touching system', () {
     final run = resolveDataLocation(systemDir: system.path, environment: launcherEnvironment());
     expect(run.path, bootstrapOf());
 
+    // Data in the default portable folder already has its own settings.json; no pointer is needed.
     mirrorRenderer(run, 'impeller');
-    final written = record(bootstrapOf());
-    expect(written?['renderer'], 'impeller');
-    expect(written?['path'], isNull, reason: 'the data is this folder');
+    expect(File(pointerOf(bootstrapOf())).existsSync(), isFalse);
     expect(File(pointerOf(system.path)).existsSync(), isFalse);
+
+    final target = '${root.path}${Platform.pathSeparator}elsewhere';
+    requestDataMove(run, target, useExisting: false, renderer: 'skia');
+    final moved = resolveDataLocation(systemDir: system.path, environment: launcherEnvironment());
+    mirrorRenderer(moved, 'impeller');
+    expect(record(bootstrapOf())?['renderer'], 'impeller');
+    expect(File(pointerOf(system.path)).existsSync(), isFalse);
+
+    // Moving back to the default folder removes the pointer even when a renderer was passed.
+    requestDataMove(moved, bootstrapOf(), useExisting: false, renderer: 'impeller');
+    final back = resolveDataLocation(systemDir: system.path, environment: launcherEnvironment());
+    expect(back.isDefault, isTrue);
+    expect(File(pointerOf(bootstrapOf())).existsSync(), isFalse);
   });
 
   test('a copy started without the launcher keeps its own folder', () {

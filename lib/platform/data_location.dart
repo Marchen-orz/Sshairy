@@ -233,16 +233,14 @@ void _writePointer(
   DataMoveError? error,
 }) {
   final file = File(joinPath(bootstrap, DataLocation.pointerName));
-  final local = samePath(path, bootstrap);
-  // Nothing to record: the data is this folder and no renderer or request needs mirroring.
-  if (local && pending == null && error == null && renderer == null) {
+  if (samePath(path, bootstrap) && pending == null && error == null) {
     if (file.existsSync()) file.deleteSync();
     return;
   }
   final json = {
     'schemaVersion': 1,
-    if (!local) 'path': _stored(path, portableRoot),
-    'renderer': ?renderer,
+    if (!samePath(path, bootstrap)) 'path': _stored(path, portableRoot),
+    if (renderer != null && (pending != null || !samePath(path, bootstrap))) 'renderer': renderer,
     if (pending != null)
       'pending': {
         'from': _stored(pending.from, portableRoot),
@@ -453,18 +451,11 @@ void resetDataLocation(DataLocation current) {
   if (file.existsSync()) file.deleteSync();
 }
 
-/// Mirrors the renderer for the native runner, which reads this record before a settings file (ADR-11).
-/// It is written beside the data, so the native runner never has to guess which folder holds it.
+/// Mirrors the renderer for the native runner, which only looks in the default folder (ADR-11).
 void mirrorRenderer(DataLocation current, String renderer) {
-  if (current.overridden) return;
-  final local = samePath(current.path, current.bootstrap);
-  // An installed copy whose data is the default folder needs no record: its settings file names it.
-  if (local && current.portableRoot == null) return;
-  final system = current.system;
-  // A portable copy using the default folder leaves no folder beside its launcher and never writes there.
-  if (!local && system != null && samePath(current.path, system)) return;
+  if (current.overridden || current.isDefault) return;
   final pointer = _readPointer(current.bootstrap);
-  if (pointer?.renderer == renderer && pointer?.pending == null && local == (pointer?.path == null)) return;
+  if (pointer?.renderer == renderer) return;
   final base = current.portableRoot ?? current.bootstrap;
   _writePointer(
     current.bootstrap,

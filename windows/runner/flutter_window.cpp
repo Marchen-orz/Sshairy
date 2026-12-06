@@ -155,7 +155,7 @@ void ApplyPortableIdentity(HWND window, const std::wstring& launcher) {
   SetWindowProperty(*store, PKEY_AppUserModel_ID, kPortableAppUserModelId);
   SetWindowProperty(*store, PKEY_AppUserModel_RelaunchCommand, quoted);
   SetWindowProperty(*store, PKEY_AppUserModel_RelaunchDisplayNameResource, L"Sshairy");
-  SetWindowProperty(*store, PKEY_AppUserModel_RelaunchIconResource, quoted);
+  SetWindowProperty(*store, PKEY_AppUserModel_RelaunchIconResource, launcher + L",0");
   store->Commit();
   store->Release();
 }

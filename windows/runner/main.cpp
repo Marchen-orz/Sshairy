@@ -32,12 +32,6 @@ static std::optional<bool> ReadRenderer(const std::wstring &path) {
   return match[1] != "skia";
 }
 
-// The renderer is recorded beside the data: a pointer names it, or the settings file in that folder does.
-static std::optional<bool> ReadRendererAt(const std::wstring &folder) {
-  if (const auto mirrored = ReadRenderer(folder + L"\\data-location.json")) return mirrored;
-  return ReadRenderer(folder + L"\\settings.json");
-}
-
 static bool UseImpeller() {
   // Integration tests inject temporary Dart data; skip the native preference read as well. They run Skia unless
   // SSHAIRY_TEST_IMPELLER=1, which the frame-timing probe uses to compare both.
@@ -47,22 +41,22 @@ static bool UseImpeller() {
     wchar_t impeller[2] = {};
     return ::GetEnvironmentVariableW(L"SSHAIRY_TEST_IMPELLER", impeller, 2) == 1 && impeller[0] == L'1';
   }
-  wchar_t *app_data = nullptr;
-  const bool resolved = SUCCEEDED(::SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &app_data));
-  const std::wstring default_folder =
-      resolved ? std::wstring(app_data) + L"\\dev.sshairy\\sshairy" : std::wstring();
-  if (app_data != nullptr) ::CoTaskMemFree(app_data);
-  // A portable copy reads the record beside its own data, never that folder's settings file: only the
-  // record is mirrored there, so a settings file left by another data folder would be stale.
+  std::wstring folder;
   wchar_t portable[MAX_PATH] = {};
   const DWORD length = ::GetEnvironmentVariableW(L"SSHAIRY_PORTABLE_ROOT", portable, MAX_PATH);
   if (length > 0 && length < MAX_PATH) {
-    if (const auto record = ReadRenderer(std::wstring(portable) + L"\\sshairy-data\\data-location.json")) {
-      return *record;
+    folder = std::wstring(portable) + L"\\sshairy-data";
+  } else {
+    wchar_t *app_data = nullptr;
+    if (FAILED(::SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &app_data))) {
+      ::CoTaskMemFree(app_data);
+      return false;
     }
+    folder = std::wstring(app_data) + L"\\dev.sshairy\\sshairy";
+    ::CoTaskMemFree(app_data);
   }
-  if (default_folder.empty()) return false;
-  return ReadRendererAt(default_folder).value_or(false);
+  if (const auto mirrored = ReadRenderer(folder + L"\\data-location.json")) return *mirrored;
+  return ReadRenderer(folder + L"\\settings.json").value_or(false);
 }
 
 // Updating a running installation would keep its executable and DLLs locked.
