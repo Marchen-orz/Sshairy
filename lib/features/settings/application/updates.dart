@@ -147,6 +147,7 @@ class UpdateDelivery {
   const UpdateDelivery({
     required this.operatingSystem,
     this.installed = false,
+    this.windowsArm64 = false,
     this.portableAppImage = false,
     this.androidAbis = const [],
   });
@@ -156,6 +157,7 @@ class UpdateDelivery {
     return UpdateDelivery(
       operatingSystem: operatingSystem,
       installed: operatingSystem == 'windows' && _hasUninstaller(),
+      windowsArm64: operatingSystem == 'windows' && _isWindowsArm64(),
       portableAppImage:
           operatingSystem == 'linux' &&
           ((Platform.environment['APPIMAGE']?.isNotEmpty ?? false) ||
@@ -166,6 +168,7 @@ class UpdateDelivery {
 
   final String operatingSystem;
   final bool installed;
+  final bool windowsArm64;
   final bool portableAppImage;
   final List<String> androidAbis;
 
@@ -173,6 +176,7 @@ class UpdateDelivery {
     assets,
     operatingSystem: operatingSystem,
     installed: installed,
+    windowsArm64: windowsArm64,
     portableAppImage: portableAppImage,
     androidAbis: androidAbis,
   );
@@ -183,6 +187,7 @@ ReleaseAsset? selectUpdateAsset(
   List<ReleaseAsset> assets, {
   required String operatingSystem,
   bool installed = false,
+  bool windowsArm64 = false,
   bool portableAppImage = false,
   List<String> androidAbis = const [],
 }) {
@@ -200,12 +205,34 @@ ReleaseAsset? selectUpdateAsset(
     return null;
   }
   return switch (operatingSystem) {
-    'windows' =>
-      installed ? ending('-setup.exe') ?? ending('-portable.exe') : ending('-portable.exe') ?? ending('-setup.exe'),
+    'windows' => _selectWindowsAsset(ending, installed: installed, arm64: windowsArm64),
     'macos' => ending('.dmg') ?? ending('.zip'),
     'linux' => portableAppImage ? ending('.appimage') ?? ending('.deb') : ending('.deb') ?? ending('.appimage'),
     _ => null,
   };
+}
+
+/// ARM64 Windows packages end with `-arm64.exe` so older x64 clients that match `-setup.exe` / `-portable.exe`
+/// never pick an ARM64 build. ARM64 machines still fall back to x64 when a release ships only x64.
+ReleaseAsset? _selectWindowsAsset(
+  ReleaseAsset? Function(String suffix) ending, {
+  required bool installed,
+  required bool arm64,
+}) {
+  final x64Setup = ending('-windows-x64-setup.exe') ?? ending('-setup.exe');
+  final x64Portable = ending('-windows-x64-portable.exe') ?? ending('-portable.exe');
+  if (!arm64) return installed ? x64Setup ?? x64Portable : x64Portable ?? x64Setup;
+  final armSetup = ending('-setup-arm64.exe') ?? ending('-windows-arm64-setup.exe');
+  final armPortable = ending('-portable-arm64.exe') ?? ending('-windows-arm64-portable.exe');
+  return installed
+      ? armSetup ?? x64Setup ?? armPortable ?? x64Portable
+      : armPortable ?? x64Portable ?? armSetup ?? x64Setup;
+}
+
+bool _isWindowsArm64() {
+  final env = Platform.environment;
+  return env['PROCESSOR_ARCHITECTURE']?.toUpperCase() == 'ARM64' ||
+      env['PROCESSOR_ARCHITEW6432']?.toUpperCase() == 'ARM64';
 }
 
 /// Inno Setup keeps `unins000.exe` next to the app; the portable launcher unpacks without one.

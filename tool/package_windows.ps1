@@ -32,7 +32,7 @@ function Get-PeMachine([string]$Path) {
         $stream.Dispose()
     }
 }
-$hostArch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "x64" }
+$hostArch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64" -or $env:PROCESSOR_ARCHITEW6432 -eq "ARM64") { "arm64" } else { "x64" }
 if ($Arch -ne $hostArch) { throw "Build $Arch packages on a $Arch host; Flutter builds for the host architecture." }
 $projectRoot = Split-Path $PSScriptRoot -Parent
 Push-Location $projectRoot
@@ -42,9 +42,10 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Release build failed." }
     }
 
-    $exe = Get-ChildItem -Path "build/windows" -Recurse -File -Filter "sshairy.exe" |
-        Where-Object { $_.FullName -match "\\runner\\Release\\sshairy\.exe$" } |
-        Select-Object -First 1
+    $candidates = Get-ChildItem -Path "build/windows" -Recurse -File -Filter "sshairy.exe" |
+        Where-Object { $_.FullName -match "\\runner\\Release\\sshairy\.exe$" }
+    $exe = $candidates | Where-Object { $_.FullName -match "\\$Arch\\runner\\Release\\sshairy\.exe$" } | Select-Object -First 1
+    if (-not $exe) { $exe = $candidates | Select-Object -First 1 }
     if (-not $exe) { throw "No Windows release build found." }
     $expectedMachine = if ($Arch -eq "arm64") { 0xAA64 } else { 0x8664 }
     $machine = Get-PeMachine $exe.FullName
@@ -95,11 +96,21 @@ internal static class BuildInfo {
 }
 "@ | Set-Content -Path $info -Encoding ascii
 
-        $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-        if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework\v4.0.30319\csc.exe" }
-        if (-not (Test-Path $csc)) { throw "csc.exe (.NET Framework) not found." }
+        $csc = @(
+            (Join-Path $env:WINDIR "Microsoft.NET\FrameworkArm64\v4.0.30319\csc.exe"),
+            (Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"),
+            (Join-Path $env:WINDIR "Microsoft.NET\Framework\v4.0.30319\csc.exe")
+        ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+        if (-not $csc) { throw "csc.exe (.NET Framework) not found." }
         $framework = Split-Path $csc -Parent
-        $portable = Join-Path $Destination "$base-portable.exe"
+        # Release builds drop the version from the portable launcher name so updates overwrite in place.
+        # ARM64 packages end with `-arm64.exe` so older x64 clients matching `-portable.exe` never pick them.
+        $portableName = if ($Arch -eq "arm64") {
+            if ($suffix) { "sshairy-$version-windows$suffix-portable-arm64.exe" } else { "sshairy-windows-portable-arm64.exe" }
+        } else {
+            if ($suffix) { "$base-portable.exe" } else { "sshairy-windows-$Arch-portable.exe" }
+        }
+        $portable = Join-Path $Destination $portableName
         $cscArguments = @(
             "/nologo", "/target:winexe", "/optimize+", "/platform:anycpu",
             "/win32icon:$(Join-Path $projectRoot "windows/runner/resources/app_icon.ico")",
@@ -145,16 +156,17 @@ internal static class BuildInfo {
             }
         }
         if (-not $iscc) { throw "Inno Setup 6 (ISCC.exe) not found. Install it or pass -SkipInstaller." }
+        $setupName = if ($Arch -eq "arm64") { "sshairy-$version-windows$suffix-setup-arm64" } else { "$base-setup" }
         $env:SSHAIRY_ARCH = $Arch
         $env:SSHAIRY_VERSION = $version
         $env:SSHAIRY_PAYLOAD = (Resolve-Path $bundle).Path
         $env:SSHAIRY_OUTPUT = (Resolve-Path $Destination).Path
-        $env:SSHAIRY_OUTPUT_NAME = "$base-setup"
+        $env:SSHAIRY_OUTPUT_NAME = $setupName
         & $iscc (Join-Path $PSScriptRoot "inno/sshairy.iss")
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $Destination "$base-setup.exe"))) {
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $Destination "$setupName.exe"))) {
             throw "Inno Setup failed."
         }
-        $created += Join-Path $Destination "$base-setup.exe"
+        $created += Join-Path $Destination "$setupName.exe"
     }
 
     foreach ($file in $created) {

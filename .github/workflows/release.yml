@@ -60,8 +60,6 @@ jobs:
       - run: flutter analyze
       - run: flutter test ci_test
 
-  # Flutter publishes only an x64 Windows SDK, so there is no native arm64 build to make here.
-  # Windows on ARM runs this x64 build through the system's x64 emulation.
   windows:
     if: ${{ github.event_name != 'workflow_dispatch' || !inputs.macos_self_sign }}
     needs: [prepare, analyze]
@@ -85,6 +83,62 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
+          path: dist/*.exe
+          if-no-files-found: error
+
+  # Flutter's Windows SDK archive ships an x64 Dart SDK; clearing the stamp on a native ARM64 runner
+  # lets update_dart_sdk.ps1 fetch dart-sdk-windows-arm64.zip so flutter build windows targets arm64.
+  windows-arm64:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.macos_self_sign }}
+    needs: [prepare, analyze]
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          architecture: x64
+          cache: true
+          cache-key: flutter-windows-arm64-${{ env.FLUTTER_VERSION }}
+      - name: Switch to native ARM64 Dart SDK
+        shell: pwsh
+        run: |
+          function Get-PeMachine([string]$Path) {
+            $stream = [System.IO.File]::OpenRead($Path)
+            try {
+              $reader = New-Object System.IO.BinaryReader($stream)
+              $stream.Position = 0x3C
+              $stream.Position = $reader.ReadInt32() + 4
+              return $reader.ReadUInt16()
+            } finally {
+              $stream.Dispose()
+            }
+          }
+          $flutterRoot = if ($env:FLUTTER_ROOT) { $env:FLUTTER_ROOT } else { Split-Path (Split-Path (Get-Command flutter).Source -Parent) -Parent }
+          $dart = Join-Path $flutterRoot "bin\cache\dart-sdk\bin\dart.exe"
+          if ((Get-PeMachine $dart) -ne 0xAA64) {
+            Remove-Item -Force -ErrorAction SilentlyContinue `
+              (Join-Path $flutterRoot "bin\cache\engine-dart-sdk.stamp"),
+              (Join-Path $flutterRoot "bin\cache\flutter_tools.stamp")
+          }
+          flutter --version
+          $machine = Get-PeMachine $dart
+          if ($machine -ne 0xAA64) {
+            throw ("Expected ARM64 Dart SDK (0xAA64), got 0x{0:X4}" -f $machine)
+          }
+      - run: flutter pub get
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+      - name: Package
+        shell: pwsh
+        env:
+          SSHAIRY_BUILD_STAMP: ''
+        run: ./tool/package_windows.ps1 -Arch arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-arm64
           path: dist/*.exe
           if-no-files-found: error
 
@@ -300,7 +354,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [prepare, windows, macos, linux, android, ios]
+    needs: [prepare, windows, windows-arm64, macos, linux, android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
