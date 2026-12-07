@@ -5,11 +5,11 @@ import 'package:sshairy/features/ai/api.dart';
 import 'package:sshairy/l10n/app_localizations.dart';
 
 class _View extends ChangeNotifier implements AgentConversationView {
-  _View(this.timeline, {this.busy = false, this.approval});
+  _View(this.timeline, {this.approval});
   @override
   final List<AgentTimelineEntry> timeline;
   @override
-  bool busy;
+  bool busy = false;
   @override
   bool reviewing = false;
   @override
