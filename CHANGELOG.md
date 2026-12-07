@@ -12,7 +12,7 @@
 ## 终端、工作区与 AI
 
 - 终端命令补全弹窗支持鼠标拖动，设置中新增「允许拖动补全弹窗」、拖动位置保持方式（临时 / 本次会话）与「补全弹窗不透明度」调节（`817c454`、`2b08ab5`、`17d2dd2`、`12e230a`）
-- 窗口窄于宽屏布局时，服务器监控面板会以覆盖层形式在终端上方打开（`976f0fa`）
+- 窗口窄于宽屏布局时仍可从顶栏展开服务器监控：可用空间足够时与终端/文件区并排显示，不足时自动改为左侧覆盖层并支持点遮罩或 Esc 收起（`976f0fa`）
 - AI 设置新增「AI 流式输出」开关，可切换 Airy 对话与终端行内任务逐字流式呈现，或等整段完成后一次显示；同时改进了终端 AI 补全与失败命令修正建议的触发逻辑（`3be41e9`）
 
 ## 互联与移动端
@@ -55,7 +55,7 @@ This release adds a built-in floating desktop text editor and Windows native SFT
 ## Terminal, workspace, and AI
 
 - Command completion popup can be dragged, with settings for enabling drag, keeping its position temporarily or for the session, and adjusting popup opacity (`817c454`, `2b08ab5`, `17d2dd2`, `12e230a`)
-- In desktop windows narrower than the wide layout, the server monitor opens as an overlay above the terminal (`976f0fa`)
+- In desktop windows narrower than the wide layout, the server monitor can still be opened from the title bar: it shares the row side-by-side when enough width remains for the terminal, and automatically falls back to a dismissible left overlay otherwise (`976f0fa`)
 - Added an "AI streaming output" toggle for Airy conversations and inline terminal tasks, and improved terminal AI completion and failed-command fix triggers (`3be41e9`)
 
 ## Link and mobile

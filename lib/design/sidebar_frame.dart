@@ -10,7 +10,10 @@ import 'theme.dart';
 /// double-click restores the default; arrow keys and semantic increase/decrease step it.
 ///
 /// The page keeps [WorkspaceSize.terminalMin]. A stored [width] that no longer fits is shown smaller and is not
-/// rewritten, so it comes back with the window. [child] keeps its state while the panel hides, shows or resizes.
+/// rewritten, so it comes back with the window. When the frame itself is narrower than the panel plus
+/// [WorkspaceSize.terminalMin], the panel automatically switches to a left overlay instead of squeezing the page.
+/// Both [child] and [sidebar] keep their state while the panel hides, shows, resizes or switches between docked and
+/// overlay.
 class SidebarFrame extends StatefulWidget {
   const SidebarFrame({
     super.key,
@@ -19,7 +22,8 @@ class SidebarFrame extends StatefulWidget {
     required this.onResize,
     required this.resizeLabel,
     this.sidebar,
-    this.overlay = false,
+    this.onClose,
+    this.closeLabel,
   });
 
   final Widget child;
@@ -27,8 +31,9 @@ class SidebarFrame extends StatefulWidget {
   /// Null while hidden.
   final Widget? sidebar;
 
-  /// Covers the page instead of sharing the row, for windows too narrow to give the page [WorkspaceSize.terminalMin].
-  final bool overlay;
+  /// Dismisses the sidebar when it is shown as a narrow-window overlay (barrier tap or Escape).
+  final VoidCallback? onClose;
+  final String? closeLabel;
 
   /// The stored width, not yet limited by the space there is.
   final double width;
@@ -52,6 +57,8 @@ class SidebarFrame extends StatefulWidget {
 
 class _SidebarFrameState extends State<SidebarFrame> with SingleTickerProviderStateMixin, PanelPresence {
   final _focus = FocusNode();
+  // Keeps the sidebar subtree alive if resizing flips between docked and overlay while it is open.
+  final _sidebarKey = GlobalKey();
   // Pointer focus keeps the arrow keys working without leaving the divider highlighted after the drag.
   var _pointerFocus = false;
   double? _guide;
@@ -82,23 +89,52 @@ class _SidebarFrameState extends State<SidebarFrame> with SingleTickerProviderSt
       final scheme = Theme.of(context).colorScheme;
       final available = constraints.maxWidth;
       final fitted = SidebarFrame.clampWidth(widget.width, available);
-      final width = widget.overlay ? min(fitted, available - WorkspaceSize.divider) : fitted;
+      final overlay = available < fitted + WorkspaceSize.divider + WorkspaceSize.terminalMin;
+      final width = overlay ? min(fitted, max(0.0, available - WorkspaceSize.divider)) : fitted;
       final sidebar = widget.sidebar;
       final visible = sidebar ?? (shown ? _leaving : null);
-      final room = widget.overlay ? 0.0 : width + WorkspaceSize.divider;
+      final room = overlay ? 0.0 : width + WorkspaceSize.divider;
       const grab = WorkspaceSize.dividerGrab, step = Space.xl;
       double clamp(double w) => SidebarFrame.clampWidth(w, available);
       void resize(double w) {
         final next = clamp(w);
         if (next != width) widget.onResize(next);
       }
+      final content = visible == null
+          ? null
+          : KeyedSubtree(
+              key: _sidebarKey,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Material(
+                      type: overlay ? MaterialType.canvas : MaterialType.transparency,
+                      color: overlay ? scheme.surface : Colors.transparent,
+                      child: visible,
+                    ),
+                  ),
+                  const VerticalDivider(width: WorkspaceSize.divider),
+                ],
+              ),
+            );
 
       return Stack(
         fit: StackFit.expand,
         children: [
           // Always first and positioned, so the page is the same element with or without the panel.
           PanelViewport(progress: panelProgress, extent: room, from: AxisDirection.left, child: widget.child),
-          if (visible != null)
+          if (content != null && overlay && widget.onClose != null)
+            FadeTransition(
+              opacity: panelProgress,
+              child: ModalBarrier(
+                color: Colors.black26,
+                dismissible: sidebar != null,
+                onDismiss: widget.onClose,
+                semanticsLabel: widget.closeLabel,
+              ),
+            ),
+          if (content != null)
             Positioned(
               left: 0,
               top: 0,
@@ -109,15 +145,12 @@ class _SidebarFrameState extends State<SidebarFrame> with SingleTickerProviderSt
                 child: PanelSlide(
                   presence: panelProgress,
                   from: AxisDirection.left,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: widget.overlay ? Material(color: scheme.surface, child: visible) : visible,
-                      ),
-                      const VerticalDivider(width: WorkspaceSize.divider),
-                    ],
-                  ),
+                  child: overlay && widget.onClose != null
+                      ? CallbackShortcuts(
+                          bindings: {const SingleActivator(LogicalKeyboardKey.escape): widget.onClose!},
+                          child: FocusScope(autofocus: true, child: content),
+                        )
+                      : content,
                 ),
               ),
             ),

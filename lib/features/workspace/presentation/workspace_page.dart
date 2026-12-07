@@ -83,7 +83,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
   late var _navigationExpanded = ref.read(settingsProvider).get(SettingKeys.navigationExpanded);
   late var _navigationWidth = ref.read(settingsProvider).get(SettingKeys.navigationWidth);
   late var _monitorWidth = ref.read(settingsProvider).get(SettingKeys.monitorWidth);
-  // Below the wide breakpoint the monitor covers the terminal, so it opens on request and is not remembered.
+  // Below the wide breakpoint the monitor starts collapsed, opens on request and is not remembered.
   var _monitorOverlay = false;
   var _windowWidth = 0.0;
   final _surfaceKey = GlobalKey();
@@ -548,7 +548,9 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
         width: _monitorWidth,
         onResize: _setMonitorWidth,
         resizeLabel: l.resizeMonitor,
-        overlay: !wide,
+        onClose: () =>
+            wide ? settingsNotifier.set(SettingKeys.showMonitor, false) : setState(() => _monitorOverlay = false),
+        closeLabel: l.closePane,
         sidebar: monitored && monitorShown
             ? host != null
                   ? MonitorPanel(key: ValueKey('monitor-${tab.id.value}'), host: host, active: state.active == tab.id)

@@ -107,4 +107,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(log, ['+monitor', '-monitor', '+monitor']);
   });
+
+  testWidgets('monitor shares the row whenever terminalMin fits and overlays only when genuinely too narrow', (
+    tester,
+  ) async {
+    final log = <String>[];
+    final probeKey = GlobalKey<_MonitorProbeState>();
+    var open = true;
+    late StateSetter rebuild;
+
+    Future<void> pumpSize(Size size) async {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      await tester.pumpAndSettle();
+    }
+
+    tester.view.devicePixelRatio = 1.0;
+    // Below wideBreakpoint (1200), but still wide enough for monitorMin (240) + divider (1) + terminalMin (480).
+    tester.view.physicalSize = const Size(900, 700);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        scrollBehavior: const AppScrollBehavior(),
+        theme: buildTheme(Brightness.light).copyWith(platform: TargetPlatform.windows),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              rebuild = setState;
+              return SidebarFrame(
+                width: WorkspaceSize.monitor,
+                resizeLabel: 'Resize monitor',
+                onResize: (_) {},
+                onClose: () => setState(() => open = false),
+                closeLabel: 'Close',
+                sidebar: open ? _MonitorProbe(log, key: probeKey) : null,
+                child: const SizedBox.expand(key: ValueKey('main-pane')),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Docked side-by-side: main pane starts right after monitor + divider without being covered.
+    expect(tester.getTopLeft(find.byKey(const ValueKey('main-pane'))).dx, WorkspaceSize.monitor + WorkspaceSize.divider);
+    expect(find.byType(ModalBarrier), findsOneWidget); // only route's own barrier, no sidebar overlay barrier
+    probeKey.currentState!.samples = 7;
+
+    // Narrow below monitorMin + divider + terminalMin (721): switches to overlay without remounting monitor.
+    await pumpSize(const Size(640, 700));
+    expect(tester.getTopLeft(find.byKey(const ValueKey('main-pane'))).dx, 0);
+    expect(log, ['+monitor']);
+    expect(probeKey.currentState!.samples, 7);
+
+    // Tapping outside the overlay dismisses it via onClose.
+    await tester.tapAt(const Offset(500, 350));
+    await tester.pumpAndSettle();
+    expect(open, isFalse);
+
+    // Reopening at 900px docks side-by-side again.
+    await pumpSize(const Size(900, 700));
+    rebuild(() => open = true);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byKey(const ValueKey('main-pane'))).dx, WorkspaceSize.monitor + WorkspaceSize.divider);
+  });
 }
