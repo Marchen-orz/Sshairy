@@ -8,6 +8,7 @@ import '../../../design/dialog.dart';
 import '../../../design/menu.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../platform/device_form_factor.dart';
 import '../application/sync_local.dart';
 import '../application/sync_service.dart';
 import '../domain/sync_content.dart';
@@ -84,7 +85,10 @@ enum _More { edit, contents, passphrase, unsafe, rebuild, disconnect, purge }
 
 /// The "Sync" settings section (docs/UI.md, docs/WEBDAV_SYNC.md).
 class SyncSettings extends ConsumerStatefulWidget {
-  const SyncSettings({super.key});
+  const SyncSettings({super.key, this.mobile});
+
+  /// Overrides mobile category defaults and availability for tests; defaults to [isMobilePlatform].
+  final bool? mobile;
 
   @override
   ConsumerState<SyncSettings> createState() => _SyncSettingsState();
@@ -100,6 +104,8 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
   String? _error;
 
   SyncController get _sync => ref.read(syncProvider.notifier);
+  bool get _isMobile => widget.mobile ?? isMobilePlatform;
+  Iterable<SyncCategory> get _availableCategories => _isMobile ? SyncCategory.mobileAvailable : SyncCategory.values;
 
   @override
   void dispose() {
@@ -230,11 +236,17 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
     final exists = result.exists;
     final config = result.draft.config;
     final l = AppLocalizations.of(context);
+    final initial = ref.read(syncProvider).connected
+        ? {...config.categories, if (config.credentials) SyncCategory.credentials}
+        : _isMobile
+        ? SyncCategory.mobileDefaults
+        : SyncCategory.defaults;
     final selected = await chooseSyncCategories(
       context,
       title: l.syncContents,
       action: l.syncContinue,
-      initial: {...config.categories, if (config.credentials) SyncCategory.credentials},
+      initial: initial,
+      available: _availableCategories,
       allowEmpty: exists,
     );
     if (selected == null || !mounted) return;
@@ -354,6 +366,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
       title: l.syncContents,
       action: l.save,
       initial: {...config.categories, if (config.credentials) SyncCategory.credentials},
+      available: _availableCategories,
       allowEmpty: true,
     );
     if (selected == null || !mounted) return;
@@ -479,15 +492,13 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
             Text(l.syncTestOk),
           ],
           gap,
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: Space.sm,
+            runSpacing: Space.sm,
             children: [
-              if (_editing) ...[
-                TextButton(onPressed: _busy ? null : _finishEditing, child: Text(l.cancel)),
-                const SizedBox(width: Space.sm),
-              ],
+              if (_editing) TextButton(onPressed: _busy ? null : _finishEditing, child: Text(l.cancel)),
               OutlinedButton(onPressed: _busy ? null : _testConnection, child: Text(l.syncTest)),
-              const SizedBox(width: Space.sm),
               FilledButton(onPressed: _busy ? null : _connect, child: Text(_editing ? l.save : l.syncConnectSave)),
             ],
           ),
@@ -520,52 +531,69 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
     } else {
       line = l.syncNever;
     }
+    final statusText = Text(line, style: failed ? TextStyle(color: theme.colorScheme.error) : null);
+    final primaryButton = locked
+        ? FilledButton(onPressed: working ? null : _unlock, child: Text(l.syncUnlock))
+        : FilledButton(
+            onPressed: working
+                ? null
+                : error == SyncFailure.conflicts && status.conflicts.isNotEmpty
+                ? () => _run(() => _resolve(status.conflicts))
+                : _syncNow,
+            child: Text(l.syncNow),
+          );
+    final historyButton = OutlinedButton(
+      onPressed: working || locked
+          ? null
+          : () => showAppDialog<void>(context: context, builder: (_) => _HistoryDialog(mobile: _isMobile)),
+      child: Text(l.syncHistory),
+    );
+    final menuButton = AppMenuButton<_More>(
+      enabled: !working,
+      items: () => [
+        AppMenuItem(value: _More.edit, label: l.edit, enabled: !status.running),
+        AppMenuItem(value: _More.contents, label: l.syncContents, enabled: !status.running),
+        AppMenuItem(value: _More.passphrase, label: l.syncChangePassphrase, enabled: !locked),
+        if (!locked)
+          AppMenuItem(
+            value: _More.unsafe,
+            label: status.config.allowUnsafeWrites ? l.syncUnsafeDisable : l.syncUnsafeEnable,
+            destructive: !status.config.allowUnsafeWrites,
+          ),
+        AppMenuItem(value: _More.rebuild, label: l.syncRebuild, destructive: true),
+        if (!locked) AppMenuItem(value: _More.purge, label: l.syncCredentialsRemove, destructive: true),
+        AppMenuItem(value: _More.disconnect, label: l.syncDisconnect),
+      ],
+      onSelected: (action) => unawaited(_more(action)),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(line, style: failed ? TextStyle(color: theme.colorScheme.error) : null),
-            ),
-            const SizedBox(width: Space.sm),
-            if (locked)
-              FilledButton(onPressed: working ? null : _unlock, child: Text(l.syncUnlock))
-            else
-              FilledButton(
-                onPressed: working
-                    ? null
-                    : error == SyncFailure.conflicts && status.conflicts.isNotEmpty
-                    ? () => _run(() => _resolve(status.conflicts))
-                    : _syncNow,
-                child: Text(l.syncNow),
-              ),
-            const SizedBox(width: Space.sm),
-            OutlinedButton(
-              onPressed: working || locked
-                  ? null
-                  : () => showAppDialog<void>(context: context, builder: (_) => const _HistoryDialog()),
-              child: Text(l.syncHistory),
-            ),
-            AppMenuButton<_More>(
-              enabled: !working,
-              items: () => [
-                AppMenuItem(value: _More.edit, label: l.edit, enabled: !status.running),
-                AppMenuItem(value: _More.contents, label: l.syncContents, enabled: !status.running),
-                AppMenuItem(value: _More.passphrase, label: l.syncChangePassphrase, enabled: !locked),
-                if (!locked)
-                  AppMenuItem(
-                    value: _More.unsafe,
-                    label: status.config.allowUnsafeWrites ? l.syncUnsafeDisable : l.syncUnsafeEnable,
-                    destructive: !status.config.allowUnsafeWrites,
-                  ),
-                AppMenuItem(value: _More.rebuild, label: l.syncRebuild, destructive: true),
-                if (!locked) AppMenuItem(value: _More.purge, label: l.syncCredentialsRemove, destructive: true),
-                AppMenuItem(value: _More.disconnect, label: l.syncDisconnect),
-              ],
-              onSelected: (action) => unawaited(_more(action)),
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) => constraints.maxWidth < 460
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    statusText,
+                    const SizedBox(height: Space.md),
+                    Wrap(
+                      spacing: Space.sm,
+                      runSpacing: Space.sm,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [primaryButton, historyButton, menuButton],
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: statusText),
+                    const SizedBox(width: Space.sm),
+                    primaryButton,
+                    const SizedBox(width: Space.sm),
+                    historyButton,
+                    menuButton,
+                  ],
+                ),
         ),
         if (status.config.allowUnsafeWrites) ...[
           const SizedBox(height: Space.xs),
@@ -632,42 +660,44 @@ class _PassphraseDialogState extends State<BackupPassphraseDialog> {
     final theme = Theme.of(context);
     return AppDialog(
       title: Text(widget.title),
-      content: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextFormField(
-              controller: _first,
-              autofocus: true,
-              obscureText: true,
-              enableSuggestions: false,
-              autocorrect: false,
-              enabled: !_busy,
-              decoration: InputDecoration(labelText: l.syncPassphrase),
-              validator: (v) => widget.repeat && v!.length < minPassphraseLength ? l.syncPassphraseShort : null,
-              onFieldSubmitted: (_) => widget.repeat ? null : _submit(),
-            ),
-            if (widget.repeat) ...[
-              const SizedBox(height: Space.lg),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               TextFormField(
-                controller: _second,
+                controller: _first,
+                autofocus: true,
                 obscureText: true,
                 enableSuggestions: false,
                 autocorrect: false,
                 enabled: !_busy,
-                decoration: InputDecoration(labelText: l.syncPassphraseRepeat),
-                validator: (v) => v != _first.text ? l.syncPassphraseMismatch : null,
-                onFieldSubmitted: (_) => _submit(),
+                decoration: InputDecoration(labelText: l.syncPassphrase),
+                validator: (v) => widget.repeat && v!.length < minPassphraseLength ? l.syncPassphraseShort : null,
+                onFieldSubmitted: (_) => widget.repeat ? null : _submit(),
               ),
+              if (widget.repeat) ...[
+                const SizedBox(height: Space.lg),
+                TextFormField(
+                  controller: _second,
+                  obscureText: true,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  enabled: !_busy,
+                  decoration: InputDecoration(labelText: l.syncPassphraseRepeat),
+                  validator: (v) => v != _first.text ? l.syncPassphraseMismatch : null,
+                  onFieldSubmitted: (_) => _submit(),
+                ),
+              ],
+              if (_busy) ...[const SizedBox(height: Space.lg), const LinearProgressIndicator()],
+              if (_error != null) ...[
+                const SizedBox(height: Space.sm),
+                Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+              ],
             ],
-            if (_busy) ...[const SizedBox(height: Space.lg), const LinearProgressIndicator()],
-            if (_error != null) ...[
-              const SizedBox(height: Space.sm),
-              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-            ],
-          ],
+          ),
         ),
       ),
       actions: [
@@ -711,8 +741,10 @@ class _ConflictDialogState extends State<SyncConflictDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: Space.xs,
+            runSpacing: Space.xs,
             children: [
               TextButton(onPressed: () => _all(SyncSide.local), child: Text(l.syncAllLocal)),
               TextButton(
@@ -722,44 +754,71 @@ class _ConflictDialogState extends State<SyncConflictDialog> {
             ],
           ),
           Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (final c in widget.conflicts)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: Space.xs),
-                    child: Row(
-                      children: [
-                        Tooltip(
-                          message: syncSectionName(l, c.section),
-                          child: Icon(_sectionIcon(c.section), size: 18, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                        const SizedBox(width: Space.sm),
-                        Expanded(
-                          child: Text(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final narrow = constraints.maxWidth < 380;
+                return ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final c in widget.conflicts)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                        child: () {
+                          final icon = Tooltip(
+                            message: syncSectionName(l, c.section),
+                            child: Icon(_sectionIcon(c.section), size: 18, color: theme.colorScheme.onSurfaceVariant),
+                          );
+                          final label = Text(
                             c.id == singleItem
                                 ? syncSectionName(l, c.section)
                                 : widget.local.label(c.section, c.id, c.hasLocal ? c.local : c.remote),
                             overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: Space.sm),
-                        AppSegmented<SyncSide>(
-                          segments: {
-                            SyncSide.local: c.hasLocal ? l.syncLocal : '${l.syncLocal} · ${l.syncDeleted}',
-                            SyncSide.remote: widget.backup
-                                ? l.backupCopy
-                                : c.hasRemote
-                                ? l.syncRemote
-                                : '${l.syncRemote} · ${l.syncDeleted}',
-                          },
-                          selected: _choices[c.key]!,
-                          onChanged: (side) => setState(() => _choices[c.key] = side),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+                          );
+                          final picker = AppSegmented<SyncSide>(
+                            segments: {
+                              SyncSide.local: c.hasLocal ? l.syncLocal : '${l.syncLocal} · ${l.syncDeleted}',
+                              SyncSide.remote: widget.backup
+                                  ? l.backupCopy
+                                  : c.hasRemote
+                                  ? l.syncRemote
+                                  : '${l.syncRemote} · ${l.syncDeleted}',
+                            },
+                            selected: _choices[c.key]!,
+                            onChanged: (side) => setState(() => _choices[c.key] = side),
+                          );
+                          if (narrow) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    icon,
+                                    const SizedBox(width: Space.sm),
+                                    Expanded(child: label),
+                                  ],
+                                ),
+                                const SizedBox(height: Space.xs),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: FittedBox(fit: BoxFit.scaleDown, child: picker),
+                                ),
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              icon,
+                              const SizedBox(width: Space.sm),
+                              Expanded(child: label),
+                              const SizedBox(width: Space.sm),
+                              picker,
+                            ],
+                          );
+                        }(),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -773,7 +832,9 @@ class _ConflictDialogState extends State<SyncConflictDialog> {
 }
 
 class _HistoryDialog extends ConsumerStatefulWidget {
-  const _HistoryDialog();
+  const _HistoryDialog({this.mobile = false});
+
+  final bool mobile;
 
   @override
   ConsumerState<_HistoryDialog> createState() => _HistoryDialogState();
@@ -855,8 +916,9 @@ class _HistoryDialogState extends ConsumerState<_HistoryDialog> {
     if (version == null) return;
     final summary = _summary;
     if (summary == null) return;
+    final allowed = widget.mobile ? SyncCategory.mobileAvailable : SyncCategory.values;
     final counts = {
-      for (final c in SyncCategory.values)
+      for (final c in allowed)
         if (c.sections.any(summary.counts.containsKey))
           c: c.sections.fold<int>(0, (n, s) => n + (summary.counts[s] ?? 0)),
     };
@@ -865,7 +927,11 @@ class _HistoryDialogState extends ConsumerState<_HistoryDialog> {
       context,
       title: l.syncRestore,
       action: l.syncRestore,
-      initial: counts.keys.toSet().difference({SyncCategory.credentials, SyncCategory.knownHosts}),
+      initial: counts.keys.toSet().difference({
+        SyncCategory.credentials,
+        SyncCategory.knownHosts,
+        if (widget.mobile) SyncCategory.settings,
+      }),
       available: counts.keys,
       counts: counts,
       note: l.syncRestorePublish,
@@ -897,7 +963,11 @@ class _HistoryDialogState extends ConsumerState<_HistoryDialog> {
                   ListTile(
                     dense: true,
                     selected: v == _selected,
-                    title: Text('#${v.revision}${v.current ? ' · ${l.syncCurrent}' : ''}'),
+                    title: Text(
+                      '#${v.revision}${v.current ? ' · ${l.syncCurrent}' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     trailing: Text(_time(context, v.time)),
                     onTap: _busy ? null : () => _select(v),
                   ),

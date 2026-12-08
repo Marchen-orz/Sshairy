@@ -65,12 +65,14 @@ class AppDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
+    final insets = MediaQuery.viewInsetsOf(context);
+    final maxHeight = (size.height - insets.vertical - 2 * Space.xl).clamp(120.0, size.height);
     return Center(
       child: DialogMotion(
         child: Padding(
-          padding: const EdgeInsets.all(Space.xl),
+          padding: const EdgeInsets.all(Space.xl) + insets,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: width, maxHeight: size.height - 2 * Space.xl),
+            constraints: BoxConstraints(maxWidth: width, maxHeight: maxHeight),
             child: PopupSurface(
               radius: Radii.panel,
               padding: const EdgeInsets.fromLTRB(Space.xl, 20, Space.xl, Space.lg),

@@ -103,7 +103,7 @@ class _SshairyAppState extends ConsumerState<SshairyApp> {
   @override
   Widget build(BuildContext context) {
     final problem = ref.watch(configurationCheckProvider);
-    if (problem == null && isDesktopPlatform) ref.read(syncProvider);
+    if (problem == null) ref.read(syncProvider);
     final settings = problem == null ? ref.watch(settingsProvider) : const Settings();
     if (problem == null && _mirroredRenderer != settings.renderer) {
       _mirroredRenderer = settings.renderer;

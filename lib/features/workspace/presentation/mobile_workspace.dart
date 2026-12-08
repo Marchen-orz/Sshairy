@@ -23,6 +23,7 @@ import '../../logs/api.dart';
 import '../../monitor/api.dart';
 import '../../settings/api.dart';
 import '../../snippets/api.dart';
+import '../../sync/api.dart';
 import '../../terminal/api.dart';
 import '../application/workspace.dart';
 import 'mobile_terminal_screen.dart';
@@ -1624,6 +1625,18 @@ class _MobileMeTab extends ConsumerWidget {
               context,
               l.aiConfigTitle,
               const SingleChildScrollView(padding: EdgeInsets.all(Space.lg), child: AiSettings()),
+              padding: EdgeInsets.zero,
+            ),
+          ),
+          ListTile(
+            key: const ValueKey('mobile-sync-entry'),
+            leading: const Icon(Icons.cloud_sync_outlined),
+            title: Text(l.syncTitle),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => _pushTool(
+              context,
+              l.syncTitle,
+              const SingleChildScrollView(padding: EdgeInsets.all(Space.lg), child: SyncSettings()),
               padding: EdgeInsets.zero,
             ),
           ),

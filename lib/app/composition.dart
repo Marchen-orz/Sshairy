@@ -162,13 +162,12 @@ List<Override> appOverrides() => [
           id: SettingsSectionId.backup,
           icon: Icons.import_export,
         ),
-      if (isDesktopPlatform)
-        SettingsSection(
-          (l) => l.syncTitle,
-          (_) => const SyncSettings(),
-          id: SettingsSectionId.sync,
-          icon: Icons.cloud_sync_outlined,
-        ),
+      SettingsSection(
+        (l) => l.syncTitle,
+        (_) => const SyncSettings(),
+        id: SettingsSectionId.sync,
+        icon: Icons.cloud_sync_outlined,
+      ),
     ],
   ),
   syncLocalProvider.overrideWith((ref) {

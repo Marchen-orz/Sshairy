@@ -43,6 +43,8 @@ enum SyncCategory {
   static Set<SyncSection> sectionsOf(Iterable<SyncCategory> categories) => {for (final c in categories) ...c.sections};
 
   static const defaults = {hosts, keys, knownHosts, snippets, forwards, bookmarks, settings, ai};
+  static const mobileDefaults = {hosts, keys, knownHosts, snippets, forwards, bookmarks, ai};
+  static const mobileAvailable = {hosts, keys, knownHosts, snippets, forwards, bookmarks, settings, ai, credentials};
   static const ordinary = {...defaults, local};
 }
 
