@@ -19,6 +19,16 @@
 - **一套工具，多个客户端。** Airy 的 42 个工具经你允许后，也可供 Claude Code、Codex 等 MCP 客户端调用。
 - **轻到底。** 0.62 秒启动、空闲内存 131 MiB、下载 27 MiB、单个原生进程；不依赖 Chromium，不套 WebView，也不带浏览器运行时。
 
+<table>
+<tr>
+<td><img src="media/zh/qq-group.jpg" alt="Sshairy 交流反馈群 QQ 二维码（群号 1042344464）" width="160"></td>
+<td>
+<b>交流反馈</b><br><br>
+欢迎扫码或搜索群号 <code>1042344464</code> 加入 <b>Sshairy 交流反馈群</b>（QQ），反馈问题、提出建议或交流使用体验；也可在 <a href="https://github.com/Marchen-orz/sshairy/issues">GitHub Issues</a> 提交。
+</td>
+</tr>
+</table>
+
 <img src="media/zh/preview.gif" alt="Sshairy 演示：快速启动、一个窗口管理所有服务器、灰字补全、行内 AI 任务、Airy 审批、手机互联、主题和实测性能" width="100%">
 
 <img src="media/zh/workspace.png" alt="Sshairy 窗口：两台服务器上的三个终端分屏、实时监控卡片和进行中的文件传输" width="100%">
