@@ -354,8 +354,9 @@ SpecCompletionResult _fallback(
   );
 }
 
-/// The suggestion that turns the last word, [currentValue] (raw [currentRaw]), into [value]. Null for the word as it
-/// is and for values that cannot be one word.
+/// The suggestion that turns the last word, [currentValue] (raw [currentRaw]), into [value]. Keeps an exact match when
+/// accepting it still appends a space or closes an open quote so its explanation stays visible; null for no-op matches
+/// and values that cannot be one word.
 SpecSuggestion? _suggestion({
   required String value,
   required String display,
@@ -370,7 +371,8 @@ SpecSuggestion? _suggestion({
   bool canBrowse = false,
   String? description,
 }) {
-  if (value == currentValue || !completionValueValid(value)) return null;
+  if (!completionValueValid(value)) return null;
+  if (value == currentValue && !appendSpace && quote == CompletionQuote.none) return null;
   final String replacement;
   final String? suffix;
   if (value.startsWith(currentValue)) {
@@ -919,6 +921,9 @@ class _Collect {
     ];
     final order = [for (var i = 0; i < matched.length; i++) i]
       ..sort((a, b) {
+        final exactA = cur.value.isNotEmpty && matched[a].value == cur.value ? 1 : 0;
+        final exactB = cur.value.isNotEmpty && matched[b].value == cur.value ? 1 : 0;
+        if (exactA != exactB) return exactB - exactA;
         final byRank = matched[b].rank - matched[a].rank;
         return byRank != 0 ? byRank : a - b;
       });

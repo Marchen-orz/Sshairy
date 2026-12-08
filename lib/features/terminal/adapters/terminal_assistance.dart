@@ -275,9 +275,18 @@ extension _CommandAssistance on TerminalSession {
         final prefix = context.current.value;
         final fold = syntax.isWindows;
         final lowerPrefix = fold ? prefix.toLowerCase() : prefix;
+        final matched = <String>[];
+        String? exact;
         for (final name in names) {
           final matches = fold ? name.toLowerCase().startsWith(lowerPrefix) : name.startsWith(prefix);
-          if (!matches || (fold ? name.toLowerCase() == lowerPrefix : name == prefix)) continue;
+          if (!matches) continue;
+          if (prefix.isNotEmpty && (fold ? name.toLowerCase() == lowerPrefix : name == prefix)) {
+            exact ??= name;
+          } else {
+            matched.add(name);
+          }
+        }
+        for (final name in [?exact, ...matched]) {
           final rest = name.substring(prefix.length);
           if (!canEncodeShellSuffix(rest, context.quote, atWordStart: prefix.isEmpty, syntax: syntax)) continue;
           final text =
