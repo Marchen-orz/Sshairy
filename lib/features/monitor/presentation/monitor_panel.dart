@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/controls.dart';
 import '../../../design/menu.dart';
+import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../connections/api.dart';
@@ -180,7 +181,7 @@ class _Content extends ConsumerWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text(
+                child: PrivacyText(
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -213,6 +214,7 @@ class _Content extends ConsumerWidget {
             icon: Icons.lan_outlined,
             tooltip: l.address,
             text: address,
+            revealable: true,
             trailing: IconButton(
               tooltip: l.copyAddress,
               visualDensity: VisualDensity.compact,
@@ -594,16 +596,18 @@ class _Loading extends StatelessWidget {
 
 /// An icon that names the figure beside it; the tooltip says it in words.
 class _Info extends StatelessWidget {
-  const _Info({required this.icon, required this.tooltip, required this.text, this.trailing});
+  const _Info({required this.icon, required this.tooltip, required this.text, this.trailing, this.revealable = false});
 
   final IconData icon;
   final String tooltip, text;
   final Widget? trailing;
+  final bool revealable;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final style = theme.textTheme.bodySmall?.copyWith(fontFeatures: tabular);
     return SizedBox(
       height: 24,
       child: Row(
@@ -615,12 +619,15 @@ class _Info extends StatelessWidget {
           ),
           const SizedBox(width: Space.xs + 2),
           Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(fontFeatures: tabular),
-            ),
+            child: revealable
+                ? PrivacyRevealText(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                    eyeButtonKey: const ValueKey('monitor-address-reveal'),
+                  )
+                : Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
           ),
           ?trailing,
         ],

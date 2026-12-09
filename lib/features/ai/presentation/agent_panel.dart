@@ -10,8 +10,10 @@ import '../../../design/brand.dart';
 import '../../../design/dialog.dart';
 import '../../../design/format.dart';
 import '../../../design/popup.dart';
+import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/ids.dart';
+import '../../../foundation/privacy.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../platform/file_drop.dart';
 import '../../settings/api.dart';
@@ -279,8 +281,8 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                           const SizedBox(width: Space.sm),
                           Expanded(
                             child: Tooltip(
-                              message: targetLabel,
-                              child: Text(
+                              message: PrivacyScope.mask(context, targetLabel),
+                              child: PrivacyText(
                                 targetLabel,
                                 key: const ValueKey('ai-agent-target'),
                                 maxLines: 1,
@@ -1153,7 +1155,7 @@ class _LocalGrantList extends StatelessWidget {
       children: [
         for (final grant in grants)
           Tooltip(
-            message: grant.root,
+            message: PrivacyScope.mask(context, grant.root),
             child: Container(
               key: ValueKey('ai-local-grant-${grant.id}'),
               padding: const EdgeInsets.only(left: Space.sm),
@@ -1168,7 +1170,7 @@ class _LocalGrantList extends StatelessWidget {
                   const SizedBox(width: Space.xs),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 180),
-                    child: Text(
+                    child: PrivacyText(
                       grant.write ? l.aiAgentLocalGrantWrite(grant.label) : grant.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1614,7 +1616,8 @@ class _ConversationState extends State<_Conversation> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (message.text.isNotEmpty) Text(message.text, style: theme.textTheme.bodyMedium),
+                                if (message.text.isNotEmpty)
+                                  PrivacyText(message.text, style: theme.textTheme.bodyMedium),
                                 if (message.attachments.isNotEmpty) _AttachmentList(attachments: message.attachments),
                               ],
                             ),
@@ -1937,6 +1940,13 @@ class _ExecutionCard extends StatefulWidget {
 
 class _ExecutionCardState extends State<_ExecutionCard> {
   bool _expanded = false;
+  bool _revealed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!PrivacyScope.of(context) && _revealed) _revealed = false;
+  }
 
   @override
   void didUpdateWidget(_ExecutionCard oldWidget) {
@@ -1944,6 +1954,7 @@ class _ExecutionCardState extends State<_ExecutionCard> {
     if (widget.revealVersion != 0 && widget.revealVersion != oldWidget.revealVersion) {
       _expanded = true;
     }
+    if (oldWidget.execution.id != widget.execution.id && _revealed) _revealed = false;
   }
 
   @override
@@ -2023,6 +2034,16 @@ class _ExecutionCardState extends State<_ExecutionCard> {
               execution.capability == 'transfer.enqueue'
         ? _fileError(l, execution.failure!)
         : _error(l, execution.failure);
+    final privacy = PrivacyScope.of(context);
+    final maskActive = privacy && !_revealed;
+    final hasSensitive = privacy &&
+        (containsSensitive(label) ||
+            (!execution.archived && containsSensitive(execution.target)) ||
+            (!execution.archived && containsSensitive(execution.cwd)) ||
+            (!execution.archived && containsSensitive(execution.command)) ||
+            (execution.archived && execution.sharedText != null && containsSensitive(execution.sharedText!)) ||
+            (!execution.archived && output != null && containsSensitive(output.excerpt)));
+    final tooltipLabel = maskActive ? maskSensitiveText(label) : label;
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.md),
       child: _AgentCard(
@@ -2044,10 +2065,24 @@ class _ExecutionCardState extends State<_ExecutionCard> {
                 ),
                 Expanded(
                   child: Tooltip(
-                    message: '$label\n$description',
-                    child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
+                    message: '$tooltipLabel\n$description',
+                    child: PrivacyText(
+                      label,
+                      masked: maskActive,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
                   ),
                 ),
+                if (hasSensitive && _expanded) ...[
+                  const SizedBox(width: Space.xs),
+                  PrivacyEyeButton(
+                    key: const ValueKey('ai-execution-reveal'),
+                    revealed: _revealed,
+                    onPressed: () => setState(() => _revealed = !_revealed),
+                  ),
+                ],
                 const SizedBox(width: Space.sm),
                 Tooltip(
                   message: _executionState(l, execution.state),
@@ -2073,7 +2108,7 @@ class _ExecutionCardState extends State<_ExecutionCard> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (!execution.archived && execution.target.isNotEmpty)
-                    Text(execution.target, style: theme.textTheme.labelMedium),
+                    PrivacyText(execution.target, masked: maskActive, style: theme.textTheme.labelMedium),
                   const SizedBox(height: Space.sm),
                   Wrap(
                     spacing: Space.md,
@@ -2092,24 +2127,28 @@ class _ExecutionCardState extends State<_ExecutionCard> {
                     Text(l.aiAgentHistoryOutputUnavailable, style: theme.textTheme.bodySmall),
                     if (execution.sharedText?.isNotEmpty ?? false) ...[
                       const SizedBox(height: Space.sm),
-                      Text(execution.sharedText!, style: mono(context, theme.textTheme.bodySmall)),
+                      PrivacyText(
+                        execution.sharedText!,
+                        masked: maskActive,
+                        style: mono(context, theme.textTheme.bodySmall),
+                      ),
                     ],
                   ],
                   if (!execution.archived &&
                       execution.capability == 'agent.execute' &&
                       execution.command.isNotEmpty) ...[
                     const SizedBox(height: Space.sm),
-                    Text(execution.command, style: mono(context, theme.textTheme.bodySmall)),
+                    PrivacyText(execution.command, masked: maskActive, style: mono(context, theme.textTheme.bodySmall)),
                   ],
                   if (!execution.archived && execution.cwd.isNotEmpty) ...[
                     const SizedBox(height: Space.sm),
-                    Text(execution.cwd, style: mono(context, theme.textTheme.bodySmall)),
+                    PrivacyText(execution.cwd, masked: maskActive, style: mono(context, theme.textTheme.bodySmall)),
                   ],
                   if (!execution.archived && output != null && output.length > 0) ...[
                     const SizedBox(height: Space.sm),
                     const Divider(height: 1),
                     const SizedBox(height: Space.sm),
-                    Text(output.excerpt, style: mono(context, theme.textTheme.bodySmall)),
+                    PrivacyText(output.excerpt, masked: maskActive, style: mono(context, theme.textTheme.bodySmall)),
                   ],
                 ],
               ),
@@ -2130,7 +2169,7 @@ String _templateLabel(AppLocalizations l, String template) => switch (template) 
   _ => l.aiAgentToolDiagnostics,
 };
 
-class _ApprovalCard extends StatelessWidget {
+class _ApprovalCard extends StatefulWidget {
   const _ApprovalCard({
     required this.approval,
     required this.onApprove,
@@ -2141,9 +2180,36 @@ class _ApprovalCard extends StatelessWidget {
   final VoidCallback onApprove, onApproveSession, onReject;
 
   @override
+  State<_ApprovalCard> createState() => _ApprovalCardState();
+}
+
+class _ApprovalCardState extends State<_ApprovalCard> {
+  bool _revealed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!PrivacyScope.of(context) && _revealed) _revealed = false;
+  }
+
+  @override
+  void didUpdateWidget(_ApprovalCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.approval, widget.approval) && _revealed) _revealed = false;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final approval = widget.approval;
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final privacy = PrivacyScope.of(context);
+    final maskActive = privacy && !_revealed;
+    final hasSensitive = privacy &&
+        (containsSensitive(approval.target) ||
+            containsSensitive(approval.cwd) ||
+            containsSensitive(approval.command) ||
+            containsSensitive(approval.purpose));
     final terminalHistory = approval.capability == 'agent.terminalHistory';
     final terminalScreen = approval.capability == 'agent.terminalScreen';
     final contentRead = const {
@@ -2169,27 +2235,34 @@ class _ApprovalCard extends StatelessWidget {
                   : shell
                   ? l.aiAgentApproveTitle
                   : l.aiAgentActionApproveTitle,
+              trailing: hasSensitive
+                  ? PrivacyEyeButton(
+                      key: const ValueKey('ai-approval-reveal'),
+                      revealed: _revealed,
+                      onPressed: () => setState(() => _revealed = !_revealed),
+                    )
+                  : null,
             ),
             const SizedBox(height: Space.md),
-            Text(approval.target, style: theme.textTheme.labelLarge),
+            PrivacyText(approval.target, masked: maskActive, style: theme.textTheme.labelLarge),
             if (approval.template != null) ...[
               const SizedBox(height: Space.xs),
               Text(_templateLabel(l, approval.template!), style: theme.textTheme.labelLarge),
             ],
             if (approval.cwd.isNotEmpty) ...[
               const SizedBox(height: Space.xs),
-              Text(approval.cwd, style: mono(context, theme.textTheme.bodySmall)),
+              PrivacyText(approval.cwd, masked: maskActive, style: mono(context, theme.textTheme.bodySmall)),
             ],
             if (approval.command.isNotEmpty) ...[
               const SizedBox(height: Space.md),
-              Text(approval.command, style: mono(context, theme.textTheme.bodyMedium)),
+              PrivacyText(approval.command, masked: maskActive, style: mono(context, theme.textTheme.bodyMedium)),
             ],
             if (approval.timeoutSeconds != null) ...[
               const SizedBox(height: Space.xs),
               Text(l.aiAgentExecutionTimeout(approval.timeoutSeconds!), style: theme.textTheme.bodySmall),
             ],
             const SizedBox(height: Space.md),
-            Text(
+            PrivacyText(
               approval.purpose.isNotEmpty
                   ? approval.purpose
                   : terminalScreen
@@ -2203,6 +2276,7 @@ class _ApprovalCard extends StatelessWidget {
                   : shell
                   ? l.aiAgentShellPermission
                   : l.aiAgentActionApproveHint,
+              masked: maskActive,
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: Space.md),
@@ -2211,14 +2285,14 @@ class _ApprovalCard extends StatelessWidget {
               spacing: Space.sm,
               runSpacing: Space.sm,
               children: [
-                TextButton(onPressed: onReject, child: Text(l.aiAgentReject)),
+                TextButton(onPressed: widget.onReject, child: Text(l.aiAgentReject)),
                 if (approval.rememberable)
                   OutlinedButton(
                     key: const ValueKey('ai-agent-approve-session'),
-                    onPressed: onApproveSession,
+                    onPressed: widget.onApproveSession,
                     child: Text(l.aiAgentApproveSession),
                   ),
-                FilledButton.tonal(onPressed: onApprove, child: Text(l.aiAgentApprove)),
+                FilledButton.tonal(onPressed: widget.onApprove, child: Text(l.aiAgentApprove)),
               ],
             ),
           ],
@@ -2259,9 +2333,10 @@ class _PausedCard extends StatelessWidget {
 }
 
 class _CardTitle extends StatelessWidget {
-  const _CardTitle({required this.icon, required this.label});
+  const _CardTitle({required this.icon, required this.label, this.trailing});
   final IconData icon;
   final String label;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -2269,6 +2344,7 @@ class _CardTitle extends StatelessWidget {
       Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
       const SizedBox(width: Space.sm),
       Expanded(child: Text(label, style: Theme.of(context).textTheme.labelLarge)),
+      ?trailing,
     ],
   );
 }

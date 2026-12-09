@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../design/dialog.dart';
+import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../platform/data_location.dart';
@@ -31,7 +32,11 @@ class DataFolderDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SelectableText(target is DataTargetOk ? target.path : chosen),
+          PrivacyRevealText(
+            target is DataTargetOk ? target.path : chosen,
+            selectable: true,
+            eyeButtonKey: const ValueKey('data-folder-reveal'),
+          ),
           if (target case DataTargetRejected(:final problem)) ...[
             const SizedBox(height: Space.sm),
             Text(switch (problem) {

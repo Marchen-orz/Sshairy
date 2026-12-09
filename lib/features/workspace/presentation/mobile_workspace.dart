@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/brand.dart';
 import '../../../design/controls.dart';
 import '../../../design/dialog.dart';
+import '../../../design/privacy.dart';
 import '../../../design/select.dart';
 import '../../../design/theme.dart';
 import '../../../design/theme_names.dart';
@@ -538,10 +540,11 @@ class _ActiveSessionCapsule extends StatelessWidget {
                           switchOutCurve: Motion.exit,
                           layoutBuilder: (current, previous) =>
                               Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
-                          child: Text(
+                          child: PrivacyText(
                             session.title,
                             key: ValueKey(tab.id),
                             style: Theme.of(context).textTheme.titleSmall,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -636,7 +639,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
     final ok = await showAppDialog<bool>(
       context: context,
       builder: (context) => AppDialog(
-        content: Text(l.deleteHost(host.title)),
+        content: Text(l.deleteHost(PrivacyScope.mask(context, host.title))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
           TextButton(
@@ -710,6 +713,14 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                           FractionallySizedBox(heightFactor: 0.72, child: MonitorPanel(host: host, active: true)),
                     ),
                   );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.copy_rounded),
+                title: Text(l.copyAddress),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  unawaited(Clipboard.setData(ClipboardData(text: host.address)));
                 },
               ),
               if (link.connected && !host.transient)
@@ -800,11 +811,32 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
         _MobileTabHeader(
           leading: const BrandMark(size: 26),
           title: l.hosts,
-          trailing: IconButton(
-            key: const ValueKey('mobile-add-host-button'),
-            tooltip: l.newHost,
-            icon: Icon(Icons.add_rounded, size: 24, color: palette.primary),
-            onPressed: () => _openHostEditor(),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Builder(
+                builder: (context) {
+                  final privacyMode = ref.watch(settingsProvider).privacyMode;
+                  return IconButton(
+                    key: const ValueKey('mobile-privacy-mode-toggle'),
+                    tooltip: privacyMode ? l.privacyModeDisable : l.privacyModeEnable,
+                    icon: Icon(
+                      privacyMode ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      size: 20,
+                      color: privacyMode ? palette.primary : scheme.onSurfaceVariant,
+                    ),
+                    onPressed: () =>
+                        unawaited(ref.read(settingsProvider.notifier).set(SettingKeys.privacyMode, !privacyMode)),
+                  );
+                },
+              ),
+              IconButton(
+                key: const ValueKey('mobile-add-host-button'),
+                tooltip: l.newHost,
+                icon: Icon(Icons.add_rounded, size: 24, color: palette.primary),
+                onPressed: () => _openHostEditor(),
+              ),
+            ],
           ),
         ),
         Expanded(
@@ -997,7 +1029,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                                   size: 15,
                                   color: palette.primary,
                                 ),
-                                label: Text(host.title),
+                                label: PrivacyText(host.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                                 onPressed: () => widget.onOpenHost(host),
                               );
                             },
@@ -1116,7 +1148,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                     Row(
                       children: [
                         Flexible(
-                          child: Text(
+                          child: PrivacyText(
                             host.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1130,7 +1162,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Text(
+                    PrivacyText(
                       host.target,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1558,6 +1590,13 @@ class _MobileMeTab extends ConsumerWidget {
       children: [
         section(l.mobileSecuritySection),
         group([
+          SwitchListTile.adaptive(
+            key: const ValueKey('mobile-privacy-mode-switch'),
+            title: Text(l.privacyMode),
+            subtitle: Text(l.privacyModeHint),
+            value: settings.privacyMode,
+            onChanged: (v) => unawaited(writer.set(SettingKeys.privacyMode, v)),
+          ),
           SwitchListTile.adaptive(
             title: Text(l.mobileKeepAlive),
             value: keepAlive,

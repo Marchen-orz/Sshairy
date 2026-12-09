@@ -823,7 +823,9 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
                         _ => Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(_session.status == SessionStatus.idle ? _session.targetLabel : _message(l, _session)),
+                            PrivacyText(
+                              _session.status == SessionStatus.idle ? _session.targetLabel : _message(l, _session),
+                            ),
                             const SizedBox(height: Space.md),
                             if (_legacyHop() case final hop?)
                               Row(
@@ -834,7 +836,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
                                   FilledButton(
                                     autofocus: true,
                                     onPressed: () => _allowLegacy(hop),
-                                    child: Text(l.allowLegacyAndRetry(hop.title)),
+                                    child: Text(l.allowLegacyAndRetry(PrivacyScope.mask(context, hop.title))),
                                   ),
                                 ],
                               )

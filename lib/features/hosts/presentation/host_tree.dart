@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/ids.dart';
 import '../../../l10n/app_localizations.dart';
@@ -84,7 +85,7 @@ class _HostTreeState extends ConsumerState<HostTree> {
         Padding(
           padding: EdgeInsets.only(left: Space.sm + depth.clamp(0, 8) * Space.md, right: Space.sm),
           child: Tooltip(
-            message: host.target,
+            message: PrivacyScope.mask(context, host.target),
             child: Material(
               color: widget.activeHost == host.id ? scheme.primary.withValues(alpha: .12) : Colors.transparent,
               borderRadius: BorderRadius.circular(Radii.control),
@@ -100,7 +101,9 @@ class _HostTreeState extends ConsumerState<HostTree> {
                       children: [
                         Icon(Icons.dns_outlined, size: 16, color: scheme.onSurfaceVariant),
                         const SizedBox(width: Space.sm),
-                        Expanded(child: Text(host.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                        Expanded(
+                          child: PrivacyText(host.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
                         if (widget.status case final status?) ...[
                           const SizedBox(width: Space.xs),
                           SizedBox.square(dimension: 16, child: Center(child: status(host))),

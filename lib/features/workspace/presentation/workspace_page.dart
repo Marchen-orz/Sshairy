@@ -15,6 +15,7 @@ import '../../../design/drop_preview.dart';
 import '../../../design/icon_rail.dart';
 import '../../../design/menu.dart';
 import '../../../design/popup.dart';
+import '../../../design/privacy.dart';
 import '../../../design/side_drawer.dart';
 import '../../../design/sidebar_frame.dart';
 import '../../../design/text_prompt.dart';
@@ -219,6 +220,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     AppShortcutAction.newConnection: () => _workspace.showVault(),
     AppShortcutAction.closeTab: () => _workspace.closeFocused(),
     AppShortcutAction.commandPalette: _openPalette,
+    AppShortcutAction.togglePrivacyMode: _togglePrivacyMode,
     AppShortcutAction.toggleAgent: _toggleAgent,
     AppShortcutAction.settings: _openSettings,
     AppShortcutAction.nextTab: () => _workspace.cycle(1),
@@ -390,7 +392,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                 _draggable(
                   tab,
                   null,
-                  tab.title ?? _workspace.session(tab.layout.focusedLeaf.session)?.title ?? '',
+                  PrivacyScope.mask(context, tab.title ?? _workspace.session(tab.layout.focusedLeaf.session)?.title ?? ''),
                   _Tab(
                     key: ValueKey(tab.id),
                     tab: tab,
@@ -424,6 +426,11 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
   }
 
   void _toggleAgent() => setState(() => _agentOpen = !_agentOpen);
+
+  void _togglePrivacyMode() {
+    final current = ref.read(settingsProvider).privacyMode;
+    ref.read(settingsProvider.notifier).set(SettingKeys.privacyMode, !current);
+  }
 
   /// Open or closed for every tab, and for the next start, like the monitor.
   void _setSideFiles(bool open) => ref.read(settingsProvider.notifier).set(SettingKeys.showFiles, open);
@@ -536,7 +543,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                   _draggable(
                     tab,
                     leaf.pane,
-                    session.title,
+                    PrivacyScope.mask(context, session.title),
                     _PaneHeader(
                       key: ValueKey('pane-drag-${leaf.pane.value}'),
                       session: session,
@@ -773,6 +780,13 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                   ],
                 ),
               ],
+              _BarToggle(
+                key: const ValueKey('privacy-mode-toggle'),
+                tooltip: settings.privacyMode ? l.privacyModeDisable : l.privacyModeEnable,
+                icon: settings.privacyMode ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                selected: settings.privacyMode,
+                onPressed: _togglePrivacyMode,
+              ),
               const TransfersButton(),
               const UpdateAvailableButton(),
             ],
@@ -995,7 +1009,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
 
 /// A title-bar button for something that stays on or off, such as a panel.
 class _BarToggle extends StatelessWidget {
-  const _BarToggle({required this.tooltip, required this.icon, required this.selected, required this.onPressed});
+  const _BarToggle({super.key, required this.tooltip, required this.icon, required this.selected, required this.onPressed});
 
   final String tooltip;
   final IconData icon;
@@ -1094,7 +1108,9 @@ class _PaneHeader extends StatelessWidget {
           child: ListenableBuilder(
             listenable: session,
             builder: (context, _) {
-              final note = session.sshHost?.label ?? session.localLabel ?? '';
+              final rawNote = session.sshHost?.label ?? session.localLabel ?? '';
+              final note = PrivacyScope.mask(context, rawNote);
+              final targetLabel = PrivacyScope.mask(context, session.targetLabel);
               return Row(
                 children: [
                   SizedBox.square(dimension: 14, child: Center(child: SessionStatusIcon(session.status))),
@@ -1102,22 +1118,35 @@ class _PaneHeader extends StatelessWidget {
                   // Expanded keeps the close button at the pane edge even when the title is short.
                   Expanded(
                     child: Tooltip(
-                      message: note.isNotEmpty ? '$note  ${session.targetLabel}' : session.targetLabel,
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            if (note.isNotEmpty) TextSpan(text: '$note  '),
-                            TextSpan(
-                              text: session.targetLabel,
-                              style: session.isLocal && note.isEmpty ? null : TextStyle(color: scheme.onSurfaceVariant),
+                      message: note.isNotEmpty ? '$note  $targetLabel' : targetLabel,
+                      child: Row(
+                        children: [
+                          if (rawNote.isNotEmpty) ...[
+                            Flexible(
+                              child: PrivacyText(
+                                rawNote,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: focused ? scheme.onSurface : scheme.onSurfaceVariant,
+                                ),
+                              ),
                             ),
+                            const SizedBox(width: Space.sm),
                           ],
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: focused ? scheme.onSurface : scheme.onSurfaceVariant,
-                        ),
+                          Expanded(
+                            child: PrivacyText(
+                              session.targetLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: session.isLocal && rawNote.isEmpty
+                                    ? (focused ? scheme.onSurface : scheme.onSurfaceVariant)
+                                    : scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1248,7 +1277,7 @@ class _TabState extends ConsumerState<_Tab> {
                             ),
                             const SizedBox(width: Space.sm),
                             Expanded(
-                              child: Text(
+                              child: PrivacyText(
                                 count > 1 ? '$_name · $count' : _name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,

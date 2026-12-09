@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../design/privacy.dart';
 import '../../../design/select.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/host.dart';
@@ -58,7 +59,7 @@ class ProxyEditorState extends State<ProxyEditor> {
         ),
         if (_kind != null) ...[
           formGap,
-          TextFormField(
+          PrivacyTextFormField(
             controller: _address,
             enabled: enabled,
             validator: (v) => enabled ? _checked(requiredField(l, v)) : null,

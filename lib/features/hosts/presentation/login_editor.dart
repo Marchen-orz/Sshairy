@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/controls.dart';
+import '../../../design/privacy.dart';
 import '../../../design/select.dart';
 import '../../../design/side_drawer.dart';
 import '../../../design/theme.dart';
@@ -133,7 +134,7 @@ class LoginEditorState extends ConsumerState<LoginEditor> {
                 ),
                 if (_keyId == null) ...[
                   formGap,
-                  TextFormField(
+                  PrivacyTextFormField(
                     controller: _keyPath,
                     enabled: enabled,
                     validator: enabled ? (v) => requiredField(l, unquoteWindowsPath(v ?? '')) : null,

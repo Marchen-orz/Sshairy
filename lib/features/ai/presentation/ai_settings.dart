@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../design/controls.dart';
 import '../../../design/form_field.dart';
 import '../../../design/form_save.dart';
+import '../../../design/privacy.dart';
 import '../../../design/select.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/ids.dart';
@@ -418,7 +419,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
           for (final host in hosts)
             AppToggleRow(
               key: ValueKey('ai-config-$feature-host-${host.id.value}'),
-              title: host.label,
+              title: PrivacyScope.mask(context, host.label),
               value: !excluded.contains(host.id),
               checkbox: true,
               onChanged: blocked
@@ -549,9 +550,10 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
             AppFormField(
               label: l.aiConfigEndpoint,
               helperText: l.aiConfigEndpointHint,
-              child: TextFormField(
+              child: PrivacyTextFormField(
                 key: const ValueKey('ai-config-endpoint'),
                 controller: _endpoint,
+                onlyWhenSensitive: true,
                 enabled: !locked,
                 keyboardType: TextInputType.url,
                 autocorrect: false,

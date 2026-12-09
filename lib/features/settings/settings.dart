@@ -391,6 +391,9 @@ abstract final class SettingKeys {
 
   /// Off, overlay-only or full motion; the user's own preference.
   static const motion = EnumSetting('motion', MotionLevel.full, MotionLevel.values, agentExposed: false);
+
+  /// Masks IP addresses across the interface; the agent must not turn this off.
+  static const privacyMode = BoolSetting('privacyMode', false, agentExposed: false);
   static const uiFontFamily = FontSetting('uiFontFamily');
   static const uiFontSize = DoubleSetting('uiFontSize', AppFonts.uiSize, AppFonts.uiSizeMin, AppFonts.uiSizeMax);
 
@@ -556,6 +559,7 @@ abstract final class SettingKeys {
     renderer,
     uiScale,
     motion,
+    privacyMode,
     uiFontFamily,
     uiFontSize,
     backgroundGallery,
@@ -638,6 +642,7 @@ class Settings {
   double get uiFontSize => get(SettingKeys.uiFontSize);
   double get uiScale => get(SettingKeys.uiScale);
   MotionLevel get motion => get(SettingKeys.motion);
+  bool get privacyMode => get(SettingKeys.privacyMode);
   String? get terminalFontFamily => get(SettingKeys.terminalFontFamily);
   Map<String, String> get shortcuts => get(SettingKeys.shortcuts);
 

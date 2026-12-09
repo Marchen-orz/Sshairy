@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/controls.dart';
 import '../../../design/form_field.dart';
+import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/ids.dart';
 import '../../../foundation/secret.dart';
@@ -274,7 +275,7 @@ class _HostFormState extends ConsumerState<HostForm> {
                         decoration: InputDecoration(labelText: l.label),
                       ),
                       formGap,
-                      TextFormField(
+                      PrivacyTextFormField(
                         controller: _address,
                         validator: (v) => requiredField(l, v),
                         decoration: InputDecoration(labelText: l.address),

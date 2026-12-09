@@ -1348,5 +1348,12 @@
   "mobileAiryDesktop": "电脑",
   "mobileAiryThisPhone": "本机",
   "remoteAgentDenied": "电脑端未允许此手机控制 Airy。",
-  "updateAskedComputer": "电脑正在下载更新，完成后会自动传到手机。"
+  "updateAskedComputer": "电脑正在下载更新，完成后会自动传到手机。",
+  "privacyMode": "隐私模式",
+  "privacyModeHint": "自动打码界面中出现的 IP、域名与本地路径",
+  "privacyModeEnable": "开启隐私模式",
+  "privacyModeDisable": "关闭隐私模式",
+  "privacyReveal": "临时查看",
+  "privacyHide": "隐藏",
+  "shortcutTogglePrivacyMode": "切换隐私模式"
 }

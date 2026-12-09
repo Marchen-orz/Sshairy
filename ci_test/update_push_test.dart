@@ -105,6 +105,55 @@ void main() {
     expect(find.text('Update sent. Confirm installation on your phone.'), findsOneWidget);
   });
 
+  testWidgets('a phone request reaching an open prompt for that phone starts the push', (tester) async {
+    final feed = _Feed();
+    final updates = StreamController<PeerUpdate>();
+    final downloader = _ControlledDownloader();
+    final container = ProviderContainer(
+      overrides: [
+        releaseSourceProvider.overrideWithValue(feed),
+        updateSuggestionsProvider.overrideWithValue(updates.stream),
+        updatePushProvider.overrideWithValue((_, _, _, _, _) async => true),
+        updateDownloaderProvider.overrideWithValue(() => downloader),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(updates.close);
+    feed.releases.complete(const [
+      ReleaseNote(
+        version: appVersion,
+        title: 'Update',
+        notes: '',
+        url: '',
+        assets: [
+          ReleaseAsset(name: 'sshairy-$appVersion-android-arm64-v8a.apk', url: '', size: 100),
+          ReleaseAsset(name: 'SHA256SUMS', url: '', size: 90),
+        ],
+      ),
+    ]);
+    await tester.pumpWidget(_app(container));
+    await tester.pumpAndSettle();
+    final lifetime = CancellationToken();
+    PeerUpdate peer({required bool requested}) => (
+      deviceId: 'phone',
+      name: 'Phone',
+      version: '0.0.1',
+      abis: const ['arm64-v8a'],
+      lifetime: lifetime,
+      requested: requested,
+    );
+    updates.add(peer(requested: false));
+    await tester.pumpAndSettle();
+    expect(find.text('Download and push'), findsOneWidget);
+    expect(downloader.selected, isNull);
+
+    updates.add(peer(requested: true));
+    await tester.pump();
+    await tester.pump();
+    expect(downloader.selected, isNotNull);
+    expect(find.text('25%'), findsOneWidget);
+  });
+
   testWidgets('phone prompts only once the pushed APK is saved and installs only on confirmation', (tester) async {
     const channel = MethodChannel('dev.sshairy.sshairy/mobile_platform');
     final calls = <MethodCall>[];

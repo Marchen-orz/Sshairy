@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/controls.dart';
+import '../../../design/privacy.dart';
 import '../../../design/side_drawer.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/ids.dart';
@@ -136,14 +137,18 @@ class _ProxyPanelState extends ConsumerState<ProxyPanel> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(_title(l, library, target), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                Text(
+                                PrivacyText(
+                                  _title(l, library, target),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                PrivacyText(
                                   invalid ? l.errRouteInvalid : _endpoint(l, effective.proxy),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: muted,
                                 ),
-                                if (via) Text('${l.proxyVia} · ${outer.title}', style: muted),
+                                if (via) PrivacyText('${l.proxyVia} · ${outer.title}', style: muted),
                                 if (!invalid)
                                   Text(_source(l, library, owner, effective.sources['proxy']!), style: muted),
                               ],

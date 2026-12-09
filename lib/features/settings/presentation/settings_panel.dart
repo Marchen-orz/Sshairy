@@ -11,6 +11,7 @@ import '../../../design/brand.dart';
 import '../../../design/controls.dart';
 import '../../../design/dialog.dart';
 import '../../../design/form_save.dart';
+import '../../../design/privacy.dart';
 import '../../../design/select.dart';
 import '../../../design/theme.dart';
 import '../../../design/theme_names.dart';
@@ -455,6 +456,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
             MotionLevel.full: l.motionFull,
           }),
         ),
+        _Field(l.privacyMode, toggle(SettingKeys.privacyMode), hint: l.privacyModeHint),
         _Field.stacked(l.appBackgroundImage, const BackgroundImageControls(slot: BackgroundSlot.app)),
         if (Platform.isWindows || Platform.isMacOS || Platform.isLinux)
           _Field.stacked(
@@ -680,7 +682,11 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
               ],
             ],
           ),
-          hint: location.path,
+          hintWidget: PrivacyRevealText(
+            location.path,
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            eyeButtonKey: const ValueKey('settings-data-dir-reveal'),
+          ),
           warning: switch (location.lastError) {
             null => null,
             final error => dataMoveErrorText(l, error),
@@ -843,12 +849,15 @@ class _Section extends StatelessWidget {
 
 /// A label beside its control, or above it when the control needs the width.
 class _Field extends StatelessWidget {
-  const _Field(this.label, this.child, {this.hint, this.warning}) : stacked = false, onWarning = null;
-  const _Field.stacked(this.label, this.child, {this.hint, this.warning, this.onWarning}) : stacked = true;
+  const _Field(this.label, this.child, {this.hint, this.hintWidget, this.warning}) : stacked = false, onWarning = null;
+  const _Field.stacked(this.label, this.child, {this.hint, this.warning, this.onWarning})
+      : stacked = true,
+        hintWidget = null;
 
   final String label;
   final Widget child;
   final String? hint;
+  final Widget? hintWidget;
 
   /// Shown after [hint] in the error colour; a link when [onWarning] is set.
   final String? warning;
@@ -864,6 +873,7 @@ class _Field extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(label),
+        ?hintWidget,
         if (hint != null || warning != null)
           Text.rich(
             TextSpan(

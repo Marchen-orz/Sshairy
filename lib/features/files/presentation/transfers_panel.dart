@@ -5,6 +5,7 @@ import '../../../design/brand.dart';
 import '../../../design/controls.dart';
 import '../../../design/dialog.dart';
 import '../../../design/menu.dart';
+import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/cancellation.dart';
 import '../../../foundation/file_system.dart';
@@ -96,14 +97,27 @@ class _ConflictDialogState extends State<_ConflictDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SelectableText(c.path, style: mono(context, theme.textTheme.bodySmall)),
+            PrivacyRevealText(
+              c.path,
+              selectable: true,
+              style: mono(context, theme.textTheme.bodySmall),
+              eyeButtonKey: const ValueKey('transfer-conflict-reveal'),
+            ),
             const SizedBox(height: Space.md),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                side(l.existingItem, t.target.local ? l.thisComputer : t.target.label, c.existing),
+                side(
+                  l.existingItem,
+                  t.target.local ? l.thisComputer : PrivacyScope.mask(context, t.target.label),
+                  c.existing,
+                ),
                 const SizedBox(width: Space.lg),
-                side(l.incomingItem, t.source.local ? l.thisComputer : t.source.label, c.incoming),
+                side(
+                  l.incomingItem,
+                  t.source.local ? l.thisComputer : PrivacyScope.mask(context, t.source.label),
+                  c.incoming,
+                ),
               ],
             ),
             const SizedBox(height: Space.sm),
@@ -248,10 +262,10 @@ class TransferRow extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Tooltip(
-                  message: '${t.source.path}\n→ ${t.target.path}',
+                  message: PrivacyScope.mask(context, '${t.source.path}\n→ ${t.target.path}'),
                   child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
-                Text(
+                PrivacyText(
                   '${place(t.source)} → ${place(t.target)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

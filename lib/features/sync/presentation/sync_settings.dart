@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../design/controls.dart';
 import '../../../design/dialog.dart';
 import '../../../design/menu.dart';
+import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../platform/device_form_factor.dart';
@@ -448,8 +449,9 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextFormField(
+          PrivacyTextFormField(
             controller: _url,
+            onlyWhenSensitive: true,
             keyboardType: TextInputType.url,
             autocorrect: false,
             decoration: InputDecoration(labelText: l.syncServer, hintText: 'https://dav.example.com/dav/'),

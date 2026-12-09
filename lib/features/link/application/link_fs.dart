@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -11,6 +12,9 @@ const _chunkSize = 96 * 1024;
 const _timeout = Duration(seconds: 30);
 const _maxMounts = 8;
 const _maxEntries = 20000;
+
+/// Reads a client keeps in flight on a mount whose host queues them; one at a time on older hosts.
+const _readAhead = 8;
 
 /// An authorized file system and the lifetime and path checks of the grant that opened it.
 class LinkFsHandle {
@@ -84,6 +88,7 @@ class LinkFiles {
         PathStyle.values.byName(response['style'] as String),
         response['home'] as String,
         canReplace: response['canReplace'] == true,
+        readAhead: response['readAhead'] == true,
       );
     } on Object {
       await _closeRemote(id);
@@ -140,7 +145,12 @@ class LinkFiles {
           mount.check();
           final fs = handle.fs;
           // PathStyle.name(path) shadows the enum name.
-          reply.addAll({'style': EnumName(fs.style).name, 'home': await fs.home(), 'canReplace': fs.canReplace});
+          reply.addAll({
+            'style': EnumName(fs.style).name,
+            'home': await fs.home(),
+            'canReplace': fs.canReplace,
+            'readAhead': true,
+          });
           mount.check();
         } on Object {
           if (identical(_mounts[id], mount)) _mounts.remove(id);
@@ -169,6 +179,7 @@ class _Mount {
   final lifetime = CancellationToken();
   LinkFsHandle? handle;
   Future<Map<String, Object?>>? _operation;
+  int _queued = 0;
   _Read? _read;
   _Write? _write;
   List<Map<String, Object?>>? _listing;
@@ -181,15 +192,22 @@ class _Mount {
     if (!allowed()) throw const FsError(FsFailure.permission);
   }
 
+  /// Operations run one at a time in arrival order, so a client can keep several reads in flight.
   Future<Map<String, Object?>> run(String op, Map<String, dynamic> args) async {
     check();
-    if (_operation != null) throw const FsError(FsFailure.failed);
-    final work = _run(op, args);
+    if (_queued > _readAhead) throw const FsError(FsFailure.failed);
+    final previous = _operation;
+    final work = (previous == null ? Future<void>.value() : previous.then((_) {}, onError: (Object _) {})).then((_) {
+      check();
+      return _run(op, args);
+    });
     _operation = work;
+    _queued++;
     try {
       return await work;
     } finally {
-      _operation = null;
+      _queued--;
+      if (identical(_operation, work)) _operation = null;
     }
   }
 
@@ -289,7 +307,7 @@ class _Mount {
       case 'read.open':
         final filename = await path('path');
         final offset = args['offset'];
-        if (_read != null || offset is! int || offset < 0 || (await fs.stat(filename))?.kind != FileKind.file) {
+        if (_read?.done == false || offset is! int || offset < 0 || (await fs.stat(filename))?.kind != FileKind.file) {
           throw const FsError(FsFailure.unsupported);
         }
         check();
@@ -297,8 +315,8 @@ class _Mount {
       case 'read.next':
         final read = _read;
         if (read == null) throw const FsError(FsFailure.lost);
+        // An ended read stays answerable, because reads sent ahead arrive after the last chunk.
         final bytes = await read.next();
-        if (bytes == null) _read = null;
         return {if (bytes != null) 'data': base64Encode(bytes)};
       case 'read.close':
         await _read?.iterator.cancel();
@@ -375,16 +393,25 @@ class _Read {
 
   final StreamIterator<Uint8List> iterator;
   Uint8List _remaining = Uint8List(0);
+  var done = false;
 
+  /// Fills each reply up to [_chunkSize]; file streams yield 64 KiB pieces, and every reply costs a round trip.
   Future<Uint8List?> next() async {
-    while (_remaining.isEmpty) {
-      if (!await iterator.moveNext()) return null;
-      _remaining = iterator.current;
+    final out = BytesBuilder(copy: false);
+    while (!done && out.length < _chunkSize) {
+      if (_remaining.isEmpty) {
+        if (await iterator.moveNext()) {
+          _remaining = iterator.current;
+        } else {
+          done = true;
+        }
+        continue;
+      }
+      final end = _remaining.length.clamp(0, _chunkSize - out.length);
+      out.add(Uint8List.sublistView(_remaining, 0, end));
+      _remaining = Uint8List.sublistView(_remaining, end);
     }
-    final end = _remaining.length.clamp(0, _chunkSize);
-    final chunk = Uint8List.sublistView(_remaining, 0, end);
-    _remaining = Uint8List.sublistView(_remaining, end);
-    return chunk;
+    return out.isEmpty ? null : out.takeBytes();
   }
 }
 
@@ -455,10 +482,11 @@ class _Write {
 }
 
 class _RemoteFileSystem implements FileSystem, ShellWorkingDirectory {
-  _RemoteFileSystem(this._link, this._id, this.style, this._home, {required this.canReplace});
+  _RemoteFileSystem(this._link, this._id, this.style, this._home, {required this.canReplace, required this.readAhead});
 
   final LinkFiles _link;
   final String _id, _home;
+  final bool readAhead;
   bool _closed = false;
   Future<List<FileEntry>>? _listing;
 
@@ -566,10 +594,16 @@ class _RemoteFileSystem implements FileSystem, ShellWorkingDirectory {
   Stream<Uint8List> read(String path, {int offset = 0}) async* {
     await _rpc('read.open', {'path': path, 'offset': offset});
     var ended = false;
+    // Errors are kept as values until their turn, so a request sent ahead never fails unobserved.
+    final pending = Queue<Future<Object>>();
     try {
       while (true) {
-        final page = await _rpc('read.next');
-        final encoded = page['data'] as String?;
+        while (pending.length < (readAhead ? _readAhead : 1)) {
+          pending.add(_rpc('read.next').then<Object>((page) => page, onError: (Object error) => error));
+        }
+        final result = await pending.removeFirst();
+        if (result is! Map<String, dynamic>) throw result;
+        final encoded = result['data'] as String?;
         if (encoded == null) {
           ended = true;
           return;

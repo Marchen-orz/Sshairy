@@ -7933,6 +7933,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The computer is downloading the update and will send it here when it is ready.'**
   String get updateAskedComputer;
+
+  /// No description provided for @privacyMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy mode'**
+  String get privacyMode;
+
+  /// No description provided for @privacyModeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Mask IPs, domains, and local paths across the interface'**
+  String get privacyModeHint;
+
+  /// No description provided for @privacyModeEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on privacy mode'**
+  String get privacyModeEnable;
+
+  /// No description provided for @privacyModeDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off privacy mode'**
+  String get privacyModeDisable;
+
+  /// No description provided for @privacyReveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporarily show'**
+  String get privacyReveal;
+
+  /// No description provided for @privacyHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get privacyHide;
+
+  /// No description provided for @shortcutTogglePrivacyMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle privacy mode'**
+  String get shortcutTogglePrivacyMode;
 }
 
 class _AppLocalizationsDelegate

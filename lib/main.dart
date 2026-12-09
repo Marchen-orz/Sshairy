@@ -24,6 +24,7 @@ import 'design/theme.dart';
 import 'design/scrolling.dart';
 import 'design/floating_window.dart';
 import 'design/interface_scale.dart';
+import 'design/privacy.dart';
 import 'features/settings/api.dart';
 import 'features/sync/api.dart';
 import 'features/workspace/api.dart';
@@ -129,14 +130,17 @@ class _SshairyAppState extends ConsumerState<SshairyApp> {
       // Apply the palette once; controls keep their own local transitions.
       themeAnimationDuration: Duration.zero,
       themeMode: settings.themeMode,
-      builder: (context, child) => MotionScope(
-        level: settings.motion,
-        child: ImageCacheBudget(
-          child: WindowBrandIcon(
-            window: widget.window,
-            child: InterfaceScale(
-              scale: settings.uiScale,
-              child: MobileLockGate(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => PrivacyScope(
+        enabled: settings.privacyMode,
+        child: MotionScope(
+          level: settings.motion,
+          child: ImageCacheBudget(
+            child: WindowBrandIcon(
+              window: widget.window,
+              child: InterfaceScale(
+                scale: settings.uiScale,
+                child: MobileLockGate(child: child ?? const SizedBox.shrink()),
+              ),
             ),
           ),
         ),

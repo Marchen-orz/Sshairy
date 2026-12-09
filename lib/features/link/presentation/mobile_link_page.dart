@@ -8,6 +8,7 @@ import '../../../design/badges.dart';
 import '../../../design/brand.dart';
 import '../../../design/controls.dart';
 import '../../../design/dialog.dart';
+import '../../../design/privacy.dart';
 import '../../../design/text_prompt.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
@@ -464,7 +465,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                 key: ValueKey('link-discovered-${d.deviceId}'),
                 leading: AppIconBadge(icon: Icons.desktop_windows_rounded, tone: scheme.primary),
                 title: Text(d.name, overflow: TextOverflow.ellipsis),
-                subtitle: Text('${d.address}:${d.port}', style: addressStyle),
+                subtitle: PrivacyText('${d.address}:${d.port}', style: addressStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: _connectingDiscoveredId == d.deviceId
                     ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
@@ -484,7 +485,12 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                 title: Text(peer.label, overflow: TextOverflow.ellipsis),
                 subtitle: peer.lastAddress == null
                     ? null
-                    : Text('${peer.lastAddress}:${peer.lastPort ?? linkDefaultPort}', style: addressStyle),
+                    : PrivacyText(
+                        '${peer.lastAddress}:${peer.lastPort ?? linkDefaultPort}',
+                        style: addressStyle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -667,8 +673,8 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(item.title, style: theme.textTheme.titleSmall),
-                          if (item.target.isNotEmpty) Text(item.target, style: addressStyle),
+                          Text(PrivacyScope.mask(context, item.title), style: theme.textTheme.titleSmall),
+                          if (item.target.isNotEmpty) PrivacyRevealText(item.target, style: addressStyle),
                         ],
                       ),
                     ),
@@ -683,7 +689,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                       borderRadius: BorderRadius.circular(Radii.control),
                       border: Border.all(color: scheme.outlineVariant.withValues(alpha: .5)),
                     ),
-                    child: Text(item.command, style: addressStyle),
+                    child: PrivacyRevealText(item.command, style: addressStyle),
                   ),
                 ],
                 if (item.detail.isNotEmpty) ...[const SizedBox(height: Space.xs), Text(item.detail, style: muted)],
@@ -753,7 +759,12 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                         tone: s.status == 'connected' ? scheme.primary : null,
                       ),
                 title: Text(s.title, overflow: TextOverflow.ellipsis),
-                subtitle: Text(s.targetLabel, style: addressStyle, overflow: TextOverflow.ellipsis),
+                subtitle: PrivacyText(
+                  s.targetLabel,
+                  style: addressStyle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -795,10 +806,15 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                 leading: _connectingHostId == h.hostId
                     ? const _BadgeSpinner()
                     : const AppIconBadge(icon: Icons.dns_outlined),
-                title: Text(h.label.isEmpty ? h.targetLabel : h.label, overflow: TextOverflow.ellipsis),
-                subtitle: Text(
+                title: PrivacyText(
+                  h.label.isEmpty ? h.targetLabel : h.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: PrivacyText(
                   h.group.isEmpty ? h.targetLabel : '${h.group} · ${h.targetLabel}',
                   style: addressStyle,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 trailing: Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
@@ -1287,7 +1303,7 @@ class _DiscoveredPairDialogState extends State<_DiscoveredPairDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '${widget.desktop.address}:${widget.desktop.port}',
+              PrivacyScope.mask(context, '${widget.desktop.address}:${widget.desktop.port}'),
               style: mono(context, Theme.of(context).textTheme.bodySmall),
             ),
             const SizedBox(height: Space.md),

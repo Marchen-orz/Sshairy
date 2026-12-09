@@ -11,6 +11,7 @@ String shortcutActionLabel(AppLocalizations l, AppShortcutAction action) => swit
   AppShortcutAction.newConnection => l.shortcutNewConnection,
   AppShortcutAction.closeTab => l.shortcutCloseTab,
   AppShortcutAction.settings => l.shortcutSettings,
+  AppShortcutAction.togglePrivacyMode => l.shortcutTogglePrivacyMode,
   AppShortcutAction.toggleAgent => l.shortcutToggleAgent,
   AppShortcutAction.inlineGenerate => l.shortcutInlineGenerate,
   AppShortcutAction.terminalCopy => l.shortcutTerminalCopy,

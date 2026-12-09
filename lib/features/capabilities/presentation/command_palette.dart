@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/dialog.dart';
 import '../../../design/popup.dart';
+import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../foundation/result.dart';
@@ -170,11 +171,11 @@ class _Row extends StatelessWidget {
                   color: selected ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: Space.md),
-                Flexible(child: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                Flexible(child: PrivacyText(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
                 if (entry.subtitle.isNotEmpty) ...[
                   const SizedBox(width: Space.sm),
                   Expanded(
-                    child: Text(entry.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+                    child: PrivacyText(entry.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
                   ),
                 ] else
                   const Spacer(),

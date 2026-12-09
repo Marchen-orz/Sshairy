@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/dialog.dart';
+import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../adapters/attachments.dart';
@@ -52,7 +53,12 @@ class _AgentHostApprovalPromptsState extends ConsumerState<AgentHostApprovalProm
         return AppDialog(
           key: const ValueKey('ai-host-approval'),
           title: Text(l.aiAgentHostAccessTitle),
-          content: SingleChildScrollView(child: Text(l.aiAgentHostAccessPrompt(approval.target))),
+          content: SingleChildScrollView(
+            child: PrivacyRevealText(
+              l.aiAgentHostAccessPrompt(approval.target),
+              eyeButtonKey: const ValueKey('ai-host-approval-reveal'),
+            ),
+          ),
           actions: [
             TextButton(
               key: const ValueKey('ai-host-deny'),
@@ -123,7 +129,12 @@ class _AgentHostApprovalPromptsState extends ConsumerState<AgentHostApprovalProm
                 ),
                 if (request.path case final path?) ...[
                   const SizedBox(height: Space.sm),
-                  SelectableText(path, style: mono(context, Theme.of(context).textTheme.bodyMedium)),
+                  PrivacyRevealText(
+                    path,
+                    selectable: true,
+                    style: mono(context, Theme.of(context).textTheme.bodyMedium),
+                    eyeButtonKey: const ValueKey('ai-local-access-reveal'),
+                  ),
                 ],
                 if (request.purpose.isNotEmpty) ...[
                   const SizedBox(height: 8),

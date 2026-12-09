@@ -13,6 +13,7 @@ import '../../../design/cursor_popup.dart';
 import '../../../design/format.dart';
 import '../../../design/menu.dart';
 import '../../../design/popup.dart';
+import '../../../design/privacy.dart';
 import '../../../design/scrolling.dart';
 import '../../../design/terminal_palette.dart';
 import '../../../design/theme.dart';

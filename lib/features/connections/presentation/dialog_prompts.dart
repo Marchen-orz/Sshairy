@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../design/controls.dart';
 import '../../../design/dialog.dart';
+import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/secret.dart';
 import '../../../l10n/app_localizations.dart';
@@ -40,7 +41,12 @@ class DialogPrompts implements ConnectPrompts {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SelectableText('${p.endpoint} · ${p.type}', style: monoStyle),
+              PrivacyRevealText(
+                '${p.endpoint} · ${p.type}',
+                style: monoStyle,
+                selectable: true,
+                eyeButtonKey: const ValueKey('host-key-reveal'),
+              ),
               if (p.check case KeyChanged(:final saved)) ...[
                 row(l.previousKey, saved),
                 row(l.currentKey, p.fingerprint),
@@ -120,7 +126,10 @@ class _SecretDialogState extends State<_SecretDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (r.target.isNotEmpty) ...[SelectableText(r.target), const SizedBox(height: Space.md)],
+            if (r.target.isNotEmpty) ...[
+              PrivacyRevealText(r.target, selectable: true, eyeButtonKey: const ValueKey('secret-target-reveal')),
+              const SizedBox(height: Space.md),
+            ],
             TextField(
               controller: _input,
               autofocus: true,

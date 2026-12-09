@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../design/brand.dart';
 import '../../../design/controls.dart';
 import '../../../design/dialog.dart';
+import '../../../design/privacy.dart';
 import '../../../design/select.dart';
 import '../../../design/side_drawer.dart';
 import '../../../design/theme.dart';
@@ -94,7 +95,7 @@ class _RuleCard extends ConsumerWidget {
     final yes = await showAppDialog<bool>(
       context: context,
       builder: (context) => AppDialog(
-        content: Text(l.deleteOne(forward.rule.title)),
+        content: Text(l.deleteOne(PrivacyScope.mask(context, forward.rule.title))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
           TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l.delete)),
@@ -143,10 +144,11 @@ class _RuleCard extends ConsumerWidget {
                           }, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                           const SizedBox(width: Space.sm),
                           Flexible(
-                            child: Text(
+                            child: PrivacyText(
                               rule.label.isEmpty ? listen : rule.label,
                               style: theme.textTheme.titleSmall,
                               overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
                             ),
                           ),
                           if (rule.exposed) ...[
@@ -155,10 +157,11 @@ class _RuleCard extends ConsumerWidget {
                           ],
                         ],
                       ),
-                      Text(
+                      PrivacyText(
                         host == null ? route : '${host.title} · $route',
                         style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                         overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
                     ],
                   ),
@@ -295,7 +298,7 @@ class _ForwardEditorState extends ConsumerState<_ForwardEditor> {
       final allowed = await showAppDialog<bool>(
         context: context,
         builder: (context) => AppDialog(
-          content: Text(l.fwExposeConfirm(rule.endpoint)),
+          content: PrivacyRevealText(l.fwExposeConfirm(rule.endpoint)),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
             FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.fwExposeAllow)),
@@ -379,7 +382,7 @@ class _ForwardEditorState extends ConsumerState<_ForwardEditor> {
                 ),
                 const SizedBox(height: Space.lg),
                 row(
-                  TextField(
+                  PrivacyTextFormField(
                     controller: _listenAddress,
                     decoration: InputDecoration(
                       labelText: l.fwListen,
@@ -398,7 +401,7 @@ class _ForwardEditorState extends ConsumerState<_ForwardEditor> {
                 if (_kind != ForwardKind.dynamic) ...[
                   const SizedBox(height: Space.lg),
                   row(
-                    TextField(
+                    PrivacyTextFormField(
                       controller: _destinationAddress,
                       decoration: InputDecoration(
                         labelText: l.fwDestination,

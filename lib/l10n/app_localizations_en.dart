@@ -4395,4 +4395,26 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get updateAskedComputer =>
       'The computer is downloading the update and will send it here when it is ready.';
+
+  @override
+  String get privacyMode => 'Privacy mode';
+
+  @override
+  String get privacyModeHint =>
+      'Mask IPs, domains, and local paths across the interface';
+
+  @override
+  String get privacyModeEnable => 'Turn on privacy mode';
+
+  @override
+  String get privacyModeDisable => 'Turn off privacy mode';
+
+  @override
+  String get privacyReveal => 'Temporarily show';
+
+  @override
+  String get privacyHide => 'Hide';
+
+  @override
+  String get shortcutTogglePrivacyMode => 'Toggle privacy mode';
 }

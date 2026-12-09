@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../design/dialog.dart';
+import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/host_trust.dart';
@@ -96,7 +97,7 @@ class _KnownHostsImportDialogState extends State<KnownHostsImportDialog> {
     final rows = <Widget Function()>[
       for (final c in p.conflicts.take(_shownConflicts))
         () => item(Icons.warning_amber_rounded, scheme.error, [
-          Text('${c.endpoint} · ${c.type}', maxLines: 1, overflow: TextOverflow.ellipsis),
+          PrivacyText('${c.endpoint} · ${c.type}', maxLines: 1, overflow: TextOverflow.ellipsis),
           if (c.saved case final saved?)
             fingerprint(l.knownHostsSavedKey, saved)
           else
@@ -108,7 +109,7 @@ class _KnownHostsImportDialogState extends State<KnownHostsImportDialog> {
           () {
             final details = {
               for (final i in group)
-                if (i.detail.isNotEmpty) i.detail,
+                if (i.detail.isNotEmpty) PrivacyScope.mask(context, i.detail),
             }.take(4);
             final lines = group.take(_shownLines).map((i) => '#${i.line}');
             return item(Icons.block, scheme.tertiary, [
@@ -123,7 +124,7 @@ class _KnownHostsImportDialogState extends State<KnownHostsImportDialog> {
           },
       for (final a in p.additions.take(_shownAdditions))
         () => item(Icons.add_circle_outline, scheme.primary, [
-          Text('${a.endpoint} · ${a.type}', maxLines: 1, overflow: TextOverflow.ellipsis),
+          PrivacyText('${a.endpoint} · ${a.type}', maxLines: 1, overflow: TextOverflow.ellipsis),
           fingerprint('', a.fingerprint),
         ]),
     ];

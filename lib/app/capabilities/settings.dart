@@ -146,6 +146,7 @@ List<PaletteEntry> settingsPaletteEntries(PaletteContext c) {
     icon: icon,
     run: () => c.dispatch('settings.patch', patch),
   );
+  final privacyMode = c.ref.read(settingsProvider).privacyMode;
   return [
     PaletteEntry(
       section: PaletteSection.actions,
@@ -155,6 +156,11 @@ List<PaletteEntry> settingsPaletteEntries(PaletteContext c) {
         if (!c.context.mounted) return;
         await showSettingsDialog(c.context);
       },
+    ),
+    entry(
+      privacyMode ? l.privacyModeDisable : l.privacyModeEnable,
+      privacyMode ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+      {'privacyMode': !privacyMode},
     ),
     entry('${l.theme}: ${l.themeLight}', Icons.light_mode_outlined, {'themeMode': 'light'}),
     entry('${l.theme}: ${l.themeDark}', Icons.dark_mode_outlined, {'themeMode': 'dark'}),

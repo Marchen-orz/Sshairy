@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/dock_panel.dart';
 import '../../../design/menu.dart';
+import '../../../design/privacy.dart';
 import '../../../design/sidebar_frame.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/ids.dart';
@@ -82,7 +83,7 @@ class _MobileApprovalBannerState extends ConsumerState<MobileApprovalBanner> {
                     Icon(Icons.shield_outlined, size: 16, color: scheme.onErrorContainer),
                     const SizedBox(width: Space.xs),
                     Expanded(
-                      child: Text(
+                      child: PrivacyRevealText(
                         item.target.isEmpty ? item.title : '${item.title} · ${item.target}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -102,7 +103,7 @@ class _MobileApprovalBannerState extends ConsumerState<MobileApprovalBanner> {
                 ),
                 if (item.command.isNotEmpty) ...[
                   const SizedBox(height: Space.xs),
-                  Text(
+                  PrivacyRevealText(
                     item.command,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -556,10 +557,15 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                     leading: session == null
                         ? const Icon(Icons.terminal)
                         : ListenableBuilder(listenable: session, builder: (_, _) => SessionStatusIcon(session.status)),
-                    title: Text(session?.title ?? tab.title ?? l.terminal, overflow: TextOverflow.ellipsis),
-                    subtitle: Text(
+                    title: PrivacyText(
+                      session?.title ?? tab.title ?? l.terminal,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: PrivacyText(
                       '${session?.targetLabel ?? ''} · $tag',
                       style: mono(context, Theme.of(context).textTheme.bodySmall),
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     trailing: IconButton(
@@ -772,9 +778,10 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                   const SizedBox(width: Space.xs),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 140),
-                    child: Text(
+                    child: PrivacyText(
                       activeSession.title,
                       style: Theme.of(context).textTheme.labelLarge,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -803,9 +810,10 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                     ),
                     const SizedBox(width: Space.xs),
                     Flexible(
-                      child: Text(
+                      child: PrivacyText(
                         activeSession.title,
                         style: Theme.of(context).textTheme.titleSmall,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -980,7 +988,12 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                                       builder: (_, _) => SessionStatusIcon(activeSession.status),
                                     ),
                                     const SizedBox(width: Space.xs),
-                                    Text(activeSession.title, style: Theme.of(context).textTheme.labelMedium),
+                                    PrivacyText(
+                                      activeSession.title,
+                                      style: Theme.of(context).textTheme.labelMedium,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                     const SizedBox(width: 2),
                                     const Icon(Icons.expand_more_rounded, size: 16),
                                   ],
@@ -1213,7 +1226,7 @@ class _TabletTabChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final title = tab.title ?? session.title;
+    final title = PrivacyScope.mask(context, tab.title ?? session.title);
     return Padding(
       padding: const EdgeInsets.only(right: Space.xs),
       child: Center(

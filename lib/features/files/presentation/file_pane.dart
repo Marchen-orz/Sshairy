@@ -10,6 +10,7 @@ import '../../../design/double_click.dart';
 import '../../../design/dialog.dart';
 import '../../../design/menu.dart';
 import '../../../design/popup.dart';
+import '../../../design/privacy.dart';
 import '../../../design/scrolling.dart';
 import '../../../design/text_prompt.dart';
 import '../../../design/theme.dart';
@@ -682,15 +683,15 @@ class _FilePaneState extends ConsumerState<FilePane> {
               final folder = await pickDirectory();
               if (folder != null && mounted) await bookmarks.mapLocal(entry.key, folder);
             },
-            label: entry.value.path,
+            label: PrivacyScope.mask(context, entry.value.path),
             tooltip: l.syncLocalFolderUnavailable,
             icon: Icons.edit_outlined,
           ),
         for (final path in paths)
           AppMenuItem(
             value: () => b.go(path),
-            label: path,
-            tooltip: path,
+            label: key == Bookmarks.local ? PrivacyScope.mask(context, path, maskAll: true) : PrivacyScope.mask(context, path),
+            tooltip: key == Bookmarks.local ? PrivacyScope.mask(context, path, maskAll: true) : PrivacyScope.mask(context, path),
             glyph: path == b.path
                 ? Semantics(
                     selected: true,
@@ -755,6 +756,8 @@ class _FilePaneState extends ConsumerState<FilePane> {
                       padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: Space.xs),
                       child: label.isEmpty
                           ? Icon(Icons.computer, size: 16, color: theme.colorScheme.onSurfaceVariant)
+                          : b.local
+                          ? PrivacyText(label, maskAll: true, style: theme.textTheme.bodySmall)
                           : Text(label, style: theme.textTheme.bodySmall),
                     ),
                   ),
@@ -1142,8 +1145,8 @@ class _HostPicker extends ConsumerWidget {
       onSelected: (v) => v is FileLocation ? browser.openLocation(v) : browser.open(v as Host?, DialogPrompts(context)),
       items: () => [
         AppMenuItem(value: null, label: l.thisComputer, icon: Icons.computer),
-        for (final p in places) AppMenuItem(value: p, label: p.label, icon: Icons.smartphone),
-        for (final h in hosts) AppMenuItem(value: h, label: h.title, icon: Icons.dns_outlined),
+        for (final p in places) AppMenuItem(value: p, label: PrivacyScope.mask(context, p.label), icon: Icons.smartphone),
+        for (final h in hosts) AppMenuItem(value: h, label: PrivacyScope.mask(context, h.title), icon: Icons.dns_outlined),
       ],
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xs),
@@ -1163,7 +1166,10 @@ class _HostPicker extends ConsumerWidget {
               const SizedBox(width: Space.sm),
               Flexible(
                 child: Text(
-                  location?.label ?? current?.title ?? (browser.fs != null ? l.thisComputer : '—'),
+                  PrivacyScope.mask(
+                    context,
+                    location?.label ?? current?.title ?? (browser.fs != null ? l.thisComputer : '—'),
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1201,15 +1207,15 @@ class _HostList extends ConsumerWidget {
           ListTile(
             dense: true,
             leading: const Icon(Icons.smartphone),
-            title: Text(p.label),
+            title: PrivacyText(p.label, maxLines: 1, overflow: TextOverflow.ellipsis),
             onTap: () => browser.openLocation(p),
           ),
         for (final h in hosts)
           ListTile(
             dense: true,
             leading: const Icon(Icons.dns_outlined),
-            title: Text(h.title),
-            subtitle: Text(h.target, style: muted),
+            title: PrivacyText(h.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: PrivacyText(h.target, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
             onTap: () => browser.open(h, DialogPrompts(context)),
           ),
       ],

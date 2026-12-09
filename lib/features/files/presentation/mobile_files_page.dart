@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/format.dart';
+import '../../../design/privacy.dart';
 import '../../../design/select.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/file_system.dart';
@@ -317,7 +318,13 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
                 ListTile(
                   leading: Icon(entry.browsable ? Icons.folder_outlined : Icons.description_outlined),
                   title: Text(entry.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(fullPath, style: mono(context, Theme.of(context).textTheme.bodySmall), maxLines: 1),
+                  subtitle: PrivacyText(
+                    fullPath,
+                    maskAll: b.local,
+                    style: mono(context, Theme.of(context).textTheme.bodySmall),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 const Divider(height: 1),
                 if (!entry.browsable)
@@ -546,7 +553,7 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
                           searchable: places.length > 8,
                           options: [
                             for (final MapEntry(:key, :value) in places.entries)
-                              AppOption(key, _labelOf(value), icon: _placeIcon(value)),
+                              AppOption(key, PrivacyScope.mask(context, _labelOf(value)), icon: _placeIcon(value)),
                           ],
                           onChanged: (id) => _go(b, places[id]!),
                         ),
@@ -587,13 +594,22 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
                             labelPadding: compact ? const EdgeInsets.symmetric(horizontal: Space.xs) : null,
                             backgroundColor: last ? scheme.primaryContainer : palette.raised,
                             side: BorderSide.none,
-                            label: Text(
-                              label,
-                              style: mono(
-                                context,
-                                Theme.of(context).textTheme.labelMedium,
-                              ).copyWith(color: last ? scheme.onPrimaryContainer : scheme.onSurface),
-                            ),
+                            label: b.local
+                                ? PrivacyText(
+                                    label,
+                                    maskAll: true,
+                                    style: mono(
+                                      context,
+                                      Theme.of(context).textTheme.labelMedium,
+                                    ).copyWith(color: last ? scheme.onPrimaryContainer : scheme.onSurface),
+                                  )
+                                : Text(
+                                    label,
+                                    style: mono(
+                                      context,
+                                      Theme.of(context).textTheme.labelMedium,
+                                    ).copyWith(color: last ? scheme.onPrimaryContainer : scheme.onSurface),
+                                  ),
                             onPressed: last ? null : () => unawaited(b.go(target)),
                           ),
                         );
@@ -622,7 +638,7 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
               ListTile(
                 dense: compact,
                 leading: Icon(_placeIcon(value)),
-                title: Text(_labelOf(value), maxLines: 1, overflow: TextOverflow.ellipsis),
+                title: Text(PrivacyScope.mask(context, _labelOf(value)), maxLines: 1, overflow: TextOverflow.ellipsis),
                 onTap: () => _go(b, value),
               ),
           ],

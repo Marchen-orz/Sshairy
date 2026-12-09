@@ -7,6 +7,7 @@ import '../../../design/dialog.dart';
 import '../../../design/double_click.dart';
 import '../../../design/menu.dart';
 import '../../../design/popup.dart';
+import '../../../design/privacy.dart';
 import '../../../design/scrolling.dart';
 import '../../../design/side_drawer.dart';
 import '../../../design/theme.dart';
@@ -172,7 +173,11 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     final ok = await showAppDialog<bool>(
       context: context,
       builder: (context) => AppDialog(
-        content: Text(targets.length == 1 ? l.deleteHost(title) : l.deleteHostsConfirm(targets.length)),
+        content: Text(
+          targets.length == 1
+              ? l.deleteHost(PrivacyScope.mask(context, title))
+              : l.deleteHostsConfirm(targets.length),
+        ),
         actions: [
           TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
           TextButton(
@@ -331,6 +336,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     return [
       if (targets.length == 1) ...[
         (l.edit, () => _edit(host)),
+        (l.copyAddress, () => Clipboard.setData(ClipboardData(text: host.address))),
         (l.duplicate, () => _hosts.duplicate(host, l.copyOf(host.title))),
         (host.pinned ? l.unpin : l.pin, () => _hosts.setPinned(host, !host.pinned)),
       ],
@@ -885,12 +891,13 @@ class _VaultTileState extends State<_VaultTile> {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final shownTitle = PrivacyScope.mask(context, widget.title);
     final name = Row(
       children: [
         Flexible(
           child: Tooltip(
-            message: widget.title,
-            child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            message: shownTitle,
+            child: PrivacyText(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ),
         if (widget.pinned) ...[
@@ -899,7 +906,7 @@ class _VaultTileState extends State<_VaultTile> {
         ],
       ],
     );
-    final target = Text(widget.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted);
+    final target = PrivacyText(widget.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted);
     final avatar = Container(
       width: widget.list ? 24 : 32,
       height: widget.list ? 24 : 32,

@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
+import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/open_external.dart';
+import '../../../foundation/privacy.dart';
 import '../../../l10n/app_localizations.dart';
 
 /// Model text is display data; images never load and only clicked web links may leave the app.
@@ -35,10 +37,13 @@ class AiMarkdown extends StatelessWidget {
     final codeTint = scheme.primary.withValues(alpha: .18);
     final codeBackground = Color.alphaBlend(codeTint, scheme.surface);
     final code = mono(context, theme.textTheme.bodySmall).copyWith(color: scheme.onSurface);
+    final privacy = PrivacyScope.of(context);
+    final displayData = privacy ? maskSensitiveText(data) : data;
+    final rawBlocks = privacy && onFill != null ? _extractPreBlocks(data) : const <String>[];
     return DefaultSelectionStyle.merge(
       selectionColor: textSelectionColor(scheme, overlay: codeTint),
       child: MarkdownBody(
-        data: data,
+        data: displayData,
         selectable: false,
         fitContent: false,
         syntaxHighlighter: _CodeTextStyle(code),
@@ -73,7 +78,7 @@ class AiMarkdown extends StatelessWidget {
         ),
         builders: {
           if (onExecution != null) 'code': _ExecutionReferenceBuilder(executionReferences, onExecution!),
-          if (onFill != null) 'pre': _ShellBlockBuilder(code, onFill!),
+          if (onFill != null) 'pre': _ShellBlockBuilder(code, onFill!, rawBlocks: rawBlocks),
         },
         imageBuilder: (_, _, alt) => Text(alt ?? '', style: text?.copyWith(color: scheme.onSurfaceVariant)),
         onTapLink: (_, href, _) {
@@ -114,11 +119,32 @@ const _shellLanguages = {
   'bat',
 };
 
+List<String> _extractPreBlocks(String markdown) {
+  final blocks = <String>[];
+  void walk(List<md.Node>? nodes) {
+    if (nodes == null) return;
+    for (final node in nodes) {
+      if (node is md.Element) {
+        if (node.tag == 'pre') {
+          blocks.add(node.textContent.replaceFirst(RegExp(r'\n$'), ''));
+        } else {
+          walk(node.children);
+        }
+      }
+    }
+  }
+
+  walk(md.Document(extensionSet: md.ExtensionSet.gitHubFlavored).parseLines(markdown.split('\n')));
+  return blocks;
+}
+
 /// A shell or untagged code block with a corner button that fills it into the terminal.
 class _ShellBlockBuilder extends MarkdownElementBuilder {
-  _ShellBlockBuilder(this.style, this.onFill);
+  _ShellBlockBuilder(this.style, this.onFill, {this.rawBlocks = const []});
   final TextStyle style;
   final ValueChanged<String> onFill;
+  final List<String> rawBlocks;
+  var _preIndex = 0;
 
   @override
   Widget? visitElementAfterWithContext(
@@ -127,11 +153,13 @@ class _ShellBlockBuilder extends MarkdownElementBuilder {
     TextStyle? preferredStyle,
     TextStyle? parentStyle,
   ) {
+    final index = _preIndex++;
     final code = element.children?.whereType<md.Element>().firstOrNull;
     final language = (code?.attributes['class'] ?? '').replaceFirst('language-', '').toLowerCase();
     final source = element.textContent.replaceFirst(RegExp(r'\n$'), '');
     if (!_shellLanguages.contains(language) || source.trim().isEmpty) return null;
-    final command = [for (final line in source.split('\n')) line.startsWith(r'$ ') ? line.substring(2) : line]
+    final fillSource = index < rawBlocks.length ? rawBlocks[index] : source;
+    final command = [for (final line in fillSource.split('\n')) line.startsWith(r'$ ') ? line.substring(2) : line]
         .join('\n');
     return Stack(
       children: [

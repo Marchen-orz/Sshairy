@@ -9,9 +9,11 @@ import '../../../design/controls.dart';
 import '../../../design/dialog.dart';
 import '../../../design/form_field.dart';
 import '../../../design/menu.dart';
+import '../../../design/privacy.dart';
 import '../../../design/select.dart';
 import '../../../design/text_prompt.dart';
 import '../../../design/theme.dart';
+import '../../../foundation/privacy.dart';
 import '../../../foundation/result.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../settings/api.dart';
@@ -692,41 +694,80 @@ class _SwitchRow extends StatelessWidget {
 }
 
 /// One local address in a pill; tapping copies it.
-class _AddressChip extends StatelessWidget {
+class _AddressChip extends StatefulWidget {
   const _AddressChip({required this.address, required this.onCopy});
 
   final String address;
   final VoidCallback onCopy;
 
   @override
+  State<_AddressChip> createState() => _AddressChipState();
+}
+
+class _AddressChipState extends State<_AddressChip> {
+  var _revealed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!PrivacyScope.of(context) && _revealed) _revealed = false;
+  }
+
+  @override
+  void didUpdateWidget(_AddressChip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.address != widget.address && _revealed) _revealed = false;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Tooltip(
-      message: AppLocalizations.of(context).copy,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Ink(
-          decoration: BoxDecoration(
-            color: scheme.surface.withValues(alpha: .75),
-            borderRadius: BorderRadius.circular(Radii.pill),
-            border: Border.all(color: scheme.outlineVariant.withValues(alpha: .7)),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(Radii.pill),
-            onTap: onCopy,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: Space.xs),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(address, style: mono(context, theme.textTheme.bodySmall)),
-                  const SizedBox(width: 6),
-                  Icon(Icons.copy_rounded, size: 12, color: scheme.onSurfaceVariant),
-                ],
+    final privacy = PrivacyScope.of(context);
+    final canReveal = privacy && containsSensitive(widget.address);
+    return Material(
+      type: MaterialType.transparency,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: scheme.surface.withValues(alpha: .75),
+          borderRadius: BorderRadius.circular(Radii.pill),
+          border: Border.all(color: scheme.outlineVariant.withValues(alpha: .7)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Tooltip(
+              message: AppLocalizations.of(context).copy,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(Radii.pill),
+                onTap: widget.onCopy,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: Space.xs),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      PrivacyText(
+                        widget.address,
+                        masked: canReveal && !_revealed,
+                        style: mono(context, theme.textTheme.bodySmall),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(Icons.copy_rounded, size: 12, color: scheme.onSurfaceVariant),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
+            if (canReveal) ...[
+              PrivacyEyeButton(
+                revealed: _revealed,
+                iconSize: 13,
+                buttonSize: 22,
+                onPressed: () => setState(() => _revealed = !_revealed),
+              ),
+              const SizedBox(width: 2),
+            ],
+          ],
         ),
       ),
     );
@@ -785,12 +826,16 @@ class _PairingCard extends StatelessWidget {
                     value: pairing.host,
                     options: [
                       for (final addr in addresses)
-                        AppOption(addr, '$addr:${pairing.port}', style: mono(context, theme.textTheme.bodySmall)),
+                        AppOption(
+                          addr,
+                          PrivacyScope.mask(context, '$addr:${pairing.port}'),
+                          style: mono(context, theme.textTheme.bodySmall),
+                        ),
                     ],
                     onChanged: onSelectHost,
                   )
                 else
-                  SelectableText('${pairing.host}:${pairing.port}', style: mono(context, muted)),
+                  PrivacyRevealText('${pairing.host}:${pairing.port}', style: mono(context, muted), selectable: true),
                 const SizedBox(height: Space.xs),
                 TextButton.icon(
                   key: const ValueKey('link-copy-uri'),

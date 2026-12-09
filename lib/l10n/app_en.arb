@@ -1534,5 +1534,12 @@
   "mobileAiryDesktop": "Desktop",
   "mobileAiryThisPhone": "This phone",
   "remoteAgentDenied": "This desktop has not allowed Airy control from this phone.",
-  "updateAskedComputer": "The computer is downloading the update and will send it here when it is ready."
+  "updateAskedComputer": "The computer is downloading the update and will send it here when it is ready.",
+  "privacyMode": "Privacy mode",
+  "privacyModeHint": "Mask IPs, domains, and local paths across the interface",
+  "privacyModeEnable": "Turn on privacy mode",
+  "privacyModeDisable": "Turn off privacy mode",
+  "privacyReveal": "Temporarily show",
+  "privacyHide": "Hide",
+  "shortcutTogglePrivacyMode": "Toggle privacy mode"
 }

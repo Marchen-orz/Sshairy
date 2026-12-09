@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/dialog.dart';
+import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/result.dart';
 import '../../../l10n/app_localizations.dart';
@@ -93,7 +94,7 @@ class _TrustedKeysState extends ConsumerState<_TrustedKeys> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(endpoint, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        PrivacyRevealText(endpoint, maxLines: 1, overflow: TextOverflow.ellipsis),
                         Tooltip(
                           message: fingerprint,
                           child: Text(

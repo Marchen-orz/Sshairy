@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/dialog.dart';
+import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/cancellation.dart';
 import '../../../foundation/open_external.dart';
@@ -46,6 +47,9 @@ class _StartupUpdatePromptState extends ConsumerState<StartupUpdatePrompt> {
   StreamSubscription<PeerUpdate>? _peerUpdates;
   UpdateDownloader? _receiving;
   final _prompted = <String>{};
+
+  /// A phone's request that arrived while a phone update was already being prompted.
+  final _pendingRequest = ValueNotifier<PeerUpdate?>(null);
   var _showingUpdate = false;
   var _showingPeerUpdate = false;
 
@@ -62,6 +66,7 @@ class _StartupUpdatePromptState extends ConsumerState<StartupUpdatePrompt> {
     unawaited(_offers?.cancel());
     unawaited(_pushes?.cancel());
     unawaited(_peerUpdates?.cancel());
+    _pendingRequest.dispose();
     super.dispose();
   }
 
@@ -98,7 +103,12 @@ class _StartupUpdatePromptState extends ConsumerState<StartupUpdatePrompt> {
   }
 
   Future<void> _promptPeerUpdate(PeerUpdate peer) async {
-    if (!mounted || !widget.enabled || _showingPeerUpdate || peer.lifetime.isCancelled) return;
+    if (!mounted || !widget.enabled || peer.lifetime.isCancelled) return;
+    if (_showingPeerUpdate) {
+      // The open dialog starts sending when it is for this phone; otherwise the request waits for it to close.
+      if (peer.requested) _pendingRequest.value = peer;
+      return;
+    }
     final push = ref.read(updatePushProvider);
     final key = '${peer.deviceId}@${peer.version}';
     if (push == null || (!peer.requested && _prompted.contains(key))) return;
@@ -126,10 +136,13 @@ class _StartupUpdatePromptState extends ConsumerState<StartupUpdatePrompt> {
       _prompted.add(key);
       await showAppDialog<void>(
         context: context,
-        builder: (_) => _PeerUpdateDialog(peer: peer, update: latest, push: push),
+        builder: (_) => _PeerUpdateDialog(peer: peer, update: latest, push: push, requests: _pendingRequest),
       );
     } finally {
       _showingPeerUpdate = false;
+      final pending = _pendingRequest.value;
+      _pendingRequest.value = null;
+      if (pending != null && mounted) unawaited(_promptPeerUpdate(pending));
     }
   }
 
@@ -514,11 +527,12 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
 }
 
 class _PeerUpdateDialog extends ConsumerStatefulWidget {
-  const _PeerUpdateDialog({required this.peer, required this.update, required this.push});
+  const _PeerUpdateDialog({required this.peer, required this.update, required this.push, required this.requests});
 
   final PeerUpdate peer;
   final AndroidUpdate update;
   final PushPeerUpdate push;
+  final ValueNotifier<PeerUpdate?> requests;
 
   @override
   ConsumerState<_PeerUpdateDialog> createState() => _PeerUpdateDialogState();
@@ -532,14 +546,33 @@ class _PeerUpdateDialogState extends ConsumerState<_PeerUpdateDialog> {
   @override
   void initState() {
     super.initState();
+    widget.requests.addListener(_requested);
     // A request from the phone or from the Link settings already is the user's choice to send.
-    if (widget.peer.requested) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _start() : null);
+    if (widget.peer.requested || _takeRequest()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _start() : null);
+    }
   }
 
   @override
   void dispose() {
+    widget.requests.removeListener(_requested);
     _cancel?.cancel();
     super.dispose();
+  }
+
+  bool _takeRequest() {
+    final request = widget.requests.value;
+    if (request == null ||
+        request.deviceId != widget.peer.deviceId ||
+        !identical(request.lifetime, widget.peer.lifetime)) {
+      return false;
+    }
+    widget.requests.value = null;
+    return true;
+  }
+
+  void _requested() {
+    if (_takeRequest()) unawaited(_start());
   }
 
   Future<void> _start() async {
@@ -696,7 +729,11 @@ class _DownloadStatus extends StatelessWidget {
           const LinearProgressIndicator(minHeight: 4),
         ],
       ),
-      UpdateDownloadStatus.ready => SelectableText(l.updateDownloaded(download.path ?? ''), style: text),
+      UpdateDownloadStatus.ready => PrivacyRevealText(
+        l.updateDownloaded(download.path ?? ''),
+        style: text,
+        selectable: true,
+      ),
       UpdateDownloadStatus.failed => Text(
         l.updateDownloadFailed,
         style: text?.copyWith(color: theme.colorScheme.error),

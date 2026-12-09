@@ -4193,4 +4193,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updateAskedComputer => '电脑正在下载更新，完成后会自动传到手机。';
+
+  @override
+  String get privacyMode => '隐私模式';
+
+  @override
+  String get privacyModeHint => '自动打码界面中出现的 IP、域名与本地路径';
+
+  @override
+  String get privacyModeEnable => '开启隐私模式';
+
+  @override
+  String get privacyModeDisable => '关闭隐私模式';
+
+  @override
+  String get privacyReveal => '临时查看';
+
+  @override
+  String get privacyHide => '隐藏';
+
+  @override
+  String get shortcutTogglePrivacyMode => '切换隐私模式';
 }

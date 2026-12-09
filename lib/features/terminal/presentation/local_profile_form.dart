@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/form_field.dart';
+import '../../../design/privacy.dart';
 import '../../../design/select.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/ids.dart';
@@ -116,7 +117,7 @@ class _LocalProfileFormState extends ConsumerState<LocalProfileForm> {
                     FileDropZone(
                       preview: true,
                       onDrop: (paths, _) => setState(() => _directory.text = paths.first),
-                      child: TextFormField(
+                      child: PrivacyTextFormField(
                         controller: _directory,
                         validator: widget.profile?.portable == null
                             ? null

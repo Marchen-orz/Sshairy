@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/controls.dart';
 import '../../../design/dialog.dart';
+import '../../../design/privacy.dart';
 import '../../../design/select.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/json_file.dart';
@@ -477,11 +478,15 @@ class _DraftRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${source.username}@${source.address}:${source.port}', maxLines: 2, overflow: TextOverflow.ellipsis),
+          PrivacyText(
+            '${source.username}@${source.address}:${source.port}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
           if (source.jumps.isNotEmpty)
-            Text('↳ ${source.jumps.join(' → ')}', maxLines: 2, overflow: TextOverflow.ellipsis),
+            PrivacyText('↳ ${source.jumps.join(' → ')}', maxLines: 2, overflow: TextOverflow.ellipsis),
           if (source.keyPath != null)
-            Text('${l.keyPath}: ${source.keyPath}', maxLines: 2, overflow: TextOverflow.ellipsis),
+            PrivacyText('${l.keyPath}: ${source.keyPath}', maxLines: 2, overflow: TextOverflow.ellipsis),
           if (loginStatus != null) Text(loginStatus!),
           if (status != null)
             Text(

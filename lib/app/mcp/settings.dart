@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/controls.dart';
 import '../../design/dialog.dart';
 import '../../design/form_field.dart';
+import '../../design/privacy.dart';
 import '../../design/select.dart';
 import '../../design/theme.dart';
 import '../../features/ai/api.dart';
@@ -513,10 +514,15 @@ class _McpPromptsState extends ConsumerState<McpPrompts> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (path != null) ...[
-                  SelectableText(path, style: mono(context, Theme.of(context).textTheme.bodyMedium)),
+                  PrivacyRevealText(
+                    path,
+                    selectable: true,
+                    style: mono(context, Theme.of(context).textTheme.bodyMedium),
+                    eyeButtonKey: const ValueKey('mcp-local-access-reveal'),
+                  ),
                   const SizedBox(height: Space.sm),
                 ],
-                Text(message),
+                PrivacyRevealText(message, eyeButtonKey: const ValueKey('mcp-approval-reveal')),
               ],
             ),
           ),
