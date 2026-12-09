@@ -390,7 +390,6 @@ extension _TerminalAiPane on _TerminalPaneState {
         !_searching &&
         !_composerOpen &&
         !_historyOpen &&
-        !_session._historyBrowsing &&
         context.ready &&
         _terminalCompositionReady &&
         (_aiService?.canGenerate(context) ?? false);

@@ -438,8 +438,10 @@ extension _AssistancePane on _TerminalPaneState {
           : null;
       final hintStyle = Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.2);
       final hintHeight = MediaQuery.textScalerOf(context).scale(hintStyle?.fontSize ?? 10) * 1.2 + Space.sm;
+      // The location row only appears below the starting level, where it carries the way back.
+      final location = browse != null && browse.depth > 0;
       final headerHeight =
-          (draggable ? Space.lg : 0.0) + (browse == null ? 0.0 : rowHeight) + (hint != null ? hintHeight : 0.0);
+          (draggable ? Space.lg : 0.0) + (location ? rowHeight : 0.0) + (hint != null ? hintHeight : 0.0);
       final status = browse == null
           ? null
           : switch (browse.load) {
@@ -472,42 +474,6 @@ extension _AssistancePane on _TerminalPaneState {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (draggable) _completionDragHandle(scheme, remember),
-                    if (browse != null)
-                      SizedBox(
-                        height: rowHeight,
-                        child: Row(
-                          children: [
-                            if (browse.depth > 0)
-                              IconButton(
-                                tooltip: l.back,
-                                icon: const Icon(Icons.arrow_back, size: 14),
-                                onPressed: _session.returnCommandBrowse,
-                                visualDensity: VisualDensity.compact,
-                              )
-                            else
-                              const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: Space.sm),
-                                child: Icon(Icons.folder_outlined, size: 14),
-                              ),
-                            Expanded(
-                              child: Text(
-                                browse.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ),
-                            if (browse.load == CompletionLoad.loading)
-                              const Padding(
-                                padding: EdgeInsets.all(Space.sm),
-                                child: SizedBox.square(
-                                  dimension: 12,
-                                  child: CircularProgressIndicator(strokeWidth: 1.5),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
                     if (hint != null)
                       SizedBox(
                         key: const ValueKey('command-completion-history-hint'),
@@ -565,6 +531,36 @@ extension _AssistancePane on _TerminalPaneState {
                               ),
                             ),
                           ),
+                        ),
+                      ),
+                    if (location)
+                      SizedBox(
+                        height: rowHeight,
+                        child: Row(
+                          children: [
+                            IconButton(
+                              tooltip: l.back,
+                              icon: const Icon(Icons.arrow_back, size: 14),
+                              onPressed: _session.returnCommandBrowse,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            Expanded(
+                              child: Text(
+                                browse.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                            if (browse.load == CompletionLoad.loading)
+                              const Padding(
+                                padding: EdgeInsets.all(Space.sm),
+                                child: SizedBox.square(
+                                  dimension: 12,
+                                  child: CircularProgressIndicator(strokeWidth: 1.5),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     if (state.candidates.isEmpty && status != null)
