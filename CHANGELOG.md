@@ -1,87 +1,77 @@
-# Sshairy 0.3.10
+# Sshairy 0.3.11
 
 <!-- zh -->
-本版本新增桌面端内置浮动文本编辑器与 Windows 原生 SFTP 文件拖出，支持手机端镜像并控制电脑 Airy Agent，补全弹窗支持拖动与不透明度调节，新增 AI 流式输出开关与 Windows ARM64 发布包，并包含多项便携版与移动端修复。
+本版本新增隐私模式与桌面终端快捷栏，片段支持「按键」类型、录制按键和快捷键，手机端可以使用 WebDAV 同步，并修复了 MCP 会话占满后无法再连接、远程转发断线后无法恢复等问题。
 
-## 文件与内置编辑器
+## 隐私模式
 
-- 新增桌面端内置文本编辑器，可直接打开和编辑本地与 SFTP 远程 UTF-8 文本文件（上限 512 KiB），支持草稿保存、上传同步与远程冲突处理（`fa76b70`）
-- 内置编辑器支持语法高亮、查找/替换/全部替换、一键格式化 JSON 以及光标行列显示，并以可移动、可缩放的浮动窗口呈现（`ca86fb5`、`ee99e43`、`535c973`）
-- Windows 支持将 SFTP 面板中的远程文件与目录直接拖出到资源管理器等外部应用，放下时按需拉取（`ee99e43`）
+- 新增隐私模式：开启后，界面中的 IPv4/IPv6 地址、域名和本地路径会被等长的 `*` 和模糊马赛克遮住，可点小眼睛临时查看；可从顶栏或 Ctrl+Shift+E（macOS 为 Cmd+Shift+E）切换。AI「填入终端」仍发送真实内容，Agent 无法关闭隐私模式（`3b0c9d8`，#10）
 
-## 终端、工作区与 AI
+## 快捷栏与片段
 
-- 终端命令补全弹窗支持鼠标拖动，设置中新增「允许拖动补全弹窗」、拖动位置保持方式（临时 / 本次会话）与「补全弹窗不透明度」调节（`817c454`、`2b08ab5`、`17d2dd2`、`12e230a`）
-- 窗口窄于宽屏布局时仍可从顶栏展开服务器监控：可用空间足够时与终端/文件区并排显示，不足时自动改为左侧覆盖层并支持点遮罩或 Esc 收起（`976f0fa`）
-- AI 设置新增「AI 流式输出」开关，可切换 Airy 对话与终端行内任务逐字流式呈现，或等整段完成后一次显示；同时改进了终端 AI 补全与失败命令修正建议的触发逻辑（`3be41e9`）
+- 桌面终端下方新增扁平快捷栏，点一下即可把常用命令发到当前终端；快捷栏只贴在终端分屏区域下方，不会被文件面板或监控栏挤开（`7e8c063`，#11，感谢 @aerostone；`4537a01`）
+- 片段新增「文本 / 按键」类型：按键片段把 `\x02n`、`\r`、`\e` 等转义作为真实按键直接发送（适合 tmux 等），文本片段照旧受控粘贴；类型随片段同步（`0d90193`）
+- 片段编辑器可直接录制按键生成转义，例如按 Ctrl+B、c 得到 `\x02c`，方向键、F 键和 Alt 组合按 xterm 写法转换（`2bdbded`）
+- 片段可以设置快捷键，在终端获得焦点时触发，不必固定到快捷栏（`0d90193`）
+- 快捷栏改为在片段面板中管理：用图钉固定或取消，拖动调整顺序，最多固定 32 个（`0d90193`）
 
-## 互联与移动端
+## 终端与补全
 
-- 手机端可镜像并控制电脑端 Airy Agent，互联权限新增「控制 Airy」，可在「电脑 / 本机」间切换并保持与手机端一致的对话布局（`d88ad12`、`5fa1507`）
-- 已配对设备支持重命名，手机端默认设备名改为设备型号（`41c71e4`）
-- 手机通过互联更新时，改为由电脑端先完整下载安装包再传到手机（`4a681b2`）
-- 移动端终端滚动接入终端摇杆，上下滚动、左右移动光标（`ba4036b`）
+- 补全时完整输入的命令或选项仍保留在候选中，并置顶显示说明（`8aab16a`）
+- 「历史记录」提示移到补全列表顶部，起始层不再显示当前目录行；上下翻 shell 历史时行内 AI 图标照常显示（`922f130`）
 
-## 平台与修复
+## 同步、转发与 MCP
 
-- 新增 Windows ARM64 安装版与便携版发布构建，Windows 便携版改为不带版本号的文件名以便原地覆盖更新（`21f0294`）
-- 修复 Windows 便携版多项问题：任意启动方式统一数据目录、固定任务栏后通过便携启动器拉起、隔离渲染器查找、修复任务栏图标资源，并保留当前版本无法识别的设置项防止覆盖丢失（`dd1c3fa`，#9；`b27999c`）
-- iOS 终端中输入法的退格键无法删除文字（`1c09c76`）
-- macOS 的 Dock 图标比其他应用大一圈，且与 Windows、安卓图标不一致；现在三端使用同一套图标，并按苹果规范缩放（`18e6cda`，#7）
-- 修复窄屏下移动端终端搜索栏溢出，以及镜像 Windows 终端中的路径补全问题（`354eb44`）
-- 更新校验兼容 `SHA256SUMS` 中带 `*` 的二进制模式条目（`813a8b1`）
-- 修复 MCP 托管配置块解析未忽略首尾空行的问题（`ba596fc`）
+- 手机端支持 WebDAV 加密同步（`213f36e`）
+- 远程转发断线后会显示断开原因（网络中断、服务器断开或 SSH 协议错误），诊断日志新增「断开」记录；重连时服务器若因旧监听未释放而拒绝，改为每 15 秒重试，最多 8 次（`f436151`）
+- MCP 会话占满 16 个后，新连接获批时会腾出最久未活动、且没有调用在进行的会话；此前 Agent 反复重启后只能重启 Sshairy 才能再连接（`5b420f0`）
+- MCP 读取终端屏幕遇到敏感行时，改为把该行替换为 `***`，不再拒绝整次读取（`cc9264e`）
 
 ## 下载
 
 - Windows x64 与 ARM64 均提供安装版和无版本号的便携版 EXE
 - macOS 提供适用于 Apple 芯片和 Intel 的通用 DMG 与 ZIP，使用自签名证书签名
 - Linux x64 提供 AppImage 和 deb
-- Android 8.0 及以上可选择 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` APK，沿用预览版签名，可直接覆盖安装
+- Android 8.0 及以上可选择 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` APK，沿用预览版签名，可直接覆盖安装；版本号改为由版本计算（`98a817e`）
 - iOS 提供未签名 IPA，需要自行签名后安装；尚未在真机上验证
 
-[查看自 v0.3.8 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.3.8...v0.3.10)
+[查看自 v0.3.10 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.3.10...v0.3.11)
 <!-- /zh -->
 
 <!-- en -->
-This release adds a built-in floating desktop text editor and Windows native SFTP drag-out, lets the phone mirror and control the desktop Airy Agent, makes the completion popup draggable with adjustable opacity, adds an AI streaming output toggle and Windows ARM64 packages, and includes portable and mobile fixes.
+This release adds Privacy Mode and a desktop terminal quick bar, gives snippets a keys type with key recording and shortcuts, brings WebDAV sync to mobile, and fixes MCP connections being refused once sessions filled up and remote forwards that could not recover after a dropped connection.
 
-## Files and built-in editor
+## Privacy Mode
 
-- Built-in desktop text editor for local and SFTP UTF-8 text files (up to 512 KiB), with draft saving, upload sync status, and conflict handling (`fa76b70`)
-- Syntax highlighting, find/replace/replace all, JSON formatting, and cursor line/column indicator inside a movable, resizable floating editor window (`ca86fb5`, `ee99e43`, `535c973`)
-- Windows native drag-out from SFTP file panes to File Explorer and other apps, streaming remote files on drop (`ee99e43`)
+- New Privacy Mode masks IPv4/IPv6 addresses, domain names and local paths across the interface with same-length `*` and a blur, with an eye button to reveal them briefly. Toggle it from the title bar or with Ctrl+Shift+E (Cmd+Shift+E on macOS). AI "fill into terminal" still sends the real text, and the agent cannot turn the mode off (`3b0c9d8`, #10)
 
-## Terminal, workspace, and AI
+## Quick bar and snippets
 
-- Command completion popup can be dragged, with settings for enabling drag, keeping its position temporarily or for the session, and adjusting popup opacity (`817c454`, `2b08ab5`, `17d2dd2`, `12e230a`)
-- In desktop windows narrower than the wide layout, the server monitor can still be opened from the title bar: it shares the row side-by-side when enough width remains for the terminal, and automatically falls back to a dismissible left overlay otherwise (`976f0fa`)
-- Added an "AI streaming output" toggle for Airy conversations and inline terminal tasks, and improved terminal AI completion and failed-command fix triggers (`3be41e9`)
+- A flat quick bar under the desktop terminal sends frequent commands to the focused terminal in one click. It sits only under the terminal panes, so the files dock and monitor no longer push it aside (`7e8c063`, #11, thanks @aerostone; `4537a01`)
+- Snippets now have a text or keys type. Key snippets send escapes such as `\x02n`, `\r` and `\e` as real key presses (useful for tmux), while text snippets keep the guarded paste. The type syncs with the snippet (`0d90193`)
+- The snippet editor records key presses into escapes, for example Ctrl+B then c gives `\x02c`; arrows, function keys and Alt combinations follow xterm (`2bdbded`)
+- Snippets can have a shortcut that works while a terminal has focus, without being pinned to the quick bar (`0d90193`)
+- The quick bar is managed from the snippets panel: pin or unpin with the pin button, drag to reorder, up to 32 pins (`0d90193`)
 
-## Link and mobile
+## Terminal and completion
 
-- Mirror and control the desktop Airy Agent from the phone with a dedicated "Control Airy" Link permission, switching between computer and phone with the same conversation layout (`d88ad12`, `5fa1507`)
-- Paired devices can be renamed, and phones default to their device model name (`41c71e4`)
-- Phone updates over Link now have the computer download the full package before sending it to the phone (`4a681b2`)
-- Mobile terminal scrolling now routes through the joystick (up/down to scroll, left/right to move the cursor) (`ba4036b`)
+- A fully typed command or option stays in the completion list, on top with its description (`8aab16a`)
+- The history hint moved to the top of the completion list, the root level no longer shows the current directory row, and the inline AI icon stays visible while scrolling shell history (`922f130`)
 
-## Platforms and fixes
+## Sync, forwarding and MCP
 
-- Added Windows ARM64 installer and portable release builds, and switched Windows portable builds to versionless filenames for in-place updates (`21f0294`)
-- Fixed Windows portable issues: unified data directory resolution across launch paths, relaunching pinned copies through the portable launcher, isolated renderer lookup, taskbar icon resource, and preserving unrecognized settings (`dd1c3fa`, #9; `b27999c`)
-- The soft keyboard Backspace did not delete text in the iOS terminal (`1c09c76`)
-- The macOS Dock icon was larger than other apps' and differed from the Windows and Android icons; all three now share one icon, scaled to Apple's icon grid (`18e6cda`, #7)
-- Fit the mobile terminal search bar on narrow screens and fixed path completion in mirrored Windows terminals (`354eb44`)
-- Update checksum verification accepts binary-mode `SHA256SUMS` entries marked with `*` (`813a8b1`)
-- MCP managed config block parsing now ignores surrounding blank lines (`ba596fc`)
+- WebDAV encrypted sync on mobile (`213f36e`)
+- Remote forwards now show why the connection dropped (network, server disconnect or SSH protocol error), and the diagnostics log records a disconnect entry. When reconnecting is refused because the server still holds the old listener, it retries every 15 seconds up to 8 times (`f436151`)
+- When all 16 MCP sessions are taken, a newly approved connection replaces the longest idle session with no call in flight. Before, agents that restarted repeatedly could only reconnect after restarting Sshairy (`5b420f0`)
+- MCP terminal screen reads replace sensitive lines with `***` instead of refusing the whole read (`cc9264e`)
 
 ## Downloads
 
 - Windows x64 and ARM64 each have an installer and a versionless portable EXE
 - macOS has a universal DMG and ZIP for Apple silicon and Intel, signed with a self-signed certificate
 - Linux x64 has an AppImage and a deb
-- Android 8.0 and later has separate `arm64-v8a`, `armeabi-v7a`, and `x86_64` APKs signed with the existing preview certificate, so they install over earlier versions
+- Android 8.0 and later has separate `arm64-v8a`, `armeabi-v7a`, and `x86_64` APKs signed with the existing preview certificate, so they install over earlier versions; the version code is now derived from the version (`98a817e`)
 - iOS has an unsigned IPA that you sign yourself before installing; it has not been tested on a device yet
 
-[View all commits since v0.3.8](https://github.com/Marchen-orz/sshairy/compare/v0.3.8...v0.3.10)
+[View all commits since v0.3.10](https://github.com/Marchen-orz/sshairy/compare/v0.3.10...v0.3.11)
 <!-- /en -->
