@@ -4,12 +4,18 @@ import '../../../foundation/cancellation.dart';
 import '../../../foundation/data_dir.dart';
 import '../../../foundation/json_file.dart';
 import '../../terminal/api.dart';
+import '../../settings/api.dart';
 import '../domain/snippet.dart';
+import '../domain/key_sequence.dart';
 
 typedef InsertSnippet = Future<InsertResult> Function(String text, {required bool run, CancellationToken? cancel});
 final snippetInsertionProvider = Provider<InsertSnippet>(
   (_) =>
       (text, {required run, cancel}) async => InsertResult.unavailable,
+);
+final quickBarSequenceSenderProvider = Provider<InsertResult Function(List<int> bytes)>(
+  (_) =>
+      (_) => InsertResult.unavailable,
 );
 final snippetsProvider = NotifierProvider<Snippets, List<Snippet>>(Snippets.new);
 
@@ -40,6 +46,18 @@ class Snippets extends Notifier<List<Snippet>> {
 
   Future<void> get saved => _pending.then((_) => _file.idle);
   Snippet? byId(String id) => state.where((s) => s.id == id).firstOrNull;
+
+  /// Sends one QuickBar item using the configured paste or raw key-sequence semantics.
+  Future<InsertResult> sendQuickBar(String id, {CancellationToken? cancel}) async {
+    if (cancel?.isCancelled ?? false) return InsertResult.cancelled;
+    final settings = ref.read(settingsProvider);
+    final item = settings.get(SettingKeys.quickBar).items.where((item) => item.snippetId == id).firstOrNull;
+    final snippet = byId(id);
+    if (item == null || snippet == null) return InsertResult.unavailable;
+    if (item.sendMode == QuickBarSendMode.text) return insert(id, run: false, cancel: cancel);
+    final bytes = decodeKeySequence(snippet.text);
+    return ref.read(quickBarSequenceSenderProvider)(bytes);
+  }
 
   Future<void> _change(List<Snippet> Function() change) {
     final next = _pending.then((_) async {

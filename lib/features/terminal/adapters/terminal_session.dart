@@ -269,6 +269,30 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     }
   }
 
+  /// Sends one already decoded QuickBar sequence directly to the live shell input stream.
+  /// Unlike [insert], this does not use paste framing, ask about control characters, or append Enter.
+  InsertResult sendKeySequence(List<int> bytes) {
+    if (bytes.isEmpty || bytes.length > 65536 || bytes.any((byte) => byte < 0 || byte > 255)) {
+      return InsertResult.rejected;
+    }
+    if (!canInsert || _zmodem?.active == true) return InsertResult.unavailable;
+    final write = _shellInput;
+    if (write == null) return InsertResult.unavailable;
+    final data = Uint8List.fromList(bytes);
+    try {
+      _inputSequence++;
+      _inputPending = true;
+      _historyBrowsing = false;
+      _invalidateCommandDraft();
+      write(data);
+      if (data.contains(0x0d)) _entered();
+      if (data.contains(0x0d) || data.contains(0x03) || data.contains(0x04)) _pastedPromptLine = null;
+      return InsertResult.sent;
+    } on Object {
+      return canInsert ? InsertResult.rejected : InsertResult.stale;
+    }
+  }
+
   /// Forwards an optional resize request from a paired mobile mirror.
   void resizeFromRemote(int cols, int rows) {
     if (_closed || _shellEnded || cols < 10 || rows < 4) return;

@@ -78,6 +78,8 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
   /// Which kind of page showed at the last build: host library, files or a terminal tab.
   int? _pageKind;
   var _agentOpen = false;
+  final Set<String> _quickBarSending = {};
+  CancellationToken? _quickBarInsertion;
 
   /// Shown at once and saved behind, like the files dock; a change through settings.patch is followed.
   late var _navigationExpanded = ref.read(settingsProvider).get(SettingKeys.navigationExpanded);
@@ -126,6 +128,8 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
 
   void _openSettings() => _overlay(() => showSettingsDialog(_surfaceContext));
   void _openSnippets() => _flyout((_) => const SnippetsPanel());
+  void _manageQuickBar() => _overlay(() => showSideDrawer<void>(_surfaceContext, (_) => const QuickBarManager()));
+
   void _openForwarding() => _flyout((_) => const ForwardingPanel());
   void _openProxies() => _flyout((_) => const ProxyPanel());
   void _openLogs() => _flyout((_) => const LogsPanel());
@@ -232,6 +236,58 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
       }
     }
     return KeyEventResult.ignored;
+  }
+
+  KeyEventResult _onQuickBarKey(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final settings = ref.read(settingsProvider);
+    for (final item in settings.get(SettingKeys.quickBar).items) {
+      final shortcut = item.shortcut;
+      final binding = shortcut == null ? null : ShortcutBinding.parse(shortcut);
+      if (binding == null || AppShortcuts.conflictWithAny(settings.shortcuts, binding) != null) continue;
+      if (!binding.matches(event)) continue;
+      if (event is KeyDownEvent) unawaited(_sendQuickBar(item.snippetId));
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Future<void> _sendQuickBar(String id) async {
+    if (_quickBarSending.isNotEmpty) return;
+    final cancel = CancellationToken();
+    _quickBarInsertion = cancel;
+    final initialPane = ref.read(workspaceProvider).activeTab?.layout.focusedLeaf;
+    final paneId = initialPane?.pane;
+    final sessionId = initialPane?.session;
+    final focus = paneId == null ? null : _paneFocus[paneId];
+    setState(() => _quickBarSending.add(id));
+    try {
+      final result = await ref.read(snippetsProvider.notifier).sendQuickBar(id, cancel: cancel);
+      if (!mounted || result == InsertResult.sent || result == InsertResult.cancelled) return;
+      final l = AppLocalizations.of(context);
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(result == InsertResult.unavailable ? l.snippetUnavailable : l.quickBarSendFailed)),
+      );
+    } on FormatException {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).quickBarInvalidSequence)));
+      }
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).quickBarSendFailed)));
+      }
+    } finally {
+      if (identical(_quickBarInsertion, cancel)) _quickBarInsertion = null;
+      if (mounted) {
+        setState(() => _quickBarSending.remove(id));
+        final currentPane = ref.read(workspaceProvider).activeTab?.layout.focusedLeaf;
+        if (currentPane?.pane == paneId && currentPane?.session == sessionId && (focus?.canRequestFocus ?? false)) {
+          focus!.requestFocus();
+        }
+      }
+    }
   }
 
   void _splitAt(WorkspaceTab tab, Leaf leaf, SplitAxis axis) => _workspace.splitPane(
@@ -401,6 +457,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
 
   @override
   void dispose() {
+    _quickBarInsertion?.cancel();
     FocusManager.instance.removeEarlyKeyEventHandler(_dragKeyHandler);
     _tabHover?.cancel();
     _tabScroll.dispose();
@@ -506,6 +563,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                           active: state.active == tab.id && focused,
                           visible: state.active == tab.id,
                           onKeyEvent: _onKey,
+                          onQuickBarKeyEvent: _onQuickBarKey,
                           onAskAgent: (instruction) {
                             final draft = ref.read(agentComposerProvider);
                             final composer = ref.read(agentComposerProvider.notifier);
@@ -544,7 +602,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
       final host = session?.sshHost;
       // A local terminal on Windows has no POSIX tools to sample; it shows no panel instead of a permanent error.
       final monitored = host != null || (session?.isLocal == true && LocalMonitorExec.supported);
-      return SidebarFrame(
+      final workspaceContent = SidebarFrame(
         width: _monitorWidth,
         onResize: _setMonitorWidth,
         resizeLabel: l.resizeMonitor,
@@ -594,6 +652,50 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
             child: panes!,
           ),
         ),
+      );
+      final quickBarConfig = settings.get(SettingKeys.quickBar);
+      final snippetById = {for (final snippet in ref.watch(snippetsProvider)) snippet.id: snippet};
+      QuickBarEntry quickBarEntry(QuickBarItem item) {
+        final targetWritable = session?.canInsert == true && session?.zmodemTransfer?.running != true;
+        final snippet = snippetById[item.snippetId];
+        var valid = snippet != null;
+        String? hint;
+        if (snippet == null) {
+          hint = l.quickBarMissingSnippet;
+        } else if (item.sendMode == QuickBarSendMode.sequence) {
+          try {
+            decodeKeySequence(snippet.text);
+          } on FormatException {
+            valid = false;
+            hint = l.quickBarInvalidSequence;
+          }
+        }
+        if (!targetWritable && hint == null) hint = l.snippetUnavailable;
+        return (
+          id: item.snippetId,
+          label: snippet?.label ?? item.snippetId,
+          shortcut: item.shortcut,
+          hint: hint,
+          enabled: valid && targetWritable && !_quickBarSending.contains(item.snippetId),
+        );
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: workspaceContent),
+          if (isDesktopPlatform && state.active == tab.id && quickBarConfig.visible)
+            ListenableBuilder(
+              listenable: Listenable.merge([?session]),
+              builder: (context, _) => QuickBarStrip(
+                items: quickBarConfig.items.map(quickBarEntry).toList(),
+                onSend: (id) => unawaited(_sendQuickBar(id)),
+                onManage: _manageQuickBar,
+                emptyLabel: l.quickBarEmpty,
+                manageLabel: l.quickBarManage,
+              ),
+            ),
+        ],
       );
     }
 
