@@ -86,6 +86,49 @@ void main() {
     expect((await post('tools/list', session: renewed)).status, 404);
   });
 
+  test('a full session table gives up the longest idle session to a newly approved one', () async {
+    var elapsed = Duration.zero;
+    final server = McpHttp(
+      await McpHttp.bind(0),
+      (authorization) => authorization == 'Bearer test-token' ? McpClient.claude : null,
+      () => [],
+      (_, _, _) async => mcpToolResult('ok'),
+      (_) {},
+      (_, _) async => true,
+      sessionIdleTimeout: _idleTimeout,
+      elapsed: () => elapsed,
+    );
+    addTearDown(server.close);
+    final endpoint = Uri.parse('http://127.0.0.1:${server.port}/mcp');
+    post(String method, {String? session, bool notification = false, Map<String, Object?> params = const {}}) => h.post(
+      method,
+      endpoint: endpoint,
+      bearer: 'test-token',
+      session: session,
+      notification: notification,
+      params: params,
+    );
+    Future<String> open() async {
+      final response = await post('initialize', params: {'protocolVersion': '2025-11-25'});
+      expect(response.status, 200, reason: '${response.body}');
+      final id = response.session!;
+      expect((await post('notifications/initialized', session: id, notification: true)).status, 202);
+      return id;
+    }
+
+    // An agent that restarts sixteen times without closing leaves sixteen sessions behind.
+    final left = <String>[];
+    for (var i = 0; i < 16; i++) {
+      left.add(await open());
+      elapsed += const Duration(minutes: 1);
+    }
+    expect((await post('tools/list', session: left.first)).status, 200, reason: 'the oldest was just used');
+    final newest = await open();
+    expect((await post('tools/list', session: left[1])).status, 404, reason: 'the longest idle gave way');
+    expect((await post('tools/list', session: left.first)).status, 200);
+    expect((await post('tools/list', session: newest)).status, 200);
+  });
+
   test('loopback authentication gates the same tool catalog as Airy', () async {
     await h.start();
     expect((await h.post('initialize', bearer: 'bad')).status, 401);

@@ -99,6 +99,19 @@ class McpHttp {
     }
   }
 
+  static const _maxSessions = 16;
+
+  /// The idle session to give up for a new one: none of its calls are in flight, the same client's first,
+  /// then the longest unused. Clients often restart without closing their old session.
+  McpSession? _spare(McpClient client, {McpSession? except}) {
+    final idle = _sessions.values.where((s) => s != except && s.requests.isEmpty).toList()
+      ..sort((a, b) {
+        final owner = (a.client == client ? 0 : 1) - (b.client == client ? 0 : 1);
+        return owner != 0 ? owner : a._lastActivity.compareTo(b._lastActivity);
+      });
+    return idle.firstOrNull;
+  }
+
   void _drop(McpSession session) {
     if (_sessions.remove(session.id) == null) return;
     session.close();
@@ -196,7 +209,7 @@ class McpHttp {
         if (method == 'initialize' && id != null && session == null) {
           final requested = params['protocolVersion'];
           if (requested is! String) return write(id, code: -32602, message: 'Invalid protocol version');
-          if (_sessions.length >= 16) {
+          if (_sessions.length >= _maxSessions && _spare(client) == null) {
             return write(id, code: -32000, message: 'Too many sessions');
           }
           final negotiated = _versions.contains(requested) ? requested : _versions.first;
@@ -217,6 +230,12 @@ class McpHttp {
             timer.cancel();
             opened.requests.remove(id);
             if (!accepted) _drop(opened);
+          }
+          // Room is made only once the new session is approved, so a refused request never costs a session.
+          while (accepted && _sessions.length > _maxSessions) {
+            final spare = _spare(client, except: opened);
+            if (spare == null) break;
+            _drop(spare);
           }
           if (!accepted) return write(id, code: -32000, message: 'Connection not approved');
           response.headers.set('Mcp-Session-Id', opened.id);
