@@ -8,9 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sshairy/design/side_drawer.dart';
 import 'package:sshairy/features/settings/api.dart';
 import 'package:sshairy/features/snippets/application/snippets.dart';
+import 'package:sshairy/features/snippets/domain/key_sequence.dart';
 import 'package:sshairy/features/snippets/domain/snippet.dart';
 import 'package:sshairy/features/snippets/presentation/quick_bar.dart';
 import 'package:sshairy/features/snippets/presentation/quick_bar_manager.dart';
+import 'package:sshairy/features/snippets/presentation/snippets_panel.dart';
 import 'package:sshairy/foundation/data_dir.dart';
 import 'package:sshairy/foundation/result.dart';
 import 'package:sshairy/foundation/shortcuts.dart';
@@ -268,6 +270,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('snippet editor records key presses as readable escapes', (tester) async {
+    tester.view.physicalSize = const Size(480, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(overrides: [snippetsProvider.overrideWith(_MemorySnippets.new)]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: app(const SizedBox(width: 400, height: 520, child: SnippetEditor(null, keySequence: true))),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('record-key-sequence')));
+    await tester.pump();
+    expect(find.text('Recording…'), findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.tap(find.byKey(const ValueKey('record-key-sequence')));
+    await tester.pump();
+    final text = tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text;
+    expect(text, r'\x02n\r\e[A\e\ex');
+    expect(decodeKeySequence(text), [0x02, 0x6e, 0x0d, 0x1b, 0x5b, 0x41, 0x1b, 0x1b, 0x78]);
+    expect(find.text('Recording…'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('manager records a key, saves on Save and discards removal on Cancel', (tester) async {
     final container = ProviderContainer(
       overrides: [
@@ -306,9 +342,7 @@ void main() {
     await addSavedSnippet('Next window');
     await addSavedSnippet('Previous window');
     final nextRow = find.byKey(const ValueKey('tmux-next'));
-    await tester.tap(find.descendant(of: nextRow, matching: find.text('Paste text')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Send key sequence').last);
+    await tester.tap(find.descendant(of: nextRow, matching: find.text('Keys')));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: nextRow, matching: find.text('Set key')));
     await tester.pump();
@@ -318,8 +352,12 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
     expect(find.text('Ctrl+K'), findsOneWidget);
-    await tester.tap(find.descendant(of: nextRow, matching: find.byTooltip('Move down')));
-    await tester.pump();
+    await tester.timedDrag(
+      find.descendant(of: nextRow, matching: find.byIcon(Icons.drag_indicator)),
+      const Offset(0, 120),
+      const Duration(milliseconds: 400),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     final saved = container.read(settingsProvider).get(SettingKeys.quickBar);

@@ -157,3 +157,48 @@ List<int> decodeKeySequence(String source, {int maxBytes = 65536}) {
   if (bytes.isEmpty) invalid('Sequence cannot be empty', 0);
   return List.unmodifiable(bytes);
 }
+
+/// Writes [bytes] in the notation [decodeKeySequence] reads, keeping printable text and valid UTF-8 as is.
+String encodeKeySequence(List<int> bytes) {
+  String hexByte(int byte) => '\\x${byte.toRadixString(16).toUpperCase().padLeft(2, '0')}';
+  final out = StringBuffer();
+  for (var i = 0; i < bytes.length;) {
+    final byte = bytes[i];
+    if (byte < 0x80) {
+      out.write(switch (byte) {
+        0x1b => r'\e',
+        0x0d => r'\r',
+        0x0a => r'\n',
+        0x09 => r'\t',
+        0x5c => r'\\',
+        < 0x20 || 0x7f => hexByte(byte),
+        _ => String.fromCharCode(byte),
+      });
+      i++;
+      continue;
+    }
+    final length = byte >= 0xf0 && byte <= 0xf4
+        ? 4
+        : byte >= 0xe0
+        ? 3
+        : byte >= 0xc2
+        ? 2
+        : 0;
+    String? char;
+    if (length > 0 && byte < 0xf5 && i + length <= bytes.length) {
+      try {
+        char = utf8.decode(bytes.sublist(i, i + length));
+      } on FormatException {
+        char = null;
+      }
+    }
+    if (char == null) {
+      out.write(hexByte(byte));
+      i++;
+    } else {
+      out.write(char);
+      i += length;
+    }
+  }
+  return out.toString();
+}

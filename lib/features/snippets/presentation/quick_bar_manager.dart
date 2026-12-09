@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/dialog.dart';
-import '../../../design/select.dart';
+import '../../../design/controls.dart';
 import '../../../design/side_drawer.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/shortcuts.dart';
@@ -141,12 +141,9 @@ class _QuickBarManagerState extends ConsumerState<QuickBarManager> {
         current,
   ]);
 
-  void _move(int index, int delta) {
+  void _reorder(int from, int to) {
     final items = [..._items];
-    final target = index + delta;
-    if (target < 0 || target >= items.length) return;
-    final item = items.removeAt(index);
-    items.insert(target, item);
+    items.insert(to, items.removeAt(from));
     _updateItems(items);
   }
 
@@ -205,6 +202,161 @@ class _QuickBarManagerState extends ConsumerState<QuickBarManager> {
     return KeyEventResult.handled;
   }
 
+  Widget _itemCard(BuildContext context, QuickBarItem item, int index, Snippet? snippet) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final recording = _recordingId == item.snippetId;
+    final keys = item.shortcut == null ? null : ShortcutBinding.parse(item.shortcut!)?.label();
+    const compact = VisualDensity(horizontal: -4, vertical: -4);
+    return Padding(
+      key: ValueKey(item.snippetId),
+      padding: const EdgeInsets.only(bottom: Space.xs),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(Space.xs, Space.xs, Space.xs, Space.sm),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(Radii.control),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                ReorderableDragStartListener(
+                  index: index,
+                  enabled: !_editing,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.grab,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+                      child: Icon(Icons.drag_indicator, size: 16, color: scheme.onSurfaceVariant),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          snippet?.label ?? l.quickBarMissingSnippet,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(color: snippet == null ? scheme.error : null),
+                        ),
+                      ),
+                      const SizedBox(width: Space.sm),
+                      Flexible(
+                        child: Text(
+                          snippet?.text.replaceAll('\n', ' ↵ ') ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: mono(context, theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: l.edit,
+                  visualDensity: compact,
+                  onPressed: _editing || _saving || snippet == null
+                      ? null
+                      : () => _runEdit(() async {
+                          await showSideDrawer<Snippet>(
+                            context,
+                            (_) => SnippetEditor(snippet, keySequence: item.sendMode == QuickBarSendMode.sequence),
+                          );
+                        }),
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                ),
+                IconButton(
+                  tooltip: l.quickBarRemove,
+                  visualDensity: compact,
+                  onPressed: _editing ? null : () => _remove(item),
+                  icon: const Icon(Icons.close, size: 16),
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.xs),
+            Padding(
+              padding: const EdgeInsets.only(left: Space.xl),
+              child: Row(
+                children: [
+                  AppSegmented<QuickBarSendMode>(
+                    segments: {
+                      QuickBarSendMode.text: l.quickBarModeTextShort,
+                      QuickBarSendMode.sequence: l.quickBarModeSequenceShort,
+                    },
+                    tooltips: {
+                      QuickBarSendMode.text: l.quickBarModeText,
+                      QuickBarSendMode.sequence: l.quickBarModeSequence,
+                    },
+                    selected: item.sendMode,
+                    onChanged: _editing || snippet == null ? null : (value) => _changeMode(item, value),
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (keys != null && !recording)
+                          IconButton(
+                            tooltip: l.quickBarClearShortcut,
+                            visualDensity: compact,
+                            onPressed: _editing ? null : () => _setShortcut(item, null),
+                            icon: const Icon(Icons.backspace_outlined, size: 14),
+                          ),
+                        Flexible(
+                          child: Focus(
+                            focusNode: recording ? _captureFocus : null,
+                            onKeyEvent: recording ? (node, event) => _captureKey(node, event, item) : null,
+                            child: _withTooltip(
+                              keys == null || recording ? null : l.quickBarChangeShortcut,
+                              TextButton.icon(
+                                style: TextButton.styleFrom(
+                                  visualDensity: compact,
+                                  minimumSize: const Size(0, 30),
+                                  padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+                                  foregroundColor: recording
+                                      ? scheme.primary
+                                      : (keys == null ? null : scheme.onSurface),
+                                  side: BorderSide(color: recording ? scheme.primary : scheme.outlineVariant),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.pill)),
+                                ),
+                                onPressed: _editing || snippet == null
+                                    ? null
+                                    : recording
+                                    ? _captureFocus.requestFocus
+                                    : () => _startCapture(item),
+                                icon: const Icon(Icons.keyboard_alt_outlined, size: 15),
+                                label: Text(
+                                  recording ? l.quickBarPressShortcut : keys ?? l.quickBarSetShortcut,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: keys != null && !recording ? mono(context, theme.textTheme.labelMedium) : null,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (_captureError != null && recording)
+              Padding(
+                padding: const EdgeInsets.only(left: Space.xl, top: Space.xs),
+                child: Text(_captureError!, style: theme.textTheme.bodySmall?.copyWith(color: scheme.error)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -243,136 +395,12 @@ class _QuickBarManagerState extends ConsumerState<QuickBarManager> {
           Expanded(child: Center(child: Text(l.quickBarEmpty)))
         else
           Expanded(
-            child: ListView.separated(
+            child: ReorderableListView.builder(
+              buildDefaultDragHandles: false,
               itemCount: items.length,
-              separatorBuilder: (_, _) => const SizedBox(height: Space.xs),
-              itemBuilder: (context, index) {
-                final item = items[index];
-                final snippet = snippets[item.snippetId];
-                return Container(
-                  key: ValueKey(item.snippetId),
-                  padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xs),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(Radii.control),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              snippet?.label ?? l.quickBarMissingSnippet,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: l.edit,
-                            onPressed: _editing || _saving || snippet == null
-                                ? null
-                                : () => _runEdit(() async {
-                                    await showSideDrawer<Snippet>(
-                                      context,
-                                      (_) => SnippetEditor(
-                                        snippet,
-                                        keySequence: item.sendMode == QuickBarSendMode.sequence,
-                                      ),
-                                    );
-                                  }),
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.edit_outlined, size: 16),
-                          ),
-                          IconButton(
-                            tooltip: l.quickBarMoveUp,
-                            onPressed: _editing || index == 0 ? null : () => _move(index, -1),
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.arrow_upward, size: 16),
-                          ),
-                          IconButton(
-                            tooltip: l.quickBarMoveDown,
-                            onPressed: _editing || index == items.length - 1 ? null : () => _move(index, 1),
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.arrow_downward, size: 16),
-                          ),
-                          IconButton(
-                            tooltip: l.quickBarRemove,
-                            onPressed: _editing ? null : () => _remove(item),
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.close, size: 16),
-                          ),
-                        ],
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: AppSelect<QuickBarSendMode>(
-                              width: 160,
-                              value: item.sendMode,
-                              options: [
-                                AppOption(QuickBarSendMode.text, l.quickBarModeText),
-                                AppOption(QuickBarSendMode.sequence, l.quickBarModeSequence),
-                              ],
-                              onChanged: _editing || snippet == null ? null : (value) => _changeMode(item, value),
-                            ),
-                          ),
-                          const SizedBox(height: Space.xs),
-                          Row(
-                            children: [
-                              if (_recordingId == item.snippetId)
-                                Expanded(
-                                  child: Focus(
-                                    focusNode: _captureFocus,
-                                    onKeyEvent: (node, event) => _captureKey(node, event, item),
-                                    child: OutlinedButton(
-                                      onPressed: null,
-                                      child: Text(
-                                        l.quickBarPressShortcut,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              else ...[
-                                Expanded(
-                                  child: Text(
-                                    item.shortcut == null ? '' : ShortcutBinding.parse(item.shortcut!)?.label() ?? '',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context).textTheme.labelSmall,
-                                  ),
-                                ),
-                                if (item.shortcut != null)
-                                  IconButton(
-                                    tooltip: l.quickBarClearShortcut,
-                                    onPressed: _editing ? null : () => _setShortcut(item, null),
-                                    visualDensity: VisualDensity.compact,
-                                    icon: const Icon(Icons.backspace_outlined, size: 15),
-                                  ),
-                                TextButton.icon(
-                                  onPressed: _editing || snippet == null ? null : () => _startCapture(item),
-                                  icon: const Icon(Icons.keyboard_alt_outlined, size: 16),
-                                  label: Text(item.shortcut == null ? l.quickBarSetShortcut : l.quickBarChangeShortcut),
-                                ),
-                              ],
-                            ],
-                          ),
-                          if (_captureError != null && _recordingId == item.snippetId)
-                            Padding(
-                              padding: const EdgeInsets.only(top: Space.xs),
-                              child: Text(_captureError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              },
+              onReorderItem: _reorder,
+              itemBuilder: (context, index) =>
+                  _itemCard(context, items[index], index, snippets[items[index].snippetId]),
             ),
           ),
         const SizedBox(height: Space.sm),
@@ -389,3 +417,5 @@ class _QuickBarManagerState extends ConsumerState<QuickBarManager> {
     );
   }
 }
+
+Widget _withTooltip(String? message, Widget child) => message == null ? child : Tooltip(message: message, child: child);

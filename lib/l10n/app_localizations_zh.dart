@@ -1653,10 +1653,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickBarShow => '显示快捷栏';
 
   @override
-  String get quickBarMoveUp => '上移';
+  String get quickBarModeTextShort => '文本';
 
   @override
-  String get quickBarMoveDown => '下移';
+  String get quickBarModeSequenceShort => '按键';
+
+  @override
+  String get quickBarRecord => '录制按键';
+
+  @override
+  String get quickBarStopRecording => '停止录制';
+
+  @override
+  String get quickBarRecording => '录制中…';
 
   @override
   String get importKnownHosts => '导入 known_hosts';

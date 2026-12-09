@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/brand.dart';
@@ -12,6 +13,7 @@ import '../../terminal/api.dart';
 import '../application/snippets.dart';
 import '../domain/snippet.dart';
 import '../domain/key_sequence.dart';
+import 'key_recording.dart';
 
 class SnippetsPanel extends ConsumerStatefulWidget {
   const SnippetsPanel({super.key});
@@ -175,15 +177,42 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
   late final _label = TextEditingController(text: widget.snippet?.label);
   late final _text = TextEditingController(text: widget.snippet?.text);
   late final _tags = TextEditingController(text: widget.snippet?.tags.join(', '));
+  final _textFocus = FocusNode();
+  final _recordFocus = FocusNode(debugLabel: 'Key sequence recorder');
+  bool _recording = false;
   bool _saving = false;
   String? _error;
 
   @override
   void dispose() {
+    _textFocus.dispose();
+    _recordFocus.dispose();
     _label.dispose();
     _text.dispose();
     _tags.dispose();
     super.dispose();
+  }
+
+  void _toggleRecording() {
+    setState(() => _recording = !_recording);
+    if (_recording) {
+      _recordFocus.requestFocus();
+    } else {
+      _textFocus.requestFocus();
+    }
+  }
+
+  KeyEventResult _record(FocusNode _, KeyEvent event) {
+    final bytes = recordedKeyBytes(event);
+    if (bytes == null) return event is KeyUpEvent ? KeyEventResult.ignored : KeyEventResult.handled;
+    final value = _text.value;
+    final selection = value.selection.isValid ? value.selection : TextSelection.collapsed(offset: value.text.length);
+    final inserted = encodeKeySequence(bytes);
+    _text.value = TextEditingValue(
+      text: value.text.replaceRange(selection.start, selection.end, inserted),
+      selection: TextSelection.collapsed(offset: selection.start + inserted.length),
+    );
+    return KeyEventResult.handled;
   }
 
   Future<void> _save() async {
@@ -234,12 +263,38 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
                 const SizedBox(height: Space.lg),
                 TextField(
                   controller: _text,
+                  focusNode: _textFocus,
+                  readOnly: _recording,
                   minLines: 5,
                   maxLines: 12,
+                  style: widget.keySequence ? mono(context) : null,
                   decoration: InputDecoration(
                     labelText: l.snippetText,
-                    helperText: widget.keySequence ? l.quickBarSequenceHint : null,
+                    helperText: !widget.keySequence
+                        ? null
+                        : _recording
+                        ? l.quickBarRecording
+                        : l.quickBarSequenceHint,
                     helperMaxLines: 3,
+                    suffixIcon: !widget.keySequence
+                        ? null
+                        : Focus(
+                            focusNode: _recordFocus,
+                            onKeyEvent: _record,
+                            onFocusChange: (focused) {
+                              if (!focused && _recording) setState(() => _recording = false);
+                            },
+                            child: IconButton(
+                              key: const ValueKey('record-key-sequence'),
+                              tooltip: _recording ? l.quickBarStopRecording : l.quickBarRecord,
+                              onPressed: _saving ? null : _toggleRecording,
+                              color: _recording ? Theme.of(context).colorScheme.error : null,
+                              icon: Icon(
+                                _recording ? Icons.stop_circle_outlined : Icons.radio_button_checked,
+                                size: 18,
+                              ),
+                            ),
+                          ),
                   ),
                 ),
                 const SizedBox(height: Space.lg),

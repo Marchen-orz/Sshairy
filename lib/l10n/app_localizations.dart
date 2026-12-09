@@ -3158,17 +3158,35 @@ abstract class AppLocalizations {
   /// **'Show quick bar'**
   String get quickBarShow;
 
-  /// No description provided for @quickBarMoveUp.
+  /// No description provided for @quickBarModeTextShort.
   ///
   /// In en, this message translates to:
-  /// **'Move up'**
-  String get quickBarMoveUp;
+  /// **'Text'**
+  String get quickBarModeTextShort;
 
-  /// No description provided for @quickBarMoveDown.
+  /// No description provided for @quickBarModeSequenceShort.
   ///
   /// In en, this message translates to:
-  /// **'Move down'**
-  String get quickBarMoveDown;
+  /// **'Keys'**
+  String get quickBarModeSequenceShort;
+
+  /// No description provided for @quickBarRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Record keys'**
+  String get quickBarRecord;
+
+  /// No description provided for @quickBarStopRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop recording'**
+  String get quickBarStopRecording;
+
+  /// No description provided for @quickBarRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording…'**
+  String get quickBarRecording;
 
   /// No description provided for @importKnownHosts.
   ///

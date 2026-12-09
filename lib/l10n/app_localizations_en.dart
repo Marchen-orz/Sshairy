@@ -1736,10 +1736,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickBarShow => 'Show quick bar';
 
   @override
-  String get quickBarMoveUp => 'Move up';
+  String get quickBarModeTextShort => 'Text';
 
   @override
-  String get quickBarMoveDown => 'Move down';
+  String get quickBarModeSequenceShort => 'Keys';
+
+  @override
+  String get quickBarRecord => 'Record keys';
+
+  @override
+  String get quickBarStopRecording => 'Stop recording';
+
+  @override
+  String get quickBarRecording => 'Recording…';
 
   @override
   String get importKnownHosts => 'Import known_hosts';
