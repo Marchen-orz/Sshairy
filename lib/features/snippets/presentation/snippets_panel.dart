@@ -11,6 +11,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../terminal/api.dart';
 import '../application/snippets.dart';
 import '../domain/snippet.dart';
+import '../domain/key_sequence.dart';
 
 class SnippetsPanel extends ConsumerStatefulWidget {
   const SnippetsPanel({super.key});
@@ -29,7 +30,7 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
     super.dispose();
   }
 
-  Future<void> _edit([Snippet? snippet]) => showSideDrawer<void>(context, (_) => _SnippetEditor(snippet));
+  Future<void> _edit([Snippet? snippet]) => showSideDrawer<Snippet>(context, (_) => SnippetEditor(snippet));
 
   Future<void> _insert(Snippet snippet, {bool run = false}) async {
     if (_busy != null) return;
@@ -162,14 +163,15 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
   }
 }
 
-class _SnippetEditor extends ConsumerStatefulWidget {
-  const _SnippetEditor(this.snippet);
+class SnippetEditor extends ConsumerStatefulWidget {
+  const SnippetEditor(this.snippet, {super.key, this.keySequence = false});
   final Snippet? snippet;
+  final bool keySequence;
   @override
-  ConsumerState<_SnippetEditor> createState() => _SnippetEditorState();
+  ConsumerState<SnippetEditor> createState() => _SnippetEditorState();
 }
 
-class _SnippetEditorState extends ConsumerState<_SnippetEditor> {
+class _SnippetEditorState extends ConsumerState<SnippetEditor> {
   late final _label = TextEditingController(text: widget.snippet?.label);
   late final _text = TextEditingController(text: widget.snippet?.text);
   late final _tags = TextEditingController(text: widget.snippet?.tags.join(', '));
@@ -192,17 +194,17 @@ class _SnippetEditorState extends ConsumerState<_SnippetEditor> {
       _error = null;
     });
     try {
-      await ref
-          .read(snippetsProvider.notifier)
-          .save(
-            Snippet(
-              id: widget.snippet?.id ?? newId(),
-              label: _label.text.trim(),
-              text: _text.text,
-              tags: _tags.text.split(RegExp(r'[,\s]+')).where((s) => s.isNotEmpty).toSet().toList(),
-            ),
-          );
-      if (mounted) Navigator.pop(context);
+      if (widget.keySequence) decodeKeySequence(_text.text);
+      final saved = Snippet(
+        id: widget.snippet?.id ?? newId(),
+        label: _label.text.trim(),
+        text: _text.text,
+        tags: _tags.text.split(RegExp(r'[,\s]+')).where((s) => s.isNotEmpty).toSet().toList(),
+      );
+      await ref.read(snippetsProvider.notifier).save(saved);
+      if (mounted) Navigator.pop(context, saved);
+    } on KeySequenceFormatException {
+      if (mounted) setState(() => _error = l.quickBarInvalidSequence);
     } on ArgumentError {
       if (mounted) setState(() => _error = l.snippetInvalid);
     } on Object {
@@ -234,7 +236,11 @@ class _SnippetEditorState extends ConsumerState<_SnippetEditor> {
                   controller: _text,
                   minLines: 5,
                   maxLines: 12,
-                  decoration: InputDecoration(labelText: l.snippetText),
+                  decoration: InputDecoration(
+                    labelText: l.snippetText,
+                    helperText: widget.keySequence ? l.quickBarSequenceHint : null,
+                    helperMaxLines: 3,
+                  ),
                 ),
                 const SizedBox(height: Space.lg),
                 TextField(

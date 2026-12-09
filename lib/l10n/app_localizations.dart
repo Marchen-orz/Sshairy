@@ -3020,6 +3020,162 @@ abstract class AppLocalizations {
   /// **'Could not save the snippet.'**
   String get snippetSaveFailed;
 
+  /// No description provided for @quickBarTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick bar'**
+  String get quickBarTitle;
+
+  /// No description provided for @quickBarManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage quick bar'**
+  String get quickBarManage;
+
+  /// No description provided for @quickBarEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Add shortcuts'**
+  String get quickBarEmpty;
+
+  /// No description provided for @quickBarAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add shortcut'**
+  String get quickBarAdd;
+
+  /// No description provided for @quickBarAddExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'Add saved snippet'**
+  String get quickBarAddExisting;
+
+  /// No description provided for @quickBarModeText.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste text'**
+  String get quickBarModeText;
+
+  /// No description provided for @quickBarModeSequence.
+  ///
+  /// In en, this message translates to:
+  /// **'Send key sequence'**
+  String get quickBarModeSequence;
+
+  /// No description provided for @quickBarSequenceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Examples: \\x02n, \\r, \\n, \\c-c'**
+  String get quickBarSequenceHint;
+
+  /// No description provided for @quickBarInvalidSequence.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the escape sequence before sending.'**
+  String get quickBarInvalidSequence;
+
+  /// No description provided for @quickBarShortcutConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcut is already used by {name}'**
+  String quickBarShortcutConflict(String name);
+
+  /// No description provided for @quickBarSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send this quick action.'**
+  String get quickBarSendFailed;
+
+  /// No description provided for @quickBarChooseSnippet.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a saved snippet'**
+  String get quickBarChooseSnippet;
+
+  /// No description provided for @quickBarNoSavedSnippets.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no saved snippets to add.'**
+  String get quickBarNoSavedSnippets;
+
+  /// No description provided for @quickBarMissingSnippet.
+  ///
+  /// In en, this message translates to:
+  /// **'Snippet is missing'**
+  String get quickBarMissingSnippet;
+
+  /// No description provided for @quickBarSetShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Set key'**
+  String get quickBarSetShortcut;
+
+  /// No description provided for @quickBarChangeShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Change key'**
+  String get quickBarChangeShortcut;
+
+  /// No description provided for @quickBarPressShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Press a shortcut…'**
+  String get quickBarPressShortcut;
+
+  /// No description provided for @quickBarShortcutNeedsModifier.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Ctrl, Alt or Meta with a key.'**
+  String get quickBarShortcutNeedsModifier;
+
+  /// No description provided for @quickBarAppShortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'an app shortcut'**
+  String get quickBarAppShortcuts;
+
+  /// No description provided for @quickBarRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from quick bar'**
+  String get quickBarRemove;
+
+  /// No description provided for @quickBarClearShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear shortcut'**
+  String get quickBarClearShortcut;
+
+  /// No description provided for @quickBarSnippetSaveNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Snippet edits are saved to the shared library separately; Cancel only discards quick bar changes.'**
+  String get quickBarSnippetSaveNote;
+
+  /// No description provided for @quickBarSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the quick bar.'**
+  String get quickBarSaveFailed;
+
+  /// No description provided for @quickBarShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show quick bar'**
+  String get quickBarShow;
+
+  /// No description provided for @quickBarMoveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get quickBarMoveUp;
+
+  /// No description provided for @quickBarMoveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get quickBarMoveDown;
+
   /// No description provided for @importKnownHosts.
   ///
   /// In en, this message translates to:

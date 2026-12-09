@@ -7,6 +7,7 @@ import '../../foundation/json_file.dart';
 import '../../foundation/result.dart';
 import '../../foundation/shortcuts.dart';
 import 'domain/background.dart';
+import 'domain/quick_bar.dart';
 import 'domain/translation_config.dart';
 
 /// Chosen by the Windows runner before the engine starts (ADR-11), so a change applies after a restart.
@@ -260,6 +261,85 @@ class ShortcutSetting extends SettingDef<Map<String, String>> {
   };
 }
 
+class QuickBarSetting extends SettingDef<QuickBarConfig> {
+  const QuickBarSetting() : super('quickBar', const QuickBarConfig(), agentExposed: false);
+
+  @override
+  bool accepts(Object? raw) {
+    if (raw is! Map || raw.keys.any((key) => key != 'visible' && key != 'items')) return false;
+    if (raw['visible'] is! bool || raw['items'] is! List) return false;
+    final items = raw['items'] as List;
+    if (items.length > 128) return false;
+    final ids = <String>{};
+    final bindings = <String>{};
+    for (final item in items) {
+      if (item is! Map || item.keys.any((key) => !{'snippetId', 'sendMode', 'shortcut'}.contains(key))) return false;
+      final id = item['snippetId'];
+      if (id is! String || id.trim().isEmpty || id.length > 128 || !ids.add(id)) return false;
+      final mode = item['sendMode'] ?? 'text';
+      if (mode is! String || !QuickBarSendMode.values.any((value) => value.name == mode)) return false;
+      final shortcut = item['shortcut'];
+      if (shortcut != null) {
+        if (shortcut is! String) return false;
+        final binding = ShortcutBinding.parse(shortcut);
+        if (binding == null || (!binding.control && !binding.alt && !binding.meta)) return false;
+        if (!bindings.add(binding.encode())) return false;
+      }
+    }
+    return true;
+  }
+
+  @override
+  QuickBarConfig decode(Object? raw) {
+    final config = QuickBarConfig.fromJson((raw as Map).cast<String, dynamic>());
+    return config.copyWith(
+      items: [
+        for (final item in config.items)
+          if (item.shortcut == null) item else item.copyWith(shortcut: ShortcutBinding.parse(item.shortcut!)!.encode()),
+      ],
+    );
+  }
+
+  @override
+  Object? encode(QuickBarConfig value) => {
+    'visible': value.visible,
+    'items': [
+      for (final item in value.items)
+        item
+            .copyWith(
+              shortcut: item.shortcut == null ? null : ShortcutBinding.parse(item.shortcut!)?.encode() ?? item.shortcut,
+            )
+            .toJson(),
+    ],
+  };
+
+  @override
+  Map<String, Object?> get schema => const {
+    'type': 'object',
+    'required': ['visible', 'items'],
+    'properties': {
+      'visible': {'type': 'boolean'},
+      'items': {
+        'type': 'array',
+        'maxItems': 128,
+        'items': {
+          'type': 'object',
+          'required': ['snippetId'],
+          'properties': {
+            'snippetId': {'type': 'string', 'minLength': 1, 'maxLength': 128},
+            'sendMode': {
+              'enum': ['text', 'sequence'],
+            },
+            'shortcut': {'type': 'string'},
+          },
+          'additionalProperties': false,
+        },
+      },
+    },
+    'additionalProperties': false,
+  };
+}
+
 class TranslationConfigSetting extends SettingDef<TranslationConfig> {
   const TranslationConfigSetting(String key) : super(key, const TranslationConfig(), agentExposed: false);
 
@@ -425,6 +505,7 @@ abstract final class SettingKeys {
 
   /// User overrides; actions not present use their platform default.
   static const shortcuts = ShortcutSetting('shortcuts');
+  static const quickBar = QuickBarSetting();
 
   static const mcpEnabled = BoolSetting('mcpEnabled', false, agentExposed: false);
   static const mcpPort = IntSetting('mcpPort', 47826, 1024, 65535, agentExposed: false);
@@ -526,6 +607,7 @@ abstract final class SettingKeys {
     agentModel,
     agentModelEndpoint,
     shortcuts,
+    quickBar,
   ];
 
   static SettingDef<Object?>? byKey(String key) => all.where((d) => d.key == key).firstOrNull;
@@ -618,6 +700,7 @@ class SettingsNotifier extends Notifier<Settings> {
   Future<void> _change(Map<String, Object?> decoded, {int? expectedRevision}) {
     final next = _pending.then((_) async {
       final settings = state.copyWith(decoded);
+      if (!_settingsShortcutsAreCompatible(settings)) throw ArgumentError('shortcut');
       await _file.write(settings.toJson(), expectedRevision: expectedRevision);
       state = settings;
     });
@@ -639,7 +722,25 @@ class SettingsNotifier extends Notifier<Settings> {
       if (!d.accepts(value)) return Err(AppError('invalidArgument', detail: key));
       decoded[key] = d.decode(value);
     }
+    if (!_settingsShortcutsAreCompatible(state.copyWith(decoded))) {
+      return Err(AppError('invalidArgument', detail: 'shortcuts conflict with quick bar'));
+    }
     await _change(decoded, expectedRevision: expectedRevision);
     return const Ok(null);
+  }
+
+  bool _settingsShortcutsAreCompatible(Settings settings) {
+    final bindings = <String>{};
+    for (final item in settings.get(SettingKeys.quickBar).items) {
+      final shortcut = item.shortcut;
+      if (shortcut == null) continue;
+      final binding = ShortcutBinding.parse(shortcut);
+      if (binding == null ||
+          !bindings.add(binding.encode()) ||
+          AppShortcuts.conflictWithAny(settings.shortcuts, binding) != null) {
+        return false;
+      }
+    }
+    return true;
   }
 }

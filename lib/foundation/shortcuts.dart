@@ -154,6 +154,20 @@ abstract final class AppShortcuts {
     return null;
   }
 
+  /// The built-in action using [candidate], including the legacy pre-settings alias.
+  static AppShortcutAction? conflictWithAny(Map<String, String> overrides, ShortcutBinding candidate) {
+    final encoded = candidate.encode();
+    for (final action in AppShortcutAction.values) {
+      if (resolve(overrides, action)?.encode() == encoded) return action;
+    }
+    if (!_mac &&
+        !overrides.containsKey(AppShortcutAction.toggleAgent.name) &&
+        const ShortcutBinding(LogicalKeyboardKey.keyA, shift: true, meta: true).encode() == encoded) {
+      return AppShortcutAction.toggleAgent;
+    }
+    return null;
+  }
+
   static Map<String, String> withBinding(
     Map<String, String> overrides,
     AppShortcutAction action,

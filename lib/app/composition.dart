@@ -265,6 +265,11 @@ List<Override> appOverrides() => [
       );
     },
   ),
+  quickBarSequenceSenderProvider.overrideWith(
+    (ref) =>
+        (bytes) =>
+            ref.read(workspaceProvider.notifier).focusedSession?.sendKeySequence(bytes) ?? InsertResult.unavailable,
+  ),
   capabilityDispatcherProvider.overrideWith(
     (ref) => CapabilityDispatcher([
       ...aiCapabilities(ref),

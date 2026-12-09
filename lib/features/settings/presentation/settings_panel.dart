@@ -24,6 +24,7 @@ import '../../../platform/system_fonts.dart';
 import '../adapters/data_folder_picker.dart';
 import '../adapters/github_mark.dart';
 import '../application/star_prompt.dart';
+import '../domain/quick_bar.dart';
 import '../settings.dart';
 import '../domain/background.dart';
 import 'background_image.dart';
@@ -150,12 +151,18 @@ class _SettingsDialogState extends State<_SettingsDialog> {
 }
 
 /// Resetting into a default another action now uses would store a duplicate map and fail.
-bool _canResetShortcut(Map<String, String> overrides, AppShortcutAction action) {
+bool _canResetShortcut(Map<String, String> overrides, AppShortcutAction action, Set<String> reserved) {
   final fallback = AppShortcuts.resolve(const {}, action);
   return overrides.containsKey(action.name) &&
       fallback != null &&
+      !reserved.contains(fallback.encode()) &&
       AppShortcuts.conflict(AppShortcuts.withoutBinding(overrides, action), action, fallback) == null;
 }
+
+Set<String> _quickBarShortcuts(QuickBarConfig config) => {
+  for (final item in config.items)
+    if (item.shortcut != null) (ShortcutBinding.parse(item.shortcut!)?.encode() ?? item.shortcut!),
+};
 
 class SettingsPanel extends ConsumerStatefulWidget {
   const SettingsPanel({super.key, this.onSavingChanged, this.initialSection});
@@ -406,6 +413,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
 
     final extra = ref.watch(settingsSectionsProvider);
     final location = ref.read(dataLocationProvider);
+    final quickBarShortcuts = _quickBarShortcuts(settings.get(SettingKeys.quickBar));
     final sections = [
       _Section(SettingsSectionId.appearance, l.appearance, Icons.palette_outlined, [
         _Field.stacked(
@@ -547,6 +555,14 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
           }),
         ),
         _Field(l.confirmQuit, toggle(SettingKeys.confirmQuit)),
+        _Field(
+          l.quickBarShow,
+          AppSwitch(
+            value: settings.get(SettingKeys.quickBar).visible,
+            onChanged: (visible) =>
+                notifier.set(SettingKeys.quickBar, settings.get(SettingKeys.quickBar).copyWith(visible: visible)),
+          ),
+        ),
       ]),
       _Section(SettingsSectionId.shortcuts, l.shortcuts, Icons.keyboard_outlined, [
         for (final action in AppShortcutAction.values)
@@ -561,6 +577,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
                     key: ValueKey('shortcut-${action.name}'),
                     action: action,
                     overrides: settings.shortcuts,
+                    reserved: {for (final shortcut in quickBarShortcuts) shortcut: l.quickBarTitle},
                     onChanged: (binding) => notifier.set(
                       SettingKeys.shortcuts,
                       AppShortcuts.withBinding(settings.shortcuts, action, binding),
@@ -570,7 +587,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
                 const SizedBox(width: Space.xs),
                 IconButton(
                   tooltip: l.shortcutReset,
-                  onPressed: _canResetShortcut(settings.shortcuts, action)
+                  onPressed: _canResetShortcut(settings.shortcuts, action, quickBarShortcuts)
                       ? () =>
                             notifier.set(SettingKeys.shortcuts, AppShortcuts.withoutBinding(settings.shortcuts, action))
                       : null,

@@ -27,11 +27,18 @@ String shortcutActionLabel(AppLocalizations l, AppShortcutAction action) => swit
 
 /// Click, press a key combination, and the combination is stored unless another action already uses it.
 class ShortcutField extends StatefulWidget {
-  const ShortcutField({super.key, required this.action, required this.overrides, required this.onChanged});
+  const ShortcutField({
+    super.key,
+    required this.action,
+    required this.overrides,
+    required this.onChanged,
+    this.reserved = const {},
+  });
 
   final AppShortcutAction action;
   final Map<String, String> overrides;
   final ValueChanged<ShortcutBinding> onChanged;
+  final Map<String, String> reserved;
 
   @override
   State<ShortcutField> createState() => _ShortcutFieldState();
@@ -41,6 +48,7 @@ class _ShortcutFieldState extends State<ShortcutField> {
   final _focus = FocusNode();
   var _recording = false, _hovered = false;
   AppShortcutAction? _conflict;
+  String? _reservedConflict;
 
   @override
   void initState() {
@@ -59,6 +67,7 @@ class _ShortcutFieldState extends State<ShortcutField> {
     setState(() {
       _recording = true;
       _conflict = null;
+      _reservedConflict = null;
     });
     _focus.requestFocus();
   }
@@ -81,9 +90,17 @@ class _ShortcutFieldState extends State<ShortcutField> {
       setState(() => _conflict = conflict);
       return KeyEventResult.handled;
     }
+    if (widget.reserved[binding.encode()] case final name?) {
+      setState(() {
+        _reservedConflict = name;
+        _conflict = null;
+      });
+      return KeyEventResult.handled;
+    }
     setState(() {
       _recording = false;
       _conflict = null;
+      _reservedConflict = null;
     });
     widget.onChanged(binding);
     return KeyEventResult.handled;
@@ -145,6 +162,14 @@ class _ShortcutFieldState extends State<ShortcutField> {
             padding: const EdgeInsets.only(top: Space.xs),
             child: Text(
               l.shortcutConflict(shortcutActionLabel(l, action)),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+            ),
+          ),
+        if (_reservedConflict case final name?)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.xs),
+            child: Text(
+              l.quickBarShortcutConflict(name),
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
             ),
           ),

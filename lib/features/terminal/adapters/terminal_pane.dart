@@ -17,6 +17,7 @@ class TerminalPane extends ConsumerStatefulWidget {
     this.visible = true,
     this.compact = false,
     this.onKeyEvent,
+    this.onQuickBarKeyEvent,
     this.onAskAgent,
     this.onOpenSnippets,
     this.focusNode,
@@ -32,6 +33,7 @@ class TerminalPane extends ConsumerStatefulWidget {
 
   /// Sees keys before the terminal does, so application shortcuts are not sent to the shell.
   final FocusOnKeyEventCallback? onKeyEvent;
+  final FocusOnKeyEventCallback? onQuickBarKeyEvent;
   final ValueChanged<String>? onAskAgent;
   final VoidCallback? onOpenSnippets;
 
@@ -336,6 +338,17 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
         event.character!.isNotEmpty) {
       _sendTouchSequence(event.character!);
       return KeyEventResult.handled;
+    }
+    if (node.hasPrimaryFocus &&
+        widget.active &&
+        widget.visible &&
+        !_searching &&
+        !_historyOpen &&
+        !_composerOpen &&
+        !_inlineAiOpen &&
+        !_candidateMode) {
+      final quickBar = widget.onQuickBarKeyEvent?.call(node, event) ?? KeyEventResult.ignored;
+      if (quickBar == KeyEventResult.handled) return quickBar;
     }
     return widget.onKeyEvent?.call(node, event) ?? KeyEventResult.ignored;
   }
