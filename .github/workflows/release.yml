@@ -281,8 +281,13 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358'
       - name: Build split APKs
         # Let the release build run pub get so Flutter excludes test-only plugins from the registrant.
-        # Flutter adds an ABI offset to the base version code. Keep the base above local preview builds (up to 2104) so installed test builds accept releases.
-        run: flutter build apk --release --split-per-abi --build-number "$((2108 + GITHUB_RUN_NUMBER))"
+        # The build number comes from the version (docs/MOBILE.md §6); local previews add 1, so each release outranks them.
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          IFS=. read -r major minor patch <<< "${VERSION%%[-+]*}"
+          flutter build apk --release --split-per-abi --build-number "$((major * 1000000 + minor * 10000 + patch * 100))"
       - name: Package and verify APKs
         env:
           VERSION: ${{ needs.prepare.outputs.version }}

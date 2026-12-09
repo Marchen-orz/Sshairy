@@ -40,8 +40,12 @@ try {
         Write-Output "SHA256 $hash"
     }
 
-    $buildArgs = @("build", "apk", "--release", "--split-per-abi")
-    if ($BuildNumber -gt 0) { $buildArgs += @("--build-number", "$BuildNumber") }
+    if ($BuildNumber -le 0) {
+        # One above the release build number (docs/MOBILE.md §6): installs over the same release, below the next.
+        $parts = ($version -split '[-+]')[0].Split('.') | ForEach-Object { [int]$_ }
+        $BuildNumber = $parts[0] * 1000000 + $parts[1] * 10000 + $parts[2] * 100 + 1
+    }
+    $buildArgs = @("build", "apk", "--release", "--split-per-abi", "--build-number", "$BuildNumber")
     & flutter @buildArgs
     if ($LASTEXITCODE -ne 0) { throw "Split-ABI APK build failed." }
     foreach ($abi in @("arm64-v8a", "armeabi-v7a", "x86_64")) {
