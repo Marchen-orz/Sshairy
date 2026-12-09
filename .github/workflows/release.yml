@@ -227,6 +227,8 @@ jobs:
     steps:
       - name: Prepare container
         run: |
+          # The runner's Azure mirror; the stock Ubuntu mirrors have listed packages before uploading them (404).
+          sed -i 's#http://\(archive\|security\).ubuntu.com#http://azure.archive.ubuntu.com#g' /etc/apt/sources.list
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             ca-certificates clang cmake curl file git ninja-build pkg-config \
