@@ -63,12 +63,16 @@ class TerminalScreenSnapshot {
     required this.firstLine,
     required this.lastLine,
     required this.truncated,
+    this.wrapped = const {},
   });
 
   final TerminalHistorySession session;
   final String text;
   final int firstLine, lastLine;
   final bool truncated;
+
+  /// Indexes of [text] lines that soft-wrap on from the line before.
+  final Set<int> wrapped;
 }
 
 abstract interface class TerminalHistoryReader {
@@ -178,6 +182,35 @@ final _terminalAiSensitive = RegExp(
 
 /// Auxiliary filtering only; it cannot identify every unknown secret.
 bool terminalAiSensitiveText(String text) => _terminalAiSensitive.hasMatch(text);
+
+final _privateKeyBegin = RegExp(r'BEGIN [A-Z ]*PRIVATE KEY', caseSensitive: false);
+final _privateKeyEnd = RegExp(r'END [A-Z ]*PRIVATE KEY', caseSensitive: false);
+
+/// Replaces with `***` every row of a logical line (rows joined across [wrapped]) that [terminalAiSensitiveText]
+/// matches, and every row of a private key block. Auxiliary filtering only, like [terminalAiSensitiveText].
+({String text, int lines}) terminalAiRedactSensitiveLines(String text, {Set<int> wrapped = const {}}) {
+  final rows = text.split('\n');
+  final masked = List.filled(rows.length, false);
+  var key = false;
+  for (var start = 0; start < rows.length;) {
+    var end = start + 1;
+    while (end < rows.length && wrapped.contains(end)) {
+      end++;
+    }
+    final line = rows.sublist(start, end).join();
+    if (_privateKeyBegin.hasMatch(line)) key = true;
+    if (key || terminalAiSensitiveText(line)) masked.fillRange(start, end, true);
+    if (key && _privateKeyEnd.hasMatch(line)) key = false;
+    start = end;
+  }
+  var count = 0;
+  for (var i = 0; i < rows.length; i++) {
+    if (!masked[i]) continue;
+    rows[i] = '***';
+    count++;
+  }
+  return (text: rows.join('\n'), lines: count);
+}
 
 final _terminalAiErrorOutput = RegExp(
   r'(?:command not found|not recognized as (?:the name of a cmdlet|an internal or external command)|'

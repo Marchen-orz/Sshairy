@@ -344,6 +344,23 @@ void main() {
     expect(h.backend.prepared, 0);
   });
 
+  test('screen redaction masks whole wrapped lines and private key blocks', () {
+    final result = terminalAiRedactSensitiveLines(
+      [
+        r'$ export API_',
+        'KEY=abc123',
+        'ok',
+        '-----BEGIN OPENSSH PRIVATE KEY-----',
+        'b3BlbnNzaC1rZXktdjEAAAAA',
+        '-----END OPENSSH PRIVATE KEY-----',
+        'done',
+      ].join('\n'),
+      wrapped: {1},
+    );
+    expect(result.text, '***\n***\nok\n***\n***\n***\ndone');
+    expect(result.lines, 5);
+  });
+
   test('automatic scope still requires approval for each visible screen read', () async {
     await h.start(mode: McpApprovalMode.automatic, scope: {'first': h.digests[_first]!});
     final session = await h.open();
@@ -357,10 +374,12 @@ void main() {
     expect(prompt.maxLines, 10);
     h.controller.decide(prompt, true);
     expect((await read)['structuredContent']['text'], 'visible output');
-    h.terminals.screen = 'password=private';
-    final sensitive = h.error(session, name: name, arguments: first);
+    h.terminals.screen = 'error: boom\npassword=private\nfine';
+    final sensitive = h.tool(session, name: name, arguments: first);
     h.controller.decide(await h.approval<McpTerminalApproval>(), true);
-    expect(await sensitive, 'sensitive');
+    final masked = (await sensitive)['structuredContent'];
+    expect(masked['text'], 'error: boom\n***\nfine');
+    expect(masked['redactedLines'], 1);
     expect(h.reviewed, 0);
     expect(h.backend.prepared, 0);
   });

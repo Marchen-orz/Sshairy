@@ -662,10 +662,14 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
       firstLine: screen.firstLine,
       lastLine: screen.lastLine,
       truncated: screen.truncated,
+      wrapped: screen.wrapped,
     );
   }
 
-  ({String text, int firstLine, int lastLine, bool truncated})? _screenProjection(int maxLines, int maxBytes) {
+  ({String text, int firstLine, int lastLine, bool truncated, Set<int> wrapped})? _screenProjection(
+    int maxLines,
+    int maxBytes,
+  ) {
     if (maxLines < 1 || maxLines > 200 || maxBytes < 1 || maxBytes > 32768) {
       throw ArgumentError('Invalid terminal snapshot limits');
     }
@@ -674,6 +678,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     final last = min(buffer.height - 1, first + maxLines - 1);
     if (last < first) return null;
     final text = StringBuffer();
+    final wrapped = <int>{};
     var bytes = 0, includedLast = first;
     var truncated = last < buffer.height - 1;
     bool append(String value) {
@@ -691,6 +696,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     for (var row = first; row <= last; row++) {
       if (row > first && !append('\n')) break;
       final line = buffer.lines[row];
+      if (row > first && line.isWrapped) wrapped.add(row - first);
       var end = line.length;
       while (end > 0 && (line.getCodePoint(end - 1) == 0 || line.getCodePoint(end - 1) == 32)) {
         end--;
@@ -704,7 +710,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
         }
       }
     }
-    return (text: text.toString(), firstLine: first, lastLine: includedLast, truncated: truncated);
+    return (text: text.toString(), firstLine: first, lastLine: includedLast, truncated: truncated, wrapped: wrapped);
   }
 
   bool browseCommand(CommandCompletionRequest request, CommandCandidate candidate) =>

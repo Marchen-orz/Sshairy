@@ -911,7 +911,7 @@ class McpCall implements AgentAuthority, AgentInvocation {
     }
     final snapshot = reader.readScreen(terminal, maxLines: maxLines);
     if (snapshot == null) return const Err(AppError('scopeChanged'));
-    if (terminalAiSensitiveText(snapshot.text)) return const Err(AppError('sensitive'));
-    return Ok(agentTerminalScreenData(snapshot));
+    final redacted = terminalAiRedactSensitiveLines(snapshot.text, wrapped: snapshot.wrapped);
+    return Ok({...agentTerminalScreenData(snapshot), 'text': redacted.text, 'redactedLines': redacted.lines});
   }
 }
