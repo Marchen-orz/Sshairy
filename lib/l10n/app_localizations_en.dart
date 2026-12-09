@@ -1730,10 +1730,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickBarClearShortcut => 'Clear shortcut';
 
   @override
-  String get quickBarSnippetSaveNote =>
-      'Snippet edits are saved to the shared library separately; Cancel only discards quick bar changes.';
-
-  @override
   String get quickBarSaveFailed => 'Could not save the quick bar.';
 
   @override

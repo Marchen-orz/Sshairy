@@ -705,7 +705,7 @@ class SettingsNotifier extends Notifier<Settings> {
   Future<void> _change(Map<String, Object?> decoded, {int? expectedRevision}) {
     final next = _pending.then((_) async {
       final settings = state.copyWith(decoded);
-      if (!_settingsShortcutsAreCompatible(settings)) throw ArgumentError('shortcut');
+      if (_conflictsAfter(decoded, settings)) throw ArgumentError('shortcut');
       await _file.write(settings.toJson(), expectedRevision: expectedRevision);
       state = settings;
     });
@@ -727,12 +727,17 @@ class SettingsNotifier extends Notifier<Settings> {
       if (!d.accepts(value)) return Err(AppError('invalidArgument', detail: key));
       decoded[key] = d.decode(value);
     }
-    if (!_settingsShortcutsAreCompatible(state.copyWith(decoded))) {
+    if (_conflictsAfter(decoded, state.copyWith(decoded))) {
       return Err(AppError('invalidArgument', detail: 'shortcuts conflict with quick bar'));
     }
     await _change(decoded, expectedRevision: expectedRevision);
     return const Ok(null);
   }
+
+  /// Only a write to the shortcuts themselves is refused, so a conflict already on disk never blocks other settings.
+  bool _conflictsAfter(Map<String, Object?> decoded, Settings settings) =>
+      (decoded.containsKey(SettingKeys.shortcuts.key) || decoded.containsKey(SettingKeys.quickBar.key)) &&
+      !_settingsShortcutsAreCompatible(settings);
 
   bool _settingsShortcutsAreCompatible(Settings settings) {
     final bindings = <String>{};

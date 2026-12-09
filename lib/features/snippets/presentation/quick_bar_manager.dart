@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/dialog.dart';
+import '../../../design/select.dart';
 import '../../../design/side_drawer.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/shortcuts.dart';
@@ -309,25 +310,17 @@ class _QuickBarManagerState extends ConsumerState<QuickBarManager> {
                         children: [
                           Align(
                             alignment: Alignment.centerLeft,
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<QuickBarSendMode>(
-                                value: item.sendMode,
-                                isDense: true,
-                                items: [
-                                  DropdownMenuItem(value: QuickBarSendMode.text, child: Text(l.quickBarModeText)),
-                                  DropdownMenuItem(
-                                    value: QuickBarSendMode.sequence,
-                                    child: Text(l.quickBarModeSequence),
-                                  ),
-                                ],
-                                onChanged: _editing || snippet == null
-                                    ? null
-                                    : (value) {
-                                        if (value != null) _changeMode(item, value);
-                                      },
-                              ),
+                            child: AppSelect<QuickBarSendMode>(
+                              width: 160,
+                              value: item.sendMode,
+                              options: [
+                                AppOption(QuickBarSendMode.text, l.quickBarModeText),
+                                AppOption(QuickBarSendMode.sequence, l.quickBarModeSequence),
+                              ],
+                              onChanged: _editing || snippet == null ? null : (value) => _changeMode(item, value),
                             ),
                           ),
+                          const SizedBox(height: Space.xs),
                           Row(
                             children: [
                               if (_recordingId == item.snippetId)
@@ -348,7 +341,7 @@ class _QuickBarManagerState extends ConsumerState<QuickBarManager> {
                               else ...[
                                 Expanded(
                                   child: Text(
-                                    item.shortcut ?? '',
+                                    item.shortcut == null ? '' : ShortcutBinding.parse(item.shortcut!)?.label() ?? '',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: Theme.of(context).textTheme.labelSmall,
@@ -376,11 +369,6 @@ class _QuickBarManagerState extends ConsumerState<QuickBarManager> {
                             ),
                         ],
                       ),
-                      if (item.sendMode == QuickBarSendMode.sequence && snippet != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: Space.xs),
-                          child: Text(l.quickBarSequenceHint, style: Theme.of(context).textTheme.bodySmall),
-                        ),
                     ],
                   ),
                 );
@@ -389,7 +377,6 @@ class _QuickBarManagerState extends ConsumerState<QuickBarManager> {
           ),
         const SizedBox(height: Space.sm),
         if (_saveError != null) Text(_saveError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        Text(l.quickBarSnippetSaveNote, style: Theme.of(context).textTheme.bodySmall),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [

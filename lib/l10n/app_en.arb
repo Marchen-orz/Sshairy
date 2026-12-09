@@ -557,7 +557,6 @@
   "quickBarAppShortcuts": "an app shortcut",
   "quickBarRemove": "Remove from quick bar",
   "quickBarClearShortcut": "Clear shortcut",
-  "quickBarSnippetSaveNote": "Snippet edits are saved to the shared library separately; Cancel only discards quick bar changes.",
   "quickBarSaveFailed": "Could not save the quick bar.",
   "quickBarShow": "Show quick bar",
   "quickBarMoveUp": "Move up",

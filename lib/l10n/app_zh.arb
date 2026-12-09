@@ -523,7 +523,6 @@
   "quickBarAppShortcuts": "应用快捷键",
   "quickBarRemove": "从快捷栏移除",
   "quickBarClearShortcut": "清除快捷键",
-  "quickBarSnippetSaveNote": "片段编辑会单独保存到共享片段库；取消只放弃快捷栏配置更改。",
   "quickBarSaveFailed": "无法保存快捷栏。",
   "quickBarShow": "显示快捷栏",
   "quickBarMoveUp": "上移",

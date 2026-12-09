@@ -609,7 +609,35 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
       final host = session?.sshHost;
       // A local terminal on Windows has no POSIX tools to sample; it shows no panel instead of a permanent error.
       final monitored = host != null || (session?.isLocal == true && LocalMonitorExec.supported);
-      final workspaceContent = SidebarFrame(
+      final quickBarConfig = settings.get(SettingKeys.quickBar);
+      final snippetById = {for (final snippet in ref.watch(snippetsProvider)) snippet.id: snippet};
+      QuickBarEntry quickBarEntry(QuickBarItem item) {
+        final targetWritable = session?.canInsert == true && session?.zmodemTransfer?.running != true;
+        final snippet = snippetById[item.snippetId];
+        var valid = snippet != null;
+        String? hint;
+        if (snippet == null) {
+          hint = l.quickBarMissingSnippet;
+        } else if (item.sendMode == QuickBarSendMode.sequence) {
+          try {
+            decodeKeySequence(snippet.text);
+          } on FormatException {
+            valid = false;
+            hint = l.quickBarInvalidSequence;
+          }
+        }
+        if (!targetWritable && hint == null) hint = l.snippetUnavailable;
+        return (
+          id: item.snippetId,
+          label: snippet?.label ?? l.quickBarMissingSnippet,
+          shortcut: item.shortcut == null ? null : ShortcutBinding.parse(item.shortcut!)?.label(),
+          hint: hint,
+          enabled: valid && targetWritable && !_quickBarSending.contains(item.snippetId),
+        );
+      }
+
+      final showQuickBar = isDesktopPlatform && state.active == tab.id && quickBarConfig.visible;
+      return SidebarFrame(
         width: _monitorWidth,
         onResize: _setMonitorWidth,
         resizeLabel: l.resizeMonitor,
@@ -656,53 +684,23 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                     toolbarActions: _fileToolbar(dock),
                   )
                 : const SizedBox.shrink(),
-            child: panes!,
+            // The bar sends to the terminal, so it stays under the panes rather than under the files or monitor.
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: panes!),
+                if (showQuickBar)
+                  QuickBarStrip(
+                    items: quickBarConfig.items.map(quickBarEntry).toList(),
+                    onSend: (id) => unawaited(_sendQuickBar(id)),
+                    onManage: _manageQuickBar,
+                    emptyLabel: l.quickBarEmpty,
+                    manageLabel: l.quickBarManage,
+                  ),
+              ],
+            ),
           ),
         ),
-      );
-      final quickBarConfig = settings.get(SettingKeys.quickBar);
-      final snippetById = {for (final snippet in ref.watch(snippetsProvider)) snippet.id: snippet};
-      QuickBarEntry quickBarEntry(QuickBarItem item) {
-        final targetWritable = session?.canInsert == true && session?.zmodemTransfer?.running != true;
-        final snippet = snippetById[item.snippetId];
-        var valid = snippet != null;
-        String? hint;
-        if (snippet == null) {
-          hint = l.quickBarMissingSnippet;
-        } else if (item.sendMode == QuickBarSendMode.sequence) {
-          try {
-            decodeKeySequence(snippet.text);
-          } on FormatException {
-            valid = false;
-            hint = l.quickBarInvalidSequence;
-          }
-        }
-        if (!targetWritable && hint == null) hint = l.snippetUnavailable;
-        return (
-          id: item.snippetId,
-          label: snippet?.label ?? item.snippetId,
-          shortcut: item.shortcut,
-          hint: hint,
-          enabled: valid && targetWritable && !_quickBarSending.contains(item.snippetId),
-        );
-      }
-
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: workspaceContent),
-          if (isDesktopPlatform && state.active == tab.id && quickBarConfig.visible)
-            ListenableBuilder(
-              listenable: Listenable.merge([?session]),
-              builder: (context, _) => QuickBarStrip(
-                items: quickBarConfig.items.map(quickBarEntry).toList(),
-                onSend: (id) => unawaited(_sendQuickBar(id)),
-                onManage: _manageQuickBar,
-                emptyLabel: l.quickBarEmpty,
-                manageLabel: l.quickBarManage,
-              ),
-            ),
-        ],
       );
     }
 

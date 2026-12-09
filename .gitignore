@@ -44,5 +44,3 @@ app.*.map.json
 /CLAUDE.md
 /AGENTS.md
 /android/build/
-
-.codestable/

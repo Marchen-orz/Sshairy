@@ -1647,9 +1647,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickBarClearShortcut => '清除快捷键';
 
   @override
-  String get quickBarSnippetSaveNote => '片段编辑会单独保存到共享片段库；取消只放弃快捷栏配置更改。';
-
-  @override
   String get quickBarSaveFailed => '无法保存快捷栏。';
 
   @override

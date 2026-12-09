@@ -3146,12 +3146,6 @@ abstract class AppLocalizations {
   /// **'Clear shortcut'**
   String get quickBarClearShortcut;
 
-  /// No description provided for @quickBarSnippetSaveNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Snippet edits are saved to the shared library separately; Cancel only discards quick bar changes.'**
-  String get quickBarSnippetSaveNote;
-
   /// No description provided for @quickBarSaveFailed.
   ///
   /// In en, this message translates to:

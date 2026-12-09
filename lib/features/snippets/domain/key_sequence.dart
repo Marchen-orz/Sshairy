@@ -126,7 +126,9 @@ List<int> decodeKeySequence(String source, {int maxBytes = 65536}) {
         final unit = source.codeUnitAt(i++);
         if (meta) {
           if (unit < 0x20 || unit > 0x7e) invalid('Unsupported meta character', i - 1);
-          byte = unit | 0x80;
+          // Terminals read Meta as an ESC prefix; a raw 8-bit byte is invalid UTF-8.
+          append(const [0x1b], escapeOffset);
+          byte = unit;
         } else {
           final upper = unit >= 0x61 && unit <= 0x7a ? unit - 0x20 : unit;
           if (upper > 0x5f || upper < 0x20) invalid('Unsupported control character', i - 1);

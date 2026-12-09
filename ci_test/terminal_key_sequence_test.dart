@@ -56,7 +56,7 @@ void main() {
         expect(decodeKeySequence(r'ls\r'), [0x6c, 0x73, 0x0d]);
         expect(decodeKeySequence(r'\n\t\e\\'), [0x0a, 0x09, 0x1b, 0x5c]);
         expect(decodeKeySequence(r'\x03\xFF'), [0x03, 0xff]);
-        expect(decodeKeySequence(r'\m-x'), [0xf8]);
+        expect(decodeKeySequence(r'\m-x'), [0x1b, 0x78]);
       },
     );
 
