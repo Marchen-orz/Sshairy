@@ -160,10 +160,7 @@ bool _canResetShortcut(Map<String, String> overrides, AppShortcutAction action, 
       AppShortcuts.conflict(AppShortcuts.withoutBinding(overrides, action), action, fallback) == null;
 }
 
-Set<String> _quickBarShortcuts(QuickBarConfig config) => {
-  for (final item in config.items)
-    if (item.shortcut != null) (ShortcutBinding.parse(item.shortcut!)?.encode() ?? item.shortcut!),
-};
+Set<String> _quickBarShortcuts(QuickBarConfig config) => config.shortcuts.values.toSet();
 
 class SettingsPanel extends ConsumerStatefulWidget {
   const SettingsPanel({super.key, this.onSavingChanged, this.initialSection});
@@ -579,7 +576,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
                     key: ValueKey('shortcut-${action.name}'),
                     action: action,
                     overrides: settings.shortcuts,
-                    reserved: {for (final shortcut in quickBarShortcuts) shortcut: l.quickBarTitle},
+                    reserved: {for (final shortcut in quickBarShortcuts) shortcut: l.snippets},
                     onChanged: (binding) => notifier.set(
                       SettingKeys.shortcuts,
                       AppShortcuts.withBinding(settings.shortcuts, action, binding),
@@ -851,8 +848,8 @@ class _Section extends StatelessWidget {
 class _Field extends StatelessWidget {
   const _Field(this.label, this.child, {this.hint, this.hintWidget, this.warning}) : stacked = false, onWarning = null;
   const _Field.stacked(this.label, this.child, {this.hint, this.warning, this.onWarning})
-      : stacked = true,
-        hintWidget = null;
+    : stacked = true,
+      hintWidget = null;
 
   final String label;
   final Widget child;

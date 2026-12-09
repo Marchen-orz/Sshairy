@@ -3,18 +3,27 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/brand.dart';
+import '../../../design/controls.dart';
 import '../../../design/dialog.dart';
 import '../../../design/side_drawer.dart';
 import '../../../design/theme.dart';
-import '../../../foundation/ids.dart';
 import '../../../foundation/cancellation.dart';
+import '../../../foundation/ids.dart';
+import '../../../foundation/shortcuts.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../platform/device_form_factor.dart';
+import '../../settings/api.dart';
 import '../../terminal/api.dart';
 import '../application/snippets.dart';
-import '../domain/snippet.dart';
 import '../domain/key_sequence.dart';
+import '../domain/snippet.dart';
 import 'key_recording.dart';
 
+const _compact = VisualDensity(horizontal: -4, vertical: -4);
+
+String? _shortcutLabel(String? encoded) => encoded == null ? null : ShortcutBinding.parse(encoded)?.label();
+
+/// The snippet library, which also manages the desktop quick bar: pins, their order and snippet keys.
 class SnippetsPanel extends ConsumerStatefulWidget {
   const SnippetsPanel({super.key});
   @override
@@ -32,23 +41,30 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
     super.dispose();
   }
 
+  Snippets get _snippets => ref.read(snippetsProvider.notifier);
+
+  void _notify(String message) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+
   Future<void> _edit([Snippet? snippet]) => showSideDrawer<Snippet>(context, (_) => SnippetEditor(snippet));
 
-  Future<void> _insert(Snippet snippet, {bool run = false}) async {
+  /// Inserts or sends [snippet]; closes the panel once it reached the terminal.
+  Future<void> _deliver(Snippet snippet, Future<InsertResult> Function(CancellationToken cancel) action) async {
     if (_busy != null) return;
+    final l = AppLocalizations.of(context);
     final cancel = CancellationToken();
     _insertion = cancel;
     final route = ModalRoute.of(context);
     setState(() => _busy = snippet.id);
     try {
-      final result = await ref.read(snippetsProvider.notifier).insert(snippet.id, run: run, cancel: cancel);
+      final result = await action(cancel);
       if (!mounted) return;
       if (result == InsertResult.sent) {
         if (route?.isCurrent ?? false) Navigator.pop(context);
       } else if (result != InsertResult.rejected && result != InsertResult.cancelled) {
-        ScaffoldMessenger.maybeOf(context)
-            ?.showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).snippetUnavailable)));
+        _notify(l.snippetUnavailable);
       }
+    } on FormatException {
+      if (mounted) _notify(l.quickBarInvalidSequence);
     } finally {
       if (identical(_insertion, cancel)) _insertion = null;
       if (mounted) setState(() => _busy = null);
@@ -69,18 +85,198 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
     );
     if (yes != true || !mounted) return;
     try {
-      await ref.read(snippetsProvider.notifier).delete(snippet.id);
+      await _snippets.delete(snippet.id);
     } on Object {
-      if (mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l.snippetSaveFailed)));
-      }
+      if (mounted) _notify(l.snippetSaveFailed);
     }
+  }
+
+  Future<void> _writeBar(QuickBarConfig Function(QuickBarConfig bar) change) async {
+    final l = AppLocalizations.of(context);
+    final settings = ref.read(settingsProvider.notifier);
+    try {
+      await settings.set(SettingKeys.quickBar, change(ref.read(settingsProvider).get(SettingKeys.quickBar)));
+    } on Object {
+      if (mounted) _notify(l.snippetSaveFailed);
+    }
+  }
+
+  void _togglePin(Snippet snippet, QuickBarConfig bar) {
+    final pinned = bar.isPinned(snippet.id);
+    if (!pinned && bar.full) {
+      _notify(AppLocalizations.of(context).quickBarFull(QuickBarConfig.maxPinned));
+      return;
+    }
+    _writeBar((bar) => bar.withPin(snippet.id, !pinned));
+  }
+
+  /// Reorders the visible pins; pins whose snippet is gone drop out with the write.
+  void _reorder(List<Snippet> pinned, int from, int to) {
+    final ids = [for (final snippet in pinned) snippet.id];
+    ids.insert(to, ids.removeAt(from));
+    _writeBar((bar) => bar.copyWith(pinned: ids));
+  }
+
+  Widget _card(Snippet snippet, QuickBarConfig bar, {required bool desktop, int? dragIndex}) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    final pinned = bar.isPinned(snippet.id);
+    final shortcut = desktop ? _shortcutLabel(bar.shortcuts[snippet.id]) : null;
+    final busy = _busy != null;
+    final preview = snippet.isKeys ? snippet.text : InsertPreview('', snippet.text, run: false).visibleText;
+    final buttonStyle = ButtonStyle(visualDensity: _compact);
+    return Padding(
+      key: ValueKey(snippet.id),
+      padding: const EdgeInsets.only(bottom: Space.xs),
+      child: Container(
+        padding: EdgeInsets.fromLTRB(dragIndex == null ? Space.sm : Space.xs, Space.xs, Space.xs, Space.sm),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(Radii.control),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                if (dragIndex != null)
+                  ReorderableDragStartListener(
+                    index: dragIndex,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.grab,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: Space.xs),
+                        child: Icon(Icons.drag_indicator, size: 16, color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          snippet.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ),
+                      const SizedBox(width: Space.sm),
+                      Flexible(
+                        child: Text(
+                          preview.replaceAll('\n', ' ↵ '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: mono(context, muted),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (desktop)
+                  IconButton(
+                    key: ValueKey('pin-${snippet.id}'),
+                    tooltip: pinned
+                        ? l.quickBarUnpin
+                        : bar.full
+                        ? l.quickBarFull(QuickBarConfig.maxPinned)
+                        : l.quickBarPin,
+                    visualDensity: _compact,
+                    onPressed: () => _togglePin(snippet, bar),
+                    icon: Icon(
+                      pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                      size: 16,
+                      color: pinned
+                          ? scheme.primary
+                          : bar.full
+                          ? scheme.onSurfaceVariant.withValues(alpha: .4)
+                          : null,
+                    ),
+                  ),
+                IconButton(
+                  tooltip: l.edit,
+                  visualDensity: _compact,
+                  onPressed: () => _edit(snippet),
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                ),
+                IconButton(
+                  tooltip: l.delete,
+                  visualDensity: _compact,
+                  onPressed: () => _delete(snippet),
+                  icon: const Icon(Icons.delete_outline, size: 16),
+                ),
+              ],
+            ),
+            Padding(
+              padding: EdgeInsets.only(left: dragIndex == null ? 0 : Space.xl - Space.xs),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          if (snippet.tags.isNotEmpty) TextSpan(text: snippet.tags.join(' · ')),
+                          if (snippet.tags.isNotEmpty && shortcut != null) const TextSpan(text: '   '),
+                          if (shortcut != null) TextSpan(text: shortcut, style: mono(context, muted)),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: muted,
+                    ),
+                  ),
+                  if (snippet.isKeys)
+                    FilledButton.tonal(
+                      style: buttonStyle,
+                      onPressed: busy
+                          ? null
+                          : () => _deliver(snippet, (cancel) => _snippets.send(snippet.id, cancel: cancel)),
+                      child: Text(l.snippetSend),
+                    )
+                  else ...[
+                    TextButton(
+                      style: buttonStyle,
+                      onPressed: busy
+                          ? null
+                          : () =>
+                                _deliver(snippet, (cancel) => _snippets.insert(snippet.id, run: true, cancel: cancel)),
+                      child: Text(l.runSnippet),
+                    ),
+                    const SizedBox(width: Space.xs),
+                    FilledButton.tonal(
+                      style: buttonStyle,
+                      onPressed: busy
+                          ? null
+                          : () => _deliver(snippet, (cancel) => _snippets.insert(snippet.id, cancel: cancel)),
+                      child: Text(l.insertSnippet),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final items = ref.watch(snippetsProvider).where((s) => s.matches(_query)).toList();
+    final desktop = isDesktopPlatform;
+    final all = ref.watch(snippetsProvider);
+    final bar = ref.watch(settingsProvider).get(SettingKeys.quickBar);
+    final byId = {for (final snippet in all) snippet.id: snippet};
+    // The quick bar is desktop only; pinned snippets lead in bar order and can be dragged while unfiltered.
+    final pinned = [
+      if (desktop)
+        for (final id in bar.pinned)
+          if (byId[id] case final snippet? when snippet.matches(_query)) snippet,
+    ];
+    final rest = all.where((s) => !pinned.contains(s) && s.matches(_query)).toList();
+    final reorderable = _query.isEmpty && pinned.length > 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -99,65 +295,23 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
         ),
         const SizedBox(height: Space.md),
         Expanded(
-          child: items.isEmpty
+          child: pinned.isEmpty && rest.isEmpty
               ? _query.isEmpty
                     ? BrandHint(pose: BrandPose.codingFocus, label: l.none)
                     : Center(child: Text(l.noMatches))
-              : ListView.builder(
-                  itemCount: items.length,
-                  itemBuilder: (context, index) {
-                    final s = items[index];
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: Space.sm),
-                      child: Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(Space.md),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(child: Text(s.label, style: Theme.of(context).textTheme.titleSmall)),
-                                  IconButton(
-                                    tooltip: l.edit,
-                                    onPressed: () => _edit(s),
-                                    icon: const Icon(Icons.edit_outlined, size: 16),
-                                  ),
-                                  IconButton(
-                                    tooltip: l.delete,
-                                    onPressed: () => _delete(s),
-                                    icon: const Icon(Icons.delete_outline, size: 16),
-                                  ),
-                                ],
-                              ),
-                              Text(
-                                InsertPreview('', s.text, run: false).visibleText,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              if (s.tags.isNotEmpty)
-                                Text(s.tags.join(' · '), style: Theme.of(context).textTheme.bodySmall),
-                              const SizedBox(height: Space.sm),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  TextButton(
-                                    onPressed: _busy != null ? null : () => _insert(s, run: true),
-                                    child: Text(l.runSnippet),
-                                  ),
-                                  const SizedBox(width: Space.sm),
-                                  FilledButton.tonal(
-                                    onPressed: _busy != null ? null : () => _insert(s),
-                                    child: Text(l.insertSnippet),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+              : CustomScrollView(
+                  slivers: [
+                    SliverReorderableList(
+                      itemCount: pinned.length,
+                      onReorderItem: (from, to) => _reorder(pinned, from, to),
+                      itemBuilder: (context, index) =>
+                          _card(pinned[index], bar, desktop: desktop, dragIndex: reorderable ? index : null),
+                    ),
+                    SliverList.builder(
+                      itemCount: rest.length,
+                      itemBuilder: (context, index) => _card(rest[index], bar, desktop: desktop),
+                    ),
+                  ],
                 ),
         ),
       ],
@@ -166,27 +320,35 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
 }
 
 class SnippetEditor extends ConsumerStatefulWidget {
-  const SnippetEditor(this.snippet, {super.key, this.keySequence = false});
+  const SnippetEditor(this.snippet, {super.key});
   final Snippet? snippet;
-  final bool keySequence;
   @override
   ConsumerState<SnippetEditor> createState() => _SnippetEditorState();
 }
 
 class _SnippetEditorState extends ConsumerState<SnippetEditor> {
+  late final _id = widget.snippet?.id ?? newId();
   late final _label = TextEditingController(text: widget.snippet?.label);
   late final _text = TextEditingController(text: widget.snippet?.text);
   late final _tags = TextEditingController(text: widget.snippet?.tags.join(', '));
   final _textFocus = FocusNode();
   final _recordFocus = FocusNode(debugLabel: 'Key sequence recorder');
+  final _captureFocus = FocusNode(debugLabel: 'Snippet shortcut capture');
+  late var _kind = widget.snippet?.kind ?? SnippetKind.text;
+  late String? _shortcut = ref.read(settingsProvider).get(SettingKeys.quickBar).shortcuts[_id];
   bool _recording = false;
+  bool _capturing = false;
+  String? _captureError;
   bool _saving = false;
   String? _error;
+
+  bool get _keys => _kind == SnippetKind.keys;
 
   @override
   void dispose() {
     _textFocus.dispose();
     _recordFocus.dispose();
+    _captureFocus.dispose();
     _label.dispose();
     _text.dispose();
     _tags.dispose();
@@ -215,6 +377,55 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
     return KeyEventResult.handled;
   }
 
+  void _startCapture() {
+    setState(() {
+      _capturing = true;
+      _captureError = null;
+    });
+    _captureFocus.requestFocus();
+  }
+
+  void _stopCapture([String? shortcut, bool clear = false]) => setState(() {
+    _capturing = false;
+    _captureError = null;
+    if (shortcut != null || clear) _shortcut = shortcut;
+  });
+
+  KeyEventResult _captureKey(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    final plain = !keyboard.isControlPressed && !keyboard.isAltPressed && !keyboard.isMetaPressed;
+    if (event.logicalKey == LogicalKeyboardKey.escape && plain) {
+      _stopCapture();
+      return KeyEventResult.handled;
+    }
+    if ((event.logicalKey == LogicalKeyboardKey.backspace || event.logicalKey == LogicalKeyboardKey.delete) && plain) {
+      _stopCapture(null, true);
+      return KeyEventResult.handled;
+    }
+    final binding = ShortcutBinding.fromEvent(event);
+    if (binding == null) return KeyEventResult.handled;
+    final l = AppLocalizations.of(context);
+    if (!binding.control && !binding.alt && !binding.meta) {
+      setState(() => _captureError = l.quickBarShortcutNeedsModifier);
+      return KeyEventResult.handled;
+    }
+    final settings = ref.read(settingsProvider);
+    final encoded = binding.encode();
+    final reserved = AppShortcuts.conflictWithAny(settings.shortcuts, binding) != null;
+    final taken = settings
+        .get(SettingKeys.quickBar)
+        .shortcuts
+        .entries
+        .any((entry) => entry.key != _id && entry.value == encoded);
+    if (reserved || taken) {
+      setState(() => _captureError = l.quickBarShortcutConflict(reserved ? l.quickBarAppShortcuts : l.snippets));
+      return KeyEventResult.handled;
+    }
+    _stopCapture(encoded);
+    return KeyEventResult.handled;
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     final l = AppLocalizations.of(context);
@@ -223,13 +434,20 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
       _error = null;
     });
     try {
-      if (widget.keySequence) decodeKeySequence(_text.text);
+      if (_keys) decodeKeySequence(_text.text);
       final saved = Snippet(
-        id: widget.snippet?.id ?? newId(),
+        id: _id,
         label: _label.text.trim(),
         text: _text.text,
         tags: _tags.text.split(RegExp(r'[,\s]+')).where((s) => s.isNotEmpty).toSet().toList(),
+        kind: _kind,
       );
+      saved.validate();
+      // The key goes first: a refused key leaves the snippet untouched, and a key for an unsaved snippet is inert.
+      final bar = ref.read(settingsProvider).get(SettingKeys.quickBar);
+      if (bar.shortcuts[_id] != _shortcut) {
+        await ref.read(settingsProvider.notifier).set(SettingKeys.quickBar, bar.withShortcut(_id, _shortcut));
+      }
       await ref.read(snippetsProvider.notifier).save(saved);
       if (mounted) Navigator.pop(context, saved);
     } on KeySequenceFormatException {
@@ -243,9 +461,56 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
     }
   }
 
+  Widget _shortcutButton(AppLocalizations l, ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final label = _shortcutLabel(_shortcut);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (label != null && !_capturing)
+          IconButton(
+            tooltip: l.quickBarClearShortcut,
+            visualDensity: _compact,
+            onPressed: _saving ? null : () => _stopCapture(null, true),
+            icon: const Icon(Icons.backspace_outlined, size: 14),
+          ),
+        Flexible(
+          child: Focus(
+            focusNode: _captureFocus,
+            onKeyEvent: _capturing ? _captureKey : null,
+            onFocusChange: (focused) {
+              if (!focused && _capturing) _stopCapture();
+            },
+            child: TextButton.icon(
+              key: const ValueKey('snippet-shortcut'),
+              style: TextButton.styleFrom(
+                visualDensity: _compact,
+                minimumSize: const Size(0, 30),
+                padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+                foregroundColor: _capturing ? scheme.primary : (label == null ? null : scheme.onSurface),
+                side: BorderSide(color: _capturing ? scheme.primary : scheme.outlineVariant),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.pill)),
+              ),
+              onPressed: _saving ? null : (_capturing ? _captureFocus.requestFocus : _startCapture),
+              icon: const Icon(Icons.keyboard_alt_outlined, size: 15),
+              label: Text(
+                _capturing ? l.quickBarPressShortcut : label ?? l.quickBarSetShortcut,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: label != null && !_capturing ? mono(context, theme.textTheme.labelMedium) : null,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final error = theme.colorScheme.error;
     return Column(
       key: const ValueKey('snippet-editor'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -254,29 +519,59 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TextField(
                   controller: _label,
                   autofocus: true,
                   decoration: InputDecoration(labelText: l.label),
                 ),
-                const SizedBox(height: Space.lg),
+                const SizedBox(height: Space.md),
+                Row(
+                  children: [
+                    AppSegmented<SnippetKind>(
+                      segments: {SnippetKind.text: l.snippetKindText, SnippetKind.keys: l.snippetKindKeys},
+                      selected: _kind,
+                      onChanged: _saving || _recording
+                          ? null
+                          : (kind) => setState(() {
+                              _kind = kind;
+                              _error = null;
+                            }),
+                    ),
+                    const SizedBox(width: Space.sm),
+                    if (isDesktopPlatform)
+                      Expanded(
+                        child: Align(alignment: Alignment.centerRight, child: _shortcutButton(l, theme)),
+                      ),
+                  ],
+                ),
+                if (_captureError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Space.xs),
+                    child: Text(
+                      _captureError!,
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.bodySmall?.copyWith(color: error),
+                    ),
+                  ),
+                const SizedBox(height: Space.md),
                 TextField(
                   controller: _text,
                   focusNode: _textFocus,
                   readOnly: _recording,
                   minLines: 5,
                   maxLines: 12,
-                  style: widget.keySequence ? mono(context) : null,
+                  style: _keys ? mono(context) : null,
                   decoration: InputDecoration(
                     labelText: l.snippetText,
-                    helperText: !widget.keySequence
+                    helperText: !_keys
                         ? null
                         : _recording
                         ? l.quickBarRecording
                         : l.quickBarSequenceHint,
                     helperMaxLines: 3,
-                    suffixIcon: !widget.keySequence
+                    suffixIcon: !_keys
                         ? null
                         : Focus(
                             focusNode: _recordFocus,
@@ -288,7 +583,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
                               key: const ValueKey('record-key-sequence'),
                               tooltip: _recording ? l.quickBarStopRecording : l.quickBarRecord,
                               onPressed: _saving ? null : _toggleRecording,
-                              color: _recording ? Theme.of(context).colorScheme.error : null,
+                              color: _recording ? error : null,
                               icon: Icon(
                                 _recording ? Icons.stop_circle_outlined : Icons.radio_button_checked,
                                 size: 18,
@@ -305,7 +600,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: Space.sm),
-                    child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    child: Text(_error!, style: TextStyle(color: error)),
                   ),
               ],
             ),

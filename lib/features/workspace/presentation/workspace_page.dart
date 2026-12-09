@@ -129,7 +129,6 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
 
   void _openSettings() => _overlay(() => showSettingsDialog(_surfaceContext));
   void _openSnippets() => _flyout((_) => const SnippetsPanel());
-  void _manageQuickBar() => _overlay(() => showSideDrawer<void>(_surfaceContext, (_) => const QuickBarManager()));
 
   void _openForwarding() => _flyout((_) => const ForwardingPanel());
   void _openProxies() => _flyout((_) => const ProxyPanel());
@@ -243,12 +242,12 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
   KeyEventResult _onQuickBarKey(FocusNode _, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
     final settings = ref.read(settingsProvider);
-    for (final item in settings.get(SettingKeys.quickBar).items) {
-      final shortcut = item.shortcut;
-      final binding = shortcut == null ? null : ShortcutBinding.parse(shortcut);
+    final snippets = ref.read(snippetsProvider.notifier);
+    for (final MapEntry(key: id, value: shortcut) in settings.get(SettingKeys.quickBar).shortcuts.entries) {
+      final binding = ShortcutBinding.parse(shortcut);
       if (binding == null || AppShortcuts.conflictWithAny(settings.shortcuts, binding) != null) continue;
-      if (!binding.matches(event)) continue;
-      if (event is KeyDownEvent) unawaited(_sendQuickBar(item.snippetId));
+      if (!binding.matches(event) || snippets.byId(id) == null) continue;
+      if (event is KeyDownEvent) unawaited(_sendQuickBar(id));
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -264,7 +263,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     final focus = paneId == null ? null : _paneFocus[paneId];
     setState(() => _quickBarSending.add(id));
     try {
-      final result = await ref.read(snippetsProvider.notifier).sendQuickBar(id, cancel: cancel);
+      final result = await ref.read(snippetsProvider.notifier).send(id, cancel: cancel);
       if (!mounted || result == InsertResult.sent || result == InsertResult.cancelled) return;
       final l = AppLocalizations.of(context);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -392,7 +391,10 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                 _draggable(
                   tab,
                   null,
-                  PrivacyScope.mask(context, tab.title ?? _workspace.session(tab.layout.focusedLeaf.session)?.title ?? ''),
+                  PrivacyScope.mask(
+                    context,
+                    tab.title ?? _workspace.session(tab.layout.focusedLeaf.session)?.title ?? '',
+                  ),
                   _Tab(
                     key: ValueKey(tab.id),
                     tab: tab,
@@ -611,14 +613,11 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
       final monitored = host != null || (session?.isLocal == true && LocalMonitorExec.supported);
       final quickBarConfig = settings.get(SettingKeys.quickBar);
       final snippetById = {for (final snippet in ref.watch(snippetsProvider)) snippet.id: snippet};
-      QuickBarEntry quickBarEntry(QuickBarItem item) {
+      QuickBarEntry quickBarEntry(Snippet snippet) {
         final targetWritable = session?.canInsert == true && session?.zmodemTransfer?.running != true;
-        final snippet = snippetById[item.snippetId];
-        var valid = snippet != null;
+        var valid = true;
         String? hint;
-        if (snippet == null) {
-          hint = l.quickBarMissingSnippet;
-        } else if (item.sendMode == QuickBarSendMode.sequence) {
+        if (snippet.isKeys) {
           try {
             decodeKeySequence(snippet.text);
           } on FormatException {
@@ -627,12 +626,13 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
           }
         }
         if (!targetWritable && hint == null) hint = l.snippetUnavailable;
+        final shortcut = quickBarConfig.shortcuts[snippet.id];
         return (
-          id: item.snippetId,
-          label: snippet?.label ?? l.quickBarMissingSnippet,
-          shortcut: item.shortcut == null ? null : ShortcutBinding.parse(item.shortcut!)?.label(),
+          id: snippet.id,
+          label: snippet.label,
+          shortcut: shortcut == null ? null : ShortcutBinding.parse(shortcut)?.label(),
           hint: hint,
-          enabled: valid && targetWritable && !_quickBarSending.contains(item.snippetId),
+          enabled: valid && targetWritable && !_quickBarSending.contains(snippet.id),
         );
       }
 
@@ -691,9 +691,13 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                 Expanded(child: panes!),
                 if (showQuickBar)
                   QuickBarStrip(
-                    items: quickBarConfig.items.map(quickBarEntry).toList(),
+                    // A pin whose snippet was deleted elsewhere (for example by sync) is simply not shown.
+                    items: [
+                      for (final id in quickBarConfig.pinned)
+                        if (snippetById[id] case final snippet?) quickBarEntry(snippet),
+                    ],
                     onSend: (id) => unawaited(_sendQuickBar(id)),
-                    onManage: _manageQuickBar,
+                    onManage: _openSnippets,
                     emptyLabel: l.quickBarEmpty,
                     manageLabel: l.quickBarManage,
                   ),
@@ -1007,7 +1011,13 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
 
 /// A title-bar button for something that stays on or off, such as a panel.
 class _BarToggle extends StatelessWidget {
-  const _BarToggle({super.key, required this.tooltip, required this.icon, required this.selected, required this.onPressed});
+  const _BarToggle({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.selected,
+    required this.onPressed,
+  });
 
   final String tooltip;
   final IconData icon;

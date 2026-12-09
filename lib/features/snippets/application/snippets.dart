@@ -47,16 +47,15 @@ class Snippets extends Notifier<List<Snippet>> {
   Future<void> get saved => _pending.then((_) => _file.idle);
   Snippet? byId(String id) => state.where((s) => s.id == id).firstOrNull;
 
-  /// Sends one QuickBar item using the configured paste or raw key-sequence semantics.
-  Future<InsertResult> sendQuickBar(String id, {CancellationToken? cancel}) async {
+  /// Sends a snippet the way its kind says: text through the guarded paste, keys as raw decoded bytes.
+  ///
+  /// Throws [KeySequenceFormatException] for a key snippet whose escapes no longer decode.
+  Future<InsertResult> send(String id, {CancellationToken? cancel}) async {
     if (cancel?.isCancelled ?? false) return InsertResult.cancelled;
-    final settings = ref.read(settingsProvider);
-    final item = settings.get(SettingKeys.quickBar).items.where((item) => item.snippetId == id).firstOrNull;
     final snippet = byId(id);
-    if (item == null || snippet == null) return InsertResult.unavailable;
-    if (item.sendMode == QuickBarSendMode.text) return insert(id, run: false, cancel: cancel);
-    final bytes = decodeKeySequence(snippet.text);
-    return ref.read(quickBarSequenceSenderProvider)(bytes);
+    if (snippet == null) return InsertResult.unavailable;
+    if (!snippet.isKeys) return insert(id, run: false, cancel: cancel);
+    return ref.read(quickBarSequenceSenderProvider)(decodeKeySequence(snippet.text));
   }
 
   Future<void> _change(List<Snippet> Function() change) {
@@ -78,7 +77,13 @@ class Snippets extends Notifier<List<Snippet>> {
     return index < 0 ? [...state, snippet] : ([...state]..[index] = snippet);
   });
 
-  Future<void> delete(String id) => _change(() => state.where((s) => s.id != id).toList());
+  /// Also unpins the snippet and clears its key, so the bar never keeps a dead entry.
+  Future<void> delete(String id) async {
+    await _change(() => state.where((s) => s.id != id).toList());
+    final settings = ref.read(settingsProvider.notifier);
+    final bar = ref.read(settingsProvider).get(SettingKeys.quickBar);
+    if (bar.isPinned(id) || bar.shortcuts.containsKey(id)) await settings.set(SettingKeys.quickBar, bar.without(id));
+  }
 
   /// Replaces every snippet with a WebDAV merge result (docs/WEBDAV_SYNC.md §3), keeping the local order.
   Future<void> replaceSynced(List<Snippet> incoming) => _change(() {
@@ -106,9 +111,11 @@ class Snippets extends Notifier<List<Snippet>> {
     return count;
   }
 
+  /// Pastes a text snippet. Key snippets are refused: pasting would type their escapes literally.
   Future<InsertResult> insert(String id, {bool run = false, CancellationToken? cancel}) {
     final snippet = byId(id);
     if (snippet == null) return Future.value(InsertResult.unavailable);
+    if (snippet.isKeys) return Future.value(InsertResult.rejected);
     return ref.read(snippetInsertionProvider)(snippet.text, run: run, cancel: cancel);
   }
 }

@@ -264,26 +264,44 @@ class ShortcutSetting extends SettingDef<Map<String, String>> {
 class QuickBarSetting extends SettingDef<QuickBarConfig> {
   const QuickBarSetting() : super('quickBar', const QuickBarConfig(), agentExposed: false);
 
+  static bool _id(Object? id) => id is String && id.trim().isNotEmpty && id.length <= 128;
+
+  /// A usable binding needs a modifier, so plain typing never fires a snippet.
+  static String? _binding(Object? raw) {
+    if (raw is! String) return null;
+    final binding = ShortcutBinding.parse(raw);
+    if (binding == null || (!binding.control && !binding.alt && !binding.meta)) return null;
+    return binding.encode();
+  }
+
   @override
   bool accepts(Object? raw) {
-    if (raw is! Map || raw.keys.any((key) => key != 'visible' && key != 'items')) return false;
-    if (raw['visible'] is! bool || raw['items'] is! List) return false;
-    final items = raw['items'] as List;
-    if (items.length > 128) return false;
-    final ids = <String>{};
+    if (raw is! Map || raw['visible'] is! bool) return false;
+    if (raw.containsKey('items')) return _acceptsLegacy(raw);
+    if (raw.keys.any((key) => !{'visible', 'pinned', 'shortcuts'}.contains(key))) return false;
+    final pinned = raw['pinned'] ?? const [];
+    final shortcuts = raw['shortcuts'] ?? const {};
+    if (pinned is! List || pinned.length > QuickBarConfig.maxPinned) return false;
+    if (!pinned.every(_id) || pinned.toSet().length != pinned.length) return false;
+    if (shortcuts is! Map || shortcuts.length > QuickBarConfig.maxShortcuts) return false;
     final bindings = <String>{};
+    for (final MapEntry(:key, :value) in shortcuts.entries) {
+      final binding = _binding(value);
+      if (!_id(key) || binding == null || !bindings.add(binding)) return false;
+    }
+    return true;
+  }
+
+  bool _acceptsLegacy(Map raw) {
+    final items = raw['items'];
+    if (items is! List || items.length > 128) return false;
+    final ids = <String>{}, bindings = <String>{};
     for (final item in items) {
-      if (item is! Map || item.keys.any((key) => !{'snippetId', 'sendMode', 'shortcut'}.contains(key))) return false;
-      final id = item['snippetId'];
-      if (id is! String || id.trim().isEmpty || id.length > 128 || !ids.add(id)) return false;
-      final mode = item['sendMode'] ?? 'text';
-      if (mode is! String || !QuickBarSendMode.values.any((value) => value.name == mode)) return false;
+      if (item is! Map || !_id(item['snippetId']) || !ids.add(item['snippetId'] as String)) return false;
       final shortcut = item['shortcut'];
       if (shortcut != null) {
-        if (shortcut is! String) return false;
-        final binding = ShortcutBinding.parse(shortcut);
-        if (binding == null || (!binding.control && !binding.alt && !binding.meta)) return false;
-        if (!bindings.add(binding.encode())) return false;
+        final binding = _binding(shortcut);
+        if (binding == null || !bindings.add(binding)) return false;
       }
     }
     return true;
@@ -293,47 +311,29 @@ class QuickBarSetting extends SettingDef<QuickBarConfig> {
   QuickBarConfig decode(Object? raw) {
     final config = QuickBarConfig.fromJson((raw as Map).cast<String, dynamic>());
     return config.copyWith(
-      items: [
-        for (final item in config.items)
-          if (item.shortcut == null) item else item.copyWith(shortcut: ShortcutBinding.parse(item.shortcut!)!.encode()),
-      ],
+      shortcuts: {for (final MapEntry(:key, :value) in config.shortcuts.entries) key: _binding(value)!},
     );
   }
 
   @override
-  Object? encode(QuickBarConfig value) => {
-    'visible': value.visible,
-    'items': [
-      for (final item in value.items)
-        item
-            .copyWith(
-              shortcut: item.shortcut == null ? null : ShortcutBinding.parse(item.shortcut!)?.encode() ?? item.shortcut,
-            )
-            .toJson(),
-    ],
-  };
+  Object? encode(QuickBarConfig value) => value.toJson();
 
   @override
   Map<String, Object?> get schema => const {
     'type': 'object',
-    'required': ['visible', 'items'],
+    'required': ['visible'],
     'properties': {
       'visible': {'type': 'boolean'},
-      'items': {
+      'pinned': {
         'type': 'array',
-        'maxItems': 128,
-        'items': {
-          'type': 'object',
-          'required': ['snippetId'],
-          'properties': {
-            'snippetId': {'type': 'string', 'minLength': 1, 'maxLength': 128},
-            'sendMode': {
-              'enum': ['text', 'sequence'],
-            },
-            'shortcut': {'type': 'string'},
-          },
-          'additionalProperties': false,
-        },
+        'maxItems': QuickBarConfig.maxPinned,
+        'uniqueItems': true,
+        'items': {'type': 'string', 'minLength': 1, 'maxLength': 128},
+      },
+      'shortcuts': {
+        'type': 'object',
+        'maxProperties': QuickBarConfig.maxShortcuts,
+        'additionalProperties': {'type': 'string'},
       },
     },
     'additionalProperties': false,
@@ -741,9 +741,7 @@ class SettingsNotifier extends Notifier<Settings> {
 
   bool _settingsShortcutsAreCompatible(Settings settings) {
     final bindings = <String>{};
-    for (final item in settings.get(SettingKeys.quickBar).items) {
-      final shortcut = item.shortcut;
-      if (shortcut == null) continue;
+    for (final shortcut in settings.get(SettingKeys.quickBar).shortcuts.values) {
       final binding = ShortcutBinding.parse(shortcut);
       if (binding == null ||
           !bindings.add(binding.encode()) ||

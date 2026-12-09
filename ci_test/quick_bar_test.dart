@@ -5,13 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sshairy/design/side_drawer.dart';
 import 'package:sshairy/features/settings/api.dart';
 import 'package:sshairy/features/snippets/application/snippets.dart';
 import 'package:sshairy/features/snippets/domain/key_sequence.dart';
 import 'package:sshairy/features/snippets/domain/snippet.dart';
 import 'package:sshairy/features/snippets/presentation/quick_bar.dart';
-import 'package:sshairy/features/snippets/presentation/quick_bar_manager.dart';
 import 'package:sshairy/features/snippets/presentation/snippets_panel.dart';
 import 'package:sshairy/foundation/data_dir.dart';
 import 'package:sshairy/foundation/result.dart';
@@ -19,8 +17,12 @@ import 'package:sshairy/foundation/shortcuts.dart';
 import 'package:sshairy/l10n/app_localizations.dart';
 
 class _MemorySettingsNotifier extends SettingsNotifier {
+  _MemorySettingsNotifier([this.initial = const {}]);
+
+  final Map<String, Object?> initial;
+
   @override
-  Settings build() => Settings.fromJson({});
+  Settings build() => Settings.fromJson(initial);
 
   @override
   Future<void> set<T>(SettingDef<T> definition, T value) async {
@@ -35,9 +37,16 @@ class _MemorySettingsNotifier extends SettingsNotifier {
 class _MemorySnippets extends Snippets {
   @override
   List<Snippet> build() => [
-    Snippet(id: 'tmux-next', label: 'Next window', text: r'\x02n'),
-    Snippet(id: 'tmux-prev', label: 'Previous window', text: r'\x02p'),
+    Snippet(id: 'tmux-next', label: 'Next window', text: r'\x02n', kind: SnippetKind.keys),
+    Snippet(id: 'git-status', label: 'Git status', text: 'git status', tags: const ['git']),
   ];
+
+  /// File IO never completes under the widget-test clock, so these tests keep snippets in memory.
+  @override
+  Future<void> save(Snippet snippet) async {
+    final index = state.indexWhere((s) => s.id == snippet.id);
+    state = index < 0 ? [...state, snippet] : ([...state]..[index] = snippet);
+  }
 }
 
 Widget app(Widget child, {double textScale = 1, Brightness brightness = Brightness.light}) => MaterialApp(
@@ -52,59 +61,85 @@ Widget app(Widget child, {double textScale = 1, Brightness brightness = Brightne
   ),
 );
 
+ProviderContainer _container([Map<String, Object?> settings = const {}]) {
+  final container = ProviderContainer(
+    overrides: [
+      settingsProvider.overrideWith(() => _MemorySettingsNotifier(settings)),
+      snippetsProvider.overrideWith(_MemorySnippets.new),
+    ],
+  );
+  addTearDown(container.dispose);
+  return container;
+}
+
+QuickBarConfig _bar(ProviderContainer container) => container.read(settingsProvider).get(SettingKeys.quickBar);
+
 void main() {
-  test('quick bar configuration round trips and rejects duplicate entries or unusable bindings', () {
+  test('quick bar configuration round trips, caps pins at 32 and rejects unusable keys', () {
     final raw = <String, Object?>{
       'visible': false,
-      'items': [
-        {'snippetId': 'tmux-next', 'sendMode': 'sequence', 'shortcut': 'Ctrl+Alt+N'},
-        {'snippetId': 'literal', 'sendMode': 'text'},
-      ],
+      'pinned': ['tmux-next', 'literal'],
+      'shortcuts': {'tmux-next': 'Ctrl+Alt+N', 'unpinned': 'Ctrl+Alt+U'},
     };
     final settings = Settings.fromJson({'quickBar': raw});
     final bar = settings.get(SettingKeys.quickBar);
     expect(bar.visible, isFalse);
-    expect(bar.items.map((item) => item.snippetId), ['tmux-next', 'literal']);
+    expect(bar.pinned, ['tmux-next', 'literal']);
+    expect(bar.shortcuts, {'tmux-next': 'Ctrl+Alt+N', 'unpinned': 'Ctrl+Alt+U'});
     expect(settings.toJson()['quickBar'], raw);
     expect(SettingKeys.quickBar.agentExposed, isFalse);
+
+    bool accepts(Map<String, Object?> value) => SettingKeys.quickBar.accepts({'visible': true, ...value});
+    expect(accepts({'pinned': List.generate(32, (i) => 's$i')}), isTrue);
+    expect(accepts({'pinned': List.generate(33, (i) => 's$i')}), isFalse);
     expect(
-      SettingKeys.quickBar.accepts({
-        'visible': true,
-        'items': [
-          {'snippetId': 'x'},
-          {'snippetId': 'x'},
-        ],
+      accepts({
+        'pinned': ['x', 'x'],
       }),
       isFalse,
     );
     expect(
-      SettingKeys.quickBar.accepts({
-        'visible': true,
-        'items': [
-          {'snippetId': 'x', 'shortcut': 'N'},
-        ],
+      accepts({
+        'shortcuts': {'x': 'N'},
       }),
       isFalse,
     );
     expect(
-      SettingKeys.quickBar.accepts({
-        'visible': true,
-        'items': [
-          {'snippetId': 'x', 'sendMode': 'future'},
-        ],
+      accepts({
+        'shortcuts': {'x': 'Ctrl+Alt+K', 'y': 'Alt+Control+K'},
       }),
       isFalse,
     );
-    expect(
-      SettingKeys.quickBar.accepts({
+    expect(accepts({'future': true}), isFalse);
+    expect(const QuickBarConfig().withPin('a', true).withPin('b', true).withPin('a', false).pinned, ['b']);
+  });
+
+  test('the #11 item list reads as pins and keys, without its send mode', () {
+    final bar = Settings.fromJson({
+      'quickBar': {
         'visible': true,
         'items': [
-          {'snippetId': 'x', 'shortcut': 'Ctrl+Alt+K'},
-          {'snippetId': 'y', 'shortcut': 'Alt+Control+K'},
+          {'snippetId': 'tmux-next', 'sendMode': 'sequence', 'shortcut': 'Ctrl+Alt+N'},
+          {'snippetId': 'literal', 'sendMode': 'text'},
         ],
-      }),
-      isFalse,
-    );
+      },
+    }).get(SettingKeys.quickBar);
+    expect(bar.pinned, ['tmux-next', 'literal']);
+    expect(bar.shortcuts, {'tmux-next': 'Ctrl+Alt+N'});
+    expect(SettingKeys.quickBar.encode(bar), {
+      'visible': true,
+      'pinned': ['tmux-next', 'literal'],
+      'shortcuts': {'tmux-next': 'Ctrl+Alt+N'},
+    });
+  });
+
+  test('snippet kind is stored only for key snippets and unknown kinds read as text', () {
+    final text = Snippet(id: 'a', label: 'A', text: 'ls');
+    expect(text.toJson().containsKey('kind'), isFalse);
+    final keys = Snippet(id: 'b', label: 'B', text: r'\x02n', kind: SnippetKind.keys);
+    expect(keys.toJson()['kind'], 'keys');
+    expect(Snippet.fromJson(keys.toJson().cast<String, dynamic>()).kind, SnippetKind.keys);
+    expect(Snippet.fromJson({'id': 'c', 'label': 'C', 'text': 'x', 'kind': 'macro'}).kind, SnippetKind.text);
   });
 
   test('quick bar bindings conflict with effective app keys and the legacy agent alias', () {
@@ -137,26 +172,15 @@ void main() {
   test('quick bar settings survive a settings-store reload', () async {
     final dir = Directory.systemTemp.createTempSync('quick-bar-settings-');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final config = QuickBarConfig.fromJson({
-      'visible': false,
-      'items': [
-        {'snippetId': 'tmux-next', 'sendMode': 'sequence', 'shortcut': 'Ctrl+Alt+N'},
-      ],
-    });
+    const config = QuickBarConfig(visible: false, pinned: ['tmux-next'], shortcuts: {'tmux-next': 'Ctrl+Alt+N'});
     final initial = ProviderContainer(overrides: [dataDirProvider.overrideWithValue(dir.path)]);
     final notifier = initial.read(settingsProvider.notifier);
-    final defaultConflict = QuickBarConfig.fromJson({
-      'visible': true,
-      'items': [
-        {
-          'snippetId': 'conflict',
-          'sendMode': 'sequence',
-          'shortcut': AppShortcuts.defaultFor(AppShortcutAction.commandPalette),
-        },
-      ],
-    });
+    final defaultConflict = const QuickBarConfig().withShortcut(
+      'conflict',
+      AppShortcuts.defaultFor(AppShortcutAction.commandPalette),
+    );
     await expectLater(notifier.set(SettingKeys.quickBar, defaultConflict), throwsArgumentError);
-    expect(initial.read(settingsProvider).get(SettingKeys.quickBar).items, isEmpty);
+    expect(initial.read(settingsProvider).get(SettingKeys.quickBar).shortcuts, isEmpty);
 
     await notifier.set(SettingKeys.quickBar, config);
     final appShortcutConflict = await notifier.patch({
@@ -174,14 +198,12 @@ void main() {
   test('a conflict already on disk does not block unrelated settings', () async {
     final dir = Directory.systemTemp.createTempSync('quick-bar-conflict-');
     addTearDown(() => dir.deleteSync(recursive: true));
-    // A later release may give a built-in action the key a quick bar item already uses.
+    // A later release may give a built-in action the key a snippet already uses.
     File('${dir.path}/settings.json').writeAsStringSync(
       jsonEncode({
         'quickBar': {
           'visible': true,
-          'items': [
-            {'snippetId': 'conflict', 'shortcut': AppShortcuts.defaultFor(AppShortcutAction.commandPalette)},
-          ],
+          'shortcuts': {'conflict': AppShortcuts.defaultFor(AppShortcutAction.commandPalette)},
         },
       }),
     );
@@ -193,10 +215,30 @@ void main() {
     expect(container.read(settingsProvider).get(SettingKeys.confirmQuit), isTrue);
   });
 
+  test('deleting a snippet unpins it and clears its key', () async {
+    final dir = Directory.systemTemp.createTempSync('quick-bar-delete-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final container = ProviderContainer(overrides: [dataDirProvider.overrideWithValue(dir.path)]);
+    addTearDown(container.dispose);
+    final snippets = container.read(snippetsProvider.notifier);
+    await snippets.save(Snippet(id: 'gone', label: 'Gone', text: r'\x02n', kind: SnippetKind.keys));
+    await snippets.save(Snippet(id: 'kept', label: 'Kept', text: 'ls'));
+    await container
+        .read(settingsProvider.notifier)
+        .set(
+          SettingKeys.quickBar,
+          const QuickBarConfig(pinned: ['gone', 'kept'], shortcuts: {'gone': 'Ctrl+Alt+G', 'kept': 'Ctrl+Alt+L'}),
+        );
+    await snippets.delete('gone');
+    final bar = container.read(settingsProvider).get(SettingKeys.quickBar);
+    expect(bar.pinned, ['kept']);
+    expect(bar.shortcuts, {'kept': 'Ctrl+Alt+L'});
+  });
+
   test('unknown quick bar data is preserved until explicitly replaced', () {
     final raw = {'future': 'keep this'};
     final settings = Settings.fromJson({'quickBar': raw, 'themeMode': 'dark'});
-    expect(settings.get(SettingKeys.quickBar).items, isEmpty);
+    expect(settings.get(SettingKeys.quickBar).pinned, isEmpty);
     expect(settings.toJson()['quickBar'], raw);
   });
 
@@ -270,18 +312,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('snippet editor records key presses as readable escapes', (tester) async {
+  testWidgets('snippet editor records keys, sets a snippet key and saves both', (tester) async {
     tester.view.physicalSize = const Size(480, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final container = ProviderContainer(overrides: [snippetsProvider.overrideWith(_MemorySnippets.new)]);
-    addTearDown(container.dispose);
+    final container = _container();
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: app(const SizedBox(width: 400, height: 520, child: SnippetEditor(null, keySequence: true))),
+        child: app(const SizedBox(width: 400, height: 560, child: SnippetEditor(null))),
       ),
     );
+    expect(find.byKey(const ValueKey('record-key-sequence')), findsNothing, reason: 'text snippets do not record');
+    await tester.enterText(find.byType(TextField).first, 'New window');
+    await tester.tap(find.text('Keys'));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('record-key-sequence')));
     await tester.pump();
     expect(find.text('Recording…'), findsOneWidget);
@@ -301,81 +346,100 @@ void main() {
     expect(text, r'\x02n\r\e[A\e\ex');
     expect(decodeKeySequence(text), [0x02, 0x6e, 0x0d, 0x1b, 0x5b, 0x41, 0x1b, 0x1b, 0x78]);
     expect(find.text('Recording…'), findsNothing);
+
+    Future<void> press(List<LogicalKeyboardKey> modifiers, LogicalKeyboardKey key) async {
+      for (final modifier in modifiers) {
+        await tester.sendKeyDownEvent(modifier);
+      }
+      await tester.sendKeyEvent(key);
+      for (final modifier in modifiers.reversed) {
+        await tester.sendKeyUpEvent(modifier);
+      }
+      await tester.pump();
+    }
+
+    await tester.tap(find.byKey(const ValueKey('snippet-shortcut')));
+    await tester.pump();
+    await press(const [], LogicalKeyboardKey.keyK);
+    expect(find.textContaining('Ctrl, Alt or Meta'), findsOneWidget);
+    final palette = ShortcutBinding.parse(AppShortcuts.defaultFor(AppShortcutAction.commandPalette))!;
+    await press([
+      if (palette.control) LogicalKeyboardKey.controlLeft,
+      if (palette.alt) LogicalKeyboardKey.altLeft,
+      if (palette.shift) LogicalKeyboardKey.shiftLeft,
+      if (palette.meta) LogicalKeyboardKey.metaLeft,
+    ], palette.key);
+    expect(find.textContaining('an app shortcut'), findsOneWidget);
+    await press([LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.altLeft], LogicalKeyboardKey.keyK);
+    expect(find.text('Ctrl+Alt+K'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final saved = container.read(snippetsProvider).last;
+    expect(saved.label, 'New window');
+    expect(saved.kind, SnippetKind.keys);
+    expect(saved.text, r'\x02n\r\e[A\e\ex');
+    expect(_bar(container).shortcuts, {saved.id: 'Ctrl+Alt+K'});
+    expect(_bar(container).pinned, isEmpty, reason: 'a key works without pinning');
     expect(tester.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
-  testWidgets('manager records a key, saves on Save and discards removal on Cancel', (tester) async {
-    final container = ProviderContainer(
-      overrides: [
-        settingsProvider.overrideWith(_MemorySettingsNotifier.new),
-        snippetsProvider.overrideWith(_MemorySnippets.new),
-      ],
-    );
-    addTearDown(container.dispose);
-
+  testWidgets('snippets panel pins, reorders and caps the bar at 32', (tester) async {
+    tester.view.physicalSize = const Size(480, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = _container({
+      'quickBar': {
+        'visible': true,
+        'pinned': <String>[],
+        'shortcuts': {'tmux-next': 'Ctrl+Alt+N'},
+      },
+    });
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: app(
-          Builder(
-            builder: (context) => Center(
-              child: IconButton(
-                key: const ValueKey('open-quick-bar-manager'),
-                onPressed: () => showSideDrawer<void>(context, (_) => const QuickBarManager()),
-                icon: const Icon(Icons.tune),
-              ),
-            ),
-          ),
-        ),
+        child: app(const SizedBox(width: 400, height: 600, child: SnippetsPanel())),
       ),
     );
+    final next = find.byKey(const ValueKey('tmux-next'));
+    final git = find.byKey(const ValueKey('git-status'));
+    expect(find.descendant(of: next, matching: find.text('Send')), findsOneWidget);
+    expect(find.descendant(of: next, matching: find.text('Insert')), findsNothing);
+    expect(find.descendant(of: git, matching: find.text('Insert')), findsOneWidget);
+    expect(find.descendant(of: next, matching: find.text('Ctrl+Alt+N')), findsOneWidget);
 
-    Future<void> addSavedSnippet(String label) async {
-      await tester.tap(find.text('Add saved snippet'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(label));
-      await tester.pumpAndSettle();
-    }
+    await tester.tap(find.byKey(const ValueKey('pin-git-status')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('pin-tmux-next')));
+    await tester.pump();
+    expect(_bar(container).pinned, ['git-status', 'tmux-next']);
+    expect(tester.getTopLeft(git).dy, lessThan(tester.getTopLeft(next).dy), reason: 'pinned follow bar order');
 
-    await tester.tap(find.byKey(const ValueKey('open-quick-bar-manager')));
-    await tester.pumpAndSettle();
-    await addSavedSnippet('Next window');
-    await addSavedSnippet('Previous window');
-    final nextRow = find.byKey(const ValueKey('tmux-next'));
-    await tester.tap(find.descendant(of: nextRow, matching: find.text('Keys')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: nextRow, matching: find.text('Set key')));
-    await tester.pump();
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
-    expect(find.text('Ctrl+K'), findsOneWidget);
     await tester.timedDrag(
-      find.descendant(of: nextRow, matching: find.byIcon(Icons.drag_indicator)),
-      const Offset(0, 120),
+      find.descendant(of: next, matching: find.byIcon(Icons.drag_indicator)),
+      const Offset(0, -120),
       const Duration(milliseconds: 400),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    final saved = container.read(settingsProvider).get(SettingKeys.quickBar);
-    expect(saved.items.map((item) => item.snippetId), ['tmux-prev', 'tmux-next']);
-    expect(saved.items.last.shortcut, 'Ctrl+K');
-    expect(saved.items.last.sendMode, QuickBarSendMode.sequence);
+    expect(_bar(container).pinned, ['tmux-next', 'git-status']);
 
-    await tester.tap(find.byKey(const ValueKey('open-quick-bar-manager')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Remove from quick bar').first);
+    await tester.tap(find.byKey(const ValueKey('pin-git-status')));
     await tester.pump();
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(container.read(settingsProvider).get(SettingKeys.quickBar).items.map((item) => item.snippetId), [
-      'tmux-prev',
-      'tmux-next',
-    ]);
+    expect(_bar(container).pinned, ['tmux-next']);
+
+    await container
+        .read(settingsProvider.notifier)
+        .set(
+          SettingKeys.quickBar,
+          _bar(container).copyWith(pinned: ['tmux-next', for (var i = 0; i < 31; i++) 'other-$i']),
+        );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('pin-git-status')));
+    await tester.pump();
+    expect(find.text('The quick bar holds up to 32'), findsOneWidget);
+    expect(_bar(container).isPinned('git-status'), isFalse);
+
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

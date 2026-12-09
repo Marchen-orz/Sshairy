@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sshairy/app/composition.dart';
 import 'package:sshairy/features/connections/api.dart';
 import 'package:sshairy/features/terminal/adapters/zmodem_files.dart';
-import 'package:sshairy/features/snippets/domain/key_sequence.dart';
 import 'package:sshairy/features/terminal/api.dart';
 import 'package:sshairy/features/snippets/api.dart';
 import 'package:sshairy/features/workspace/api.dart';
@@ -165,9 +164,8 @@ void main() {
         'showFiles': false,
         'quickBar': {
           'visible': true,
-          'items': [
-            {'snippetId': 'next', 'sendMode': 'sequence', 'shortcut': 'Ctrl+Alt+K'},
-          ],
+          'pinned': ['next'],
+          'shortcuts': {'next': 'Ctrl+Alt+K'},
         },
       }),
     );
@@ -175,7 +173,7 @@ void main() {
       jsonEncode({
         'schemaVersion': 1,
         'snippets': [
-          {'id': 'next', 'label': 'Next window', 'text': r'\x02n', 'tags': []},
+          {'id': 'next', 'label': 'Next window', 'text': r'\x02n', 'tags': [], 'kind': 'keys'},
         ],
       }),
     );
@@ -248,7 +246,8 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     expect(channel.writes, isEmpty);
-    await tester.tap(find.text('Cancel'));
+    expect(find.byType(SnippetsPanel), findsOneWidget, reason: 'managing the bar opens the snippets panel');
+    await tester.tap(find.byTooltip('Close pane'));
     await tester.pumpAndSettle();
     channel.close();
     await tester.pump();

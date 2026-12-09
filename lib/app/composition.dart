@@ -245,7 +245,10 @@ List<Override> appOverrides() => [
     },
   ),
   terminalSnippetsProvider.overrideWith(
-    (ref) => [for (final snippet in ref.watch(snippetsProvider)) CommandSnippet(snippet.text, snippet.label)],
+    (ref) => [
+      for (final snippet in ref.watch(snippetsProvider))
+        if (!snippet.isKeys) CommandSnippet(snippet.text, snippet.label),
+    ],
   ),
   keyReferencesProvider.overrideWith(
     (ref) =>

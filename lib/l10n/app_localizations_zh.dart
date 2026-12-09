@@ -1582,25 +1582,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get snippetSaveFailed => '无法保存片段。';
 
   @override
-  String get quickBarTitle => '快捷栏';
-
-  @override
   String get quickBarManage => '管理快捷栏';
 
   @override
   String get quickBarEmpty => '添加快捷命令';
-
-  @override
-  String get quickBarAdd => '添加快捷命令';
-
-  @override
-  String get quickBarAddExisting => '添加已有片段';
-
-  @override
-  String get quickBarModeText => '粘贴文本';
-
-  @override
-  String get quickBarModeSequence => '发送按键序列';
 
   @override
   String get quickBarSequenceHint => '示例：\\x02n、\\r、\\n、\\c-c';
@@ -1617,19 +1602,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickBarSendFailed => '快捷操作发送失败。';
 
   @override
-  String get quickBarChooseSnippet => '选择已有片段';
-
-  @override
-  String get quickBarNoSavedSnippets => '没有可添加的已保存片段。';
-
-  @override
-  String get quickBarMissingSnippet => '片段不存在';
-
-  @override
   String get quickBarSetShortcut => '设置按键';
-
-  @override
-  String get quickBarChangeShortcut => '更改按键';
 
   @override
   String get quickBarPressShortcut => '请按下快捷键…';
@@ -1641,22 +1614,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickBarAppShortcuts => '应用快捷键';
 
   @override
-  String get quickBarRemove => '从快捷栏移除';
-
-  @override
   String get quickBarClearShortcut => '清除快捷键';
 
   @override
-  String get quickBarSaveFailed => '无法保存快捷栏。';
+  String get snippetKindText => '文本';
+
+  @override
+  String get snippetKindKeys => '按键';
+
+  @override
+  String get snippetSend => '发送';
+
+  @override
+  String get quickBarPin => '固定到快捷栏';
+
+  @override
+  String get quickBarUnpin => '从快捷栏取消';
+
+  @override
+  String quickBarFull(int count) {
+    return '快捷栏最多 $count 个';
+  }
 
   @override
   String get quickBarShow => '显示快捷栏';
-
-  @override
-  String get quickBarModeTextShort => '文本';
-
-  @override
-  String get quickBarModeSequenceShort => '按键';
 
   @override
   String get quickBarRecord => '录制按键';

@@ -1663,25 +1663,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get snippetSaveFailed => 'Could not save the snippet.';
 
   @override
-  String get quickBarTitle => 'Quick bar';
-
-  @override
   String get quickBarManage => 'Manage quick bar';
 
   @override
   String get quickBarEmpty => 'Add shortcuts';
-
-  @override
-  String get quickBarAdd => 'Add shortcut';
-
-  @override
-  String get quickBarAddExisting => 'Add saved snippet';
-
-  @override
-  String get quickBarModeText => 'Paste text';
-
-  @override
-  String get quickBarModeSequence => 'Send key sequence';
 
   @override
   String get quickBarSequenceHint => 'Examples: \\x02n, \\r, \\n, \\c-c';
@@ -1699,19 +1684,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickBarSendFailed => 'Could not send this quick action.';
 
   @override
-  String get quickBarChooseSnippet => 'Choose a saved snippet';
-
-  @override
-  String get quickBarNoSavedSnippets => 'There are no saved snippets to add.';
-
-  @override
-  String get quickBarMissingSnippet => 'Snippet is missing';
-
-  @override
   String get quickBarSetShortcut => 'Set key';
-
-  @override
-  String get quickBarChangeShortcut => 'Change key';
 
   @override
   String get quickBarPressShortcut => 'Press a shortcut…';
@@ -1724,22 +1697,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickBarAppShortcuts => 'an app shortcut';
 
   @override
-  String get quickBarRemove => 'Remove from quick bar';
-
-  @override
   String get quickBarClearShortcut => 'Clear shortcut';
 
   @override
-  String get quickBarSaveFailed => 'Could not save the quick bar.';
+  String get snippetKindText => 'Text';
+
+  @override
+  String get snippetKindKeys => 'Keys';
+
+  @override
+  String get snippetSend => 'Send';
+
+  @override
+  String get quickBarPin => 'Pin to quick bar';
+
+  @override
+  String get quickBarUnpin => 'Unpin from quick bar';
+
+  @override
+  String quickBarFull(int count) {
+    return 'The quick bar holds up to $count';
+  }
 
   @override
   String get quickBarShow => 'Show quick bar';
-
-  @override
-  String get quickBarModeTextShort => 'Text';
-
-  @override
-  String get quickBarModeSequenceShort => 'Keys';
 
   @override
   String get quickBarRecord => 'Record keys';
