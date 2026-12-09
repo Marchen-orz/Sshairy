@@ -3452,6 +3452,24 @@ abstract class AppLocalizations {
   /// **'Connection lost'**
   String get fwErrLost;
 
+  /// No description provided for @fwErrLostNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost: network interrupted'**
+  String get fwErrLostNetwork;
+
+  /// No description provided for @fwErrLostClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost: the server disconnected'**
+  String get fwErrLostClosed;
+
+  /// No description provided for @fwErrLostProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost: SSH protocol error'**
+  String get fwErrLostProtocol;
+
   /// No description provided for @fwErrStop.
   ///
   /// In en, this message translates to:
@@ -4537,6 +4555,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connect'**
   String get logActionDial;
+
+  /// No description provided for @logActionDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get logActionDisconnect;
 
   /// No description provided for @logActionCopy.
   ///

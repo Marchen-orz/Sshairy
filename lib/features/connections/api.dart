@@ -25,7 +25,8 @@ export 'domain/transport.dart'
         ExecResult,
         ShellChannel,
         Tunnel,
-        RemoteListener;
+        RemoteListener,
+        TransportEnd;
 export 'presentation/dialog_prompts.dart';
 export 'presentation/error_text.dart';
 export 'presentation/trust_section.dart';

@@ -5,9 +5,18 @@ import '../../../foundation/cancellation.dart';
 import '../../../foundation/file_system.dart';
 import '../../../foundation/ids.dart';
 
+/// Why a transport ended, as far as this side can tell.
+enum TransportEnd { closed, network, protocol }
+
+/// [Transport.done] fails with this unless the connection was closed cleanly.
+final class TransportLost implements Exception {
+  const TransportLost(this.reason);
+  final TransportEnd reason;
+}
+
 /// One authenticated SSH connection. Callers reach it only through a lease (docs/CONTRACTS.md §2).
 abstract interface class Transport {
-  /// Completes when the connection is gone, whoever closed it.
+  /// Completes when the connection is gone, whoever closed it; fails with [TransportLost] when it broke.
   Future<void> get done;
   bool get isClosed;
 

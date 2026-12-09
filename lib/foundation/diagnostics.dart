@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum DiagnosticArea { application, connection, transfer, configuration }
 
-enum DiagnosticAction { start, dial, copy, pause, cancel, read, write, recover, uncaught, shutdown }
+enum DiagnosticAction { start, dial, disconnect, copy, pause, cancel, read, write, recover, uncaught, shutdown }
 
 enum DiagnosticOutcome { started, succeeded, failed, cancelled, interrupted }
 

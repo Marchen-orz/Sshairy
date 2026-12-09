@@ -1812,6 +1812,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fwErrLost => '连接已断开';
 
   @override
+  String get fwErrLostNetwork => '连接已断开：网络中断';
+
+  @override
+  String get fwErrLostClosed => '连接已断开：服务器断开了连接';
+
+  @override
+  String get fwErrLostProtocol => '连接已断开：SSH 协议错误';
+
+  @override
   String get fwErrStop => '无法确认端口已释放，连接已保留';
 
   @override
@@ -2394,6 +2403,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get logActionDial => '连接';
+
+  @override
+  String get logActionDisconnect => '断开';
 
   @override
   String get logActionCopy => '传输';

@@ -59,7 +59,12 @@ String forwardErrorText(AppLocalizations l, String code, String detail) => switc
   ForwardErrors.addressUnavailable => l.fwErrAddress,
   ForwardErrors.refused => l.fwErrRefused,
   ForwardErrors.hostMissing => l.fwErrHost,
-  ForwardErrors.connectionLost => l.fwErrLost,
+  ForwardErrors.connectionLost => switch (TransportEnd.values.asNameMap()[detail]) {
+    TransportEnd.network => l.fwErrLostNetwork,
+    TransportEnd.closed => l.fwErrLostClosed,
+    TransportEnd.protocol => l.fwErrLostProtocol,
+    null => l.fwErrLost,
+  },
   ForwardErrors.stopFailed => l.fwErrStop,
   ForwardErrors.targetFailed => l.fwErrTarget,
   ForwardErrors.timeout => l.fwErrTimeout,

@@ -299,6 +299,7 @@ class Forwards extends Notifier<List<ForwardState>> {
         run.accepting = listener.connections.listen((local) => unawaited(_serveLocal(run, local)));
       }
       run.attempt = 0;
+      run.refusals = 0;
       run.reconnecting = false;
       onStarted?.call();
       _go(run, ForwardPhase.running, port: run.port);
@@ -316,7 +317,7 @@ class Forwards extends Notifier<List<ForwardState>> {
     final released = await _teardown(run);
     if (run.cancel.isCancelled) return;
     if (!released) return _go(run, ForwardPhase.stopFailed, port: run.port, error: ForwardErrors.stopFailed);
-    if (run.reconnecting && code == ConnectFailure.network.name) return _retry(run, code, detail);
+    if (run.reconnecting && _retryable(run.rule, code)) return _retry(run, code, detail);
     _go(run, ForwardPhase.failed, error: code, detail: detail);
     _runs.remove(run.rule.id);
   }
@@ -329,23 +330,32 @@ class Forwards extends Notifier<List<ForwardState>> {
       if (run.phase == ForwardPhase.stopFailed) await stop(run.rule.id);
       return;
     }
+    final detail = lease.end?.name ?? '';
     final released = await _teardown(run);
     if (run.cancel.isCancelled) return;
     if (!released) return _go(run, ForwardPhase.stopFailed, port: run.port, error: ForwardErrors.stopFailed);
     run.reconnecting = run.rule.autoReconnect;
-    if (run.reconnecting) return _retry(run, ForwardErrors.connectionLost, '');
-    _go(run, ForwardPhase.failed, error: ForwardErrors.connectionLost);
+    if (run.reconnecting) return _retry(run, ForwardErrors.connectionLost, detail);
+    _go(run, ForwardPhase.failed, error: ForwardErrors.connectionLost, detail: detail);
     _runs.remove(run.rule.id);
   }
 
+  /// While reconnecting, a remote listener the server refuses is most likely still held by the lost connection,
+  /// which the server has not noticed yet; it is retried on its own, slower schedule.
+  static bool _retryable(ForwardRule rule, String code) =>
+      code == ConnectFailure.network.name || (code == ForwardErrors.refused && rule.kind == ForwardKind.remote);
+
   void _retry(_Run run, String code, String detail) {
-    if (run.attempt >= forwardRetryDelays.length) {
+    final refused = code == ForwardErrors.refused;
+    final delays = refused ? forwardRefusedRetryDelays : forwardRetryDelays;
+    final count = refused ? run.refusals++ : run.attempt++;
+    if (count >= delays.length) {
       _go(run, ForwardPhase.failed, error: code, detail: detail);
       _runs.remove(run.rule.id);
       return;
     }
     _go(run, ForwardPhase.reconnecting);
-    run.retry = Timer(forwardRetryDelays[run.attempt++], () {
+    run.retry = Timer(delays[count], () {
       run.retry = null;
       if (!run.cancel.isCancelled) run.opening = _open(run);
     });
@@ -540,7 +550,7 @@ class _Run {
   Timer? retry;
   Future<void>? opening, stopping;
   Future<bool>? tearingDown;
-  var attempt = 0;
+  var attempt = 0, refusals = 0;
 
   /// The last open followed a lost connection, so network failures retry.
   var reconnecting = false;

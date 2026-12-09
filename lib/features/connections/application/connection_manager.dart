@@ -188,13 +188,30 @@ class ConnectionManager {
       }
       entry.transport = t;
       _connected.add(entry.host.id);
+      final lifetime = Stopwatch()..start();
       // The only listener on the transport's done: a future cannot drop listeners, so each lease has its own.
-      t.done.whenComplete(() {
-        _forget(entry);
-        for (final lease in [...entry.leases]) {
-          lease._markLost();
-        }
-      }).ignore();
+      t.done
+          .then<TransportEnd>(
+            (_) => TransportEnd.closed,
+            onError: (Object e) => e is TransportLost ? e.reason : TransportEnd.protocol,
+          )
+          .then((end) {
+            diagnostics?.record(
+              DiagnosticArea.connection,
+              DiagnosticAction.disconnect,
+              switch (end) {
+                TransportEnd.closed => DiagnosticOutcome.succeeded,
+                TransportEnd.network => DiagnosticOutcome.interrupted,
+                TransportEnd.protocol => DiagnosticOutcome.failed,
+              },
+              elapsedMilliseconds: lifetime.elapsedMilliseconds,
+            );
+            _forget(entry);
+            for (final lease in [...entry.leases]) {
+              lease._markLost(end);
+            }
+          })
+          .ignore();
       return t;
     });
     entry.ready.then(
@@ -307,8 +324,14 @@ class TransportLease {
   Future<void> get done => _lost.future;
   bool get lost => _transport.isClosed;
 
-  void _markLost() {
-    if (!_lost.isCompleted) _lost.complete();
+  /// Why the transport ended, once [done] has completed.
+  TransportEnd? get end => _end;
+  TransportEnd? _end;
+
+  void _markLost(TransportEnd end) {
+    if (_lost.isCompleted) return;
+    _end = end;
+    _lost.complete();
   }
 
   Future<ShellChannel> openShell({required int cols, required int rows, Map<String, String> environment = const {}}) =>

@@ -51,7 +51,15 @@ class _RouteLease {
 }
 
 class _SshTransport implements Transport, StreamingTransport {
-  _SshTransport(this._client, this._releaseRoute) {
+  _SshTransport(this._client, this._releaseRoute)
+    : done = _client.done.catchError(
+        (Object e) => throw TransportLost(switch (e) {
+          SSHSocketError() => TransportEnd.network,
+          SSHDisconnectError() => TransportEnd.closed,
+          _ => TransportEnd.protocol,
+        }),
+      ) {
+    done.ignore();
     _client.done.whenComplete(_releaseRoute).ignore();
   }
 
@@ -62,7 +70,7 @@ class _SshTransport implements Transport, StreamingTransport {
   static const _channelTimeout = Duration(seconds: 15);
 
   @override
-  Future<void> get done => _client.done;
+  final Future<void> done;
   @override
   bool get isClosed => _client.isClosed;
 

@@ -243,6 +243,7 @@ String _outcomeLabel(AppLocalizations l, DiagnosticOutcome outcome) => switch (o
 String _actionLabel(AppLocalizations l, DiagnosticAction action) => switch (action) {
   DiagnosticAction.start => l.logActionStart,
   DiagnosticAction.dial => l.logActionDial,
+  DiagnosticAction.disconnect => l.logActionDisconnect,
   DiagnosticAction.copy => l.logActionCopy,
   DiagnosticAction.pause => l.logActionPause,
   DiagnosticAction.cancel => l.logActionCancel,

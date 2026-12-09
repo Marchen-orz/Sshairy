@@ -101,6 +101,19 @@ const forwardRetryDelays = [
   Duration(seconds: 16),
 ];
 
+/// Waits before each retry of a remote listener the server refused while reconnecting: long enough in total for the
+/// server to reap the lost connection that may still hold the port.
+const forwardRefusedRetryDelays = [
+  Duration(seconds: 15),
+  Duration(seconds: 15),
+  Duration(seconds: 15),
+  Duration(seconds: 15),
+  Duration(seconds: 15),
+  Duration(seconds: 15),
+  Duration(seconds: 15),
+  Duration(seconds: 15),
+];
+
 class ForwardState {
   const ForwardState(
     this.rule, {
@@ -134,6 +147,7 @@ class ForwardState {
     'phase': phase.name,
     if (port != null) 'port': port,
     if (error != null) 'error': error,
+    if (error == ForwardErrors.connectionLost && detail.isNotEmpty) 'reason': detail,
     'connections': connections,
   };
 }

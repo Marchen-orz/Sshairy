@@ -1897,6 +1897,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fwErrLost => 'Connection lost';
 
   @override
+  String get fwErrLostNetwork => 'Connection lost: network interrupted';
+
+  @override
+  String get fwErrLostClosed => 'Connection lost: the server disconnected';
+
+  @override
+  String get fwErrLostProtocol => 'Connection lost: SSH protocol error';
+
+  @override
   String get fwErrStop =>
       'Could not confirm the port was released; the connection is kept';
 
@@ -2492,6 +2501,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logActionDial => 'Connect';
+
+  @override
+  String get logActionDisconnect => 'Disconnect';
 
   @override
   String get logActionCopy => 'Transfer';
