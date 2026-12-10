@@ -941,6 +941,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Download failed. Check your connection and try again.';
 
   @override
+  String get updateChecksumMismatch =>
+      'The file failed its checksum and was removed. Try again.';
+
+  @override
   String get updateNoPackage =>
       'No installable package is available for this platform. Open the release page instead.';
 

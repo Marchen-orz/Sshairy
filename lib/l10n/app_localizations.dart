@@ -1766,6 +1766,12 @@ abstract class AppLocalizations {
   /// **'Download failed. Check your connection and try again.'**
   String get updateDownloadFailed;
 
+  /// No description provided for @updateChecksumMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The file failed its checksum and was removed. Try again.'**
+  String get updateChecksumMismatch;
+
   /// No description provided for @updateNoPackage.
   ///
   /// In en, this message translates to:

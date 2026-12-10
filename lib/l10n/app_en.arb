@@ -298,7 +298,8 @@
     "placeholders": {"name": {"type": "String"}, "current": {"type": "String"}, "latest": {"type": "String"}}
   },
   "updatePush": "Download and push",
-  "updateDownloadFailed": "Download failed. Check your connection and try again.",
+  "updateDownloadFailed": "Download failed. Check your connection and try again.",
+  "updateChecksumMismatch": "The file failed its checksum and was removed. Try again.",
   "updateNoPackage": "No installable package is available for this platform. Open the release page instead.",
   "installNow": "Restart and update",
   "later": "Later",

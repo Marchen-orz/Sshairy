@@ -463,9 +463,9 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
       if (mounted && identical(_downloader, downloader)) {
         setState(() => _download = const UpdateDownloadState.idle());
       }
-    } on Object {
+    } on Object catch (error) {
       if (mounted && identical(_downloader, downloader)) {
-        setState(() => _download = const UpdateDownloadState(UpdateDownloadStatus.failed));
+        setState(() => _download = UpdateDownloadState.failed(error));
       }
     } finally {
       if (identical(_downloader, downloader)) _downloader = null;
@@ -700,8 +700,8 @@ class _PeerUpdateDialogState extends ConsumerState<_PeerUpdateDialog> {
             },
           );
       if (mounted) setState(() => _sent = sent);
-    } on Object {
-      if (mounted) setState(() => _download = const UpdateDownloadState(UpdateDownloadStatus.failed));
+    } on Object catch (error) {
+      if (mounted) setState(() => _download = UpdateDownloadState.failed(error));
     } finally {
       if (mounted) setState(() => _cancel = null);
     }
@@ -847,7 +847,7 @@ class _DownloadStatus extends StatelessWidget {
         selectable: true,
       ),
       UpdateDownloadStatus.failed => Text(
-        l.updateDownloadFailed,
+        download.mismatch ? l.updateChecksumMismatch : l.updateDownloadFailed,
         style: text?.copyWith(color: theme.colorScheme.error),
       ),
       UpdateDownloadStatus.idle => const SizedBox.shrink(),

@@ -893,6 +893,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateDownloadFailed => '下载失败，请检查网络后重试。';
 
   @override
+  String get updateChecksumMismatch => '文件校验不一致，已删除，请重试。';
+
+  @override
   String get updateNoPackage => '当前平台没有可自动安装的包，请打开发布页下载。';
 
   @override

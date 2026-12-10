@@ -14,14 +14,28 @@ import 'updates.dart';
 enum UpdateDownloadStatus { idle, downloading, verifying, extracting, ready, failed }
 
 class UpdateDownloadState {
-  const UpdateDownloadState(this.status, {this.received = 0, this.total = 0, this.path, this.sha256});
+  const UpdateDownloadState(
+    this.status, {
+    this.received = 0,
+    this.total = 0,
+    this.path,
+    this.sha256,
+    this.mismatch = false,
+  });
 
   const UpdateDownloadState.idle() : this(UpdateDownloadStatus.idle);
+
+  /// The failed state for [error]; a checksum mismatch is told apart from a network failure.
+  factory UpdateDownloadState.failed(Object error) =>
+      UpdateDownloadState(UpdateDownloadStatus.failed, mismatch: error is UpdateDownloadFailure && error.mismatch);
 
   final UpdateDownloadStatus status;
   final int received;
   final int total;
   final String? path, sha256;
+
+  /// The file arrived but did not match the release's SHA256SUMS.
+  final bool mismatch;
 
   double? get progress => total > 0 ? (received / total).clamp(0.0, 1.0) : null;
 }
@@ -31,7 +45,9 @@ class UpdateDownloadCancelled implements Exception {
 }
 
 class UpdateDownloadFailure implements Exception {
-  const UpdateDownloadFailure();
+  const UpdateDownloadFailure({this.mismatch = false});
+
+  final bool mismatch;
 }
 
 typedef _OpenAsset = Future<({Stream<List<int>> chunks, int size})> Function(ReleaseAsset asset);
@@ -159,7 +175,7 @@ class UpdateDownloader {
       if ((apk || zip) && expected == null) throw const UpdateDownloadFailure();
       final actual = await fileSha256(part);
       if (_cancelled) throw const UpdateDownloadCancelled();
-      if (expected != null && actual != expected) throw const UpdateDownloadFailure();
+      if (expected != null && actual != expected) throw const UpdateDownloadFailure(mismatch: true);
       await part.rename(target.path);
       if (_cancelled) throw const UpdateDownloadCancelled();
       final ready = UpdateDownloadState(

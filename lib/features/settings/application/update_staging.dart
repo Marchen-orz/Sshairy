@@ -115,9 +115,9 @@ class UpdateStaging extends Notifier<UpdateStageState> {
     } on UpdateDownloadCancelled {
       await _remove(target);
       if (ref.mounted) state = const UpdateStageState.idle();
-    } on Object {
+    } on Object catch (error) {
       await _remove(target);
-      if (ref.mounted) state = UpdateStageState(version, const UpdateDownloadState(UpdateDownloadStatus.failed));
+      if (ref.mounted) state = UpdateStageState(version, UpdateDownloadState.failed(error));
     } finally {
       await _remove(download);
       if (identical(_downloader, downloader)) _downloader = null;
