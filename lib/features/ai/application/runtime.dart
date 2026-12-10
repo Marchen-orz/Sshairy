@@ -18,7 +18,7 @@ import '../domain/local_grant.dart';
 import '../domain/model.dart';
 import '../domain/resources.dart';
 import 'context.dart';
-import 'diagnostic.dart' show agentDiagnosticProjection, runAgentDiagnostic, agentHostPage;
+import 'diagnostic.dart' show agentDiagnosticProjection, agentHostPage, diagnosticOsFor, runAgentDiagnostic;
 import 'output_store.dart';
 import 'reviewer.dart';
 import 'agent_view.dart';
@@ -81,8 +81,9 @@ class _AgentJob {
     this.turnToken,
     this.owner,
     this.execution,
-    this.isAuthorized,
-  ) {
+    this.isAuthorized, {
+    this.shell,
+  }) {
     stdout = const Utf8Decoder(allowMalformed: true)
         .startChunkedConversion(_JobTextSink((text) => _append(false, text), () => projectionFiltered = true));
     stderr = const Utf8Decoder(allowMalformed: true)
@@ -90,6 +91,7 @@ class _AgentJob {
   }
   final String id, command, cwd, owner;
   final AgentTarget target;
+  final AgentShellKind? shell;
   final StoredOutput output;
   final CancellationToken cancel, turnToken;
   final Duration timeout;
@@ -272,6 +274,7 @@ class _Prepared {
   _Prepared(this.target, this.binding);
   final AgentTarget? target;
   final String binding;
+  bool probed = false;
 }
 
 enum _ApprovalOutcome { approved, denied, notExposed }
@@ -1101,8 +1104,9 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       'All modes require a separate local first-use confirmation for each other host in this conversation before connecting or probing it. '
       'The initial defaultHost is implicitly authorized only for its unchanged binding. focusedHost is the current terminal context, not a grant for a new host. '
       'Use focusedHost for requests about the current terminal, otherwise defaultHost when appropriate. '
-      'host_list lists all saved aliases without granting access; call it to identify other hosts. '
-      'You may operate multiple hosts when the user asks or the task requires it; local code asks for each unapproved host. '
+      'host_list lists all saved aliases (and on desktop, the local target "local" with its available shells such as pwsh, powershell, cmd or posix) without granting access; call it to identify targets. '
+      'You may operate the local computer ("local") and remote SSH hosts when the user asks or the task requires it; local code asks for each unapproved target. '
+      'On Windows targets use Windows absolute paths for cwd (for example D:\\Projects) and optionally choose shell (powershell, pwsh or cmd; defaults to the focused local terminal shell or PowerShell). On POSIX targets use absolute paths starting with /. '
       'When no target is specified and there is no default, or aliases are ambiguous, ask the user rather than guess a host. '
       'Never choose the first or only host merely because it is available. '
       'Never silently substitute another host after a connection failure or repeat an operation with unknown outcome. '
@@ -1110,8 +1114,8 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       'Prefer files_* tools for inspecting or editing remote files: every call needs an explicit saved hostId and an absolute POSIX path. '
       'Never use a shell command to read or edit a file that a file tool refused for sensitive content, binary or oversized data, or unsupported server behavior; report the refusal and ask the user. '
       'Shell commands are for command-line work the file tools cannot express, not a way around a refusal. '
-      'This computer is reachable only through local grants the user made in this conversation: attachments with localGrantId, or grants returned by local_request_access. '
-      'Use local_list, local_stat and local_read with the grantId and a path relative to its root; these tools never take absolute local paths. '
+      'For scoped local file browsing, reading or transfers, use local grants created from attachments with localGrantId or local_request_access with local_list, local_stat and local_read (paths relative to grantId). '
+      'For running local commands, background jobs or diagnostics on this computer, use command_execute, job_start or diagnostics_collect with hostId="local". '
       'Use local_request_access (purpose and kind) when the task needs a local target. Pass path only when the user supplied its exact absolute local path. A returned relativePath is relative to grantId. Never ask again after a refusal in the same turn. '
       'To deploy local files, queue transfer_enqueue from fromGrantId to a remote host and exclude build output, dependencies and VCS folders the target does not need; to download, ask for a write grant and use toGrantId. '
       'An expired grant means the user must attach or grant it again. '
@@ -1421,11 +1425,12 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         if (template == null) return const Err(AppError('invalidArgument'));
         final key = jsonEncode([hosts.single.value, template.name]);
         if (_deniedReads.contains(key)) return const Err(AppError('denied'));
-        final alias = _availableHosts.firstWhere((entry) => entry.id == hosts.single).label;
+        final hostInfo = _availableHosts.firstWhere((entry) => entry.id == hosts.single);
+        final isWindowsHost = hostInfo.shells.any((shell) => shell.isWindows);
         final outcome = await _approveAction(
-          _bounded(alias, 256),
-          diagnosticCommand(template),
-          '/',
+          _bounded(hostInfo.label, 256),
+          diagnosticCommand(template, windows: isWindowsHost),
+          isWindowsHost ? r'C:\' : '/',
           capability,
           host: hosts.single,
           timeoutSeconds: 15,
@@ -1441,6 +1446,9 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         binding = _binding(capability, args, target, hosts);
         _prepared[context.operationId] = _Prepared(target, binding);
       } else if (executeAction) {
+        final parsedShell = _parseShellArg(args);
+        if (parsedShell is Err<AgentShellKind?>) return Err(parsedShell.error);
+        final shell = (parsedShell as Ok<AgentShellKind?>).value;
         final outcome = await _approveAction(
           target!.display,
           args['command'] as String,
@@ -1449,6 +1457,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
           host: hosts.single,
           timeoutSeconds: (args['timeoutSeconds'] as num?)?.toInt() ?? 60,
           purpose: _purpose(args['purpose']),
+          shell: shell,
           rememberable: true,
         );
         currentTurn();
@@ -1479,6 +1488,11 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         final supported = await target.supportsPosix(token!);
         currentTurn();
         if (!supported) throw const AgentFailure('unsupported');
+        _prepared[context.operationId]?.probed = true;
+        if (executeAction) {
+          final shellCheck = _requestedShell(args, target);
+          if (shellCheck is Err<AgentShellKind>) return Err(shellCheck.error);
+        }
       }
       return const Ok(null);
     } on AgentFailure catch (failure) {
@@ -1699,12 +1713,48 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     return id is String ? _jobs[id] : null;
   }
 
+  static final _windowsCwd = RegExp(r'^(?:[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)');
+  static final _controlChars = RegExp(r'[\x00-\x1f\x7f]');
+
+  static bool _validCwd(String cwd, {required bool windows}) {
+    if (cwd.isEmpty || _controlChars.hasMatch(cwd)) return false;
+    return windows ? _windowsCwd.hasMatch(cwd) : cwd.startsWith('/');
+  }
+
+  static Result<AgentShellKind?> _parseShellArg(Map<String, Object?> args) {
+    final raw = args['shell'];
+    if (raw == null) return const Ok(null);
+    if (raw is! String) return const Err(AppError('invalidArgument'));
+    final parsed = AgentShellKind.values.asNameMap()[raw];
+    return parsed == null ? const Err(AppError('invalidArgument')) : Ok(parsed);
+  }
+
+  static Result<AgentShellKind> _requestedShell(Map<String, Object?> args, AgentTarget target) {
+    final parsedResult = _parseShellArg(args);
+    if (parsedResult is Err<AgentShellKind?>) return Err(parsedResult.error);
+    final parsed = (parsedResult as Ok<AgentShellKind?>).value;
+    if (parsed == null) return Ok(target.defaultShell);
+    if (!target.availableShells.contains(parsed)) return const Err(AppError('unsupported'));
+    return Ok(parsed);
+  }
+
   Future<Result<Object?>> startJob(Map<String, Object?> args, RequestContext context) async {
     final token = _cancel, owner = _owner;
+    final cancelToken = context.cancellation ?? token!;
     _checkTurn(token, owner);
     if (_answerOnly) return const Err(AppError('notExposed'));
-    final target = _prepared[context.operationId]?.target;
+    final prepared = _prepared[context.operationId];
+    final target = prepared?.target;
     if (target == null || !target.current) return const Err(AppError('scopeChanged'));
+    if (!prepared!.probed) {
+      if (!await target.supportsPosix(cancelToken)) return const Err(AppError('unsupported'));
+      _checkTurn(token, owner);
+      if (!target.current || !context.isCurrent) return const Err(AppError('scopeChanged'));
+      prepared.probed = true;
+    }
+    final shellResult = _requestedShell(args, target);
+    if (shellResult is Err<AgentShellKind>) return Err(shellResult.error);
+    final shell = (shellResult as Ok<AgentShellKind>).value;
     final command = args['command'] as String? ?? '';
     final cwd = args['cwd'] as String? ?? '';
     final timeout = (args['timeoutSeconds'] as num?)?.toInt() ?? 60;
@@ -1712,8 +1762,8 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         command.contains('\u0000') ||
         command.length > 2048 ||
         utf8.encode(command).length > 4096 ||
-        !cwd.startsWith('/') ||
-        RegExp(r'[\x00-\x1f\x7f]').hasMatch(cwd) ||
+        (shell == AgentShellKind.cmd && (command.contains('\n') || command.contains('\r'))) ||
+        !_validCwd(cwd, windows: shell.isWindows) ||
         timeout < 1 ||
         timeout > 300) {
       return const Err(AppError('invalidArgument'));
@@ -1767,6 +1817,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       owner,
       execution,
       _externalCurrent == null ? null : () => context.isCurrent,
+      shell: shell,
     );
     execution.output = output;
     execution.state = 'running';
@@ -1776,7 +1827,8 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
   }
 
   Future<void> _runJob(_AgentJob job) async {
-    final wrapped = "sh -c ${_quote('cd -- ${_quote(job.cwd)} || exit\n${job.command}')}";
+    final shell = job.shell ?? job.target.defaultShell;
+    final wrapped = shell.isWindows ? job.command : "sh -c ${_quote('cd -- ${_quote(job.cwd)} || exit\n${job.command}')}";
     bool currentTurn() => !_disposed && identical(job.turnToken, _cancel) && job.owner == _owner;
     var submitted = false;
     Timer? watch;
@@ -1803,6 +1855,8 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         },
         timeout: job.timeout,
         cancel: job.cancel,
+        cwd: shell.isWindows ? job.cwd : null,
+        shell: shell,
       );
       job.state = job.exitCode == null
           ? 'outcomeUnknown'
@@ -1908,23 +1962,38 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     if (_answerOnly) {
       return const Err(AppError('notExposed'));
     }
-    final target = _prepared[context.operationId]?.target;
+    final prepared = _prepared[context.operationId];
+    final target = prepared?.target;
     if (target == null || !target.current) {
       return const Err(AppError('scopeChanged'));
+    }
+    if (!prepared!.probed) {
+      if (!await target.supportsPosix(cancel)) return const Err(AppError('unsupported'));
+      check();
+      if (!target.current) return const Err(AppError('scopeChanged'));
+      prepared.probed = true;
     }
     final template = diagnostic
         ? DiagnosticTemplate.values.where((value) => value.name == args['template']).firstOrNull
         : null;
     if (diagnostic && template == null) return const Err(AppError('invalidArgument'));
-    final command = diagnostic ? diagnosticCommand(template!) : args['command'] as String;
-    final cwd = diagnostic ? '/' : args['cwd'] as String;
+    AgentShellKind? shell;
+    if (!diagnostic) {
+      final shellResult = _requestedShell(args, target);
+      if (shellResult is Err<AgentShellKind>) return Err(shellResult.error);
+      shell = (shellResult as Ok<AgentShellKind>).value;
+    }
+    final diagOs = diagnosticOsFor(target.os);
+    final isWindows = diagnostic ? target.isWindows : shell!.isWindows;
+    final command = diagnostic ? diagnosticCommand(template!, os: diagOs) : args['command'] as String;
+    final cwd = diagnostic ? (isWindows ? r'C:\' : '/') : args['cwd'] as String;
     if ((!diagnostic &&
             (command.trim().isEmpty ||
                 command.contains('\u0000') ||
                 command.length > 2048 ||
-                utf8.encode(command).length > 4096)) ||
-        !cwd.startsWith('/') ||
-        RegExp(r'[\x00-\x1f\x7f]').hasMatch(cwd)) {
+                utf8.encode(command).length > 4096 ||
+                (shell == AgentShellKind.cmd && (command.contains('\n') || command.contains('\r'))))) ||
+        !_validCwd(cwd, windows: isWindows)) {
       return const Err(AppError('invalidArgument'));
     }
     final execution =
@@ -1982,10 +2051,12 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       execution.exitCode = diagnostic
           ? await runAgentDiagnostic(target, template!, append, cancel)
           : await target.execute(
-              "sh -c ${_quote('cd -- ${_quote(cwd)} || exit\n$command')}",
+              isWindows ? command : "sh -c ${_quote('cd -- ${_quote(cwd)} || exit\n$command')}",
               append,
               timeout: Duration(seconds: (args['timeoutSeconds'] as num?)?.toInt() ?? 60),
               cancel: cancel,
+              cwd: isWindows ? cwd : null,
+              shell: shell,
             );
       remoteFinished = true;
       execution.state = execution.exitCode == null
@@ -2019,7 +2090,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       check();
       if (!target.current) throw const AgentFailure('scopeChanged');
       if (diagnostic) {
-        final data = agentDiagnosticProjection(template!, output.stdout);
+        final data = agentDiagnosticProjection(template!, output.stdout, os: diagOs);
         final projection = jsonEncode(data);
         execution.historyTruncated = output.truncated || data['truncated'] == true;
         _shareResult(execution, output, token: token, owner: owner, projection: projection);
@@ -2119,13 +2190,23 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     int? timeoutSeconds,
     String? template,
     String purpose = '',
+    AgentShellKind? shell,
     bool alwaysAsk = false,
     bool rememberable = false,
   }) async {
     final token = _cancel, owner = _owner, access = _access;
     _checkTurn(token, owner);
     final remember = rememberable && host != null && access != null
-        ? jsonEncode([capability.id, capability.version, host.value, access.grants[host], cwd, command, timeoutSeconds])
+        ? jsonEncode([
+            capability.id,
+            capability.version,
+            host.value,
+            access.grants[host],
+            cwd,
+            command,
+            timeoutSeconds,
+            shell?.name,
+          ])
         : null;
     if (remember != null && access!.approvals.contains(remember)) return _ApprovalOutcome.approved;
     if (!alwaysAsk && permissionMode == AgentPermissionMode.auto) return _ApprovalOutcome.approved;
@@ -2138,6 +2219,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         'timeoutSeconds': ?timeoutSeconds,
         'command': command,
         'cwd': cwd,
+        if (shell != null) 'shell': shell.name,
         'template': ?template,
         if (template != null) 'templateVersion': 1,
       });

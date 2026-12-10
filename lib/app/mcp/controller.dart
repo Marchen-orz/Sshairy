@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import '../../foundation/data_dir.dart';
 import '../../foundation/ids.dart';
 import '../../foundation/result.dart';
 import '../../foundation/secret.dart';
+import '../../platform/device_form_factor.dart';
 import '../ai_terminal_hosts.dart';
 import 'http.dart';
 import 'storage.dart';
@@ -23,17 +25,27 @@ const mcpDiagnosticTemplates = DiagnosticTemplate.values;
 
 typedef McpConfig = ({bool enabled, int port, McpApprovalMode mode, Map<String, String> hosts, Duration idleTimeout});
 
-final mcpRouteDigestsProvider = Provider<Map<HostId, String>>(
-  (ref) => {
-    for (final host in aiTerminalHosts(ref.watch(hostsProvider)))
+final mcpRouteDigestsProvider = Provider<Map<HostId, String>>((ref) {
+  final saved = aiTerminalHosts(ref.watch(hostsProvider));
+  final hasLocal =
+      isDesktopPlatform && !saved.any((h) => h.id == localAgentHostId) && ref.watch(localShellsProvider).isNotEmpty;
+  return {
+    if (hasLocal)
+      localAgentHostId: conversationRouteFingerprint(
+        'local:${Platform.operatingSystem}:${Platform.localHostname}',
+        trustRevision: 0,
+        credentialRevision: 0,
+        securitySession: 'mcp',
+      ),
+    for (final host in saved)
       host.id: conversationRouteFingerprint(
         host.signature,
         trustRevision: 0,
         credentialRevision: 0,
         securitySession: 'mcp',
       ),
-  },
-);
+  };
+});
 McpConfig _config(Settings settings) => (
   enabled: settings.get(SettingKeys.mcpEnabled),
   port: settings.get(SettingKeys.mcpPort),
@@ -397,11 +409,13 @@ class McpController extends ChangeNotifier {
       {
         'name': tool.name,
         'description': switch (tool.capability) {
-          'agent.hosts' => 'List available saved host IDs and aliases in pages.',
+          'agent.hosts' =>
+            'List available saved host IDs and aliases (including the local desktop target "local" with its shells when in scope) in pages.',
           'agent.terminalHistory' => 'Read bounded history for the specified sessionId after local approval.',
           'agent.terminalScreen' => 'Read visible text for the specified sessionId after approving this read locally.',
           'agent.jobs.start' =>
-            'Start one authorized remote POSIX command in the background. Give a short, concrete purpose. '
+            'Start one authorized command in the background on an SSH host or the local desktop target "local" '
+                '(optional shell: powershell, pwsh, cmd or posix). Give a short, concrete purpose. '
                 'The job belongs to this MCP session and is cancelled when the session ends.',
           'local.requestAccess' =>
             'Ask the desktop user to pick a local file or folder for this MCP session. Give a short purpose. '
@@ -602,10 +616,13 @@ class McpCall implements AgentAuthority, AgentInvocation {
 
   bool _terminalCurrent(TerminalHistorySession terminal) {
     if (_owner.terminalHistory?.isCurrent(terminal) != true) return false;
+    final routes = _owner.routes();
     if (terminal.target case SshTerminalAiTarget(:final hostId)) {
-      final routes = _owner.routes();
       return routes.containsKey(hostId) &&
           (_mode != McpApprovalMode.automatic || _owner.inAutomaticScope(hostId, routes));
+    }
+    if (routes.containsKey(localAgentHostId)) {
+      return _mode != McpApprovalMode.automatic || _owner.inAutomaticScope(localAgentHostId, routes);
     }
     return _mode != McpApprovalMode.automatic;
   }
@@ -737,10 +754,17 @@ class McpCall implements AgentAuthority, AgentInvocation {
     }
     final windowTargets = (_resource?.details['sessions'] as List?)?.cast<Map<String, Object?>>() ?? const [];
     final hosts = <HostId>{...?_resource?.hosts};
+    final currentRoutes = _owner.routes();
     for (final window in windowTargets) {
       if (window['hostId'] case final String host) {
         hosts.add(HostId(host));
-      } else if (_mode == McpApprovalMode.automatic || window['targetKind'] != 'local') {
+      } else if (window['targetKind'] == 'local') {
+        if (currentRoutes.containsKey(localAgentHostId)) {
+          hosts.add(localAgentHostId);
+        } else if (_mode == McpApprovalMode.automatic) {
+          return const Err(AppError('outsideScope'));
+        }
+      } else {
         return const Err(AppError('outsideScope'));
       }
     }

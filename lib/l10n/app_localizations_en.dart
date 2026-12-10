@@ -2829,7 +2829,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAgentDiagnosticScope =>
-      'Fixed Linux diagnostics may send OS, kernel, load, memory, disk mounts and capacity to the selected model. Process arguments and environment variables are excluded.';
+      'Fixed diagnostics may send OS, kernel, memory, disk mounts and capacity to the selected model. Process arguments and environment variables are excluded.';
 
   @override
   String aiAgentExitCode(int code) {
@@ -2852,7 +2852,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAgentShellPermission =>
-      'This command runs with the SSH account\'s permissions and may change files or access the network. Approval also lets Airy use its bounded output. Stopping closes this client\'s channel; remote processes may continue.';
+      'This command runs with the target account\'s permissions (SSH user or current local OS user) and may change files or access the network. Approval also lets Airy use its bounded output. Stopping closes this client\'s channel or local process tree; remote processes may continue.';
 
   @override
   String get aiAgentReject => 'Reject';
@@ -4439,4 +4439,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trayShow => 'Show Sshairy';
+
+  @override
+  String mcpLocalHost(String name) {
+    return 'Local ($name)';
+  }
 }

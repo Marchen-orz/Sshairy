@@ -1165,6 +1165,15 @@ class _Target implements AgentTarget {
   final identity = 'fake-connection', display = 'fake';
   @override
   bool current = true;
+  @override
+  AgentShellKind get defaultShell => hostId == localAgentHostId ? AgentShellKind.powershell : AgentShellKind.posix;
+  @override
+  List<AgentShellKind> get availableShells =>
+      hostId == localAgentHostId ? const [AgentShellKind.powershell, AgentShellKind.cmd] : const [AgentShellKind.posix];
+  @override
+  AgentTargetOs get os => hostId == localAgentHostId ? AgentTargetOs.windows : AgentTargetOs.linux;
+  @override
+  bool get isWindows => defaultShell.isWindows;
 
   @override
   Future<bool> supportsPosix(CancellationToken cancel) async => true;
@@ -1175,6 +1184,8 @@ class _Target implements AgentTarget {
     void Function(bool, Uint8List) output, {
     required Duration timeout,
     required CancellationToken cancel,
+    String? cwd,
+    AgentShellKind? shell,
   }) async {
     backend.commands.add(command);
     if (backend.block) {

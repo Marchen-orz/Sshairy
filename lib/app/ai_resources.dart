@@ -160,14 +160,18 @@ class AppAgentResources implements AgentResourceReader {
       final session = current[leaf.session];
       if (session == null) return null;
       final createsShell = capability == 'workspace.split' || capability == 'session.reconnect';
-      if (createsShell && session.isLocal) return null;
-      final host = session.sshHost;
-      if (host != null && !focus) {
-        final saved = hosts().where((h) => h.id == host.id).firstOrNull;
-        if (saved == null || host.transient) return null;
-        if (createsShell && ConnectionManager.keyOf(host) != ConnectionManager.keyOf(saved)) return null;
-        affected.add(host.id);
+      if (session.isLocal) {
+        if (!focus) affected.add(localAgentHostId);
+      } else {
+        final host = session.sshHost;
+        if (host != null && !focus) {
+          final saved = hosts().where((h) => h.id == host.id).firstOrNull;
+          if (saved == null || host.transient) return null;
+          if (createsShell && ConnectionManager.keyOf(host) != ConnectionManager.keyOf(saved)) return null;
+          affected.add(host.id);
+        }
       }
+      final host = session.sshHost;
       bindings.add([
         leaf.pane.value,
         session.id.value,

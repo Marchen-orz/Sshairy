@@ -2719,7 +2719,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiAgentDiagnosticScope =>
-      '固定 Linux 诊断可向所选模型发送系统、内核、负载、内存、磁盘挂载点及容量，不含进程参数和环境变量。';
+      '固定诊断可向所选模型发送系统、内核、内存、磁盘挂载点及容量，不含进程参数和环境变量。';
 
   @override
   String aiAgentExitCode(int code) {
@@ -2742,7 +2742,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiAgentShellPermission =>
-      '命令以 SSH 账号权限执行，可能修改文件或访问网络。批准也允许 Airy 使用该操作的有界输出。停止会关闭本客户端的通道，远端进程仍可能继续。';
+      '命令以目标账号权限执行（SSH 账号或当前本机 OS 用户），可能修改文件或访问网络。批准也允许 Airy 使用该操作的有界输出。停止会关闭通道或清理本机进程树，远端进程仍可能继续。';
 
   @override
   String get aiAgentReject => '拒绝';
@@ -4237,4 +4237,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get trayShow => '显示 Sshairy';
+
+  @override
+  String mcpLocalHost(String name) {
+    return '本机（$name）';
+  }
 }

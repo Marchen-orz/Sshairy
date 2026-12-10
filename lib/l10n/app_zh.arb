@@ -870,7 +870,7 @@
   "aiAgentToolExecuteHint": "通过独立 SSH 通道执行已获授权的命令。",
   "aiAgentToolOutput": "读取输出",
   "aiAgentToolOutputHint": "读取已获准共享的命令输出。",
-  "aiAgentDiagnosticScope": "固定 Linux 诊断可向所选模型发送系统、内核、负载、内存、磁盘挂载点及容量，不含进程参数和环境变量。",
+  "aiAgentDiagnosticScope": "固定诊断可向所选模型发送系统、内核、内存、磁盘挂载点及容量，不含进程参数和环境变量。",
   "aiAgentExitCode": "退出码：{code}",
   "@aiAgentExitCode": {"placeholders": {"code": {"type": "int"}}},
   "aiAgentExecutionTimeout": "执行超时：{seconds} 秒",
@@ -878,7 +878,7 @@
   "aiAgentTruncated": "输出已截断。",
   "aiAgentShowOutput": "查看本地输出",
   "aiAgentHideOutput": "收起输出",
-  "aiAgentShellPermission": "命令以 SSH 账号权限执行，可能修改文件或访问网络。批准也允许 Airy 使用该操作的有界输出。停止会关闭本客户端的通道，远端进程仍可能继续。",
+  "aiAgentShellPermission": "命令以目标账号权限执行（SSH 账号或当前本机 OS 用户），可能修改文件或访问网络。批准也允许 Airy 使用该操作的有界输出。停止会关闭通道或清理本机进程树，远端进程仍可能继续。",
   "aiAgentReject": "拒绝",
   "aiAgentApprove": "仅批准此次",
   "aiAgentNewTask": "新会话",
@@ -1362,5 +1362,6 @@
   "closeActionTray": "最小化到托盘",
   "closeTitle": "关闭 Sshairy？",
   "closeDontAsk": "下次不再提醒",
-  "trayShow": "显示 Sshairy"
+  "trayShow": "显示 Sshairy",
+  "mcpLocalHost": "本机（{name}）"
 }

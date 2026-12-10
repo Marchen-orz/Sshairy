@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -108,6 +109,12 @@ class _McpSettingsState extends ConsumerState<McpSettings> {
             final routes = controller.routes();
             final saved = ref.watch(hostsProvider).where((host) => !host.transient).toList();
             final selectable = saved.where((host) => digests.containsKey(host.id)).toList();
+            final hasLocal = digests.containsKey(localAgentHostId);
+            final allSelectableIds = <HostId>[
+              if (hasLocal) localAgentHostId,
+              for (final host in selectable) host.id,
+            ];
+            final localTitle = l.mcpLocalHost(Platform.localHostname);
             return AppDialog(
               title: Text(l.mcpModeAuto),
               content: SingleChildScrollView(
@@ -119,17 +126,38 @@ class _McpSettingsState extends ConsumerState<McpSettings> {
                       title: l.selectAll,
                       checkbox: true,
                       value:
-                          selectable.isNotEmpty && selectable.every((host) => hosts[host.id.value] == digests[host.id]),
-                      onChanged: selectable.isEmpty && hosts.isEmpty
+                          allSelectableIds.isNotEmpty &&
+                          allSelectableIds.every((id) => hosts[id.value] == digests[id]),
+                      onChanged: allSelectableIds.isEmpty && hosts.isEmpty
                           ? null
                           : (value) => _change(
                               () => write.set(SettingKeys.mcpHosts, {
                                 if (value)
-                                  for (final host in selectable) host.id.value: digests[host.id]!,
+                                  for (final id in allSelectableIds) id.value: digests[id]!,
                               }),
                             ),
                     ),
                     const Divider(height: Space.sm),
+                    if (hasLocal || hosts.containsKey(localAgentHostId.value))
+                      AppToggleRow(
+                        title: hosts.containsKey(localAgentHostId.value) &&
+                                !controller.inAutomaticScope(localAgentHostId, routes)
+                            ? l.mcpScopeChanged(localTitle)
+                            : localTitle,
+                        checkbox: true,
+                        value: hosts.containsKey(localAgentHostId.value),
+                        onChanged: !hosts.containsKey(localAgentHostId.value) && !hasLocal
+                            ? null
+                            : (value) => _change(() {
+                                final next = {...hosts};
+                                if (value) {
+                                  next[localAgentHostId.value] = digests[localAgentHostId]!;
+                                } else {
+                                  next.remove(localAgentHostId.value);
+                                }
+                                return write.set(SettingKeys.mcpHosts, next);
+                              }),
+                      ),
                     for (final host in saved)
                       AppToggleRow(
                         title: hosts.containsKey(host.id.value) && !controller.inAutomaticScope(host.id, routes)
@@ -163,7 +191,11 @@ class _McpSettingsState extends ConsumerState<McpSettings> {
   Future<void> _audit(McpController controller) async {
     final operations = mcpAuditOperations(await controller.audit.recent());
     if (!mounted) return;
-    final names = {for (final host in ref.read(hostsProvider)) host.id.value: host.title};
+    final l = AppLocalizations.of(context);
+    final names = {
+      localAgentHostId.value: l.mcpLocalHost(Platform.localHostname),
+      for (final host in ref.read(hostsProvider)) host.id.value: host.title,
+    };
     await showAppDialog<void>(
       context: context,
       builder: (context) {
@@ -271,9 +303,13 @@ class _McpSettingsState extends ConsumerState<McpSettings> {
     final enabled = settings.get(SettingKeys.mcpEnabled);
     final mode = settings.get(SettingKeys.mcpMode);
     final hosts = settings.get(SettingKeys.mcpHosts);
-    final scoped = mode == McpApprovalMode.automatic
-        ? ref.watch(hostsProvider).where((host) => !host.transient && hosts.containsKey(host.id.value)).toList()
-        : const <Host>[];
+    final scopedIds = mode == McpApprovalMode.automatic
+        ? <HostId>[
+            if (hosts.containsKey(localAgentHostId.value)) localAgentHostId,
+            for (final host in ref.watch(hostsProvider))
+              if (!host.transient && hosts.containsKey(host.id.value)) host.id,
+          ]
+        : const <HostId>[];
     final port = settings.get(SettingKeys.mcpPort);
     final idleTimeout = settings.get(SettingKeys.mcpIdleTimeout);
     if (_lastSyncedPort != port && !_portFocus.hasFocus) {
@@ -352,8 +388,8 @@ class _McpSettingsState extends ConsumerState<McpSettings> {
                       McpApprovalMode.automatic: l.mcpModeAuto,
                     };
                     void select(McpApprovalMode value) => _change(() => write.set(SettingKeys.mcpMode, value));
-                    final routes = scoped.isEmpty ? const <HostId, String>{} : controller.routes();
-                    final changed = scoped.any((host) => !controller.inAutomaticScope(host.id, routes));
+                    final routes = scopedIds.isEmpty ? const <HostId, String>{} : controller.routes();
+                    final changed = scopedIds.any((id) => !controller.inAutomaticScope(id, routes));
                     return Wrap(
                       spacing: Space.sm,
                       runSpacing: Space.sm,
@@ -385,7 +421,7 @@ class _McpSettingsState extends ConsumerState<McpSettings> {
                               size: 16,
                               color: changed ? theme.colorScheme.error : null,
                             ),
-                            label: Text(l.mcpScopeHosts(scoped.length)),
+                            label: Text(l.mcpScopeHosts(scopedIds.length)),
                           ),
                       ],
                     );
@@ -579,6 +615,9 @@ class _McpPromptsState extends ConsumerState<McpPrompts> {
   };
 
   String _hostPrompt(AppLocalizations l, McpHostApproval approval) {
+    if (approval.host.id == localAgentHostId) {
+      return l.mcpHostPrompt(approval.client.label, l.mcpLocalHost(Platform.localHostname));
+    }
     final saved = ref.read(hostsProvider).where((host) => host.id == approval.host.id).firstOrNull;
     final target = saved == null
         ? approval.host.id.value

@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -60,7 +62,10 @@ List<Override> appOverrides() => [
   agentFocusedHostProvider.overrideWith((ref) {
     final tab = ref.watch(workspaceProvider).activeTab;
     final sessions = ref.watch(terminalSessionsProvider);
-    final host = tab == null ? null : sessions[tab.layout.focusedLeaf.session]?.sshHost;
+    final session = tab == null ? null : sessions[tab.layout.focusedLeaf.session];
+    if (session == null) return null;
+    if (session.isLocal) return isDesktopPlatform ? localAgentHostId : null;
+    final host = session.sshHost;
     return host == null || host.transient ? null : host.id;
   }),
   agentTerminalFillProvider.overrideWith((ref) {
@@ -79,6 +84,7 @@ List<Override> appOverrides() => [
   }),
   agentConversationRoutesProvider.overrideWith((ref) {
     var bindings = <HostId, ({String signature, String session})>{};
+    final localSession = newId();
     // Observe every saved snapshot so changing a route back cannot revive an old grant.
     ref.listen(hostsProvider, (_, hosts) {
       bindings = {
@@ -92,7 +98,15 @@ List<Override> appOverrides() => [
     return () {
       final trustRevision = ref.read(hostTrustProvider).revision;
       final credentialRevision = ref.read(connectionCredentialsProvider).revision;
+      final hasLocal = isDesktopPlatform && !bindings.containsKey(localAgentHostId) && ref.read(localShellsProvider).isNotEmpty;
       return {
+        if (hasLocal)
+          localAgentHostId: conversationRouteFingerprint(
+            'local:${Platform.operatingSystem}:${Platform.localHostname}',
+            trustRevision: 0,
+            credentialRevision: 0,
+            securitySession: localSession,
+          ),
         for (final entry in bindings.entries)
           entry.key: conversationRouteFingerprint(
             entry.value.signature,
@@ -109,6 +123,14 @@ List<Override> appOverrides() => [
       ref.read(connectionManagerProvider),
       () => ref.read(hostsProvider),
       systems: () => ref.read(hostSystemsProvider),
+      localShells: isDesktopPlatform ? () => ref.read(localShellsProvider) : null,
+      focusedLocalShell: isDesktopPlatform
+          ? () {
+              final tab = ref.read(workspaceProvider).activeTab;
+              if (tab == null) return null;
+              return ref.read(terminalSessionsProvider)[tab.layout.focusedLeaf.session]?.localShell?.kind;
+            }
+          : null,
     ),
   ),
   configStoresProvider.overrideWith(

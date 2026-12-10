@@ -22,6 +22,10 @@ List<Capability> aiCapabilities(Ref ref) {
     'additionalProperties': false,
   };
   const host = {'type': 'string', 'minLength': 1, 'maxLength': 128};
+  const shellField = {
+    'type': 'string',
+    'enum': ['posix', 'powershell', 'pwsh', 'cmd'],
+  };
   Map<String, Object?> diagnosticSchema(Iterable<DiagnosticTemplate> templates) => schema(
     {
       'hostId': host,
@@ -104,6 +108,7 @@ List<Capability> aiCapabilities(Ref ref) {
           'hostId': host,
           'cwd': {'type': 'string', 'minLength': 1, 'maxLength': 2048},
           'command': {'type': 'string', 'minLength': 1, 'maxLength': 2048},
+          'shell': shellField,
           'purpose': {'type': 'string', 'minLength': 1, 'maxLength': 160},
           'timeoutSeconds': {'type': 'integer', 'minimum': 1, 'maximum': 300},
         },
@@ -139,6 +144,7 @@ List<Capability> aiCapabilities(Ref ref) {
           'hostId': host,
           'cwd': {'type': 'string', 'minLength': 1, 'maxLength': 2048},
           'command': {'type': 'string', 'minLength': 1, 'maxLength': 2048},
+          'shell': shellField,
           'purpose': {'type': 'string', 'minLength': 1, 'maxLength': 160},
           'timeoutSeconds': {'type': 'integer', 'minimum': 1, 'maximum': 300},
         },

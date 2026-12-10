@@ -921,7 +921,7 @@
   "aiAgentToolExecuteHint": "Run an authorized command through a separate SSH channel.",
   "aiAgentToolOutput": "Read output",
   "aiAgentToolOutputHint": "Read command output that has been approved for sharing.",
-  "aiAgentDiagnosticScope": "Fixed Linux diagnostics may send OS, kernel, load, memory, disk mounts and capacity to the selected model. Process arguments and environment variables are excluded.",
+  "aiAgentDiagnosticScope": "Fixed diagnostics may send OS, kernel, memory, disk mounts and capacity to the selected model. Process arguments and environment variables are excluded.",
   "aiAgentExitCode": "Exit code: {code}",
   "@aiAgentExitCode": {"placeholders": {"code": {"type": "int"}}},
   "aiAgentExecutionTimeout": "Execution timeout: {seconds} s",
@@ -929,7 +929,7 @@
   "aiAgentTruncated": "Output was truncated.",
   "aiAgentShowOutput": "Show local output",
   "aiAgentHideOutput": "Hide output",
-  "aiAgentShellPermission": "This command runs with the SSH account's permissions and may change files or access the network. Approval also lets Airy use its bounded output. Stopping closes this client's channel; remote processes may continue.",
+  "aiAgentShellPermission": "This command runs with the target account's permissions (SSH user or current local OS user) and may change files or access the network. Approval also lets Airy use its bounded output. Stopping closes this client's channel or local process tree; remote processes may continue.",
   "aiAgentReject": "Reject",
   "aiAgentApprove": "Approve once",
   "aiAgentNewTask": "New conversation",
@@ -1549,5 +1549,7 @@
   "closeActionTray": "Minimize to tray",
   "closeTitle": "Close Sshairy?",
   "closeDontAsk": "Don't remind me again",
-  "trayShow": "Show Sshairy"
+  "trayShow": "Show Sshairy",
+  "mcpLocalHost": "Local ({name})",
+  "@mcpLocalHost": {"placeholders": {"name": {"type": "String"}}}
 }

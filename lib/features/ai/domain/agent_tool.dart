@@ -34,7 +34,7 @@ const agentTools = <AgentTool>[
   AgentTool(
     'host_list',
     'agent.hosts',
-    'List saved host IDs and aliases in pages with hosts, total and nextOffset. Continue using offset=nextOffset to see all hosts. Listing grants no operation permission; another host needs local conversation approval before any connection.',
+    'List saved host IDs and aliases (plus the local desktop target "local" with its available shells when running on desktop) in pages with hosts, total and nextOffset. Continue using offset=nextOffset to see all hosts. Listing grants no operation permission; another host needs local conversation approval before any connection or execution.',
     readOnly: true,
     approval: false,
   ),
@@ -61,7 +61,7 @@ const agentTools = <AgentTool>[
   AgentTool(
     'diagnostics_collect',
     'agent.diagnose',
-    'Collect a fixed Linux system, storage, process, listening-port or service-state template. Local read approval includes use of its bounded whitelisted result.',
+    'Collect a fixed Linux, macOS, BSD Unix or Windows system, storage, process, listening-port or service-state template on an SSH host or the local target "local". Local read approval includes use of its bounded whitelisted result.',
     readOnly: true,
     approval: false,
     hostFields: ['hostId'],
@@ -69,7 +69,7 @@ const agentTools = <AgentTool>[
   AgentTool(
     'command_execute',
     'agent.execute',
-    'Propose one exact remote POSIX command under the locally selected permission mode. Include purpose, a short concrete phrase saying what the command checks or changes. Approval includes use of its bounded output.',
+    'Propose one exact command on an SSH host or the local desktop target "local" under the locally selected permission mode. Use an absolute POSIX path on Linux/macOS targets or an absolute Windows path (e.g. D:\\Projects) on Windows targets; optionally set shell (powershell, pwsh, cmd or posix). Include purpose, a short concrete phrase saying what the command checks or changes. Approval includes use of its bounded output.',
     hostFields: ['hostId'],
   ),
   AgentTool(
@@ -83,7 +83,7 @@ const agentTools = <AgentTool>[
   AgentTool(
     'job_start',
     'agent.jobs.start',
-    'Start one exact remote POSIX command in the background. Include purpose, a short concrete phrase saying what the command checks or changes. Approval matches command_execute; the job ends with this turn.',
+    'Start one exact command in the background on an SSH host or the local desktop target "local" (optionally setting shell: powershell, pwsh, cmd or posix). Include purpose, a short concrete phrase saying what the command checks or changes. Approval matches command_execute; the job ends with this turn.',
     hostFields: ['hostId'],
   ),
   AgentTool(
@@ -211,7 +211,7 @@ const agentTools = <AgentTool>[
   AgentTool(
     'session_open',
     'session.open',
-    'Open a visible terminal tab for one saved host. For external MCP use, call this only when the user explicitly asks to open a tab in Sshairy. For commands, diagnostics, and file operations use the corresponding background tools. Trust and authentication still use the normal user flow.',
+    'Open a visible terminal tab for one saved SSH host or the local desktop target "local" (with optional shell: powershell, pwsh, cmd or posix). For external MCP use, call this only when the user explicitly asks to open a tab in Sshairy. For commands, diagnostics, and file operations use the corresponding background tools. Trust and authentication still use the normal user flow.',
     hostFields: ['hostId'],
   ),
   AgentTool(
@@ -223,7 +223,7 @@ const agentTools = <AgentTool>[
   AgentTool(
     'session_reconnect',
     'session.reconnect',
-    'Reconnect an exact SSH pane using tabId/paneId; omit paneId for the focused pane of the selected or active tab. Never replays old input or commands.',
+    'Reconnect an exact SSH or local pane using tabId/paneId; omit paneId for the focused pane of the selected or active tab. Never replays old input or commands.',
     approval: true,
   ),
   AgentTool(
@@ -235,7 +235,7 @@ const agentTools = <AgentTool>[
   AgentTool(
     'workspace_split',
     'workspace.split',
-    'Split one SSH pane horizontally or vertically, opening a fresh authorized remote shell and returning the new tabId/paneId. Omit tabId and paneId for the focused pane. Local shells cannot be duplicated by the agent.',
+    'Split one SSH or local pane horizontally or vertically, opening a fresh authorized shell and returning the new tabId/paneId. Omit tabId and paneId for the focused pane.',
     approval: true,
   ),
   AgentTool(

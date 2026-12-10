@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../foundation/ids.dart';
 import '../../foundation/result.dart';
+import '../../features/ai/api.dart' show localAgentHostId;
 import '../../features/capabilities/api.dart';
 import '../../features/hosts/api.dart';
 import '../../features/terminal/api.dart';
@@ -21,13 +22,43 @@ List<Capability> workspaceCapabilities(Ref ref) {
         'type': 'object',
         'properties': {
           'hostId': {'type': 'string'},
+          'shell': {
+            'type': 'string',
+            'enum': ['posix', 'powershell', 'pwsh', 'cmd'],
+          },
         },
         'required': ['hostId'],
       },
       agentExposed: true,
       externalAgentExposed: true,
       (a, context) async {
-        final host = ref.read(hostsProvider.notifier).byId(HostId(a.require<String>('hostId')));
+        final rawHost = a.require<String>('hostId');
+        if (HostId(rawHost) == localAgentHostId) {
+          final shells = ref.read(localShellsProvider);
+          final requested = a.optional<String>('shell');
+          LocalShell? picked;
+          if (requested != null) {
+            picked = shells.where((s) => _matchesLocalShell(s.kind, requested)).firstOrNull;
+            if (picked == null) return const Err(AppError('notFound', detail: 'localShell'));
+          } else {
+            const preferred = [
+              LocalShellKind.pwsh,
+              LocalShellKind.powershell,
+              LocalShellKind.cmd,
+              LocalShellKind.zsh,
+              LocalShellKind.bash,
+              LocalShellKind.sh,
+            ];
+            for (final kind in preferred) {
+              picked = shells.where((s) => s.kind == kind).firstOrNull;
+              if (picked != null) break;
+            }
+            picked ??= shells.firstOrNull;
+          }
+          if (picked == null) return const Err(AppError('notFound', detail: 'localShell'));
+          return Ok({'tabId': workspace().openLocal(picked).value});
+        }
+        final host = ref.read(hostsProvider.notifier).byId(HostId(rawHost));
         if (host == null) return const Err(AppError('notFound', detail: 'host'));
         final tab = workspace().openHost(
           host,
@@ -148,9 +179,6 @@ List<Capability> workspaceCapabilities(Ref ref) {
         if (tab == null) return const Err(AppError('cannotSplit'));
         final leaf = _leaf(tab, a.optional<String>('paneId'));
         if (leaf == null) return const Err(AppError('notFound', detail: 'pane'));
-        if (context.origin.isAgent && workspace().session(leaf.session)?.isLocal == true) {
-          return const Err(AppError('notExposed'));
-        }
         final added = workspace().splitPane(
           tab.id,
           leaf.pane,
@@ -232,7 +260,6 @@ List<Capability> workspaceCapabilities(Ref ref) {
         if (leaf == null) return const Err(AppError('notFound', detail: 'pane'));
         final s = workspace().session(leaf.session);
         if (s == null) return const Err(AppError('notFound', detail: 'session'));
-        if (context.origin.isAgent && s.isLocal) return const Err(AppError('notExposed'));
         if (!s.canReconnect) return const Err(AppError('cannotReconnect'));
         unawaited(s.connect(null, context.origin == Origin.externalAgent ? () => context.isCurrent : null));
         return const Ok(null);
@@ -303,6 +330,15 @@ List<Capability> workspaceCapabilities(Ref ref) {
     ),
   ];
 }
+
+bool _matchesLocalShell(LocalShellKind kind, String name) => switch (name) {
+  'pwsh' => kind == LocalShellKind.pwsh,
+  'powershell' => kind == LocalShellKind.powershell,
+  'cmd' => kind == LocalShellKind.cmd,
+  'posix' =>
+    kind == LocalShellKind.sh || kind == LocalShellKind.bash || kind == LocalShellKind.zsh || kind == LocalShellKind.unix,
+  _ => false,
+};
 
 WorkspaceTab? _tab(Ref ref, TabId id) => ref.read(workspaceProvider).tabs.where((t) => t.id == id).firstOrNull;
 

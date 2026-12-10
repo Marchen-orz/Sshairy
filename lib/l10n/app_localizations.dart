@@ -5177,7 +5177,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAgentDiagnosticScope.
   ///
   /// In en, this message translates to:
-  /// **'Fixed Linux diagnostics may send OS, kernel, load, memory, disk mounts and capacity to the selected model. Process arguments and environment variables are excluded.'**
+  /// **'Fixed diagnostics may send OS, kernel, memory, disk mounts and capacity to the selected model. Process arguments and environment variables are excluded.'**
   String get aiAgentDiagnosticScope;
 
   /// No description provided for @aiAgentExitCode.
@@ -5213,7 +5213,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAgentShellPermission.
   ///
   /// In en, this message translates to:
-  /// **'This command runs with the SSH account\'s permissions and may change files or access the network. Approval also lets Airy use its bounded output. Stopping closes this client\'s channel; remote processes may continue.'**
+  /// **'This command runs with the target account\'s permissions (SSH user or current local OS user) and may change files or access the network. Approval also lets Airy use its bounded output. Stopping closes this client\'s channel or local process tree; remote processes may continue.'**
   String get aiAgentShellPermission;
 
   /// No description provided for @aiAgentReject.
@@ -8017,6 +8017,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show Sshairy'**
   String get trayShow;
+
+  /// No description provided for @mcpLocalHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Local ({name})'**
+  String mcpLocalHost(String name);
 }
 
 class _AppLocalizationsDelegate
