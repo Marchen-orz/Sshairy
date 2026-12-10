@@ -4213,4 +4213,28 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get shortcutTogglePrivacyMode => '切换隐私模式';
+
+  @override
+  String get updateExtracting => '正在解压更新…';
+
+  @override
+  String get autoUpdate => '自动下载更新';
+
+  @override
+  String get closeAction => '关闭按钮';
+
+  @override
+  String get closeActionAsk => '询问';
+
+  @override
+  String get closeActionTray => '最小化到托盘';
+
+  @override
+  String get closeTitle => '关闭 Sshairy？';
+
+  @override
+  String get closeDontAsk => '下次不再提醒';
+
+  @override
+  String get trayShow => '显示 Sshairy';
 }

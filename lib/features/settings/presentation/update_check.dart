@@ -15,7 +15,10 @@ import '../../../platform/device_form_factor.dart';
 import '../../../platform/mobile_platform.dart';
 import '../adapters/release_notes_view.dart';
 import '../application/update_download.dart';
+import '../application/update_staging.dart';
+import '../application/update_store.dart';
 import '../application/updates.dart';
+import '../settings.dart';
 
 const runtimeUpdateInterval = Duration(minutes: 30);
 
@@ -82,9 +85,36 @@ class _StartupUpdatePromptState extends ConsumerState<StartupUpdatePrompt> {
         }
       });
     }
+    unawaited(_restoreStaged());
     await _check();
     if (!mounted || !widget.enabled) return;
     _timer = Timer.periodic(widget.interval, (_) => _recheck());
+  }
+
+  /// A verified update from an earlier run applies when the app exits, whether or not a check succeeds this time.
+  Future<void> _restoreStaged() async {
+    try {
+      await ref.read(updateStoreProvider).prune(updateIsNewer);
+      if (mounted) await ref.read(updateStagingProvider.notifier).restore();
+    } on Object {
+      // No update directory or an unreadable one: the update dialog starts from scratch.
+    }
+  }
+
+  /// With automatic updates on, a package this build can unpack itself is fetched without a dialog.
+  Future<bool> _autoStage(UpdateState state) async {
+    final latest = state.latest;
+    if (latest == null || state.status != UpdateStatus.available) return false;
+    try {
+      if (!ref.read(settingsProvider).get(SettingKeys.autoUpdate)) return false;
+      final delivery = await ref.read(updateDeliveryProvider.future);
+      final zip = delivery.inPlaceAssetFor(latest.assets);
+      if (zip == null || await ref.read(updateStoreProvider).applyFailed(latest.version)) return false;
+      if (mounted) unawaited(ref.read(updateStagingProvider.notifier).stage(latest, zip));
+      return true;
+    } on Object {
+      return false;
+    }
   }
 
   Future<void> _check({bool preferRelay = false}) async {
@@ -94,7 +124,7 @@ class _StartupUpdatePromptState extends ConsumerState<StartupUpdatePrompt> {
       await ref.read(updateCheckProvider.notifier).check(preferRelay: preferRelay);
       if (!mounted) return;
       final state = ref.read(updateCheckProvider);
-      if (state.status == UpdateStatus.available) {
+      if (state.status == UpdateStatus.available && !await _autoStage(state) && mounted) {
         await showReleaseNotes(context, state, preferRelay: preferRelay);
       }
     } finally {
@@ -180,6 +210,7 @@ class _StartupUpdatePromptState extends ConsumerState<StartupUpdatePrompt> {
   Future<void> _recheck() async {
     if (!mounted) return;
     await ref.read(updateCheckProvider.notifier).check(silent: true);
+    if (mounted) await _autoStage(ref.read(updateCheckProvider));
   }
 
   @override
@@ -357,6 +388,37 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
   var _installing = false;
   MobileUpdateInstallResult? _installResult;
 
+  var _applyFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.available) unawaited(_restoreDownload());
+  }
+
+  /// A package fetched by an earlier run or dialog counts as downloaded while its file still matches its record.
+  Future<void> _restoreDownload() async {
+    try {
+      final store = ref.read(updateStoreProvider);
+      final failed = await store.applyFailed(widget.latest.version);
+      if (mounted && failed) setState(() => _applyFailed = true);
+      if (mounted) await ref.read(updateStagingProvider.notifier).restore();
+      final record = await store.valid(widget.latest.version);
+      if (!mounted || record == null || record.staged || _download.status != UpdateDownloadStatus.idle) return;
+      setState(() {
+        _download = UpdateDownloadState(
+          UpdateDownloadStatus.ready,
+          path: record.path,
+          received: record.size,
+          total: record.size,
+          sha256: record.sha256,
+        );
+      });
+    } on Object {
+      // Nothing remembered: the dialog offers the download.
+    }
+  }
+
   @override
   void dispose() {
     _downloader?.cancel();
@@ -367,17 +429,36 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
     if (_downloader != null) return;
     final downloader = _downloader = ref.read(updateDownloaderProvider)();
     setState(() => _download = const UpdateDownloadState(UpdateDownloadStatus.downloading));
+    final store = ref.read(updateStoreProvider);
     try {
-      await downloader.download(
+      final ready = await downloader.download(
         widget.latest,
         asset: asset,
         openRelay: openRelay,
         onProgress: (state) {
+          if (state.status == UpdateDownloadStatus.ready) return;
           if (mounted && identical(_downloader, downloader)) {
             setState(() => _download = state);
           }
         },
       );
+      if (ready.path != null && ready.sha256 != null) {
+        try {
+          await store.write(
+            UpdateRecord(
+              version: widget.latest.version,
+              path: ready.path!,
+              size: ready.received,
+              sha256: ready.sha256,
+            ),
+          );
+        } on Object {
+          // A read-only update store still lets this dialog install what it just downloaded.
+        }
+      }
+      if (mounted && identical(_downloader, downloader)) {
+        setState(() => _download = ready);
+      }
     } on UpdateDownloadCancelled {
       if (mounted && identical(_downloader, downloader)) {
         setState(() => _download = const UpdateDownloadState.idle());
@@ -438,14 +519,23 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final latest = widget.latest;
-    final status = _download.status;
     final delivery = widget.available ? ref.watch(updateDeliveryProvider).value : null;
+    final zip = _applyFailed ? null : delivery?.inPlaceAssetFor(latest.assets);
+    final staging = ref.watch(updateStagingProvider);
+    // An unpackable build follows the staging that outlives this dialog; the others download for this dialog only.
+    final shown = zip != null
+        ? (staging.version == latest.version ? staging.download : const UpdateDownloadState.idle())
+        : _download;
+    final status = shown.status;
     final asset = delivery?.assetFor(latest.assets);
     final android = delivery?.operatingSystem == 'android';
     // iOS installs go through the user's own signing, so the release page is the update path.
     final browserOnly = delivery?.operatingSystem == 'ios';
     final relay = android ? ref.watch(updateRequestProvider) : null;
-    final downloading = status == UpdateDownloadStatus.downloading || status == UpdateDownloadStatus.verifying;
+    final downloading =
+        status == UpdateDownloadStatus.downloading ||
+        status == UpdateDownloadStatus.verifying ||
+        status == UpdateDownloadStatus.extracting;
     final installNotice = switch (_installResult) {
       MobileUpdateInstallResult.permission => l.updateAllowInstall,
       MobileUpdateInstallResult.failed => android ? l.updateApkFailed : l.updateLaunchFailed,
@@ -459,7 +549,7 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (delivery != null && asset == null && !browserOnly) ...[
+            if (delivery != null && asset == null && zip == null && !browserOnly) ...[
               Text(l.updateNoPackage, style: theme.textTheme.bodySmall),
               const SizedBox(height: Space.md),
             ],
@@ -482,9 +572,10 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
                 ),
               ),
             ),
-            if (status != UpdateDownloadStatus.idle && !(android && status == UpdateDownloadStatus.ready)) ...[
+            if (status != UpdateDownloadStatus.idle &&
+                !((android || zip != null) && status == UpdateDownloadStatus.ready)) ...[
               const SizedBox(height: Space.md),
-              _DownloadStatus(download: _download),
+              _DownloadStatus(download: shown),
             ],
             if (installNotice != null)
               Text(installNotice, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error)),
@@ -500,7 +591,20 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
           FilledButton(onPressed: _openReleasePage, child: Text(l.openReleasePage))
         else
           TextButton(onPressed: _openReleasePage, child: Text(l.openReleasePage)),
-        if (asset != null) ...[
+        if (zip != null) ...[
+          if (status == UpdateDownloadStatus.ready)
+            FilledButton(
+              onPressed: () => ref.read(updateStagingProvider.notifier).restartToUpdate(),
+              child: Text(l.installNow),
+            )
+          else if (downloading)
+            TextButton(onPressed: ref.read(updateStagingProvider.notifier).cancel, child: Text(l.cancelDownload))
+          else
+            FilledButton(
+              onPressed: () => unawaited(ref.read(updateStagingProvider.notifier).stage(latest, zip)),
+              child: Text(status == UpdateDownloadStatus.failed ? l.retryAction : l.updateDownload),
+            ),
+        ] else if (asset != null) ...[
           if (status == UpdateDownloadStatus.ready)
             FilledButton(
               onPressed: _installing ? null : () => _install(android: android),
@@ -725,6 +829,14 @@ class _DownloadStatus extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(l.updateVerifying, style: text),
+          const SizedBox(height: Space.xs),
+          const LinearProgressIndicator(minHeight: 4),
+        ],
+      ),
+      UpdateDownloadStatus.extracting => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.updateExtracting, style: text),
           const SizedBox(height: Space.xs),
           const LinearProgressIndicator(minHeight: 4),
         ],

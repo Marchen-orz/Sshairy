@@ -79,6 +79,9 @@ try {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [System.IO.Compression.ZipFile]::CreateFromDirectory($bundle, $payload)
         $payloadHash = Get-Sha256 $payload
+        $archive = Join-Path $Destination "$base.zip"
+        Copy-Item -Path $payload -Destination $archive -Force
+        $created += $archive
 
         $digits = [regex]::Matches($version, "\d+") | ForEach-Object { $_.Value }
         $fileVersion = ($digits | Select-Object -First 4) -join "."

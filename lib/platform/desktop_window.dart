@@ -23,24 +23,35 @@ class DesktopWindowState {
 
 /// Native desktop operations; the runner reports whether Flutter draws the window buttons.
 class DesktopWindow extends ValueNotifier<DesktopWindowState> {
-  DesktopWindow({MethodChannel? channel, bool? windows, TargetPlatform? platform})
-    : _channel = channel ?? const MethodChannel('sshairy/window'),
-      _desktop =
-          windows ??
-          (!kIsWeb &&
-              const {
-                TargetPlatform.windows,
-                TargetPlatform.macOS,
-                TargetPlatform.linux,
-              }.contains(platform ?? defaultTargetPlatform)),
-      super(const DesktopWindowState());
+  DesktopWindow({
+    MethodChannel? channel,
+    bool? windows,
+    TargetPlatform? platform,
+    Future<AppExitResponse> Function(AppExitType)? exitApplication,
+  }) : _channel = channel ?? const MethodChannel('sshairy/window'),
+       _traySupported = windows ?? (!kIsWeb && (platform ?? defaultTargetPlatform) == TargetPlatform.windows),
+       _exitApplication = exitApplication ?? ServicesBinding.instance.exitApplication,
+       _desktop =
+           windows ??
+           (!kIsWeb &&
+               const {
+                 TargetPlatform.windows,
+                 TargetPlatform.macOS,
+                 TargetPlatform.linux,
+               }.contains(platform ?? defaultTargetPlatform)),
+       super(const DesktopWindowState());
 
   static final instance = DesktopWindow();
 
   final MethodChannel _channel;
+  final bool _traySupported;
+  final Future<AppExitResponse> Function(AppExitType) _exitApplication;
   final bool _desktop;
   Future<void>? _initializing;
   ({String theme, bool dark})? _brandIcon;
+
+  /// Only the Windows runner has a notification-area tray icon.
+  bool get supportsTray => _traySupported;
 
   Future<void> initialize() => _initializing ??= _initialize();
 
@@ -50,6 +61,7 @@ class DesktopWindow extends ValueNotifier<DesktopWindowState> {
       if (call.method == 'state') _update(call.arguments);
       // Alt+F4, the taskbar and the system menu take the same confirmed path as the close button.
       if (call.method == 'closeRequested') await close();
+      if (call.method == 'trayQuit') await quit();
     });
     try {
       _update(await _channel.invokeMethod<Object?>('initialize'));
@@ -87,6 +99,19 @@ class DesktopWindow extends ValueNotifier<DesktopWindowState> {
   Future<void> hide() => _invoke('hide');
   Future<void> show() => _invoke('show');
 
+  /// Hides the window into the Windows notification area; returns false when the runner cannot show a tray icon.
+  Future<bool> hideToTray({required String showLabel, required String quitLabel}) async {
+    if (!_traySupported || !value.supported) return false;
+    try {
+      await _channel.invokeMethod<void>('hideToTray', {'show': showLabel, 'quit': quitLabel});
+      return true;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   /// Temporarily keeps the desktop window above other non-topmost windows while an urgent confirmation dialog is open.
   Future<void> setAlwaysOnTop(bool on) async {
     try {
@@ -121,14 +146,51 @@ class DesktopWindow extends ValueNotifier<DesktopWindowState> {
   }
 
   /// Uses the same cancelable application-exit request as Alt+F4 and the native close menu.
-  Future<AppExitResponse> close() => ServicesBinding.instance.exitApplication(AppExitType.cancelable);
+  Future<AppExitResponse> close() => _exitApplication(AppExitType.cancelable);
 
   var _relaunch = false;
+  var _directQuit = false;
+
+  /// True while the current exit request came from an explicit quit, restart or installer rather than the close button.
+  bool get isDirectQuit => _directQuit || _relaunch;
+
+  /// Runs once everything is saved, right before exit. It gets whether a relaunch was asked for and returns true
+  /// when it has already started the app again.
+  Future<bool> Function(bool relaunch)? beforeExit;
+
+  /// Releases the single-instance lock right before starting a replacement copy so it never races the exiting process.
+  Future<void> Function()? releaseSingleInstance;
+
+  /// Restores the window from the tray and quits through the confirmed path, bypassing the close-button action.
+  Future<AppExitResponse> quit() async {
+    await show();
+    _directQuit = true;
+    final AppExitResponse decision;
+    try {
+      decision = await WidgetsBinding.instance.handleRequestAppExit();
+    } finally {
+      _directQuit = false;
+    }
+    if (decision == AppExitResponse.cancel) return AppExitResponse.cancel;
+    return _exitApplication(AppExitType.required);
+  }
 
   /// Closes through the same confirmed path and starts the app again once that close has drained.
   Future<void> restart() async {
     _relaunch = true;
-    if (await close() == AppExitResponse.cancel) _relaunch = false;
+    _directQuit = true;
+    final AppExitResponse decision;
+    try {
+      // On Windows a cancelable System.exitApplication returns before the close observers decide.
+      decision = await WidgetsBinding.instance.handleRequestAppExit();
+    } finally {
+      _directQuit = false;
+    }
+    if (decision == AppExitResponse.cancel) {
+      _relaunch = false;
+      return;
+    }
+    await _exitApplication(AppExitType.required);
   }
 
   /// Gets the real quit decision before handing the package to the OS.
@@ -137,21 +199,36 @@ class DesktopWindow extends ValueNotifier<DesktopWindowState> {
     final installer = File(path).absolute;
     if (!await installer.exists()) throw FileSystemException('Update package unavailable', path);
     // On Windows a cancelable System.exitApplication returns before the close observers decide.
-    if (await WidgetsBinding.instance.handleRequestAppExit() == AppExitResponse.cancel) return;
+    _directQuit = true;
+    final AppExitResponse decision;
+    try {
+      decision = await WidgetsBinding.instance.handleRequestAppExit();
+    } finally {
+      _directQuit = false;
+    }
+    if (decision == AppExitResponse.cancel) return;
     try {
       await _startInstaller(installer);
     } on Object {
       await show();
       rethrow;
     }
-    await ServicesBinding.instance.exitApplication(AppExitType.required);
+    await _exitApplication(AppExitType.required);
   }
 
   /// Called by the close path after everything is saved and released, right before the process exits.
   Future<void> relaunchIfRequested() async {
     if (!_desktop) return;
-    if (_relaunch) {
-      _relaunch = false;
+    final relaunch = _relaunch;
+    _relaunch = false;
+    try {
+      await releaseSingleInstance?.call();
+    } on Object {
+      // The OS releases the handle as soon as this process exits.
+    }
+    // A staged update replaces the files first and starts the new version itself when it is asked to relaunch.
+    if (await beforeExit?.call(relaunch) ?? false) return;
+    if (relaunch) {
       try {
         await Process.start(Platform.resolvedExecutable, const [], mode: ProcessStartMode.detached);
       } on ProcessException {

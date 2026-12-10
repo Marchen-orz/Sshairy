@@ -7969,6 +7969,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Toggle privacy mode'**
   String get shortcutTogglePrivacyMode;
+
+  /// No description provided for @updateExtracting.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpacking the update…'**
+  String get updateExtracting;
+
+  /// No description provided for @autoUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Download updates automatically'**
+  String get autoUpdate;
+
+  /// No description provided for @closeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Close button'**
+  String get closeAction;
+
+  /// No description provided for @closeActionAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask'**
+  String get closeActionAsk;
+
+  /// No description provided for @closeActionTray.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimize to tray'**
+  String get closeActionTray;
+
+  /// No description provided for @closeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Sshairy?'**
+  String get closeTitle;
+
+  /// No description provided for @closeDontAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t remind me again'**
+  String get closeDontAsk;
+
+  /// No description provided for @trayShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Sshairy'**
+  String get trayShow;
 }
 
 class _AppLocalizationsDelegate

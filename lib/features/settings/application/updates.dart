@@ -45,6 +45,7 @@ class ReleaseNote {
 const releaseFeedUrl = 'https://api.github.com/repos/Marchen-orz/Sshairy/releases?per_page=20';
 const releaseFeedPath = '/releases.json';
 const maxUpdateApkBytes = 256 * 1024 * 1024;
+const maxUpdateZipBytes = 512 * 1024 * 1024;
 const androidReleaseAbis = {'arm64-v8a', 'armeabi-v7a', 'x86_64'};
 
 typedef OpenUpdateRelay = Future<FileSystem> Function();
@@ -148,6 +149,7 @@ class UpdateDelivery {
     required this.operatingSystem,
     this.installed = false,
     this.windowsArm64 = false,
+    this.portableWindows = false,
     this.portableAppImage = false,
     this.androidAbis = const [],
   });
@@ -158,6 +160,8 @@ class UpdateDelivery {
       operatingSystem: operatingSystem,
       installed: operatingSystem == 'windows' && _hasUninstaller(),
       windowsArm64: operatingSystem == 'windows' && _isWindowsArm64(),
+      portableWindows:
+          operatingSystem == 'windows' && (Platform.environment['SSHAIRY_PORTABLE_ROOT']?.trim().isNotEmpty ?? false),
       portableAppImage:
           operatingSystem == 'linux' &&
           ((Platform.environment['APPIMAGE']?.isNotEmpty ?? false) ||
@@ -169,8 +173,14 @@ class UpdateDelivery {
   final String operatingSystem;
   final bool installed;
   final bool windowsArm64;
+  final bool portableWindows;
   final bool portableAppImage;
   final List<String> androidAbis;
+
+  /// Windows installs and portable copies unpack the release zip themselves; every other build has no such package.
+  bool get inPlace => operatingSystem == 'windows' && (installed || portableWindows);
+
+  ReleaseAsset? inPlaceAssetFor(List<ReleaseAsset> assets) => inPlace ? selectWindowsZip(assets, arm64: windowsArm64) : null;
 
   ReleaseAsset? assetFor(List<ReleaseAsset> assets) => selectUpdateAsset(
     assets,
@@ -198,6 +208,14 @@ ReleaseAsset? selectUpdateAsset(
     return null;
   }
 
+  ReleaseAsset? macZip() {
+    for (final asset in assets) {
+      final name = asset.name.toLowerCase();
+      if (name.endsWith('.zip') && !name.contains('-windows-')) return asset;
+    }
+    return null;
+  }
+
   if (operatingSystem == 'android') {
     for (final abi in androidAbis.where(androidReleaseAbis.contains)) {
       if (ending('-android-$abi.apk') case final asset?) return asset;
@@ -206,10 +224,23 @@ ReleaseAsset? selectUpdateAsset(
   }
   return switch (operatingSystem) {
     'windows' => _selectWindowsAsset(ending, installed: installed, arm64: windowsArm64),
-    'macos' => ending('.dmg') ?? ending('.zip'),
+    'macos' => ending('.dmg') ?? macZip(),
     'linux' => portableAppImage ? ending('.appimage') ?? ending('.deb') : ending('.deb') ?? ending('.appimage'),
     _ => null,
   };
+}
+
+/// The application directory zip of this architecture; ARM64 machines fall back to x64 like the installers do.
+ReleaseAsset? selectWindowsZip(List<ReleaseAsset> assets, {required bool arm64}) {
+  ReleaseAsset? ending(String suffix) {
+    for (final asset in assets) {
+      if (asset.name.toLowerCase().endsWith(suffix)) return asset;
+    }
+    return null;
+  }
+
+  final x64 = ending('-windows-x64.zip');
+  return arm64 ? ending('-windows-arm64.zip') ?? x64 : x64;
 }
 
 /// ARM64 Windows packages end with `-arm64.exe` so older x64 clients that match `-setup.exe` / `-portable.exe`

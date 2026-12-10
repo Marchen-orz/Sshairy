@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "file_drag_out.h"
 #include "win32_window.h"
@@ -21,6 +22,8 @@ class FlutterWindow : public Win32Window {
 
   // Remembers the frame and maximized state of a visible window for the next launch.
   void SavePlacement();
+  // Releases runner-owned UI handles (tray icon, placement, drag-out) right before process exit.
+  void PrepareExit();
 
  protected:
   // Win32Window:
@@ -35,6 +38,11 @@ class FlutterWindow : public Win32Window {
       const flutter::MethodCall<flutter::EncodableValue>& call,
       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
   void NotifyWindowState();
+  // Restores a hidden or minimized window above the others and takes the tray icon away.
+  void BringToFront();
+  void AddTrayIcon();
+  void RemoveTrayIcon();
+  void ShowTrayMenu();
   flutter::EncodableMap WindowState() const;
   static LRESULT CALLBACK ChildSubclassProc(HWND window, UINT message,
                                             WPARAM wparam, LPARAM lparam,
@@ -48,6 +56,12 @@ class FlutterWindow : public Win32Window {
   bool portable_identity_ = false;
   // Set once Dart listens on the window channel; from then on Dart decides whether a close request quits.
   bool dart_handles_close_ = false;
+  // The notification-area icon stands in for the window while "minimize to tray" keeps it hidden.
+  bool tray_visible_ = false;
+  std::wstring tray_show_label_ = L"Show";
+  std::wstring tray_quit_label_ = L"Quit";
+  // Sent to every top-level window when Explorer restarts, which drops all tray icons.
+  UINT taskbar_created_ = 0;
 
   // The project to run.
   flutter::DartProject project_;

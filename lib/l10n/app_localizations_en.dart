@@ -4415,4 +4415,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shortcutTogglePrivacyMode => 'Toggle privacy mode';
+
+  @override
+  String get updateExtracting => 'Unpacking the update…';
+
+  @override
+  String get autoUpdate => 'Download updates automatically';
+
+  @override
+  String get closeAction => 'Close button';
+
+  @override
+  String get closeActionAsk => 'Ask';
+
+  @override
+  String get closeActionTray => 'Minimize to tray';
+
+  @override
+  String get closeTitle => 'Close Sshairy?';
+
+  @override
+  String get closeDontAsk => 'Don\'t remind me again';
+
+  @override
+  String get trayShow => 'Show Sshairy';
 }

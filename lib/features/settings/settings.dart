@@ -25,6 +25,9 @@ enum HostOrder { name, recent }
 
 enum FilesDock { left, right, bottom }
 
+/// What the window's close button does on Windows: ask each time, hide to the tray, or quit.
+enum CloseAction { ask, tray, quit }
+
 /// What the runner started with; null where the runner does not choose.
 final runningRendererProvider = Provider<Renderer?>((_) => null);
 
@@ -496,6 +499,12 @@ abstract final class SettingKeys {
   /// Asks before every quit; running transfers, unsaved edits and tunnels ask regardless.
   static const confirmQuit = BoolSetting('confirmQuit', true, agentExposed: false);
 
+  /// Chosen in the close dialog with "don't remind me again"; set back to ask to be asked again.
+  static const closeAction = EnumSetting('closeAction', CloseAction.ask, CloseAction.values, agentExposed: false);
+
+  /// Fetches and unpacks a new release in the background where the build can apply it itself.
+  static const autoUpdate = BoolSetting('autoUpdate', true, agentExposed: false);
+
   static const showHidden = BoolSetting('showHidden', true);
 
   /// The import dialog has opened by itself once, for an empty host library (docs/HOST_IMPORT.md).
@@ -605,6 +614,8 @@ abstract final class SettingKeys {
     navigationExpanded,
     navigationWidth,
     confirmQuit,
+    closeAction,
+    autoUpdate,
     showHidden,
     importOffered,
     transferConcurrency,

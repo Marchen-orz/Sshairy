@@ -52,6 +52,7 @@ Future<void> main(List<String> args) async {
       allowForeground: Platform.isWindows ? window.allowForeground : null,
     );
     if (!_instance!.isPrimary) exit(0);
+    window.releaseSingleInstance = _instance!.close;
   }
   // Mobile data stays in the app sandbox (docs/DATA_DIRECTORY.md).
   final location = isDesktopPlatform

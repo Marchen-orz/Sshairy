@@ -554,6 +554,17 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
           }),
         ),
         _Field(l.confirmQuit, toggle(SettingKeys.confirmQuit)),
+        if (Platform.isWindows) ...[
+          _Field(
+            l.closeAction,
+            segmented(SettingKeys.closeAction, {
+              CloseAction.ask: l.closeActionAsk,
+              CloseAction.tray: l.closeActionTray,
+              CloseAction.quit: l.quit,
+            }),
+          ),
+          _Field(l.autoUpdate, toggle(SettingKeys.autoUpdate)),
+        ],
         _Field(
           l.quickBarShow,
           AppSwitch(

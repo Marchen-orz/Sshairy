@@ -45,6 +45,7 @@ const adapters = {
     'lib/features/terminal/adapters/zmodem_files.dart',
   ],
   'zmodem': ['lib/features/terminal/adapters/'],
+  'archive': ['lib/platform/', 'lib/features/settings/adapters/'],
 };
 
 final importLine = RegExp(r'''^\s*(?:import|export|part)\s+['"]([^'"]+)['"]''', multiLine: true);

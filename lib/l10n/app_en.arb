@@ -1541,5 +1541,13 @@
   "privacyModeDisable": "Turn off privacy mode",
   "privacyReveal": "Temporarily show",
   "privacyHide": "Hide",
-  "shortcutTogglePrivacyMode": "Toggle privacy mode"
+  "shortcutTogglePrivacyMode": "Toggle privacy mode",
+  "updateExtracting": "Unpacking the update…",
+  "autoUpdate": "Download updates automatically",
+  "closeAction": "Close button",
+  "closeActionAsk": "Ask",
+  "closeActionTray": "Minimize to tray",
+  "closeTitle": "Close Sshairy?",
+  "closeDontAsk": "Don't remind me again",
+  "trayShow": "Show Sshairy"
 }

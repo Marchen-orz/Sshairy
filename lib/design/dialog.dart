@@ -55,9 +55,17 @@ class DialogMotion extends StatelessWidget {
 }
 
 class AppDialog extends StatelessWidget {
-  const AppDialog({super.key, this.title, this.content, this.actions = const [], this.width = 400, this.icon});
+  const AppDialog({
+    super.key,
+    this.title,
+    this.content,
+    this.leadingAction,
+    this.actions = const [],
+    this.width = 400,
+    this.icon,
+  });
 
-  final Widget? title, content, icon;
+  final Widget? title, content, leadingAction, icon;
   final List<Widget> actions;
   final double width;
 
@@ -100,9 +108,25 @@ class AppDialog extends StatelessWidget {
                         child: content!,
                       ),
                     ),
-                  if (actions.isNotEmpty) ...[
+                  if (leadingAction != null || actions.isNotEmpty) ...[
                     const SizedBox(height: 20),
-                    Wrap(alignment: WrapAlignment.end, spacing: Space.sm, runSpacing: Space.sm, children: actions),
+                    if (leadingAction != null)
+                      Row(
+                        children: [
+                          leadingAction!,
+                          const SizedBox(width: Space.md),
+                          Expanded(
+                            child: Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: Space.sm,
+                              runSpacing: Space.sm,
+                              children: actions,
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      Wrap(alignment: WrapAlignment.end, spacing: Space.sm, runSpacing: Space.sm, children: actions),
                   ],
                 ],
               ),

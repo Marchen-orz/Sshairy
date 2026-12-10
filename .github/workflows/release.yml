@@ -83,7 +83,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
-          path: dist/*.exe
+          path: |
+            dist/*.exe
+            dist/*.zip
           if-no-files-found: error
 
   # Flutter's Windows SDK archive ships an x64 Dart SDK; clearing the stamp on a native ARM64 runner
@@ -139,7 +141,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-arm64
-          path: dist/*.exe
+          path: |
+            dist/*.exe
+            dist/*.zip
           if-no-files-found: error
 
   macos:

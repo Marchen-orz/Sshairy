@@ -1354,5 +1354,13 @@
   "privacyModeDisable": "关闭隐私模式",
   "privacyReveal": "临时查看",
   "privacyHide": "隐藏",
-  "shortcutTogglePrivacyMode": "切换隐私模式"
+  "shortcutTogglePrivacyMode": "切换隐私模式",
+  "updateExtracting": "正在解压更新…",
+  "autoUpdate": "自动下载更新",
+  "closeAction": "关闭按钮",
+  "closeActionAsk": "询问",
+  "closeActionTray": "最小化到托盘",
+  "closeTitle": "关闭 Sshairy？",
+  "closeDontAsk": "下次不再提醒",
+  "trayShow": "显示 Sshairy"
 }

@@ -11,7 +11,7 @@ import '../../../foundation/file_system.dart';
 import '../adapters/file_digest.dart';
 import 'updates.dart';
 
-enum UpdateDownloadStatus { idle, downloading, verifying, ready, failed }
+enum UpdateDownloadStatus { idle, downloading, verifying, extracting, ready, failed }
 
 class UpdateDownloadState {
   const UpdateDownloadState(this.status, {this.received = 0, this.total = 0, this.path, this.sha256});
@@ -129,9 +129,11 @@ class UpdateDownloader {
       await folder.create(recursive: true);
       final name = _safeName(asset.name);
       final apk = name.toLowerCase().endsWith('.apk');
+      final zip = name.toLowerCase().endsWith('.zip');
+      final limit = apk ? maxUpdateApkBytes : (zip ? maxUpdateZipBytes : null);
       final download = await open(asset);
       if (_cancelled) throw const UpdateDownloadCancelled();
-      if (apk && download.size > maxUpdateApkBytes) throw const UpdateDownloadFailure();
+      if (limit != null && download.size > limit) throw const UpdateDownloadFailure();
       final target = File('${folder.path}${Platform.pathSeparator}$name');
       staging = await folder.createTemp('.sshairy-update-');
       final part = File('${staging.path}${Platform.pathSeparator}$name.part');
@@ -142,7 +144,7 @@ class UpdateDownloader {
         await for (final chunk in download.chunks) {
           if (_cancelled) throw const UpdateDownloadCancelled();
           received += chunk.length;
-          if (apk && received > (expectedSize ?? maxUpdateApkBytes)) throw const UpdateDownloadFailure();
+          if (limit != null && received > (expectedSize ?? limit)) throw const UpdateDownloadFailure();
           sink.add(chunk);
           onProgress(UpdateDownloadState(UpdateDownloadStatus.downloading, received: received, total: total));
         }
@@ -154,12 +156,10 @@ class UpdateDownloader {
       onProgress(UpdateDownloadState(UpdateDownloadStatus.verifying, received: received, total: total));
       final expected = await _expectedDigest(open, release, name);
       if (_cancelled) throw const UpdateDownloadCancelled();
-      if (apk && expected == null) throw const UpdateDownloadFailure();
-      if (expected != null) {
-        final actual = await fileSha256(part);
-        if (_cancelled) throw const UpdateDownloadCancelled();
-        if (actual != expected) throw const UpdateDownloadFailure();
-      }
+      if ((apk || zip) && expected == null) throw const UpdateDownloadFailure();
+      final actual = await fileSha256(part);
+      if (_cancelled) throw const UpdateDownloadCancelled();
+      if (expected != null && actual != expected) throw const UpdateDownloadFailure();
       await part.rename(target.path);
       if (_cancelled) throw const UpdateDownloadCancelled();
       final ready = UpdateDownloadState(
@@ -167,7 +167,7 @@ class UpdateDownloader {
         path: target.path,
         received: received,
         total: total,
-        sha256: expected,
+        sha256: actual,
       );
       onProgress(ready);
       return ready;

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/dialog.dart';
 import '../design/floating_window.dart';
+import '../design/theme.dart';
 import '../features/ai/api.dart';
 import '../features/connections/api.dart';
 import '../features/credentials/api.dart';
@@ -54,10 +55,6 @@ class _ShutdownGuardState extends ConsumerState<ShutdownGuard> {
   Future<AppExitResponse> _onExit() async {
     if (_asking) return AppExitResponse.cancel;
     _asking = true;
-    if (!await confirmCloseFloatingWindows()) {
-      _asking = false;
-      return AppExitResponse.cancel;
-    }
     final transfers = ref.read(transfersProvider.notifier);
     final edits = ref.read(editsProvider.notifier);
     final forwards = ref.read(forwardsProvider.notifier);
@@ -74,14 +71,37 @@ class _ShutdownGuardState extends ConsumerState<ShutdownGuard> {
           .values
           .where((s) => s.status == SessionStatus.connected || s.status == SessionStatus.connecting)
           .length;
+      final agentBusy = agent?.busy ?? false;
+      var confirmedByCloseDialog = false;
+      if (!_window.isDirectQuit && _window.supportsTray && _window.value.supported) {
+        final action = ref.read(settingsProvider).get(SettingKeys.closeAction);
+        if (action == CloseAction.tray) {
+          await _hideToTray();
+          return AppExitResponse.cancel;
+        }
+        if (action == CloseAction.ask) {
+          final decision = await _chooseCloseAction(running, unsaved, tunnels, sessions, agentBusy);
+          if (decision == null) return AppExitResponse.cancel;
+          if (decision.remember) {
+            await ref.read(settingsProvider.notifier).set(SettingKeys.closeAction, decision.action);
+          }
+          if (decision.action == CloseAction.tray) {
+            await _hideToTray();
+            return AppExitResponse.cancel;
+          }
+          confirmedByCloseDialog = true;
+        }
+      }
+      if (!await confirmCloseFloatingWindows()) return AppExitResponse.cancel;
       // Work that would be lost always asks; otherwise the confirmQuit setting decides.
       final ask =
-          running > 0 ||
-          unsaved > 0 ||
-          tunnels > 0 ||
-          (agent?.busy ?? false) ||
-          ref.read(settingsProvider).get(SettingKeys.confirmQuit);
-      if (ask && !await _confirm(running, unsaved, tunnels, sessions, agent?.busy ?? false)) {
+          !confirmedByCloseDialog &&
+          (running > 0 ||
+              unsaved > 0 ||
+              tunnels > 0 ||
+              agentBusy ||
+              ref.read(settingsProvider).get(SettingKeys.confirmQuit));
+      if (ask && !await _confirm(running, unsaved, tunnels, sessions, agentBusy)) {
         return AppExitResponse.cancel;
       }
       while (mounted) {
@@ -163,18 +183,49 @@ class _ShutdownGuardState extends ConsumerState<ShutdownGuard> {
     }
   }
 
+  Future<bool> _hideToTray() async {
+    if (!mounted) return false;
+    final l = AppLocalizations.of(context);
+    return _window.hideToTray(showLabel: l.trayShow, quitLabel: l.quit);
+  }
+
+  List<String> _activityLines(
+    AppLocalizations l,
+    int running,
+    int unsaved,
+    int tunnels,
+    int sessions,
+    bool agentBusy,
+  ) => [
+    if (agentBusy) l.aiAgentTitle,
+    if (sessions > 0) l.sessionsOpen(sessions),
+    if (running > 0) l.transfersRunning(running),
+    if (unsaved > 0) l.editsUnsaved(unsaved),
+    if (tunnels > 0) l.forwardsRunning(tunnels),
+    if (running > 0 || unsaved > 0) l.quitNote,
+  ];
+
+  Future<({CloseAction action, bool remember})?> _chooseCloseAction(
+    int running,
+    int unsaved,
+    int tunnels,
+    int sessions,
+    bool agentBusy,
+  ) async {
+    if (!mounted) return null;
+    final l = AppLocalizations.of(context);
+    final lines = _activityLines(l, running, unsaved, tunnels, sessions, agentBusy);
+    return showAppDialog<({CloseAction action, bool remember})>(
+      context: context,
+      builder: (_) => _CloseActionDialog(lines: lines),
+    );
+  }
+
   Future<bool> _confirm(int running, int unsaved, int tunnels, int sessions, bool agentBusy) async {
     if (!mounted) return false;
     final l = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final lines = [
-      if (agentBusy) l.aiAgentTitle,
-      if (sessions > 0) l.sessionsOpen(sessions),
-      if (running > 0) l.transfersRunning(running),
-      if (unsaved > 0) l.editsUnsaved(unsaved),
-      if (tunnels > 0) l.forwardsRunning(tunnels),
-      if (running > 0 || unsaved > 0) l.quitNote,
-    ];
+    final lines = _activityLines(l, running, unsaved, tunnels, sessions, agentBusy);
     return await showAppDialog<bool>(
           context: context,
           builder: (context) => AppDialog(
@@ -228,4 +279,60 @@ class _ShutdownGuardState extends ConsumerState<ShutdownGuard> {
       ],
     ],
   );
+}
+
+class _CloseActionDialog extends StatefulWidget {
+  const _CloseActionDialog({required this.lines});
+
+  final List<String> lines;
+
+  @override
+  State<_CloseActionDialog> createState() => _CloseActionDialogState();
+}
+
+class _CloseActionDialogState extends State<_CloseActionDialog> {
+  var _remember = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return AppDialog(
+      width: 500,
+      title: Text(l.closeTitle),
+      content: widget.lines.isEmpty ? null : Text(widget.lines.join('\n')),
+      leadingAction: InkWell(
+        borderRadius: BorderRadius.circular(Radii.control),
+        onTap: () => setState(() => _remember = !_remember),
+        child: Padding(
+          padding: const EdgeInsets.only(right: Space.xs),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Checkbox(
+                value: _remember,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+                onChanged: (value) => setState(() => _remember = value ?? false),
+              ),
+              const SizedBox(width: Space.xs),
+              Text(l.closeDontAsk, style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(autofocus: true, onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
+        TextButton(
+          onPressed: () => Navigator.pop(context, (action: CloseAction.tray, remember: _remember)),
+          child: Text(l.closeActionTray),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+          onPressed: () => Navigator.pop(context, (action: CloseAction.quit, remember: _remember)),
+          child: Text(l.quit),
+        ),
+      ],
+    );
+  }
 }

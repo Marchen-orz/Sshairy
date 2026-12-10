@@ -52,6 +52,20 @@ std::string Utf8(const std::wstring& text) {
   return out;
 }
 
+std::wstring Wide(const std::string& text) {
+  if (text.empty()) return {};
+  const int size = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), nullptr, 0);
+  std::wstring out(size, L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), out.data(), size);
+  return out;
+}
+
+// Callback message, icon id and menu commands of the tray icon.
+constexpr UINT kTrayMessage = WM_APP + 0x43;
+constexpr UINT kTrayIconId = 1;
+constexpr int kTrayShowCommand = 1;
+constexpr int kTrayQuitCommand = 2;
+
 int CALLBACK CollectFont(const LOGFONTW* font, const TEXTMETRICW* metric, DWORD, LPARAM data) {
   // Names starting with '@' are the vertical-writing variants of CJK fonts.
   if (font->lfFaceName[0] == L'@') return 1;
@@ -191,6 +205,7 @@ bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
     return false;
   }
+  taskbar_created_ = RegisterWindowMessageW(L"TaskbarCreated");
 
   RECT frame = GetClientArea();
   flutter_controller_ = std::make_unique<flutter::FlutterViewController>(
@@ -231,7 +246,24 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+void FlutterWindow::PrepareExit() {
+  SavePlacement();
+  RemoveTrayIcon();
+  if (portable_identity_) {
+    ClearPortableIdentity(GetHandle());
+    portable_identity_ = false;
+  }
+  if (file_drag_out_) {
+    file_drag_out_->Shutdown();
+    file_drag_out_.reset();
+  }
+  if (const HWND window = GetHandle(); window != nullptr) {
+    ShowWindow(window, SW_HIDE);
+  }
+}
+
 void FlutterWindow::OnDestroy() {
+  RemoveTrayIcon();
   if (portable_identity_) {
     ClearPortableIdentity(GetHandle());
     portable_identity_ = false;
@@ -258,6 +290,66 @@ flutter::EncodableMap FlutterWindow::WindowState() const {
       {flutter::EncodableValue("maximizeHovered"),
        flutter::EncodableValue(maximize_hovered_)},
   };
+}
+
+void FlutterWindow::BringToFront() {
+  const HWND window = GetHandle();
+  RemoveTrayIcon();
+  ShowWindow(window, IsIconic(window) ? SW_RESTORE : SW_SHOW);
+  if (GetForegroundWindow() != window && !SetForegroundWindow(window)) {
+    SetWindowPos(window, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    FLASHWINFO flash = {sizeof(flash), window, FLASHW_TRAY | FLASHW_TIMERNOFG, 0, 0};
+    FlashWindowEx(&flash);
+  }
+}
+
+void FlutterWindow::AddTrayIcon() {
+  const HWND window = GetHandle();
+  // The window's own small icon follows the chosen theme.
+  HICON icon = reinterpret_cast<HICON>(SendMessage(window, WM_GETICON, ICON_SMALL, 0));
+  if (icon == nullptr) icon = LoadIcon(GetModuleHandle(nullptr), MAKEINTRESOURCE(IDI_APP_ICON));
+  NOTIFYICONDATAW data = {};
+  data.cbSize = sizeof(data);
+  data.hWnd = window;
+  data.uID = kTrayIconId;
+  data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+  data.uCallbackMessage = kTrayMessage;
+  data.hIcon = icon;
+  lstrcpynW(data.szTip, L"Sshairy", ARRAYSIZE(data.szTip));
+  tray_visible_ = Shell_NotifyIconW(NIM_ADD, &data) != FALSE;
+}
+
+void FlutterWindow::RemoveTrayIcon() {
+  if (!tray_visible_) return;
+  NOTIFYICONDATAW data = {};
+  data.cbSize = sizeof(data);
+  data.hWnd = GetHandle();
+  data.uID = kTrayIconId;
+  Shell_NotifyIconW(NIM_DELETE, &data);
+  tray_visible_ = false;
+}
+
+void FlutterWindow::ShowTrayMenu() {
+  const HWND window = GetHandle();
+  POINT point;
+  GetCursorPos(&point);
+  const HMENU menu = CreatePopupMenu();
+  if (menu == nullptr) return;
+  AppendMenuW(menu, MF_STRING, kTrayShowCommand, tray_show_label_.c_str());
+  AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+  AppendMenuW(menu, MF_STRING, kTrayQuitCommand, tray_quit_label_.c_str());
+  SetMenuDefaultItem(menu, kTrayShowCommand, FALSE);
+  // The menu only closes on an outside click when its owner is the foreground window.
+  SetForegroundWindow(window);
+  const int command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, point.x, point.y, 0,
+                                     window, nullptr);
+  PostMessage(window, WM_NULL, 0, 0);
+  DestroyMenu(menu);
+  if (command == kTrayShowCommand) {
+    BringToFront();
+  } else if (command == kTrayQuitCommand && window_channel_) {
+    window_channel_->InvokeMethod("trayQuit", nullptr);
+  }
 }
 
 void FlutterWindow::NotifyWindowState() {
@@ -347,12 +439,26 @@ void FlutterWindow::HandleWindowMethod(
     const auto* pid = call.arguments() ? std::get_if<int32_t>(call.arguments()) : nullptr;
     if (pid != nullptr && *pid > 0) AllowSetForegroundWindow(static_cast<DWORD>(*pid));
   } else if (method == "show") {
-    ShowWindow(window, IsIconic(window) ? SW_RESTORE : SW_SHOW);
-    if (GetForegroundWindow() != window && !SetForegroundWindow(window)) {
-      SetWindowPos(window, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-      FLASHWINFO flash = {sizeof(flash), window, FLASHW_TRAY | FLASHW_TIMERNOFG, 0, 0};
-      FlashWindowEx(&flash);
+    BringToFront();
+  } else if (method == "hideToTray") {
+    const auto* labels = call.arguments() ? std::get_if<flutter::EncodableMap>(call.arguments()) : nullptr;
+    if (labels != nullptr) {
+      for (const auto& [key, value] : *labels) {
+        const auto* name = std::get_if<std::string>(&key);
+        const auto* text = std::get_if<std::string>(&value);
+        if (name == nullptr || text == nullptr || text->empty() || text->size() > 128) continue;
+        if (*name == "show") tray_show_label_ = Wide(*text);
+        if (*name == "quit") tray_quit_label_ = Wide(*text);
+      }
     }
+    if (!tray_visible_) AddTrayIcon();
+    if (!tray_visible_) {
+      // Without a notification area the window stays where it is instead of vanishing.
+      result->Error("tray_unavailable", "The notification area is unavailable");
+      return;
+    }
+    SavePlacement();
+    ShowWindow(window, SW_HIDE);
   } else if (method == "alwaysOnTop") {
     const auto* on = call.arguments() ? std::get_if<bool>(call.arguments()) : nullptr;
     SetWindowPos(window, (on != nullptr && *on) ? HWND_TOPMOST : HWND_NOTOPMOST,
@@ -441,6 +547,21 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   // quits the message loop itself. The engine's own close handling let the window go without asking.
   if (message == FileDragOut::kTaskMessage) {
     if (file_drag_out_) file_drag_out_->DrainTasks();
+    return 0;
+  }
+  if (message == kTrayMessage) {
+    if (lparam == WM_LBUTTONUP || lparam == WM_LBUTTONDBLCLK) {
+      BringToFront();
+    } else if (lparam == WM_RBUTTONUP || lparam == WM_CONTEXTMENU) {
+      ShowTrayMenu();
+    }
+    return 0;
+  }
+  if (taskbar_created_ != 0 && message == taskbar_created_) {
+    if (tray_visible_) {
+      tray_visible_ = false;
+      AddTrayIcon();
+    }
     return 0;
   }
   if (message == WM_CLOSE && dart_handles_close_ && window_channel_) {
