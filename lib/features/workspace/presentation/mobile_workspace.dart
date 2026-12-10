@@ -1392,6 +1392,14 @@ class _MobileMeTab extends ConsumerWidget {
               if (isMobilePlatform) const UpdateCheckControl(alignment: WrapAlignment.end, compact: true),
             ],
           ),
+          if (isMobilePlatform) ...[
+            const SizedBox(height: Space.xs),
+            choice(l.updateRoute, settings.get(SettingKeys.updateRoute), [
+              AppOption(UpdateRoute.auto, l.updateRouteAuto),
+              const AppOption(UpdateRoute.github, 'GitHub'),
+              AppOption(UpdateRoute.mirror, l.updateRouteMirror),
+            ], (v) => unawaited(writer.set(SettingKeys.updateRoute, v))),
+          ],
           const SizedBox(height: Space.sm),
           LayoutBuilder(
             builder: (context, constraints) {
