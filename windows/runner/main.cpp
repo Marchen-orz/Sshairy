@@ -218,7 +218,17 @@ class UpdateProgressWindow {
     ::DwmSetWindowAttribute(hwnd_, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
     ::ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
     ::UpdateWindow(hwnd_);
+    shown_at_ = ::GetTickCount64();
     Pump();
+  }
+
+  // Keeps the card up until it has been visible for [ms], so a fast replace is not just a flicker.
+  void HoldFor(ULONGLONG ms) {
+    if (hwnd_ == nullptr) return;
+    while (::GetTickCount64() - shown_at_ < ms) {
+      Pump();
+      ::Sleep(16);
+    }
   }
 
   void SetProgress(int done, int total) {
@@ -264,6 +274,7 @@ class UpdateProgressWindow {
 
  private:
   static constexpr wchar_t kClassName[] = L"SSHAIRY_UPDATE_PROGRESS";
+  ULONGLONG shown_at_ = 0;
 
   int Scale(int logical) const { return ::MulDiv(logical, static_cast<int>(dpi_), 96); }
 
@@ -465,8 +476,10 @@ static std::optional<int> ApplyUpdate(HINSTANCE instance) {
   if (!WaitForParent(args.get()[2], relaunch ? +pump : nullptr, &progress)) return EXIT_FAILURE;
   const bool replaced = ReplaceFiles(staged, install, relaunch ? &progress : nullptr);
   if (!replaced) RecordFailure(staged);
-  progress.Close();
+  // The new window takes a moment to appear; starting it before the card goes leaves no blank gap.
   if (relaunch) StartApp(install);
+  progress.HoldFor(1500);
+  progress.Close();
   return replaced ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
