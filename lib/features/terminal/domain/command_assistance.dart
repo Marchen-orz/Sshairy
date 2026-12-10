@@ -179,11 +179,11 @@ String? visibleLocalShellCommand(
               : powershell
               ? RegExp(
                   '^$envPrefix'
-                  r'PS (?:[A-Za-z]:\\|\\\\|/)[^\r\n>]*> ',
+                  r'(?:[\w.-]+@[\w.-]+ )?PS (?:[A-Za-z]:\\|\\\\|/)[^\r\n>]*> ',
                 )
               : RegExp(
                   '^$envPrefix'
-                  r'(?:[A-Za-z]:\\|\\\\)[^\r\n>]*>',
+                  r'(?:[\w.-]+@[\w.-]+ )?(?:[A-Za-z]:\\|\\\\)[^\r\n>]*>',
                 ))
           .firstMatch(beforeCursor);
   if (prompt == null) return null;
@@ -197,14 +197,14 @@ String? visiblePromptDirectory(String beforeCursor, {LocalShellKind? localKind, 
   if (localKind == LocalShellKind.powershell || localKind == LocalShellKind.pwsh) {
     final m = RegExp(
       '^$envPrefix'
-      r'PS ((?:[A-Za-z]:\\|\\\\|/)[^\r\n>]*)> ',
+      r'(?:[\w.-]+@[\w.-]+ )?PS ((?:[A-Za-z]:\\|\\\\|/)[^\r\n>]*)> ',
     ).firstMatch(beforeCursor);
     return m?.group(1);
   }
   if (localKind == LocalShellKind.cmd) {
     final m = RegExp(
       '^$envPrefix'
-      r'((?:[A-Za-z]:\\|\\\\)[^\r\n>]*)>',
+      r'(?:[\w.-]+@[\w.-]+ )?((?:[A-Za-z]:\\|\\\\)[^\r\n>]*)>',
     ).firstMatch(beforeCursor);
     return m?.group(1);
   }
