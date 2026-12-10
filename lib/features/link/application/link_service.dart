@@ -2750,7 +2750,10 @@ final linkHostControllerProvider = Provider<LinkHostController>((ref) {
     credentials: ref.read(linkCredentialsProvider),
     store: LinkPeerStore(ref.read(dataDirProvider)),
     bridge: ref.read(linkDesktopBridgeProvider),
-    openUpdateFiles: GithubUpdateFiles.new,
+    openUpdateFiles: (lifetime) => GithubUpdateFiles(
+      lifetime,
+      route: () => ref.read(settingsProvider).get(SettingKeys.updateRoute),
+    ),
   );
   ref.listen(settingsProvider, (_, settings) {
     unawaited(
