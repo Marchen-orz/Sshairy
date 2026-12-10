@@ -880,6 +880,8 @@ class _Field extends StatelessWidget {
   final VoidCallback? onWarning;
   final bool stacked;
 
+  static const _labelMin = 112.0;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -943,7 +945,11 @@ class _Field extends StatelessWidget {
                 children: [
                   Expanded(child: text),
                   const SizedBox(width: Space.md),
-                  child,
+                  // Bounded so choices fall back to a dropdown and wraps wrap when a large scale leaves little room.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: math.max(0, constraints.maxWidth - Space.md - _labelMin)),
+                    child: child,
+                  ),
                 ],
               ),
       ),
