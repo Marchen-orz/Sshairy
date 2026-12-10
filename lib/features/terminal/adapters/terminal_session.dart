@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart' show ValueListenable, defaultTargetPlatform;
@@ -1215,11 +1216,17 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
   static final _zmodemHeader = RegExp('\\*\\*\x18B0[01]');
   static final _zmodemAbort = Uint8List.fromList([...List.filled(8, 0x18), ...List.filled(8, 0x08)]);
 
+  /// Windows ConPTY is not byte-transparent: it drops the header's CAN and rewrites the rest of the line, so a local
+  /// Windows shell can never carry ZMODEM. The bare hex header that survives does not appear in ordinary output.
+  static final _conptyZmodemHeader = RegExp(r'\*\*B0[01][0-9a-f]{12}');
+
   /// `sz`/`rz` wait forever for a ZMODEM peer we do not have yet; cancel them (docs/MODULES.md §3).
   bool _zmodemStarted(String data) {
+    final conpty = isLocal && Platform.isWindows;
+    final keep = conpty ? 16 : 6;
     final seen = _zmodemTail + data;
-    _zmodemTail = seen.length > 6 ? seen.substring(seen.length - 6) : seen;
-    if (!_zmodemHeader.hasMatch(seen)) return false;
+    _zmodemTail = seen.length > keep ? seen.substring(seen.length - keep) : seen;
+    if (!_zmodemHeader.hasMatch(seen) && !(conpty && _conptyZmodemHeader.hasMatch(seen))) return false;
     _zmodemTail = '';
     final now = DateTime.now(), last = _zmodemCancelled;
     if (last != null && now.difference(last) < const Duration(seconds: 2)) return false;
