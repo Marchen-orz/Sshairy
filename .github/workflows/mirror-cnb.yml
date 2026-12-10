@@ -1,0 +1,36 @@
+name: mirror-cnb
+
+# Copies each published release to the CNB mirror for users who cannot reach GitHub (docs/DESIGN.md ADR-21).
+# Does nothing until the repository variable CNB_REPO and the secret CNB_TOKEN exist (tool/cnb_setup.sh).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to mirror, for example v0.3.11'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-cnb
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: vars.CNB_REPO != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Mirror
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          CNB_REPO: ${{ vars.CNB_REPO }}
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tool/cnb_mirror.sh "$TAG"
