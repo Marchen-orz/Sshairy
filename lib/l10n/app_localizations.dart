@@ -7982,6 +7982,24 @@ abstract class AppLocalizations {
   /// **'Download updates automatically'**
   String get autoUpdate;
 
+  /// No description provided for @updateRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Update route'**
+  String get updateRoute;
+
+  /// No description provided for @updateRouteAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get updateRouteAuto;
+
+  /// No description provided for @updateRouteMirror.
+  ///
+  /// In en, this message translates to:
+  /// **'China mirror'**
+  String get updateRouteMirror;
+
   /// No description provided for @closeAction.
   ///
   /// In en, this message translates to:

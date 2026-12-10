@@ -4423,6 +4423,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoUpdate => 'Download updates automatically';
 
   @override
+  String get updateRoute => 'Update route';
+
+  @override
+  String get updateRouteAuto => 'Auto';
+
+  @override
+  String get updateRouteMirror => 'China mirror';
+
+  @override
   String get closeAction => 'Close button';
 
   @override

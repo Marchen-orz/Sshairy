@@ -676,6 +676,14 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
           ),
         ),
         _Field(
+          l.updateRoute,
+          segmented(SettingKeys.updateRoute, {
+            UpdateRoute.auto: l.updateRouteAuto,
+            UpdateRoute.github: 'GitHub',
+            UpdateRoute.mirror: l.updateRouteMirror,
+          }),
+        ),
+        _Field(
           l.dataDir,
           Wrap(
             spacing: Space.sm,

@@ -4221,6 +4221,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoUpdate => '自动下载更新';
 
   @override
+  String get updateRoute => '更新线路';
+
+  @override
+  String get updateRouteAuto => '自动';
+
+  @override
+  String get updateRouteMirror => '国内镜像';
+
+  @override
   String get closeAction => '关闭按钮';
 
   @override

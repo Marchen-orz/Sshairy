@@ -28,6 +28,9 @@ enum FilesDock { left, right, bottom }
 /// What the window's close button does on Windows: ask each time, hide to the tray, or quit.
 enum CloseAction { ask, tray, quit }
 
+/// Where updates are looked up and downloaded from (docs/DESIGN.md ADR-21).
+enum UpdateRoute { auto, github, mirror }
+
 /// What the runner started with; null where the runner does not choose.
 final runningRendererProvider = Provider<Renderer?>((_) => null);
 
@@ -505,6 +508,8 @@ abstract final class SettingKeys {
   /// Fetches and unpacks a new release in the background where the build can apply it itself.
   static const autoUpdate = BoolSetting('autoUpdate', true, agentExposed: false);
 
+  static const updateRoute = EnumSetting('updateRoute', UpdateRoute.auto, UpdateRoute.values, agentExposed: false);
+
   static const showHidden = BoolSetting('showHidden', true);
 
   /// The import dialog has opened by itself once, for an empty host library (docs/HOST_IMPORT.md).
@@ -616,6 +621,7 @@ abstract final class SettingKeys {
     confirmQuit,
     closeAction,
     autoUpdate,
+    updateRoute,
     showHidden,
     importOffered,
     transferConcurrency,

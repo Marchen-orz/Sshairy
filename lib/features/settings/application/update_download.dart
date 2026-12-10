@@ -257,7 +257,10 @@ String _safeName(String name) {
 }
 
 bool _githubUrl(Uri uri) =>
-    uri.scheme == 'https' && (uri.host == 'github.com' || uri.host.endsWith('.githubusercontent.com'));
+    uri.scheme == 'https' &&
+    (uri.host == 'github.com' ||
+        uri.host.endsWith('.githubusercontent.com') ||
+        uri.host == Uri.parse(mirrorFeedUrl).host);
 
 Future<Directory> _defaultDownloadsDirectory() async {
   if (Platform.isAndroid) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -6,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../foundation/app_info.dart';
 import '../../../foundation/cancellation.dart';
 import '../../../foundation/file_system.dart';
+import '../settings.dart';
 
 /// One file attached to a published release.
 class ReleaseAsset {
@@ -43,6 +45,14 @@ class ReleaseNote {
 }
 
 const releaseFeedUrl = 'https://api.github.com/repos/Marchen-orz/Sshairy/releases?per_page=20';
+/// The mirror's copy of the release list, in GitHub's API shape with download addresses rewritten to the mirror.
+/// CI uploads it with every published release (tool/cnb_mirror.sh); the mirror's own API needs a login, this does not.
+const mirrorSite = 'https://cnb.cool';
+const mirrorRepository = 'sshairy/sshairy';
+const mirrorFeedUrl = '$mirrorSite/$mirrorRepository/-/releases/download/feed/releases.json';
+
+/// Where the mirror keeps one file of release [version] (the tag is `v<version>`).
+String mirrorAssetUrl(String version, String name) => '$mirrorSite/$mirrorRepository/-/releases/download/v$version/$name';
 const releaseFeedPath = '/releases.json';
 const maxUpdateApkBytes = 256 * 1024 * 1024;
 const maxUpdateZipBytes = 512 * 1024 * 1024;
@@ -378,11 +388,16 @@ abstract class ReleaseSource {
   Future<List<ReleaseNote>> fetch();
 }
 
+/// A release list in GitHub's API shape: GitHub itself, or the mirror's static copy ([url]).
 class GithubReleaseSource implements ReleaseSource {
-  GithubReleaseSource({HttpClient Function()? clientFactory, this.timeout = const Duration(seconds: 10)})
-    : _clientFactory = clientFactory ?? HttpClient.new;
+  GithubReleaseSource({
+    HttpClient Function()? clientFactory,
+    this.timeout = const Duration(seconds: 10),
+    this.url = releaseFeedUrl,
+  }) : _clientFactory = clientFactory ?? HttpClient.new;
 
   final HttpClient Function() _clientFactory;
+  final String url;
   final Duration timeout;
   static const maxResponseBytes = 2 << 20;
 
@@ -391,7 +406,7 @@ class GithubReleaseSource implements ReleaseSource {
     final client = _clientFactory();
     client.connectionTimeout = timeout;
     try {
-      final request = await client.getUrl(Uri.parse(releaseFeedUrl)).timeout(timeout);
+      final request = await client.getUrl(Uri.parse(url)).timeout(timeout);
       request.headers
         ..set(HttpHeaders.acceptHeader, 'application/vnd.github+json')
         ..set(HttpHeaders.userAgentHeader, 'Sshairy/$appVersion');
@@ -426,7 +441,82 @@ Future<List<ReleaseNote>> _relayedReleaseFeed(OpenUpdateRelay open) async {
   }
 }
 
-final releaseSourceProvider = Provider<ReleaseSource>((_) => GithubReleaseSource());
+/// Applies the "update route" setting: one source, or both at once where the first usable answer wins.
+class RoutedReleaseSource implements ReleaseSource {
+  RoutedReleaseSource({
+    required this.github,
+    required this.mirror,
+    required this.route,
+    this.grace = const Duration(milliseconds: 1500),
+  });
+
+  final ReleaseSource github, mirror;
+  final UpdateRoute Function() route;
+
+  /// How long the second answer is awaited once the first has arrived, so a stale mirror cannot hide a newer release.
+  final Duration grace;
+
+  @override
+  Future<List<ReleaseNote>> fetch() => switch (route()) {
+    UpdateRoute.github => github.fetch(),
+    UpdateRoute.mirror => mirror.fetch(),
+    UpdateRoute.auto => _race(),
+  };
+
+  Future<List<ReleaseNote>> _race() => pickUpdateAnswer(
+    [github.fetch(), mirror.fetch()],
+    versionOf: (releases) => releases.firstOrNull?.version,
+    grace: grace,
+  );
+}
+
+/// The first usable answer, unless another that arrives within [grace] has a newer version (a stale mirror, say).
+/// Answers with the same version go to whoever came first, which is also the quicker download.
+/// Throws when every attempt fails.
+Future<T> pickUpdateAnswer<T>(
+  Iterable<Future<T>> attempts, {
+  required String? Function(T answer) versionOf,
+  required Duration grace,
+}) async {
+  final answers = <T>[];
+  final first = Completer<void>(), all = Completer<void>();
+  var pending = attempts.length;
+  void settle() {
+    if (!first.isCompleted) first.complete();
+    if (--pending == 0) all.complete();
+  }
+
+  for (final attempt in attempts) {
+    unawaited(
+      attempt.then<void>(
+        (answer) {
+          answers.add(answer);
+          settle();
+        },
+        onError: (Object _) => --pending == 0 ? all.complete() : null,
+      ),
+    );
+  }
+  // A failure only ends the wait when it was the last attempt.
+  unawaited(all.future.then((_) => first.isCompleted ? null : first.complete()));
+  await first.future;
+  if (answers.isEmpty) throw const HttpException('no update source answered');
+  if (pending > 0) await Future.any([all.future, Future<void>.delayed(grace)]);
+  var best = answers.first;
+  for (final answer in answers.skip(1)) {
+    final a = versionOf(answer), b = versionOf(best);
+    if (a != null && (b == null || isNewerVersion(a, b))) best = answer;
+  }
+  return best;
+}
+
+final releaseSourceProvider = Provider<ReleaseSource>(
+  (ref) => RoutedReleaseSource(
+    github: GithubReleaseSource(),
+    mirror: GithubReleaseSource(url: mirrorFeedUrl),
+    route: () => ref.read(settingsProvider).get(SettingKeys.updateRoute),
+  ),
+);
 
 enum UpdateStatus { idle, checking, upToDate, available, failed }
 
