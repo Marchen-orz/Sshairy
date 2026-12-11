@@ -36,6 +36,7 @@ const adapters = {
   'desktop_drop': ['lib/platform/file_drop.dart'],
   'file_selector': [
     'lib/features/ai/adapters/attachments.dart',
+    'lib/features/ai/adapters/conversation_export.dart',
     'lib/features/files/adapters/',
     'lib/features/hosts/adapters/',
     'lib/features/connections/adapters/',

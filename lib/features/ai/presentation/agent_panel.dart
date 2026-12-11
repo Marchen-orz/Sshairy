@@ -27,7 +27,9 @@ import '../application/target.dart';
 import '../application/permission_mode.dart';
 import '../adapters/markdown_view.dart';
 import '../adapters/attachments.dart';
+import '../adapters/conversation_export.dart';
 import '../domain/attachment.dart';
+import '../domain/conversation_export.dart';
 import '../domain/local_grant.dart';
 import 'model_picker.dart';
 import '../application/runtime.dart';
@@ -75,6 +77,31 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
       if (mounted) setState(() => _historyExpanded = false);
     }
     if (mounted) _resetConversationUi();
+  }
+
+  /// Writes the saved readable projection of one conversation to a Markdown file the user picks.
+  Future<void> _export(String id) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final record = ref.read(agentConversationsProvider).records.where((entry) => entry.id == id).firstOrNull;
+    if (record == null) return;
+    final markdown = conversationMarkdown(
+      record,
+      ConversationExportLabels(
+        user: l.aiAgentExportUser,
+        assistant: 'Airy',
+        execution: (capability, state, exitCode) => [
+          capability,
+          _executionState(l, state ?? ''),
+          if (exitCode != null) l.aiAgentExitCode(exitCode),
+        ].join(' · '),
+      ),
+    );
+    try {
+      await saveConversationMarkdown(record.title, markdown);
+    } on Object {
+      messenger?.showSnackBar(SnackBar(content: Text(l.aiAgentExportFailed)));
+    }
   }
 
   @override
@@ -336,7 +363,7 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                       child: ConstrainedBox(
                         key: const ValueKey('ai-agent-history-list'),
                         constraints: BoxConstraints(maxHeight: min(240, constraints.maxHeight * .32)),
-                        child: _History(conversations: conversations, onChoice: _history),
+                        child: _History(conversations: conversations, onChoice: _history, onExport: _export),
                       ),
                     ),
                     Expanded(
@@ -808,9 +835,10 @@ class _AttachmentPasteAction extends Action<PasteTextIntent> {
 }
 
 class _History extends StatelessWidget {
-  const _History({required this.conversations, required this.onChoice});
+  const _History({required this.conversations, required this.onChoice, required this.onExport});
   final AgentConversations conversations;
   final void Function(String id, bool delete) onChoice;
+  final ValueChanged<String> onExport;
 
   @override
   Widget build(BuildContext context) {
@@ -844,6 +872,12 @@ class _History extends StatelessWidget {
                             onTap: enabled ? () => onChoice(record.id, false) : null,
                             child: Text(record.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                           ),
+                        ),
+                        IconButton(
+                          key: ValueKey('ai-conversation-export-${record.id}'),
+                          tooltip: l.aiAgentHistoryExport,
+                          onPressed: record.entries.isEmpty ? null : () => onExport(record.id),
+                          icon: const Icon(Icons.file_download_outlined, size: 17),
                         ),
                         IconButton(
                           key: ValueKey('ai-conversation-delete-${record.id}'),

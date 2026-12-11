@@ -3092,6 +3092,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiAgentHistoryDelete => '删除会话';
 
   @override
+  String get aiAgentHistoryExport => '导出会话';
+
+  @override
+  String get aiAgentExportUser => '我';
+
+  @override
+  String get aiAgentExportFailed => '导出失败';
+
+  @override
   String get aiAgentHistoryDeleteConfirm => '删除此会话及其本地历史记录？';
 
   @override

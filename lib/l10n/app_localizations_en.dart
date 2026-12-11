@@ -3243,6 +3243,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiAgentHistoryDelete => 'Delete conversation';
 
   @override
+  String get aiAgentHistoryExport => 'Export conversation';
+
+  @override
+  String get aiAgentExportUser => 'You';
+
+  @override
+  String get aiAgentExportFailed => 'Export failed';
+
+  @override
   String get aiAgentHistoryDeleteConfirm =>
       'Delete this conversation and its local history?';
 

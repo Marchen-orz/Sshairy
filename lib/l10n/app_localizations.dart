@@ -5816,6 +5816,24 @@ abstract class AppLocalizations {
   /// **'Delete conversation'**
   String get aiAgentHistoryDelete;
 
+  /// No description provided for @aiAgentHistoryExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export conversation'**
+  String get aiAgentHistoryExport;
+
+  /// No description provided for @aiAgentExportUser.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get aiAgentExportUser;
+
+  /// No description provided for @aiAgentExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed'**
+  String get aiAgentExportFailed;
+
   /// No description provided for @aiAgentHistoryDeleteConfirm.
   ///
   /// In en, this message translates to:
