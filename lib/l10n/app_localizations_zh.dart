@@ -3213,6 +3213,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String aiAgentContextUsageReported(int percent, int used, int total) {
+    return '上下文占用：$percent% · $used / $total tokens（服务商计数）';
+  }
+
+  @override
   String get aiAgentRegenerate => '重新生成';
 
   @override

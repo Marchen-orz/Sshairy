@@ -44,19 +44,21 @@ class AgentContext {
     return (_estimateBytes(messages, profile, system, tools, estimateBytes) + 1) ~/ 2;
   }
 
+  /// With [force], as after the service answered 413, every complete group is summarized regardless of the budget.
   bool prepare(
     ModelProfile profile,
     String system,
     List<ModelTool> tools, {
     int Function(List<ModelMessage> messages)? estimateBytes,
+    bool force = false,
   }) {
     int estimate(List<ModelMessage> messages) => _estimateBytes(messages, profile, system, tools, estimateBytes);
     const projectionLimit = 32 << 10;
     final budget = ModelInputBudget.availableBytes(profile);
     final size = estimate(_messages);
-    if (size * 10 < budget * 7 && _projectionBytes(_messages) <= projectionLimit) return false;
+    if (!force && size * 10 < budget * 7 && _projectionBytes(_messages) <= projectionLimit) return false;
     final groups = _completeGroups();
-    if (groups.isEmpty && _previous == null && _summaries.isEmpty) {
+    if (groups.isEmpty && _previous == null && (_summaries.isEmpty || force)) {
       if (size > budget) throw const AgentFailure('contextLimit');
       return false;
     }
@@ -82,9 +84,9 @@ class AgentContext {
     for (final group in groups) {
       _summaries.add(_digest(group));
     }
-    if (hasOpaque) {
+    if (hasOpaque || force) {
       // A provider's signature cannot be edited or replayed against a changed context.
-      _protocolRestarted = true;
+      if (hasOpaque) _protocolRestarted = true;
       if (latest.isNotEmpty) _summaries.add(_digest(latest));
       latest = [];
     }

@@ -434,6 +434,12 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
 
   ReasoningEffort get reasoningEffort => _profile?.reasoningEffort ?? ReasoningEffort.modelDefault;
   int contextUsedTokens = 0, contextWindow = 0;
+
+  /// Whether [contextUsedTokens] is the service's own count for the last response rather than an estimate.
+  bool contextReported = false;
+
+  /// The service's reported input over the local estimate, applied to later estimates in the same turn.
+  double _usageScale = 1;
   double get contextUsageRatio => contextWindow == 0 ? 0 : (contextUsedTokens / contextWindow).clamp(0, 1);
   Future<void> get settled => _working ?? Future.value();
 
@@ -562,6 +568,8 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     _availableHosts = const [];
     _hostsListed = false;
     contextUsedTokens = contextWindow = 0;
+    contextReported = false;
+    _usageScale = 1;
     _messages.clear();
     _executions.clear();
     _timeline.clear();
@@ -848,8 +856,12 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
           _timeline.add(AgentContextNotice());
           _emit();
         }
-        final inputTokens = history.estimatedTokens(profile, _system, tools, estimateBytes: estimate);
+        var estimatedInput = history.estimatedTokens(profile, _system, tools, estimateBytes: estimate);
+        var inputTokens = (estimatedInput * _usageScale).ceil();
         contextUsedTokens = inputTokens;
+        contextReported = false;
+        int? reportedInput, reportedOutput;
+        var forced = false;
         _phase(AgentPhase.streaming);
         final visible = AgentChatEntry('assistant', '');
         _addMessage(visible);
@@ -885,14 +897,39 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
               } else if (event is ModelMessageComplete) {
                 if (complete != null) throw const AgentFailure('protocol');
                 complete = event.message;
+              } else if (event is ModelUsage) {
+                reportedInput = event.inputTokens ?? reportedInput;
+                reportedOutput = event.outputTokens ?? reportedOutput;
               }
             }
             break;
           } on ModelFailure catch (failure) {
             // Only a response that delivered no complete message, and so ran no tools, is sent again.
+            final tooLarge = failure.code == 'modelHttpError' && failure.statusCode == 413;
+            if (tooLarge && !forced && complete == null && !cancel.isCancelled) {
+              // Once per request: summarize every finished tool group, keep their results, and send again at once.
+              forced = true;
+              if (!history.prepare(profile, _system, tools, estimateBytes: estimate, force: true)) rethrow;
+              contextCompacted = true;
+              _timeline.add(AgentContextNotice());
+              estimatedInput = history.estimatedTokens(profile, _system, tools, estimateBytes: estimate);
+              inputTokens = (estimatedInput * _usageScale).ceil();
+              messageBytes = 0;
+              reportedInput = reportedOutput = null;
+              visible
+                ..text = ''
+                ..reasoningSummary = ''
+                ..reasoningReceived = false
+                ..reasoningActive = false;
+              contextUsedTokens = inputTokens;
+              _emit();
+              attempt--;
+              continue;
+            }
             final delay = complete == null && !cancel.isCancelled ? _retryDelay(failure, attempt) : null;
             if (delay == null) rethrow;
             messageBytes = 0;
+            reportedInput = reportedOutput = null;
             visible
               ..text = ''
               ..reasoningSummary = ''
@@ -912,13 +949,17 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         if (utf8.encode(complete.text).length > 1 << 20) throw const AgentFailure('messageLimit');
         visible.text = complete.text;
         visible.reasoningActive = false;
-        contextUsedTokens = history.estimatedTokens(
-          profile,
-          _system,
-          tools,
-          pending: complete,
-          estimateBytes: estimate,
-        );
+        if (reportedInput != null && reportedInput > 0) {
+          // The service's count replaces the conservative byte estimate for display, never for the budget.
+          _usageScale = (reportedInput / (estimatedInput == 0 ? 1 : estimatedInput)).clamp(0.05, 1.5);
+          contextUsedTokens = reportedInput + (reportedOutput ?? (utf8.encode(complete.text).length + 1) ~/ 2);
+          contextReported = true;
+        } else {
+          contextUsedTokens =
+              (history.estimatedTokens(profile, _system, tools, pending: complete, estimateBytes: estimate) *
+                      _usageScale)
+                  .ceil();
+        }
         _queueEmit();
         if (complete.calls.isEmpty) {
           _phase(AgentPhase.completed);
@@ -1828,7 +1869,9 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
 
   Future<void> _runJob(_AgentJob job) async {
     final shell = job.shell ?? job.target.defaultShell;
-    final wrapped = shell.isWindows ? job.command : "sh -c ${_quote('cd -- ${_quote(job.cwd)} || exit\n${job.command}')}";
+    final wrapped = shell.isWindows
+        ? job.command
+        : "sh -c ${_quote('cd -- ${_quote(job.cwd)} || exit\n${job.command}')}";
     bool currentTurn() => !_disposed && identical(job.turnToken, _cancel) && job.owner == _owner;
     var submitted = false;
     Timer? watch;
@@ -2479,6 +2522,8 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       _scope = null;
       _answerOnly = false;
       contextUsedTokens = contextWindow = 0;
+      contextReported = false;
+      _usageScale = 1;
       outputs.clear();
       error = null;
       contextCompacted = false;

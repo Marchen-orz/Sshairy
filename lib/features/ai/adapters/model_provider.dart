@@ -337,6 +337,7 @@ Map<String, Object?> _encodeModelRequest(ModelRequest request) {
         'reasoning_effort': _openAiEffort(request.profile.reasoningEffort),
       },
       'stream': true,
+      'stream_options': {'include_usage': true},
       'messages': [
         if (request.system.isNotEmpty) {'role': 'system', 'content': request.system},
         for (final message in request.messages)
@@ -1011,8 +1012,12 @@ void _validateCalls(List<ModelCall> calls, bool toolReason) {
 ModelUsage _usage(Map usage, {required bool anthropic}) {
   final input = usage[anthropic ? 'input_tokens' : 'prompt_tokens'];
   final output = usage[anthropic ? 'output_tokens' : 'completion_tokens'];
-  if ((input != null && (input is! int || input < 0)) || (output != null && (output is! int || output < 0))) {
-    throw const ModelFailure('invalidModelStream');
-  }
-  return ModelUsage(inputTokens: input as int?, outputTokens: output as int?);
+  // Anthropic counts cached prompt tokens apart from input_tokens; together they are the whole prompt.
+  final cached = anthropic ? [usage['cache_creation_input_tokens'], usage['cache_read_input_tokens']] : const [];
+  bool invalid(Object? value) => value != null && (value is! int || value < 0);
+  if (invalid(input) || invalid(output) || cached.any(invalid)) throw const ModelFailure('invalidModelStream');
+  return ModelUsage(
+    inputTokens: input == null ? null : cached.fold<int>(input as int, (sum, value) => sum + (value as int? ?? 0)),
+    outputTokens: output as int?,
+  );
 }

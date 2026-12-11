@@ -874,10 +874,13 @@ class _ContextUsage extends StatelessWidget {
     final ratio = total > 0 ? (used / total).clamp(0.0, 1.0) : 0.0;
     final percent = (ratio * 100).ceil();
     final l = AppLocalizations.of(context);
+    final label = runtime.contextReported
+        ? l.aiAgentContextUsageReported(percent, used, total)
+        : l.aiAgentContextUsage(percent, used, total);
     return Tooltip(
-      message: l.aiAgentContextUsage(percent, used, total),
+      message: label,
       child: Semantics(
-        label: l.aiAgentContextUsage(percent, used, total),
+        label: label,
         child: Row(
           key: const ValueKey('ai-agent-context-usage'),
           mainAxisSize: MainAxisSize.min,
@@ -2036,7 +2039,8 @@ class _ExecutionCardState extends State<_ExecutionCard> {
         : _error(l, execution.failure);
     final privacy = PrivacyScope.of(context);
     final maskActive = privacy && !_revealed;
-    final hasSensitive = privacy &&
+    final hasSensitive =
+        privacy &&
         (containsSensitive(label) ||
             (!execution.archived && containsSensitive(execution.target)) ||
             (!execution.archived && containsSensitive(execution.cwd)) ||
@@ -2205,7 +2209,8 @@ class _ApprovalCardState extends State<_ApprovalCard> {
     final theme = Theme.of(context);
     final privacy = PrivacyScope.of(context);
     final maskActive = privacy && !_revealed;
-    final hasSensitive = privacy &&
+    final hasSensitive =
+        privacy &&
         (containsSensitive(approval.target) ||
             containsSensitive(approval.cwd) ||
             containsSensitive(approval.command) ||

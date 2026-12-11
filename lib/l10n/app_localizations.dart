@@ -6056,6 +6056,12 @@ abstract class AppLocalizations {
   /// **'Estimated context: {percent}% · {used} / {total} tokens'**
   String aiAgentContextUsage(int percent, int used, int total);
 
+  /// No description provided for @aiAgentContextUsageReported.
+  ///
+  /// In en, this message translates to:
+  /// **'Context: {percent}% · {used} / {total} tokens, as counted by the service'**
+  String aiAgentContextUsageReported(int percent, int used, int total);
+
   /// No description provided for @aiAgentRegenerate.
   ///
   /// In en, this message translates to:

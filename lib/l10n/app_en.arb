@@ -1099,6 +1099,8 @@
   "aiAgentDiagnosticServices": "Service states",
   "aiAgentContextUsage": "Estimated context: {percent}% · {used} / {total} tokens",
   "@aiAgentContextUsage": {"placeholders": {"percent": {"type": "int"}, "used": {"type": "int"}, "total": {"type": "int"}}},
+  "aiAgentContextUsageReported": "Context: {percent}% · {used} / {total} tokens, as counted by the service",
+  "@aiAgentContextUsageReported": {"placeholders": {"percent": {"type": "int"}, "used": {"type": "int"}, "total": {"type": "int"}}},
   "aiAgentRegenerate": "Regenerate",
   "aiAgentRegenerateHint": "Generate another answer without running commands again",
   "aiAgentWithdraw": "Withdraw last turn",

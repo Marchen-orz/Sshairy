@@ -3376,6 +3376,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String aiAgentContextUsageReported(int percent, int used, int total) {
+    return 'Context: $percent% · $used / $total tokens, as counted by the service';
+  }
+
+  @override
   String get aiAgentRegenerate => 'Regenerate';
 
   @override

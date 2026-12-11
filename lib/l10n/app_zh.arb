@@ -1037,6 +1037,7 @@
   "aiAgentDiagnosticPorts": "监听端口",
   "aiAgentDiagnosticServices": "服务状态",
   "aiAgentContextUsage": "上下文估算占用：{percent}% · {used} / {total} tokens",
+  "aiAgentContextUsageReported": "上下文占用：{percent}% · {used} / {total} tokens（服务商计数）",
   "aiAgentRegenerate": "重新生成",
   "aiAgentRegenerateHint": "重新回答，不重复执行命令",
   "aiAgentWithdraw": "撤回上一轮",
