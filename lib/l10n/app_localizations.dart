@@ -4748,6 +4748,30 @@ abstract class AppLocalizations {
   /// **'Multiline input'**
   String get terminalMultilineInput;
 
+  /// No description provided for @terminalSendToAiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to Airy'**
+  String get terminalSendToAiry;
+
+  /// No description provided for @terminalAttachmentSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} selection'**
+  String terminalAttachmentSelection(String title);
+
+  /// No description provided for @terminalAttachmentScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} screen'**
+  String terminalAttachmentScreen(String title);
+
+  /// No description provided for @terminalAttachmentTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'truncated'**
+  String get terminalAttachmentTruncated;
+
   /// No description provided for @terminalMultilineSend.
   ///
   /// In en, this message translates to:

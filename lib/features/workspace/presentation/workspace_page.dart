@@ -579,6 +579,11 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                             composer.setGoal(draft.goal.isEmpty ? instruction : '${draft.goal}\n$instruction');
                             setState(() => _agentOpen = true);
                           },
+                          onAttachToAgent: (name, text) {
+                            if (ref.read(agentComposerProvider.notifier).attachText(name, text)) {
+                              setState(() => _agentOpen = true);
+                            }
+                          },
                           focusNode: _paneFocus.putIfAbsent(leaf.pane, FocusNode.new),
                           actions: [
                             PaneAction(

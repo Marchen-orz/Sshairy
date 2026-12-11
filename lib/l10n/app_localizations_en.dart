@@ -2635,6 +2635,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get terminalMultilineInput => 'Multiline input';
 
   @override
+  String get terminalSendToAiry => 'Send to Airy';
+
+  @override
+  String terminalAttachmentSelection(String title) {
+    return '$title selection';
+  }
+
+  @override
+  String terminalAttachmentScreen(String title) {
+    return '$title screen';
+  }
+
+  @override
+  String get terminalAttachmentTruncated => 'truncated';
+
+  @override
   String get terminalMultilineSend => 'Send to terminal';
 
   @override

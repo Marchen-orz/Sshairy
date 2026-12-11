@@ -2535,6 +2535,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get terminalMultilineInput => '多行输入';
 
   @override
+  String get terminalSendToAiry => '发送到 Airy';
+
+  @override
+  String terminalAttachmentSelection(String title) {
+    return '$title 选区';
+  }
+
+  @override
+  String terminalAttachmentScreen(String title) {
+    return '$title 屏幕';
+  }
+
+  @override
+  String get terminalAttachmentTruncated => '已截断';
+
+  @override
   String get terminalMultilineSend => '发送到终端';
 
   @override

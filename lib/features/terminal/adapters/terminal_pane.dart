@@ -19,6 +19,7 @@ class TerminalPane extends ConsumerStatefulWidget {
     this.onKeyEvent,
     this.onQuickBarKeyEvent,
     this.onAskAgent,
+    this.onAttachToAgent,
     this.onOpenSnippets,
     this.focusNode,
     this.actions = const [],
@@ -35,6 +36,9 @@ class TerminalPane extends ConsumerStatefulWidget {
   final FocusOnKeyEventCallback? onKeyEvent;
   final FocusOnKeyEventCallback? onQuickBarKeyEvent;
   final ValueChanged<String>? onAskAgent;
+
+  /// Puts the selection, or the visible screen, into Airy's draft as an attachment; never sends it.
+  final void Function(String name, String text)? onAttachToAgent;
   final VoidCallback? onOpenSnippets;
 
   /// Lets the owner move focus between panes; the pane makes its own when none is given.
@@ -601,6 +605,8 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
         item(l.selectAll, Icons.select_all, _selectAll),
         if (!touch) ...[
           item(l.find, Icons.search, () => setState(() => _searching = true)),
+          if (widget.onAttachToAgent != null)
+            item(l.terminalSendToAiry, Icons.auto_awesome_outlined, () => _attachToAgent(hasSelection)),
           item(l.commandHistory, Icons.history, () => _showHistory(globalPosition)),
           item(l.terminalMultilineInput, Icons.edit_note_outlined, _showComposer, enabled: _session.canInsert),
           item(l.clearScreen, Icons.clear_all, _terminal.clear),
@@ -616,6 +622,27 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
       ],
     );
     run?.call();
+  }
+
+  /// At most 200 lines and 32 KiB; sensitive rows become `***` before the user even sees the draft.
+  void _attachToAgent(bool selection) {
+    final l = AppLocalizations.of(context);
+    var text = selection ? _selectedText ?? '' : _session._screenProjection(200, 32768)?.text ?? '';
+    var lines = text.split('\n');
+    var truncated = false;
+    if (lines.length > 200) {
+      lines = lines.sublist(lines.length - 200);
+      truncated = true;
+    }
+    text = lines.join('\n');
+    while (utf8.encode(text).length > 32768) {
+      text = text.substring(text.length ~/ 8);
+      truncated = true;
+    }
+    text = terminalAiRedactSensitiveLines(text).text.trimRight();
+    if (text.trim().isEmpty) return;
+    final name = selection ? l.terminalAttachmentSelection(_session.title) : l.terminalAttachmentScreen(_session.title);
+    widget.onAttachToAgent!(name, truncated ? '$text\n[${l.terminalAttachmentTruncated}]' : text);
   }
 
   Future<void> _setShellIntegration(bool install) async {

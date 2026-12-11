@@ -31,6 +31,16 @@ class AgentComposer extends Notifier<AgentComposerState> {
   void setAttachments(Iterable<AgentAttachment> attachments) =>
       state = AgentComposerState(goal: state.goal, host: state.host, attachments: checkedAgentAttachments(attachments));
 
+  /// Adds text the user sent from a terminal; false when the draft already holds the most attachments it may.
+  bool attachText(String name, String text) {
+    try {
+      setAttachments([...state.attachments, AgentAttachment.text(id: newId(), name: name, text: text)]);
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
+
   void restore(AgentComposerState draft) => state = AgentComposerState(
     goal: draft.goal,
     host: draft.host,
