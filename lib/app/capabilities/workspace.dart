@@ -56,7 +56,8 @@ List<Capability> workspaceCapabilities(Ref ref) {
             picked ??= shells.firstOrNull;
           }
           if (picked == null) return const Err(AppError('notFound', detail: 'localShell'));
-          return Ok({'tabId': workspace().openLocal(picked).value});
+          final tab = workspace().openLocal(picked);
+          return Ok({'tabId': tab.value, ...await _settledTab(ref, tab, context)});
         }
         final host = ref.read(hostsProvider.notifier).byId(HostId(rawHost));
         if (host == null) return const Err(AppError('notFound', detail: 'host'));
@@ -64,7 +65,7 @@ List<Capability> workspaceCapabilities(Ref ref) {
           host,
           authorizeInitialConnection: context.origin == Origin.externalAgent ? () => context.isCurrent : null,
         );
-        return Ok({'tabId': tab.value});
+        return Ok({'tabId': tab.value, ...await _settledTab(ref, tab, context)});
       },
     ),
     FunctionCapability(
@@ -262,7 +263,7 @@ List<Capability> workspaceCapabilities(Ref ref) {
         if (s == null) return const Err(AppError('notFound', detail: 'session'));
         if (!s.canReconnect) return const Err(AppError('cannotReconnect'));
         unawaited(s.connect(null, context.origin == Origin.externalAgent ? () => context.isCurrent : null));
-        return const Ok(null);
+        return context.origin.isAgent ? Ok(await _settled(s, context)) : const Ok(null);
       },
     ),
     FunctionCapability(
@@ -360,6 +361,47 @@ bool _matchesLocalShell(LocalShellKind kind, String name) => switch (name) {
         kind == LocalShellKind.unix,
   _ => false,
 };
+
+Future<Map<String, Object?>> _settledTab(Ref ref, TabId id, RequestContext context) async {
+  if (!context.origin.isAgent) return const {};
+  final tab = _tab(ref, id);
+  final session = tab == null ? null : ref.read(workspaceProvider.notifier).session(tab.layout.focusedLeaf.session);
+  return session == null ? const {} : _settled(session, context);
+}
+
+/// Waits up to [limit] for [session] to connect, fail or drop, so an agent learns the real outcome rather than
+/// that the request was accepted. `connecting` after the limit usually means it is waiting for the user.
+Future<Map<String, Object?>> _settled(
+  TerminalSession session,
+  RequestContext context, {
+  Duration limit = const Duration(seconds: 20),
+}) async {
+  bool settled() => session.status != SessionStatus.idle && session.status != SessionStatus.connecting;
+  if (!settled()) {
+    final done = Completer<void>();
+    void check() {
+      if (settled() && !done.isCompleted) done.complete();
+    }
+
+    void stop() {
+      if (!done.isCompleted) done.complete();
+    }
+
+    session.addListener(check);
+    final timer = Timer(limit, stop);
+    context.cancellation?.whenCancelled.then((_) => stop());
+    try {
+      await done.future;
+    } finally {
+      timer.cancel();
+      session.removeListener(check);
+    }
+  }
+  return {
+    'state': session.status == SessionStatus.idle ? SessionStatus.connecting.name : session.status.name,
+    if (session.status == SessionStatus.failed && session.error != null) 'error': session.error!.kind.name,
+  };
+}
 
 WorkspaceTab? _tab(Ref ref, TabId id) => ref.read(workspaceProvider).tabs.where((t) => t.id == id).firstOrNull;
 
