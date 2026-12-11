@@ -155,7 +155,8 @@ class AppLinkDesktopBridge implements LinkDesktopBridge {
               failure: entry.failure,
               exitCode: entry.exitCode,
             ),
-            AgentContextNotice() => null,
+            // The phone mirror shows messages and execution cards; the plan stays on the computer.
+            AgentContextNotice() || AgentPlanEntry() => null,
           },
       ].nonNulls.toList(),
     );

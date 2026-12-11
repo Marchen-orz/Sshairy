@@ -15,6 +15,7 @@ import '../domain/agent.dart';
 import '../domain/agent_tool.dart';
 import '../domain/conversation.dart';
 import '../domain/diagnostic_compare.dart';
+import '../domain/plan.dart';
 import '../domain/evidence.dart';
 import '../domain/local_grant.dart';
 import '../domain/model.dart';
@@ -43,6 +44,12 @@ class AgentChatEntry extends AgentTimelineEntry {
 /// Marks where earlier context was compacted; display only, never saved or sent to the model.
 class AgentContextNotice extends AgentTimelineEntry {
   AgentContextNotice();
+}
+
+/// The turn's plan, shown where it was first set; each step's status comes from its execution cards.
+class AgentPlanEntry extends AgentTimelineEntry {
+  AgentPlanEntry(this.steps);
+  List<PlanStep> steps;
 }
 
 class AgentExecution extends AgentTimelineEntry {
@@ -589,6 +596,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     _messages.clear();
     _executions.clear();
     _timeline.clear();
+    _plan = null;
     outputs.clear();
     approval = null;
     hostApproval = null;
@@ -1437,6 +1445,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         'agent.output',
         'agent.terminals',
         'agent.compare',
+        'agent.plan',
         'local.requestAccess',
       }.contains(capability.id)) {
         return const Ok(null);
@@ -1631,6 +1640,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         'agent.output',
         'agent.terminals',
         'agent.compare',
+        'agent.plan',
         'local.requestAccess',
       }.contains(capability.id)) {
         return const Ok(null);
@@ -1713,6 +1723,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     const controls = {
       'local.requestAccess',
       'agent.compare',
+      'agent.plan',
       'agent.hosts',
       'agent.output',
       'agent.terminals',
@@ -1789,6 +1800,43 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       _uncertain = true;
     }
     return result;
+  }
+
+  AgentPlanEntry? _plan;
+
+  /// The client's status for [step]: its linked execution cards decide, never the model's wording.
+  PlanStepStatus planStepStatus(PlanStep step) => planStepStatusOf(step, _executions);
+
+  static PlanStepStatus planStepStatusOf(PlanStep step, Iterable<AgentExecution> executions) => derivePlanStepStatus([
+    for (final ref in step.refs)
+      executions.where((execution) => execution.id == ref || execution.evidence?.id == ref).firstOrNull?.state,
+  ]);
+
+  /// Records or replaces this turn's plan; connects to nothing and needs no approval.
+  Result<Object?> updatePlan(Map<String, Object?> args) {
+    _check();
+    final raw = args['steps'];
+    if (raw is! List || raw.isEmpty || raw.length > 12) return const Err(AppError('invalidArgument'));
+    final steps = <PlanStep>[];
+    for (final step in raw) {
+      if (step is! Map || step['title'] is! String) return const Err(AppError('invalidArgument'));
+      final title = (step['title'] as String).trim();
+      final refs = [...?(step['refs'] as List?)?.whereType<String>()];
+      if (title.isEmpty || title.length > 160 || refs.length > 16) return const Err(AppError('invalidArgument'));
+      steps.add(PlanStep(_bounded(title, 480), List.unmodifiable(refs)));
+    }
+    if (_plan case final plan?) {
+      plan.steps = steps;
+    } else {
+      final plan = _plan = AgentPlanEntry(steps);
+      _timeline.add(plan);
+    }
+    _emit();
+    return Ok({
+      'steps': [
+        for (final step in steps) {'title': step.title, 'status': planStepStatus(step).name},
+      ],
+    });
   }
 
   /// Compares diagnostics already collected and shared this turn; connects to nothing and collects nothing.
@@ -2617,6 +2665,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       _messages.clear();
       _executions.clear();
       _timeline.clear();
+      _plan = null;
       _resolvedHost = null;
       _availableHosts = const [];
       _hostsListed = false;

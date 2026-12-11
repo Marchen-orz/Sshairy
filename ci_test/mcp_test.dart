@@ -140,10 +140,10 @@ void main() {
     expect((await h.post('tools/list', session: session, bearer: other)).status, 404);
     final catalog = (await h.post('tools/list', session: session)).body!['result'] as Map;
     final tools = (catalog['tools'] as List).cast<Map>();
-    // diagnostics_compare works on evidence inside one Airy turn, so MCP clients do not get it.
+    // These two work on one Airy turn's evidence and execution cards, so MCP clients do not get them.
     expect(
       tools.map((tool) => tool['name']),
-      agentTools.map((tool) => tool.name).where((name) => name != 'diagnostics_compare'),
+      agentTools.map((tool) => tool.name).where((name) => !{'diagnostics_compare', 'plan_update'}.contains(name)),
     );
     final schema = tools.singleWhere((tool) => tool['name'] == 'diagnostics_collect')['inputSchema'] as Map;
     final internal = h.controller.dispatcher['agent.diagnose']!.inputSchema;

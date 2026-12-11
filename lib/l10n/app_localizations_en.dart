@@ -2894,6 +2894,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Compares diagnostics already collected this turn; connects to nothing';
 
   @override
+  String get aiAgentToolPlan => 'Update plan';
+
+  @override
+  String get aiAgentToolPlanHint =>
+      'Records this turn\'s steps; their status comes from the execution cards';
+
+  @override
+  String get aiPlanPlanned => 'To do';
+
+  @override
   String get aiAgentToolExecute => 'Execute command';
 
   @override

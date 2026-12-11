@@ -33,6 +33,7 @@ import '../adapters/conversation_export.dart';
 import '../domain/attachment.dart';
 import '../domain/conversation_export.dart';
 import '../domain/local_grant.dart';
+import '../domain/plan.dart';
 import 'model_picker.dart';
 import '../application/runtime.dart';
 import '../domain/agent.dart';
@@ -1372,7 +1373,10 @@ class _ConversationState extends State<_Conversation> {
         : -1;
     return [
       for (final (index, entry) in timeline.indexed)
-        if (entry is! AgentChatEntry ||
+        // A plan call shows as the plan card itself, not as one more tool card.
+        if (entry is AgentExecution && entry.capability == 'agent.plan')
+          ...const <AgentTimelineEntry>[]
+        else if (entry is! AgentChatEntry ||
             (!entry.retracted &&
                 (entry.text.isNotEmpty ||
                     entry.attachments.isNotEmpty ||
@@ -1625,6 +1629,8 @@ class _ConversationState extends State<_Conversation> {
                 execution: entry,
                 revealVersion: _highlighted == entry.id ? _revealVersion : 0,
               );
+            } else if (entry is AgentPlanEntry) {
+              row = _PlanCard(plan: entry, executions: widget.runtime.timeline.whereType<AgentExecution>());
             } else if (entry is AgentContextNotice) {
               row = Padding(
                 key: const ValueKey('ai-agent-context-compacted'),
@@ -1973,6 +1979,64 @@ class _ThinkingFlowState extends State<_ThinkingFlow> {
   }
 }
 
+/// Each step's mark comes from its execution cards, so the model's wording cannot tick a step off.
+class _PlanCard extends StatelessWidget {
+  const _PlanCard({required this.plan, required this.executions});
+  final AgentPlanEntry plan;
+  final Iterable<AgentExecution> executions;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      key: const ValueKey('ai-agent-plan'),
+      padding: const EdgeInsets.only(bottom: Space.md),
+      child: _AgentCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final step in plan.steps)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    switch (AgentRuntime.planStepStatusOf(step, executions)) {
+                      PlanStepStatus.planned => Tooltip(
+                        message: l.aiPlanPlanned,
+                        child: Icon(Icons.radio_button_unchecked_rounded, size: 16, color: scheme.outline),
+                      ),
+                      PlanStepStatus.running => Tooltip(
+                        message: l.aiAgentExecuting,
+                        child: Icon(Icons.more_horiz_rounded, size: 16, color: scheme.primary),
+                      ),
+                      PlanStepStatus.done => Tooltip(
+                        message: l.aiAgentCompleted,
+                        child: Icon(Icons.check_circle_outline_rounded, size: 16, color: scheme.primary),
+                      ),
+                      PlanStepStatus.failed => Tooltip(
+                        message: l.aiAgentFailed,
+                        child: Icon(Icons.error_outline_rounded, size: 16, color: scheme.error),
+                      ),
+                      PlanStepStatus.unknown => Tooltip(
+                        message: l.aiAgentOutcomeUnknown,
+                        child: Icon(Icons.help_outline_rounded, size: 16, color: scheme.error),
+                      ),
+                    },
+                    const SizedBox(width: Space.sm),
+                    Expanded(child: PrivacyText(step.title, style: theme.textTheme.bodySmall)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ExecutionCard extends ConsumerStatefulWidget {
   const _ExecutionCard({super.key, required this.execution, this.revealVersion = 0});
   final AgentExecution execution;
@@ -2076,6 +2140,7 @@ class _ExecutionCardState extends ConsumerState<_ExecutionCard> {
       'agent.jobs.stop' => (l.aiAgentToolJobStop, l.aiAgentToolJobHint),
       'agent.diagnose' => (l.aiAgentToolDiagnostics, l.aiAgentToolDiagnosticsHint),
       'agent.compare' => (l.aiAgentToolCompare, l.aiAgentToolCompareHint),
+      'agent.plan' => (l.aiAgentToolPlan, l.aiAgentToolPlanHint),
       'agent.execute' => (l.aiAgentToolExecute, l.aiAgentToolExecuteHint),
       'agent.output' => (l.aiAgentToolOutput, l.aiAgentToolOutputHint),
       _ => (l.aiAgentExecutionRecord, l.aiAgentExecutionRecord),

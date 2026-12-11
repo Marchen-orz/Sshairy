@@ -5234,6 +5234,24 @@ abstract class AppLocalizations {
   /// **'Compares diagnostics already collected this turn; connects to nothing'**
   String get aiAgentToolCompareHint;
 
+  /// No description provided for @aiAgentToolPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Update plan'**
+  String get aiAgentToolPlan;
+
+  /// No description provided for @aiAgentToolPlanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Records this turn\'s steps; their status comes from the execution cards'**
+  String get aiAgentToolPlanHint;
+
+  /// No description provided for @aiPlanPlanned.
+  ///
+  /// In en, this message translates to:
+  /// **'To do'**
+  String get aiPlanPlanned;
+
   /// No description provided for @aiAgentToolExecute.
   ///
   /// In en, this message translates to:

@@ -132,6 +132,35 @@ List<Capability> aiCapabilities(Ref ref) {
       ),
     ),
     FunctionCapability(
+      'agent.plan',
+      Effect.query,
+      (a, c) => call(c, (r) async => r.updatePlan(a.raw)),
+      agentExposed: true,
+      inputSchema: schema(
+        {
+          'steps': {
+            'type': 'array',
+            'minItems': 1,
+            'maxItems': 12,
+            'items': {
+              'type': 'object',
+              'properties': {
+                'title': {'type': 'string', 'minLength': 1, 'maxLength': 160},
+                'refs': {
+                  'type': 'array',
+                  'maxItems': 16,
+                  'items': {'type': 'string', 'minLength': 1, 'maxLength': 128},
+                },
+              },
+              'required': ['title'],
+              'additionalProperties': false,
+            },
+          },
+        },
+        ['steps'],
+      ),
+    ),
+    FunctionCapability(
       'agent.compare',
       Effect.query,
       (a, c) => call(c, (r) async => r.compareEvidence(a.raw)),

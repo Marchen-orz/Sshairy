@@ -2784,6 +2784,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiAgentToolCompareHint => '比较本轮已采集的同模板诊断结果，不连接、不采集';
 
   @override
+  String get aiAgentToolPlan => '更新计划';
+
+  @override
+  String get aiAgentToolPlanHint => '记录本轮步骤，状态由执行卡决定';
+
+  @override
+  String get aiPlanPlanned => '待做';
+
+  @override
   String get aiAgentToolExecute => '执行命令';
 
   @override

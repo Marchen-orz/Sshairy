@@ -67,6 +67,13 @@ const agentTools = <AgentTool>[
     hostFields: ['hostId'],
   ),
   AgentTool(
+    'plan_update',
+    'agent.plan',
+    "Set or replace this turn's short plan, up to 12 steps. For each step give a title and, as it is carried out, refs: the executionIds or evidenceIds from this turn that did it. The client derives each step's status from those execution cards and returns it; your wording cannot mark a step done. Use it for multi-step work, not for single checks.",
+    readOnly: true,
+    approval: false,
+  ),
+  AgentTool(
     'diagnostics_compare',
     'agent.compare',
     'Compare 2 to 5 diagnostics_collect results of the same template from this turn, by their evidenceIds, against one baseline. It connects to nothing and collects nothing; the client lists only the differing fields (text that differs, numbers 10% or more apart, missing items) and whether the hosts are comparable. Supports systemSummary, storageCapacity, listeningPorts and serviceStates.',
