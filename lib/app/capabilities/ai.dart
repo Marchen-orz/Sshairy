@@ -132,6 +132,24 @@ List<Capability> aiCapabilities(Ref ref) {
       ),
     ),
     FunctionCapability(
+      'agent.compare',
+      Effect.query,
+      (a, c) => call(c, (r) async => r.compareEvidence(a.raw)),
+      agentExposed: true,
+      inputSchema: schema(
+        {
+          'evidenceIds': {
+            'type': 'array',
+            'minItems': 2,
+            'maxItems': 5,
+            'items': {'type': 'string', 'pattern': r'^E[1-9][0-9]{0,5}$'},
+          },
+          'baselineEvidenceId': {'type': 'string', 'pattern': r'^E[1-9][0-9]{0,5}$'},
+        },
+        ['evidenceIds', 'baselineEvidenceId'],
+      ),
+    ),
+    FunctionCapability(
       'agent.jobs.start',
       Effect.remoteWrite,
       (a, c) => c.origin == Origin.externalAgent && c.authority is McpCall

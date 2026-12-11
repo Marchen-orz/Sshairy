@@ -14,6 +14,7 @@ import '../../terminal/api.dart';
 import '../domain/agent.dart';
 import '../domain/agent_tool.dart';
 import '../domain/conversation.dart';
+import '../domain/diagnostic_compare.dart';
 import '../domain/evidence.dart';
 import '../domain/local_grant.dart';
 import '../domain/model.dart';
@@ -1420,7 +1421,13 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       currentTurn();
       final tool = _toolFor(capability.id);
       if (tool == null || !_hasTools || !_allowedInMode(capability)) return const Err(AppError('notExposed'));
-      if (const {'agent.hosts', 'agent.output', 'agent.terminals', 'local.requestAccess'}.contains(capability.id)) {
+      if (const {
+        'agent.hosts',
+        'agent.output',
+        'agent.terminals',
+        'agent.compare',
+        'local.requestAccess',
+      }.contains(capability.id)) {
         return const Ok(null);
       }
       if (_grantRefusal(tool, args, context) case final refusal?) return refusal;
@@ -1608,7 +1615,13 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
   Future<Result<void>> revalidate(Capability capability, Map<String, Object?> args, RequestContext context) async {
     try {
       _check();
-      if (const {'agent.hosts', 'agent.output', 'agent.terminals', 'local.requestAccess'}.contains(capability.id)) {
+      if (const {
+        'agent.hosts',
+        'agent.output',
+        'agent.terminals',
+        'agent.compare',
+        'local.requestAccess',
+      }.contains(capability.id)) {
         return const Ok(null);
       }
       if (capability.id == 'agent.terminalHistory') {
@@ -1688,6 +1701,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     });
     const controls = {
       'local.requestAccess',
+      'agent.compare',
       'agent.hosts',
       'agent.output',
       'agent.terminals',
@@ -1764,6 +1778,40 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       _uncertain = true;
     }
     return result;
+  }
+
+  /// Compares diagnostics already collected and shared this turn; connects to nothing and collects nothing.
+  Result<Object?> compareEvidence(Map<String, Object?> args) {
+    _check();
+    final ids = [...?(args['evidenceIds'] as List?)?.whereType<String>()];
+    final baseline = args['baselineEvidenceId'];
+    if (baseline is! String || !ids.contains(baseline) || ids.toSet().length != ids.length) {
+      return const Err(AppError('invalidArgument'));
+    }
+    final found = <String, AgentEvidence>{
+      for (final execution in _executions)
+        if (execution.evidence case final evidence?
+            when ids.contains(evidence.id) && !execution.retracted && execution.capability == 'agent.diagnose')
+          evidence.id: evidence,
+    };
+    if (found.length != ids.length) return const Err(AppError('evidenceUnavailable'));
+    final template = found[baseline]!.data['template'];
+    if (template is! String ||
+        !comparableDiagnosticTemplates.contains(template) ||
+        found.values.any((evidence) => evidence.data['template'] != template || evidence.data['data'] is! Map)) {
+      return const Err(AppError('notComparable'));
+    }
+    return Ok({
+      'template': template,
+      'baselineEvidenceId': baseline,
+      'hosts': [
+        for (final id in ids)
+          {'evidenceId': id, 'target': found[id]!.target, 'status': (found[id]!.data['data'] as Map)['status']},
+      ],
+      ...compareDiagnostics(template, baseline, {
+        for (final id in ids) id: (found[id]!.data['data'] as Map).cast<String, Object?>(),
+      }),
+    });
   }
 
   Result<Object?> readOutput(Map<String, Object?> args) {

@@ -5222,6 +5222,18 @@ abstract class AppLocalizations {
   /// **'Collect fixed system or disk diagnostics.'**
   String get aiAgentToolDiagnosticsHint;
 
+  /// No description provided for @aiAgentToolCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare hosts'**
+  String get aiAgentToolCompare;
+
+  /// No description provided for @aiAgentToolCompareHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Compares diagnostics already collected this turn; connects to nothing'**
+  String get aiAgentToolCompareHint;
+
   /// No description provided for @aiAgentToolExecute.
   ///
   /// In en, this message translates to:

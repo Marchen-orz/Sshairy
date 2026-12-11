@@ -67,6 +67,13 @@ const agentTools = <AgentTool>[
     hostFields: ['hostId'],
   ),
   AgentTool(
+    'diagnostics_compare',
+    'agent.compare',
+    'Compare 2 to 5 diagnostics_collect results of the same template from this turn, by their evidenceIds, against one baseline. It connects to nothing and collects nothing; the client lists only the differing fields (text that differs, numbers 10% or more apart, missing items) and whether the hosts are comparable. Supports systemSummary, storageCapacity, listeningPorts and serviceStates.',
+    readOnly: true,
+    approval: false,
+  ),
+  AgentTool(
     'command_execute',
     'agent.execute',
     'Propose one exact command on an SSH host or the local desktop target "local" under the locally selected permission mode. Use an absolute POSIX path on Linux/macOS targets or an absolute Windows path (e.g. D:\\Projects) on Windows targets; optionally set shell (powershell, pwsh, cmd or posix). Include purpose, a short concrete phrase saying what the command checks or changes. Approval includes use of its bounded output.',

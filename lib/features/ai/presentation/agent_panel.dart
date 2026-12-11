@@ -2075,6 +2075,7 @@ class _ExecutionCardState extends ConsumerState<_ExecutionCard> {
       'agent.jobs.read' => (l.aiAgentToolJobRead, l.aiAgentToolJobHint),
       'agent.jobs.stop' => (l.aiAgentToolJobStop, l.aiAgentToolJobHint),
       'agent.diagnose' => (l.aiAgentToolDiagnostics, l.aiAgentToolDiagnosticsHint),
+      'agent.compare' => (l.aiAgentToolCompare, l.aiAgentToolCompareHint),
       'agent.execute' => (l.aiAgentToolExecute, l.aiAgentToolExecuteHint),
       'agent.output' => (l.aiAgentToolOutput, l.aiAgentToolOutputHint),
       _ => (l.aiAgentExecutionRecord, l.aiAgentExecutionRecord),

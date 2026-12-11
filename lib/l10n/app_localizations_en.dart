@@ -2887,6 +2887,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Collect fixed system or disk diagnostics.';
 
   @override
+  String get aiAgentToolCompare => 'Compare hosts';
+
+  @override
+  String get aiAgentToolCompareHint =>
+      'Compares diagnostics already collected this turn; connects to nothing';
+
+  @override
   String get aiAgentToolExecute => 'Execute command';
 
   @override

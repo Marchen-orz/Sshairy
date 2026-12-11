@@ -2778,6 +2778,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiAgentToolDiagnosticsHint => '收集固定的系统或磁盘诊断信息。';
 
   @override
+  String get aiAgentToolCompare => '对比多台主机';
+
+  @override
+  String get aiAgentToolCompareHint => '比较本轮已采集的同模板诊断结果，不连接、不采集';
+
+  @override
   String get aiAgentToolExecute => '执行命令';
 
   @override
