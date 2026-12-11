@@ -7,8 +7,9 @@
 
 - 新增「更新线路」：设置「关于」和手机「我的」页可选 GitHub、国内镜像（CNB）或自动；自动会同时查两边，跳过连不上的，同版本用先回复的、版本不同取较新的。镜像在每次 GitHub 发布后自动同步，安装包与 GitHub 使用同一份 SHA256 校验（`8536090`、`f1c540f`、`e054a8a`）
 - 手机经电脑更新时，按电脑选择的线路下载（`6ef6e22`）
-- Windows 安装版和便携版改为在应用内下载经校验的压缩包、后台解压，退出时替换，失败自动回滚，必要时回退到安装程序；已校验的下载重启后仍保留（`98af121`）
-- 关闭按钮可选择询问、隐藏到托盘或直接退出，并记住选择（`98af121`）
+- 下载好的更新会被记住：点「稍后」或重启后再打开更新，不会重新下载，旧的更新包也会清理（`98af121`，#12）
+- Windows 安装版和便携版改为在应用内下载经校验的压缩包、后台解压，退出 Sshairy 时替换，失败自动回滚，必要时回退到安装程序（`98af121`，#12）
+- 关闭按钮可选择询问、最小化到托盘或直接退出，并记住选择（`98af121`，#12）
 - 下载校验失败时明确提示校验不通过，不再报成网络问题；更新卡片至少显示 1.5 秒，并在关闭前启动新版本（`fa7e7f0`、`a852178`）
 
 > 0.3.11 及更早版本只会从 GitHub 检查更新；升级到本版本后才能选择国内镜像。
@@ -57,8 +58,9 @@ This release lets Airy and MCP run commands in the desktop's local terminal, add
 
 - New update route in Settings > About and on the phone's Me page: GitHub, the China mirror (CNB) or auto. Auto asks both, skips one that fails, takes the quicker answer for the same version and the newer release otherwise. The mirror syncs after every GitHub release, and its files are checked against the same SHA256 list (`8536090`, `f1c540f`, `e054a8a`)
 - Phones updating through the computer download over the computer's route (`6ef6e22`)
-- Windows installs and portable copies now download a verified ZIP in the app, unpack it in the background and apply it on exit, rolling back on failure and falling back to the installer when needed. Verified downloads survive a restart (`98af121`)
-- The close button can ask, hide to the tray or quit, and remembers the choice (`98af121`)
+- A downloaded update is remembered: choosing Later or restarting no longer makes you download it again, and old packages are cleaned up (`98af121`, #12)
+- Windows installs and portable copies now download a verified ZIP in the app, unpack it in the background and apply it when Sshairy exits, rolling back on failure and falling back to the installer when needed (`98af121`, #12)
+- The close button can ask, minimize to the tray or quit, and remembers the choice (`98af121`, #12)
 - A download that fails its checksum now says so instead of blaming the connection, and the update card stays up at least 1.5 s and starts the new version before it closes (`fa7e7f0`, `a852178`)
 
 > 0.3.11 and earlier only check GitHub for updates; the China mirror can be chosen once you are on this version.
