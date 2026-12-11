@@ -869,7 +869,7 @@ class SyncController extends Notifier<SyncStatus> {
     return ref.read(vaultRemoteFactoryProvider)(config, password);
   }
 
-  Future<String> _password() async => (await _secrets.readWebDavPassword())?.reveal() ?? '';
+  Future<String> _password() async => (await _secrets.readWebDavPassword())?.use() ?? '';
 
   VaultEnvelope _decode(String text) => VaultEnvelope.decode(text);
 

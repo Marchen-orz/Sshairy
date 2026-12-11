@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../foundation/cancellation.dart';
 import '../../../foundation/ids.dart';
+import '../../../foundation/known_secrets.dart';
 import 'insertion.dart';
 import 'terminal_target.dart';
 
@@ -180,8 +181,8 @@ final _terminalAiSensitive = RegExp(
   caseSensitive: false,
 );
 
-/// Auxiliary filtering only; it cannot identify every unknown secret.
-bool terminalAiSensitiveText(String text) => _terminalAiSensitive.hasMatch(text);
+/// Auxiliary filtering only; it cannot identify every unknown secret. Also matches secrets used in the last hour.
+bool terminalAiSensitiveText(String text) => _terminalAiSensitive.hasMatch(text) || knownSecrets.foundIn(text);
 
 final _privateKeyBegin = RegExp(r'BEGIN [A-Z ]*PRIVATE KEY', caseSensitive: false);
 final _privateKeyEnd = RegExp(r'END [A-Z ]*PRIVATE KEY', caseSensitive: false);

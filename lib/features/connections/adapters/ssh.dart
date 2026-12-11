@@ -228,7 +228,7 @@ class SshDialer {
     Future<String?> password() async {
       if (!policy.usesPassword || passwordUsed) return null;
       passwordUsed = true;
-      if (savedPassword != null) return savedPassword.reveal();
+      if (savedPassword != null) return savedPassword.use();
       final a = await prompts.secret(
         SecretRequest(SecretKind.password, canRemember: !host.transient, target: host.target),
       );
@@ -237,7 +237,7 @@ class SshDialer {
         return null;
       }
       if (a.remember) remember[host.passwordRef] = a.value;
-      return a.value.reveal();
+      return a.value.use();
     }
 
     final options = _options();
@@ -316,7 +316,7 @@ class SshDialer {
           cancelled = true;
           return null;
         }
-        answers.add(a.value.reveal());
+        answers.add(p.echo ? a.value.reveal() : a.value.use());
       }
       return answers;
     }
@@ -429,7 +429,7 @@ class SshDialer {
       }
     }
     try {
-      return SSHKeyPair.fromPem(pem, passphrase?.reveal());
+      return SSHKeyPair.fromPem(pem, passphrase?.use());
     } on Object catch (e) {
       throw ConnectError(ConnectFailure.keyFile, '$e');
     }

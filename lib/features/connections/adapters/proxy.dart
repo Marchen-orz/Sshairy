@@ -71,7 +71,7 @@ Future<void> _socks5(
     case 2 when user.isNotEmpty:
       final secret = await password();
       if (secret == null) throw const ConnectError(ConnectFailure.cancelled);
-      final u = utf8.encode(user), p = utf8.encode(secret.reveal());
+      final u = utf8.encode(user), p = utf8.encode(secret.use());
       if (u.length > 255 || p.length > 255) throw const ConnectError(ConnectFailure.auth, proxyAuthDetail);
       socket.add([1, u.length, ...u, p.length, ...p]);
       final status = await r.take(2).timeout(timeout);
@@ -129,7 +129,7 @@ Future<void> _http(
   if (user.isNotEmpty) {
     final secret = await password();
     if (secret == null) throw const ConnectError(ConnectFailure.cancelled);
-    auth = 'Proxy-Authorization: Basic ${base64.encode(utf8.encode('$user:${secret.reveal()}'))}\r\n';
+    auth = 'Proxy-Authorization: Basic ${base64.encode(utf8.encode('$user:${secret.use()}'))}\r\n';
   }
   socket.add(utf8.encode('CONNECT $target HTTP/1.1\r\nHost: $target\r\n$auth\r\n'));
   final head = await r.headers().timeout(timeout);

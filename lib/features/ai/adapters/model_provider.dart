@@ -38,7 +38,7 @@ class HttpModelProvider implements ModelProvider {
     try {
       final key = await life.wait(readKey(request.profile.identity));
       life.check();
-      final value = key?.reveal();
+      final value = key?.use();
       if (value != null &&
           (value.trim().isEmpty || value.length > 8192 || RegExp(r'[\x00-\x20\x7f-\x9f]').hasMatch(value))) {
         throw const ModelFailure('invalidModelKey');

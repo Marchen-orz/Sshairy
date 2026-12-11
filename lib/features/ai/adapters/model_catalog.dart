@@ -53,7 +53,7 @@ class HttpModelCatalog implements ModelCatalog {
     try {
       final secret = draftKey ?? (credentialIdentity == null ? null : await life.wait(readKey(credentialIdentity)));
       life.check();
-      final key = secret?.reveal();
+      final key = secret?.use();
       if (key != null && (key.isEmpty || key.length > 8192 || _controls.hasMatch(key))) {
         throw const ModelFailure('invalidModelKey');
       }

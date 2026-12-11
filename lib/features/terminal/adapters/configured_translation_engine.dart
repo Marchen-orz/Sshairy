@@ -98,7 +98,7 @@ class ConfiguredCompletionTranslationEngine implements CompletionTranslationEngi
           finish(null);
           return;
         }
-        final key = secret?.reveal();
+        final key = secret?.use();
         if ((key == null && !_keylessLoopback(_config)) ||
             (key != null && !_plain(key, characters: 8192, bytes: 8192))) {
           throw const CompletionTranslationFailure(kind: TranslationFailureKind.configuration);

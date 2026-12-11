@@ -1,4 +1,5 @@
 import 'ids.dart';
+import 'known_secrets.dart';
 
 /// Keeps a password or passphrase out of logs and string interpolation; only [reveal] returns the value.
 class Secret {
@@ -7,6 +8,12 @@ class Secret {
   final String _value;
 
   String reveal() => _value;
+
+  /// Reveals the value to authenticate with it, and remembers it for a while so AI-bound text can withhold it.
+  String use() {
+    knownSecrets.remember(_value);
+    return _value;
+  }
 
   @override
   String toString() => 'Secret(***)';
