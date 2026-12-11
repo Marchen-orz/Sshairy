@@ -26,11 +26,14 @@ echo "Pushing the code and tags"
 remote=${CNB_GIT:-"https://cnb:${CNB_TOKEN}@cnb.cool/${CNB_REPO}.git"}
 git push --force "$remote" "refs/remotes/origin/main:refs/heads/main" "refs/tags/$tag:refs/tags/$tag" "HEAD:refs/tags/feed"
 
-# Finds or creates the release for a tag and prints its id.
+# Finds or creates the release for a tag and prints its id; a found one takes the current title and notes.
 release_id() {
   local tag=$1 title=$2 body=$3 prerelease=$4 latest=$5 id
   id=$(cnb "$api/$CNB_REPO/-/releases/tags/$tag" 2>/dev/null | jq -r '.id // empty' || true)
-  if [[ -z "$id" ]]; then
+  if [[ -n "$id" ]]; then
+    jq -n --arg n "$title" --arg b "$body" '{name:$n,body:$b}' |
+      json -X PATCH "$api/$CNB_REPO/-/releases/$id" -d @- -o /dev/null
+  else
     id=$(jq -n --arg t "$tag" --arg n "$title" --arg b "$body" --argjson p "$prerelease" --arg l "$latest"       '{tag_name:$t,name:$n,body:$b,draft:false,prerelease:$p,make_latest:$l}' |
       json -X POST "$api/$CNB_REPO/-/releases" -d @- | jq -r '.id // empty')
   fi
