@@ -3234,6 +3234,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get aiEvidenceChecked => '已核对：引用的内容在这次结果里';
+
+  @override
+  String get aiEvidenceUnchecked => '未核对：找不到这条引用';
+
+  @override
   String get aiAgentRegenerate => '重新生成';
 
   @override

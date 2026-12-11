@@ -1471,6 +1471,10 @@ class _ConversationState extends State<_Conversation> {
       _shown.addAll(entries);
     }
     final references = <String, String>{};
+    final evidence = {
+      for (final execution in entries.whereType<AgentExecution>())
+        if (execution.evidence case final found? when !execution.retracted) found.id: found,
+    };
     final ambiguous = <String>{};
     for (final execution in entries.whereType<AgentExecution>()) {
       for (final id in [execution.id, if (execution.output != null) execution.output!.id]) {
@@ -1632,6 +1636,7 @@ class _ConversationState extends State<_Conversation> {
                       AiMarkdown(
                         data: message.text,
                         executionReferences: references,
+                        evidence: evidence,
                         onExecution: _reveal,
                         onFill: widget.onFill,
                       ),

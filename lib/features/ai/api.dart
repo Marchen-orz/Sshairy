@@ -4,6 +4,7 @@ export 'domain/local_grant.dart';
 export 'domain/resources.dart';
 export 'domain/model.dart';
 export 'domain/conversation.dart';
+export 'domain/evidence.dart';
 export 'application/runtime.dart';
 export 'application/agent_view.dart';
 export 'application/composer.dart';

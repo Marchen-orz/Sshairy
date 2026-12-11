@@ -14,6 +14,7 @@ import '../../terminal/api.dart';
 import '../domain/agent.dart';
 import '../domain/agent_tool.dart';
 import '../domain/conversation.dart';
+import '../domain/evidence.dart';
 import '../domain/local_grant.dart';
 import '../domain/model.dart';
 import '../domain/resources.dart';
@@ -66,6 +67,9 @@ class AgentExecution extends AgentTimelineEntry {
   StoredOutput? output;
   String? sharedText;
   bool archived = false, historyTruncated = false, retracted = false, outputFiltered = false;
+
+  /// The result the model received, which citations in the answer are checked against; memory only.
+  AgentEvidence? evidence;
 }
 
 class _AgentJob {
@@ -782,6 +786,13 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
 
   static final toolIds = {for (final tool in agentTools) tool.name: tool.capability};
 
+  /// Tools whose successful results are evidence the answer may cite.
+  static final _evidenceTools = {
+    for (final tool in agentTools)
+      if (tool.readOnly || const {'command_execute', 'job_read'}.contains(tool.name)) tool.name,
+  };
+  static var _evidenceCount = 0;
+
   /// Host fields are optional in the shared UI capability but mandatory for every agent call.
   static Map<String, Object?> _agentSchema(AgentTool tool, Map<String, Object?> schema) {
     if (tool.hostFields.isEmpty) return schema;
@@ -1023,10 +1034,24 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
           if (result case Err(error: AppError(code: 'invalidSchema'))) {
             throw const AgentFailure('invalidSchema');
           }
-          final text = jsonEncode(switch (result) {
+          var value = switch (result) {
             Ok(:final value) => value,
             Err(:final error) => {'error': error.code},
-          });
+          };
+          if (result is Ok && value is Map<String, Object?> && _evidenceTools.contains(call.name)) {
+            final execution = _executions.firstWhere((entry) => entry.id == context.operationId.value);
+            final evidence = AgentEvidence(
+              id: 'E${++_evidenceCount}',
+              executionId: execution.id,
+              capability: execution.capability,
+              target: execution.target,
+              collectedAt: DateTime.now(),
+              data: value,
+            );
+            execution.evidence = evidence;
+            value = {...value, 'evidenceId': evidence.id};
+          }
+          final text = jsonEncode(value);
           if (utf8.encode(text).length > 262144) throw const AgentFailure('outputLimit');
           history.add(ModelMessage(ModelRole.tool, text: text, toolCallId: call.id, isError: result is Err));
         }
@@ -1126,6 +1151,9 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       'If a command fails, use its exit code and stderr to fix the specific cause; never retry the identical failing command. '
       'If the target, scope or required input is ambiguous, ask one focused question instead of guessing or trying several speculative hosts. '
       'Do not narrate tool calls or dump raw output back to the user; summarize the meaning, keep details in the execution cards. '
+      'Successful read and command results carry an evidenceId. Cite the evidence behind each factual statement as [E3]; '
+      'cite lines of its text as [E3:L12] or [E3:L10-14], and fields of structured results by key path as [E3:data.field]. '
+      'Cite only evidenceIds you received in this turn and never invent one; uncited statements read as your analysis. '
       'The purpose field of command_execute and job_start must be a short, concrete phrase saying what that command checks or changes (for example "check free space on /var"), not a description of the tool. '
       'When several commands run in sequence, each purpose should read as one step in the same investigation. '
       // Authorization and scope.

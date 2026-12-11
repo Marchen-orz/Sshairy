@@ -1042,6 +1042,8 @@
   "aiAgentDiagnosticServices": "服务状态",
   "aiAgentContextUsage": "上下文估算占用：{percent}% · {used} / {total} tokens",
   "aiAgentContextUsageReported": "上下文占用：{percent}% · {used} / {total} tokens（服务商计数）",
+  "aiEvidenceChecked": "已核对：引用的内容在这次结果里",
+  "aiEvidenceUnchecked": "未核对：找不到这条引用",
   "aiAgentRegenerate": "重新生成",
   "aiAgentRegenerateHint": "重新回答，不重复执行命令",
   "aiAgentWithdraw": "撤回上一轮",

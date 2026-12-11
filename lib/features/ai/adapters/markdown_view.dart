@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
+import '../../../design/dialog.dart';
 import '../../../design/privacy.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/open_external.dart';
 import '../../../foundation/privacy.dart';
 import '../../../l10n/app_localizations.dart';
+import '../domain/evidence.dart';
 
 /// Model text is display data; images never load and only clicked web links may leave the app.
 class AiMarkdown extends StatelessWidget {
@@ -19,9 +21,13 @@ class AiMarkdown extends StatelessWidget {
     this.executionReferences = const {},
     this.onExecution,
     this.onFill,
+    this.evidence = const {},
   });
 
   final String data;
+
+  /// Citations such as `[E3:L12]` render as checked links only when they resolve against this evidence.
+  final Map<String, AgentEvidence> evidence;
   final Future<bool> Function(String) openLink;
   final Map<String, String> executionReferences;
   final ValueChanged<String>? onExecution;
@@ -47,6 +53,7 @@ class AiMarkdown extends StatelessWidget {
         selectable: false,
         fitContent: false,
         syntaxHighlighter: _CodeTextStyle(code),
+        inlineSyntaxes: [_EvidenceSyntax()],
         styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
           p: text,
           h1: theme.textTheme.titleMedium,
@@ -79,6 +86,7 @@ class AiMarkdown extends StatelessWidget {
         builders: {
           if (onExecution != null) 'code': _ExecutionReferenceBuilder(executionReferences, onExecution!),
           if (onFill != null) 'pre': _ShellBlockBuilder(code, onFill!, rawBlocks: rawBlocks),
+          'evidence': _EvidenceBuilder(evidence, code),
         },
         imageBuilder: (_, _, alt) => Text(alt ?? '', style: text?.copyWith(color: scheme.onSurfaceVariant)),
         onTapLink: (_, href, _) {
@@ -218,6 +226,95 @@ class _ExecutionReferenceBuilder extends MarkdownElementBuilder {
           textStyle: theme.textTheme.bodySmall,
         ),
         child: Text(AppLocalizations.of(context).aiAgentExecutionRecord),
+      ),
+    );
+  }
+}
+
+class _EvidenceSyntax extends md.InlineSyntax {
+  _EvidenceSyntax() : super(evidenceCitationPattern.pattern);
+
+  @override
+  bool onMatch(md.InlineParser parser, Match match) {
+    parser.addNode(
+      md.Element.text('evidence', match[0]!)
+        ..attributes['id'] = match[1]!
+        ..attributes.addAll({'anchor': ?match[2]}),
+    );
+    return true;
+  }
+}
+
+/// A checked citation is a small link to what it cites; anything else stays as faint text, marked unchecked.
+class _EvidenceBuilder extends MarkdownElementBuilder {
+  _EvidenceBuilder(this.evidence, this.code);
+  final Map<String, AgentEvidence> evidence;
+  final TextStyle code;
+
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final label = element.textContent;
+    final cited = resolveCitation(element.attributes['id']!, element.attributes['anchor'], evidence);
+    if (cited == null) {
+      return Tooltip(
+        message: l.aiEvidenceUnchecked,
+        child: Text(label, style: parentStyle?.copyWith(color: scheme.onSurfaceVariant)),
+      );
+    }
+    return Tooltip(
+      message: l.aiEvidenceChecked,
+      child: InkWell(
+        key: ValueKey('ai-evidence-${element.attributes['id']}'),
+        borderRadius: BorderRadius.circular(Radii.control),
+        onTap: () => showAppDialog<void>(
+          context: context,
+          builder: (context) => AppDialog(
+            title: Text(label),
+            width: 560,
+            content: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    [
+                      cited.evidence.capability,
+                      if (cited.evidence.target.isNotEmpty) cited.evidence.target,
+                      MaterialLocalizations.of(context).formatTimeOfDay(
+                        TimeOfDay.fromDateTime(cited.evidence.collectedAt),
+                        alwaysUse24HourFormat: true,
+                      ),
+                    ].join(' · '),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: Space.sm),
+                  SelectableText(cited.excerpt, style: code),
+                ],
+              ),
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l.close))],
+          ),
+        ),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: label),
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Icon(Icons.check_rounded, size: 12, color: scheme.primary),
+              ),
+            ],
+          ),
+          style: parentStyle?.copyWith(color: scheme.primary),
+        ),
       ),
     );
   }

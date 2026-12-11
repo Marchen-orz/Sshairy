@@ -1107,6 +1107,8 @@
   "@aiAgentContextUsage": {"placeholders": {"percent": {"type": "int"}, "used": {"type": "int"}, "total": {"type": "int"}}},
   "aiAgentContextUsageReported": "Context: {percent}% · {used} / {total} tokens, as counted by the service",
   "@aiAgentContextUsageReported": {"placeholders": {"percent": {"type": "int"}, "used": {"type": "int"}, "total": {"type": "int"}}},
+  "aiEvidenceChecked": "Checked: the cited content is in this result",
+  "aiEvidenceUnchecked": "Unchecked: this citation was not found",
   "aiAgentRegenerate": "Regenerate",
   "aiAgentRegenerateHint": "Generate another answer without running commands again",
   "aiAgentWithdraw": "Withdraw last turn",

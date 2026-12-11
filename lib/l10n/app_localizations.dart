@@ -6086,6 +6086,18 @@ abstract class AppLocalizations {
   /// **'Context: {percent}% · {used} / {total} tokens, as counted by the service'**
   String aiAgentContextUsageReported(int percent, int used, int total);
 
+  /// No description provided for @aiEvidenceChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked: the cited content is in this result'**
+  String get aiEvidenceChecked;
+
+  /// No description provided for @aiEvidenceUnchecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Unchecked: this citation was not found'**
+  String get aiEvidenceUnchecked;
+
   /// No description provided for @aiAgentRegenerate.
   ///
   /// In en, this message translates to:

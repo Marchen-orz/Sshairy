@@ -3397,6 +3397,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get aiEvidenceChecked =>
+      'Checked: the cited content is in this result';
+
+  @override
+  String get aiEvidenceUnchecked => 'Unchecked: this citation was not found';
+
+  @override
   String get aiAgentRegenerate => 'Regenerate';
 
   @override
