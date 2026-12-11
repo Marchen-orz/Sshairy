@@ -1,77 +1,101 @@
-# Sshairy 0.3.11
+# Sshairy 0.4.0
 
 <!-- zh -->
-本版本新增隐私模式与桌面终端快捷栏，片段支持「按键」类型、录制按键和快捷键，手机端可以使用 WebDAV 同步，并修复了 MCP 会话占满后无法再连接、远程转发断线后无法恢复等问题。
+本版本让 Airy 和 MCP 可以在桌面本机终端里执行命令，新增更新线路（GitHub / 国内镜像 / 自动）和 Windows 应用内更新，Airy 的回答可以核对引用、按固定验证项检查变更结果，排查过程可以保存后重跑；另外新增能力审计、已知秘密拦截与诊断日志的失败阶段。
 
-## 隐私模式
+## 更新
 
-- 新增隐私模式：开启后，界面中的 IPv4/IPv6 地址、域名和本地路径会被等长的 `*` 和模糊马赛克遮住，可点小眼睛临时查看；可从顶栏或 Ctrl+Shift+E（macOS 为 Cmd+Shift+E）切换。AI「填入终端」仍发送真实内容，Agent 无法关闭隐私模式（`3b0c9d8`，#10）
+- 新增「更新线路」：设置「关于」和手机「我的」页可选 GitHub、国内镜像（CNB）或自动；自动会同时查两边，跳过连不上的，同版本用先回复的、版本不同取较新的。镜像在每次 GitHub 发布后自动同步，安装包与 GitHub 使用同一份 SHA256 校验（`8536090`、`f1c540f`、`e054a8a`）
+- 手机经电脑更新时，按电脑选择的线路下载（`6ef6e22`）
+- Windows 安装版和便携版改为在应用内下载经校验的压缩包、后台解压，退出时替换，失败自动回滚，必要时回退到安装程序；已校验的下载重启后仍保留（`98af121`）
+- 关闭按钮可选择询问、隐藏到托盘或直接退出，并记住选择（`98af121`）
+- 下载校验失败时明确提示校验不通过，不再报成网络问题；更新卡片至少显示 1.5 秒，并在关闭前启动新版本（`fa7e7f0`、`a852178`）
 
-## 快捷栏与片段
+> 0.3.11 及更早版本只会从 GitHub 检查更新；升级到本版本后才能选择国内镜像。
 
-- 桌面终端下方新增扁平快捷栏，点一下即可把常用命令发到当前终端；快捷栏只贴在终端分屏区域下方，不会被文件面板或监控栏挤开（`7e8c063`，#11，感谢 @aerostone；`4537a01`）
-- 片段新增「文本 / 按键」类型：按键片段把 `\x02n`、`\r`、`\e` 等转义作为真实按键直接发送（适合 tmux 等），文本片段照旧受控粘贴；类型随片段同步（`0d90193`）
-- 片段编辑器可直接录制按键生成转义，例如按 Ctrl+B、c 得到 `\x02c`，方向键、F 键和 Alt 组合按 xterm 写法转换（`2bdbded`）
-- 片段可以设置快捷键，在终端获得焦点时触发，不必固定到快捷栏（`0d90193`）
-- 快捷栏改为在片段面板中管理：用图钉固定或取消，拖动调整顺序，最多固定 32 个（`0d90193`）
+## Airy
 
-## 终端与补全
+- Airy 和 MCP 可以在桌面当前聚焦的本机终端执行命令，支持本机诊断和停止整个进程树，审批方式与 SSH 主机相同（`f7c5cb1`）
+- 回答中的引用会对照模型实际收到的结果核对：`[E3]`、`[E3:L10-14]`、`[E3:data.field]` 只有在编号存在、行号或字段确实在该结果内时才显示为可点开的已核对引用，其余显示为淡色未核对（`ea1c630`）
+- Airy 可以列出本轮计划，每一步的状态由关联的执行卡决定，不由模型的措辞决定；变更前可以先固定验证项，变更后用新采集的结果核对，结论由客户端给出：变更失败、未知、验证未通过、已验证或需要你确认（`84d93b8`、`0e59c4d`）
+- 新增多主机诊断对比：对 2–5 台主机同一模板的采集结果列出文字不同、数值相差 10% 以上和缺失的项，不重新连接；系统或架构不同会标为不可比（`906e616`）
+- 一次排查可以「保存为排查流程」，只保存诊断模板和验证项，不保存命令或主机；之后从 Airy 顶部的流程列表对选中主机重跑，主机授权与审批照常（`d6ed612`）
+- Airy 改过的设置和标签名可以在执行卡上撤销；其间被你改过的项保持不动（`f913f0a`）
+- 历史会话可以导出为 Markdown，撤回的内容、附件正文和模型服务地址不导出（`c008c3b`）
+- 终端右键新增「发送到 Airy」：把选区（或没有选区时的可见屏幕）作为附件放进输入框，敏感行替换为 `***`，发送前可以预览或移除（`690d70a`）
+- 显示模型服务返回的实际 token 用量；请求过大（413）时自动整理上下文后重发一次（`4fa93ba`）
+- Airy 打开或重连会话时，会等到真正连上、失败或断开后再返回结果（`65143a1`）
+- 修复下一条消息后先前回答的引用变为未核对、撤销按钮消失（`d30ba93`）
 
-- 补全时完整输入的命令或选项仍保留在候选中，并置顶显示说明（`8aab16a`）
-- 「历史记录」提示移到补全列表顶部，起始层不再显示当前目录行；上下翻 shell 历史时行内 AI 图标照常显示（`922f130`）
+## 安全与诊断
 
-## 同步、转发与 MCP
+- Airy 与 MCP 的每次能力调用写入审计日志，只记录时间、来源、能力、主机 ID 和结果，不记录命令、路径或输出；保留 30 天、最多 20 MiB，日志面板可切换查看（`ec183f2`）
+- 刚用于认证的 SSH 密码、键盘交互回答、私钥口令、代理密码以及 AI、翻译和 WebDAV 密钥，在一小时内出现在发给 AI 的文本里时，整行不发送（`30851ba`）
+- 诊断日志记录失败停在哪个阶段（DNS、连接、代理、跳板、握手、认证、HTTP 状态等），同一次连接或传输用操作 ID 串起来，点击即可筛选（`88ecb53`）
 
-- 手机端支持 WebDAV 加密同步（`213f36e`）
-- 远程转发断线后会显示断开原因（网络中断、服务器断开或 SSH 协议错误），诊断日志新增「断开」记录；重连时服务器若因旧监听未释放而拒绝，改为每 15 秒重试，最多 8 次（`f436151`）
-- MCP 会话占满 16 个后，新连接获批时会腾出最久未活动、且没有调用在进行的会话；此前 Agent 反复重启后只能重启 Sshairy 才能再连接（`5b420f0`）
-- MCP 读取终端屏幕遇到敏感行时，改为把该行替换为 `***`，不再拒绝整次读取（`cc9264e`）
+## 修复
+
+- 识别带 `user@host` 前缀的本地 CMD 和 PowerShell 提示符（`8c8d3f9`）
+- Windows 本地终端中执行 `sz`/`rz` 不再卡住，改为取消并提示使用文件面板（`64fb41d`）
+- 界面缩放较大时，设置行不再超出对话框（`315e568`）
 
 ## 下载
 
-- Windows x64 与 ARM64 均提供安装版和无版本号的便携版 EXE
+- Windows x64 与 ARM64 均提供安装版、无版本号的便携版 EXE，以及供应用内更新使用的 ZIP
 - macOS 提供适用于 Apple 芯片和 Intel 的通用 DMG 与 ZIP，使用自签名证书签名
 - Linux x64 提供 AppImage 和 deb
-- Android 8.0 及以上可选择 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` APK，沿用预览版签名，可直接覆盖安装；版本号改为由版本计算（`98a817e`）
-- iOS 提供未签名 IPA，需要自行签名后安装；尚未在真机上验证
+- Android 8.0 及以上可选择 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` APK，沿用预览版签名，可直接覆盖安装
+- iOS 提供未签名 IPA，需要自行签名后安装
 
-[查看自 v0.3.10 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.3.10...v0.3.11)
+[查看自 v0.3.11 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.3.11...v0.4.0)
 <!-- /zh -->
 
 <!-- en -->
-This release adds Privacy Mode and a desktop terminal quick bar, gives snippets a keys type with key recording and shortcuts, brings WebDAV sync to mobile, and fixes MCP connections being refused once sessions filled up and remote forwards that could not recover after a dropped connection.
+This release lets Airy and MCP run commands in the desktop's local terminal, adds update routes (GitHub, China mirror or auto) and in-app updates on Windows, and makes Airy's answers checkable: citations are verified, changes are checked against fixed checks, and a diagnosis can be saved and run again. It also adds a capability audit, withholding of just-used secrets, and failure stages in the diagnostics log.
 
-## Privacy Mode
+## Updates
 
-- New Privacy Mode masks IPv4/IPv6 addresses, domain names and local paths across the interface with same-length `*` and a blur, with an eye button to reveal them briefly. Toggle it from the title bar or with Ctrl+Shift+E (Cmd+Shift+E on macOS). AI "fill into terminal" still sends the real text, and the agent cannot turn the mode off (`3b0c9d8`, #10)
+- New update route in Settings > About and on the phone's Me page: GitHub, the China mirror (CNB) or auto. Auto asks both, skips one that fails, takes the quicker answer for the same version and the newer release otherwise. The mirror syncs after every GitHub release, and its files are checked against the same SHA256 list (`8536090`, `f1c540f`, `e054a8a`)
+- Phones updating through the computer download over the computer's route (`6ef6e22`)
+- Windows installs and portable copies now download a verified ZIP in the app, unpack it in the background and apply it on exit, rolling back on failure and falling back to the installer when needed. Verified downloads survive a restart (`98af121`)
+- The close button can ask, hide to the tray or quit, and remembers the choice (`98af121`)
+- A download that fails its checksum now says so instead of blaming the connection, and the update card stays up at least 1.5 s and starts the new version before it closes (`fa7e7f0`, `a852178`)
 
-## Quick bar and snippets
+> 0.3.11 and earlier only check GitHub for updates; the China mirror can be chosen once you are on this version.
 
-- A flat quick bar under the desktop terminal sends frequent commands to the focused terminal in one click. It sits only under the terminal panes, so the files dock and monitor no longer push it aside (`7e8c063`, #11, thanks @aerostone; `4537a01`)
-- Snippets now have a text or keys type. Key snippets send escapes such as `\x02n`, `\r` and `\e` as real key presses (useful for tmux), while text snippets keep the guarded paste. The type syncs with the snippet (`0d90193`)
-- The snippet editor records key presses into escapes, for example Ctrl+B then c gives `\x02c`; arrows, function keys and Alt combinations follow xterm (`2bdbded`)
-- Snippets can have a shortcut that works while a terminal has focus, without being pinned to the quick bar (`0d90193`)
-- The quick bar is managed from the snippets panel: pin or unpin with the pin button, drag to reorder, up to 32 pins (`0d90193`)
+## Airy
 
-## Terminal and completion
+- Airy and MCP can run commands in the focused local terminal on desktop, with local diagnostics, stopping the whole process tree, and the same approval modes as SSH hosts (`f7c5cb1`)
+- Citations in answers are checked against the results the model actually received. `[E3]`, `[E3:L10-14]` and `[E3:data.field]` become checked links only when the ID exists and the lines or field are inside that result; anything else stays faint and unchecked (`ea1c630`)
+- Airy can lay out the turn's plan, and each step's status comes from its linked execution cards, not the model's wording. Checks can be fixed before a change and verified against evidence collected after it, and the client gives the verdict: change failed, unknown, verification failed, verified, or needs you (`84d93b8`, `0e59c4d`)
+- Compare diagnostics across hosts: for 2 to 5 results of the same template it lists text that differs, numbers 10% or more apart and missing items without connecting again, and flags hosts whose system or architecture differ (`906e616`)
+- Save a diagnosis as a troubleshooting flow. It keeps only the diagnostics templates and checks, never commands or hosts, and runs again on the selected host from the flows list in Airy's header, with host consent and approvals as usual (`d6ed612`)
+- Undo Airy's settings changes and tab renames from the execution card; values you changed since are left alone (`f913f0a`)
+- Export a conversation from the history list as Markdown, without withdrawn output, attachment bodies or the model endpoint (`c008c3b`)
+- Send to Airy in the terminal context menu adds the selection, or the visible screen when nothing is selected, to Airy's draft as an attachment, with sensitive rows replaced by `***`, to preview or remove before sending (`690d70a`)
+- Shows the token usage reported by the model service, and after a 413 it condenses the context and resends once (`4fa93ba`)
+- Opening or reconnecting a session from Airy now waits until it really connects, fails or drops (`65143a1`)
+- Fixed earlier citations turning unchecked and Undo disappearing after the next message (`d30ba93`)
 
-- A fully typed command or option stays in the completion list, on top with its description (`8aab16a`)
-- The history hint moved to the top of the completion list, the root level no longer shows the current directory row, and the inline AI icon stays visible while scrolling shell history (`922f130`)
+## Security and diagnostics
 
-## Sync, forwarding and MCP
+- Every Airy and MCP capability call is written to an audit log with only the time, origin, capability, host IDs and result, never commands, paths or output. It keeps 30 days and at most 20 MiB, and the logs panel can switch to it (`ec183f2`)
+- For an hour after use, SSH passwords, keyboard-interactive answers, key passphrases, proxy passwords and the AI, translation and WebDAV keys are recognized in AI-bound text, and any line containing one is withheld (`30851ba`)
+- The diagnostics log records the stage a failure stopped at (DNS, socket, proxy, jump host, handshake, auth, HTTP status and more) and ties each connection or transfer together with an operation ID you can click to filter (`88ecb53`)
 
-- WebDAV encrypted sync on mobile (`213f36e`)
-- Remote forwards now show why the connection dropped (network, server disconnect or SSH protocol error), and the diagnostics log records a disconnect entry. When reconnecting is refused because the server still holds the old listener, it retries every 15 seconds up to 8 times (`f436151`)
-- When all 16 MCP sessions are taken, a newly approved connection replaces the longest idle session with no call in flight. Before, agents that restarted repeatedly could only reconnect after restarting Sshairy (`5b420f0`)
-- MCP terminal screen reads replace sensitive lines with `***` instead of refusing the whole read (`cc9264e`)
+## Fixes
+
+- Local CMD and PowerShell prompts with a `user@host` prefix are recognized (`8c8d3f9`)
+- `sz`/`rz` in a local Windows terminal no longer hangs; it is cancelled with a pointer to the files panel (`64fb41d`)
+- Settings rows stay inside the dialog at large interface scales (`315e568`)
 
 ## Downloads
 
-- Windows x64 and ARM64 each have an installer and a versionless portable EXE
+- Windows x64 and ARM64 each have an installer, a versionless portable EXE, and a ZIP used by in-app updates
 - macOS has a universal DMG and ZIP for Apple silicon and Intel, signed with a self-signed certificate
 - Linux x64 has an AppImage and a deb
-- Android 8.0 and later has separate `arm64-v8a`, `armeabi-v7a`, and `x86_64` APKs signed with the existing preview certificate, so they install over earlier versions; the version code is now derived from the version (`98a817e`)
-- iOS has an unsigned IPA that you sign yourself before installing; it has not been tested on a device yet
+- Android 8.0 and later has separate `arm64-v8a`, `armeabi-v7a`, and `x86_64` APKs signed with the existing preview certificate, so they install over earlier versions
+- iOS has an unsigned IPA that you sign yourself before installing
 
-[View all commits since v0.3.10](https://github.com/Marchen-orz/sshairy/compare/v0.3.10...v0.3.11)
+[View all commits since v0.3.11](https://github.com/Marchen-orz/sshairy/compare/v0.3.11...v0.4.0)
 <!-- /en -->
