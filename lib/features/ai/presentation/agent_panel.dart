@@ -11,6 +11,7 @@ import '../../../design/dialog.dart';
 import '../../../design/format.dart';
 import '../../../design/popup.dart';
 import '../../../design/privacy.dart';
+import '../../../design/text_prompt.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/ids.dart';
 import '../../../foundation/privacy.dart';
@@ -22,6 +23,7 @@ import '../../settings/api.dart';
 import '../application/agent_view.dart';
 import '../application/composer.dart';
 import '../application/conversations.dart';
+import '../application/flows.dart';
 import '../application/configuration.dart';
 import '../application/providers.dart';
 import '../application/model_selection.dart';
@@ -32,6 +34,7 @@ import '../adapters/attachments.dart';
 import '../adapters/conversation_export.dart';
 import '../domain/attachment.dart';
 import '../domain/conversation_export.dart';
+import '../domain/flow.dart';
 import '../domain/local_grant.dart';
 import '../domain/plan.dart';
 import 'model_picker.dart';
@@ -49,7 +52,8 @@ class AgentPanel extends ConsumerStatefulWidget {
 
 class _AgentPanelState extends ConsumerState<AgentPanel> {
   late final _goal = TextEditingController(text: ref.read(agentComposerProvider).goal);
-  bool _startFailed = false, _historyExpanded = false, _pickingAttachment = false, _dropHover = false;
+  bool _startFailed = false, _historyExpanded = false, _flowsExpanded = false, _pickingAttachment = false;
+  bool _dropHover = false;
   FormatException? _attachmentError;
   final _conversationKey = GlobalKey<_ConversationState>();
 
@@ -80,6 +84,53 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
       if (mounted) setState(() => _historyExpanded = false);
     }
     if (mounted) _resetConversationUi();
+  }
+
+  /// Keeps this turn's diagnostics templates and its checks that diagnostics can answer; nothing about the host.
+  Future<void> _saveFlow() async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final timeline = ref.read(agentRuntimeProvider).timeline;
+    final templates = <String>[];
+    for (final execution in timeline.whereType<AgentExecution>()) {
+      if (execution.archived || execution.capability != 'agent.diagnose') continue;
+      if (execution.evidence?.data['template'] case final String template when !templates.contains(template)) {
+        templates.add(template);
+      }
+    }
+    if (templates.isEmpty) return;
+    final checks = [
+      for (final check in timeline.whereType<AgentPlanEntry>().lastOrNull?.checks ?? const <PlanCheck>[])
+        if (!check.deterministic || templates.contains(check.template)) check,
+    ];
+    final name = await showAppDialog<String>(
+      context: context,
+      builder: (_) => TextPromptDialog(
+        title: l.aiFlowSave,
+        initial: ref.read(agentConversationsProvider).current?.title ?? '',
+        validate: (text) => text.trim().isEmpty ? l.aiFlowNameRequired : null,
+      ),
+    );
+    if (name == null || !mounted) return;
+    try {
+      if (!await ref.read(diagnosticFlowsProvider.notifier).save(name, templates, checks)) {
+        messenger?.showSnackBar(SnackBar(content: Text(l.aiFlowFull)));
+      }
+    } on Object {
+      messenger?.showSnackBar(SnackBar(content: Text(l.aiFlowSaveFailed)));
+    }
+  }
+
+  /// A new conversation on the selected host; the run gets new host consent and approvals like any other turn.
+  Future<void> _runFlow(DiagnosticFlow flow, HostId? host) async {
+    final conversations = ref.read(agentConversationsProvider);
+    if (conversations.runtime.busy || conversations.loading) return;
+    final goal = AppLocalizations.of(context).aiFlowRunGoal(flow.name);
+    setState(() => _flowsExpanded = false);
+    if (!conversations.newConversation()) return;
+    _resetConversationUi();
+    ref.read(agentRuntimeProvider).prepareFlow(flow);
+    await conversations.send(goal, host);
   }
 
   /// Writes the saved readable projection of one conversation to a Markdown file the user picks.
@@ -326,11 +377,26 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                           ),
                           const SizedBox(width: Space.sm),
                           Semantics(
+                            expanded: _flowsExpanded,
+                            child: IconButton(
+                              key: const ValueKey('ai-agent-flows'),
+                              tooltip: l.aiFlows,
+                              onPressed: () => setState(() {
+                                _flowsExpanded = !_flowsExpanded;
+                                if (_flowsExpanded) _historyExpanded = false;
+                              }),
+                              icon: const Icon(Icons.playlist_play_rounded, size: 18),
+                            ),
+                          ),
+                          Semantics(
                             expanded: _historyExpanded,
                             child: IconButton(
                               key: const ValueKey('ai-agent-history'),
                               tooltip: l.aiAgentHistory,
-                              onPressed: () => setState(() => _historyExpanded = !_historyExpanded),
+                              onPressed: () => setState(() {
+                                _historyExpanded = !_historyExpanded;
+                                if (_historyExpanded) _flowsExpanded = false;
+                              }),
                               icon: const Icon(Icons.history_rounded, size: 17),
                             ),
                           ),
@@ -369,6 +435,19 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                         child: _History(conversations: conversations, onChoice: _history, onExport: _export),
                       ),
                     ),
+                    Reveal(
+                      open: _flowsExpanded,
+                      child: ConstrainedBox(
+                        key: const ValueKey('ai-agent-flow-list'),
+                        constraints: BoxConstraints(maxHeight: min(240, constraints.maxHeight * .32)),
+                        child: _Flows(
+                          flows: ref.watch(diagnosticFlowsProvider),
+                          canRun: enabled && tools && !runtime.busy && !conversations.loading,
+                          onRun: (flow) => unawaited(_runFlow(flow, selectedHost)),
+                          onDelete: (flow) => unawaited(ref.read(diagnosticFlowsProvider.notifier).delete(flow.id)),
+                        ),
+                      ),
+                    ),
                     Expanded(
                       child: runtime.timeline.isEmpty && !runtime.busy
                           ? _Welcome(
@@ -389,6 +468,16 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                                 null => null,
                               },
                               onRegenerate: () => _regenerate(selectedHost),
+                              onSaveFlow:
+                                  !runtime.busy &&
+                                      runtime.timeline.whereType<AgentExecution>().any(
+                                        (execution) =>
+                                            !execution.archived &&
+                                            execution.capability == 'agent.diagnose' &&
+                                            execution.evidence != null,
+                                      )
+                                  ? _saveFlow
+                                  : null,
                               onWithdraw: () {
                                 if (conversations.withdrawLastTurn()) {
                                   _resetConversationUi();
@@ -899,6 +988,59 @@ class _History extends StatelessWidget {
   }
 }
 
+class _Flows extends StatelessWidget {
+  const _Flows({required this.flows, required this.canRun, required this.onRun, required this.onDelete});
+  final List<DiagnosticFlow> flows;
+  final bool canRun;
+  final ValueChanged<DiagnosticFlow> onRun, onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Flexible(
+          child: flows.isEmpty
+              ? Padding(padding: const EdgeInsets.all(Space.md), child: Text(l.aiFlowEmpty))
+              : ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: flows.length,
+                  itemBuilder: (context, index) {
+                    final flow = flows[index];
+                    return Row(
+                      children: [
+                        const SizedBox(width: Space.md),
+                        Expanded(
+                          child: Tooltip(
+                            message: flow.templates.join(' · '),
+                            child: Text(flow.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ),
+                        ),
+                        IconButton(
+                          key: ValueKey('ai-flow-run-${flow.id}'),
+                          tooltip: l.aiFlowRun,
+                          onPressed: canRun ? () => onRun(flow) : null,
+                          icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                        ),
+                        IconButton(
+                          key: ValueKey('ai-flow-delete-${flow.id}'),
+                          tooltip: l.aiFlowDelete,
+                          onPressed: () => onDelete(flow),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+        ),
+        const Divider(height: 1),
+      ],
+    );
+  }
+}
+
 class _ContextUsage extends StatelessWidget {
   const _ContextUsage({required this.runtime, required this.window});
   final AgentRuntime runtime;
@@ -1344,8 +1486,10 @@ class _Conversation extends StatefulWidget {
     required this.onRegenerate,
     required this.onWithdraw,
     this.onFill,
+    this.onSaveFlow,
   });
   final AgentConversationView runtime;
+  final VoidCallback? onSaveFlow;
   final String conversationId;
   final bool historyTruncated;
   final ValueChanged<String>? onFill;
@@ -1477,6 +1621,13 @@ class _ConversationState extends State<_Conversation> {
           onPressed: message.text.isEmpty ? null : () => _copy(message.text),
           icon: const Icon(Icons.copy_outlined, size: 14),
         ),
+        if (latest && widget.onSaveFlow != null)
+          IconButton(
+            key: const ValueKey('ai-agent-save-flow'),
+            tooltip: l.aiFlowSave,
+            onPressed: widget.onSaveFlow,
+            icon: const Icon(Icons.playlist_add_rounded, size: 17),
+          ),
         if (latest) ...[
           Tooltip(
             message: l.aiAgentRegenerateHint,

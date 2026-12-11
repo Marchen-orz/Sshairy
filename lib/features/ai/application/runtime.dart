@@ -15,6 +15,7 @@ import '../domain/agent.dart';
 import '../domain/agent_tool.dart';
 import '../domain/conversation.dart';
 import '../domain/diagnostic_compare.dart';
+import '../domain/flow.dart';
 import '../domain/plan.dart';
 import '../domain/evidence.dart';
 import '../domain/local_grant.dart';
@@ -704,9 +705,11 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     final attachments = _seedAttachments;
     _seedAttachments = const [];
     final answerOnly = _seedAnswerOnly, appendGoal = _seedAppendGoal;
+    final flow = _seedFlow;
     _conversationSeed = null;
     _seedAnswerOnly = false;
     _seedAppendGoal = true;
+    _seedFlow = null;
     if (busy) return Future.value();
     final config = configuration();
     if (_disposed) return Future.value();
@@ -760,6 +763,13 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
     contextCompacted = false;
     // Restored entries are plain text only; every turn gets new protocol state and output ownership.
     _restoreConversation(seed ?? const []);
+    _flow = flow;
+    if (flow != null) {
+      _plan = AgentPlanEntry([for (final template in flow.templates) PlanStep(template, const [], template: template)])
+        ..checks = flow.checks
+        ..checksFixedAt = nextAgentSequence();
+      _timeline.add(_plan!);
+    }
     contextWindow = _profile!.contextWindow;
     _availableHosts = List.unmodifiable(available);
     _terminalSessions = List.unmodifiable(terminals);
@@ -865,6 +875,16 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         'goal': goal,
         'userRules': ?userRules,
         if (_answerOnly) 'responseMode': 'answerOnly',
+        if (_flow case final flow?)
+          'savedFlow': {
+            'name': flow.name,
+            'templates': flow.templates,
+            'checks': [for (final check in flow.toJson()['checks'] as List) check],
+            'instructions':
+                'Run this saved flow on the target: collect every template with diagnostics_collect, then check every '
+                'check with a rule using plan_verify and the evidenceId of the matching result. The plan and its checks '
+                'are already fixed; do not change anything on the host. Report each check and say which need the user.',
+          },
         if (_hasTools) ...{
           'targetSelection': _scope!.hosts.isEmpty ? 'discoverFromUserRequest' : 'focusedHost',
           'permissionMode': permissionMode.name,
@@ -1830,7 +1850,20 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
   static PlanStepStatus planStepStatusOf(PlanStep step, Iterable<AgentExecution> executions) => derivePlanStepStatus([
     for (final ref in step.refs)
       executions.where((execution) => execution.id == ref || execution.evidence?.id == ref).firstOrNull?.state,
+    if (step.refs.isEmpty && step.template != null)
+      for (final execution in executions)
+        if (!execution.archived &&
+            execution.capability == 'agent.diagnose' &&
+            execution.evidence?.data['template'] == step.template)
+          execution.state,
   ]);
+
+  DiagnosticFlow? _seedFlow, _flow;
+
+  /// Makes the next turn run [flow]: its steps and checks are fixed before the model is asked anything.
+  void prepareFlow(DiagnosticFlow flow) {
+    if (!busy) _seedFlow = flow;
+  }
 
   /// Records or replaces this turn's plan; connects to nothing and needs no approval.
   Result<Object?> updatePlan(Map<String, Object?> args) {

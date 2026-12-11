@@ -2,11 +2,14 @@
 enum PlanStepStatus { planned, running, done, failed, unknown }
 
 class PlanStep {
-  const PlanStep(this.title, this.refs);
+  const PlanStep(this.title, this.refs, {this.template});
   final String title;
 
   /// Execution IDs or evidence IDs from this turn that carry out the step.
   final List<String> refs;
+
+  /// A saved flow's step: carried out by any diagnostics of this template in the turn.
+  final String? template;
 }
 
 /// The derived status: the states of the linked execution cards, with failure and doubt taking precedence.

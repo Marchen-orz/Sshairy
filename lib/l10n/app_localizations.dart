@@ -5252,6 +5252,60 @@ abstract class AppLocalizations {
   /// **'To do'**
   String get aiPlanPlanned;
 
+  /// No description provided for @aiFlows.
+  ///
+  /// In en, this message translates to:
+  /// **'Troubleshooting flows'**
+  String get aiFlows;
+
+  /// No description provided for @aiFlowSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as a troubleshooting flow'**
+  String get aiFlowSave;
+
+  /// No description provided for @aiFlowNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name'**
+  String get aiFlowNameRequired;
+
+  /// No description provided for @aiFlowFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 50 flows can be saved'**
+  String get aiFlowFull;
+
+  /// No description provided for @aiFlowSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the flow'**
+  String get aiFlowSaveFailed;
+
+  /// No description provided for @aiFlowRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run on the current host'**
+  String get aiFlowRun;
+
+  /// No description provided for @aiFlowDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete flow'**
+  String get aiFlowDelete;
+
+  /// No description provided for @aiFlowEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved flows yet'**
+  String get aiFlowEmpty;
+
+  /// No description provided for @aiFlowRunGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Run the troubleshooting flow \"{name}\"'**
+  String aiFlowRunGoal(String name);
+
   /// No description provided for @aiAgentToolVerify.
   ///
   /// In en, this message translates to:

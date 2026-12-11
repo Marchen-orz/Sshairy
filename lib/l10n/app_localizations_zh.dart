@@ -2793,6 +2793,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiPlanPlanned => '待做';
 
   @override
+  String get aiFlows => '排查流程';
+
+  @override
+  String get aiFlowSave => '保存为排查流程';
+
+  @override
+  String get aiFlowNameRequired => '请输入名称';
+
+  @override
+  String get aiFlowFull => '最多保存 50 个流程';
+
+  @override
+  String get aiFlowSaveFailed => '流程保存失败';
+
+  @override
+  String get aiFlowRun => '在当前主机运行';
+
+  @override
+  String get aiFlowDelete => '删除流程';
+
+  @override
+  String get aiFlowEmpty => '还没有保存的流程';
+
+  @override
+  String aiFlowRunGoal(String name) {
+    return '运行排查流程「$name」';
+  }
+
+  @override
   String get aiAgentToolVerify => '核对验证项';
 
   @override

@@ -2904,6 +2904,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiPlanPlanned => 'To do';
 
   @override
+  String get aiFlows => 'Troubleshooting flows';
+
+  @override
+  String get aiFlowSave => 'Save as a troubleshooting flow';
+
+  @override
+  String get aiFlowNameRequired => 'Enter a name';
+
+  @override
+  String get aiFlowFull => 'Up to 50 flows can be saved';
+
+  @override
+  String get aiFlowSaveFailed => 'Could not save the flow';
+
+  @override
+  String get aiFlowRun => 'Run on the current host';
+
+  @override
+  String get aiFlowDelete => 'Delete flow';
+
+  @override
+  String get aiFlowEmpty => 'No saved flows yet';
+
+  @override
+  String aiFlowRunGoal(String name) {
+    return 'Run the troubleshooting flow \"$name\"';
+  }
+
+  @override
   String get aiAgentToolVerify => 'Check a verification item';
 
   @override
