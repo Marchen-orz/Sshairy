@@ -18,6 +18,7 @@ import '../features/snippets/api.dart';
 import '../features/sync/api.dart';
 import '../features/terminal/api.dart';
 import '../features/workspace/api.dart';
+import '../foundation/audit_log.dart';
 import '../foundation/ids.dart';
 import '../platform/device_form_factor.dart';
 import 'ai_backend.dart';
@@ -98,7 +99,8 @@ List<Override> appOverrides() => [
     return () {
       final trustRevision = ref.read(hostTrustProvider).revision;
       final credentialRevision = ref.read(connectionCredentialsProvider).revision;
-      final hasLocal = isDesktopPlatform && !bindings.containsKey(localAgentHostId) && ref.read(localShellsProvider).isNotEmpty;
+      final hasLocal =
+          isDesktopPlatform && !bindings.containsKey(localAgentHostId) && ref.read(localShellsProvider).isNotEmpty;
       return {
         if (hasLocal)
           localAgentHostId: conversationRouteFingerprint(
@@ -296,7 +298,7 @@ List<Override> appOverrides() => [
             ref.read(workspaceProvider.notifier).focusedSession?.sendKeySequence(bytes) ?? InsertResult.unavailable,
   ),
   capabilityDispatcherProvider.overrideWith(
-    (ref) => CapabilityDispatcher([
+    (ref) => CapabilityDispatcher(audit: ref.read(auditLogProvider), [
       ...aiCapabilities(ref),
       ...hostCapabilities(ref),
       ...hostLibraryCapabilities(ref),

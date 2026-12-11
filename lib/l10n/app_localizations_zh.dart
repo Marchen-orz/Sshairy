@@ -2441,6 +2441,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get logActionRequest => '请求';
 
   @override
+  String get auditLog => '审计';
+
+  @override
+  String get auditDone => '完成';
+
+  @override
+  String auditFailed(String code) {
+    return '失败 · $code';
+  }
+
+  @override
+  String auditRefused(String code) {
+    return '未执行 · $code';
+  }
+
+  @override
   String logStage(String stage) {
     String _temp0 = intl.Intl.selectLogic(stage, {
       'route': '路由',

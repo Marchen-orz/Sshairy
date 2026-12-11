@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../design/controls.dart';
 import '../../../design/select.dart';
 import '../../../design/theme.dart';
+import '../../../foundation/audit_log.dart';
 import '../../../foundation/diagnostics.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../hosts/api.dart';
 
 class LogsPanel extends ConsumerStatefulWidget {
   const LogsPanel({super.key});
@@ -25,6 +28,8 @@ class _LogsPanelState extends ConsumerState<LogsPanel> {
   DiagnosticArea? _area;
   DiagnosticOutcome? _outcome;
   String? _operation;
+  var _audit = false, _auditFailed = false;
+  List<AuditRecord>? _auditRecords;
   var _paused = false, _reading = false, _loading = true, _failed = false, _dirty = false;
   var _epoch = 0;
 
@@ -83,6 +88,19 @@ class _LogsPanelState extends ConsumerState<LogsPanel> {
     }
   }
 
+  Future<void> _loadAudit() async {
+    try {
+      final records = await ref.read(auditLogProvider).readRecent();
+      if (!mounted) return;
+      setState(() {
+        _auditRecords = records;
+        _auditFailed = false;
+      });
+    } on Object {
+      if (mounted) setState(() => _auditFailed = true);
+    }
+  }
+
   void _pause() {
     setState(() {
       _paused = !_paused;
@@ -117,63 +135,91 @@ class _LogsPanelState extends ConsumerState<LogsPanel> {
       children: [
         Row(
           children: [
-            Expanded(child: Text(l.logs, style: theme.textTheme.titleMedium)),
-            Text('${rows.length}', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-            IconButton(
-              tooltip: _paused ? l.resume : l.pause,
-              onPressed: _pause,
-              icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 18),
+            AppSegmented<bool>(
+              segments: {false: l.logs, true: l.auditLog},
+              selected: _audit,
+              onChanged: (audit) {
+                setState(() => _audit = audit);
+                if (audit) _loadAudit();
+              },
             ),
-            IconButton(tooltip: l.refresh, onPressed: _load, icon: const Icon(Icons.refresh, size: 18)),
-            IconButton(
-              tooltip: l.logCopyRecord,
-              onPressed: selected == null ? null : () => Clipboard.setData(ClipboardData(text: selected.text)),
-              icon: const Icon(Icons.copy_rounded, size: 16),
+            const Spacer(),
+            Text(
+              '${_audit ? _auditRecords?.length ?? 0 : rows.length}',
+              style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
+            if (!_audit)
+              IconButton(
+                tooltip: _paused ? l.resume : l.pause,
+                onPressed: _pause,
+                icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 18),
+              ),
+            IconButton(
+              tooltip: l.refresh,
+              onPressed: _audit ? _loadAudit : _load,
+              icon: const Icon(Icons.refresh, size: 18),
+            ),
+            if (!_audit)
+              IconButton(
+                tooltip: l.logCopyRecord,
+                onPressed: selected == null ? null : () => Clipboard.setData(ClipboardData(text: selected.text)),
+                icon: const Icon(Icons.copy_rounded, size: 16),
+              ),
             IconButton(tooltip: l.closePane, onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ],
         ),
-        const SizedBox(height: Space.sm),
-        Row(
-          children: [
-            Expanded(
-              child: AppSelect<DiagnosticArea?>(
-                label: l.logArea,
-                value: _area,
-                options: [
-                  AppOption(null, l.logAllAreas),
-                  for (final area in DiagnosticArea.values) AppOption(area, _areaLabel(l, area)),
-                ],
-                onChanged: (area) => setState(() => _area = area),
-              ),
+        if (_audit) ...[
+          if (_auditFailed)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.sm),
+              child: Text(l.logReadFailed, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
             ),
-            const SizedBox(width: Space.sm),
-            Expanded(
-              child: AppSelect<DiagnosticOutcome?>(
-                label: l.logOutcome,
-                value: _outcome,
-                options: [
-                  AppOption(null, l.logAllOutcomes),
-                  for (final outcome in DiagnosticOutcome.values) AppOption(outcome, _outcomeLabel(l, outcome)),
-                ],
-                onChanged: (outcome) => setState(() => _outcome = outcome),
+          const SizedBox(height: Space.sm),
+          Expanded(child: _AuditList(_auditRecords)),
+        ],
+        if (!_audit) ...[
+          const SizedBox(height: Space.sm),
+          Row(
+            children: [
+              Expanded(
+                child: AppSelect<DiagnosticArea?>(
+                  label: l.logArea,
+                  value: _area,
+                  options: [
+                    AppOption(null, l.logAllAreas),
+                    for (final area in DiagnosticArea.values) AppOption(area, _areaLabel(l, area)),
+                  ],
+                  onChanged: (area) => setState(() => _area = area),
+                ),
               ),
-            ),
-          ],
-        ),
-        for (final notice in notices)
-          Padding(
-            padding: const EdgeInsets.only(top: Space.sm),
-            child: Text(notice, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: AppSelect<DiagnosticOutcome?>(
+                  label: l.logOutcome,
+                  value: _outcome,
+                  options: [
+                    AppOption(null, l.logAllOutcomes),
+                    for (final outcome in DiagnosticOutcome.values) AppOption(outcome, _outcomeLabel(l, outcome)),
+                  ],
+                  onChanged: (outcome) => setState(() => _outcome = outcome),
+                ),
+              ),
+            ],
           ),
-        const SizedBox(height: Space.sm),
-        Expanded(
-          child: _loading
-              ? const Center(child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)))
-              : rows.isEmpty
-              ? Center(child: Text(l.logEmpty, style: theme.textTheme.bodySmall))
-              : ListView.builder(itemCount: rows.length, itemBuilder: (context, index) => _row(rows[index], l)),
-        ),
+          for (final notice in notices)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.sm),
+              child: Text(notice, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            ),
+          const SizedBox(height: Space.sm),
+          Expanded(
+            child: _loading
+                ? const Center(child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+                : rows.isEmpty
+                ? Center(child: Text(l.logEmpty, style: theme.textTheme.bodySmall))
+                : ListView.builder(itemCount: rows.length, itemBuilder: (context, index) => _row(rows[index], l)),
+          ),
+        ],
       ],
     );
   }
@@ -278,3 +324,72 @@ String _actionLabel(AppLocalizations l, DiagnosticAction action) => switch (acti
   DiagnosticAction.shutdown => l.logActionShutdown,
   DiagnosticAction.request => l.logActionRequest,
 };
+
+class _AuditList extends ConsumerWidget {
+  const _AuditList(this.records);
+
+  final List<AuditRecord>? records;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final labels = {for (final host in ref.watch(hostsProvider)) host.id.value: host.label};
+    final records = this.records;
+    final quiet = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    return records == null
+        ? const Center(child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+        : records.isEmpty
+        ? Center(child: Text(l.logEmpty, style: theme.textTheme.bodySmall))
+        : ListView.builder(
+            itemCount: records.length,
+            itemBuilder: (context, index) {
+              final record = records[index];
+              final time = record.time.toLocal();
+              String pair(int number) => number.toString().padLeft(2, '0');
+              final stamp =
+                  '${MaterialLocalizations.of(context).formatShortDate(time)} '
+                  '${pair(time.hour)}:${pair(time.minute)}:${pair(time.second)}';
+              final failed = record.result != 'ok';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: Space.xs),
+                child: Material(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(Radii.control),
+                  child: Padding(
+                    padding: const EdgeInsets.all(Space.sm),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: Text(record.capability, style: theme.textTheme.labelMedium)),
+                            Text(stamp, style: quiet),
+                          ],
+                        ),
+                        const SizedBox(height: Space.xs),
+                        Text(
+                          [
+                            record.origin == 'externalAgent' ? 'MCP' : 'Airy',
+                            for (final host in record.hosts) labels[host] ?? host,
+                            if (!record.approved)
+                              l.auditRefused(record.result)
+                            else if (failed)
+                              l.auditFailed(record.result)
+                            else
+                              l.auditDone,
+                          ].join(' · '),
+                          style: theme.textTheme.bodySmall?.copyWith(color: failed ? scheme.error : null),
+                        ),
+                        if (record.dropped > 0)
+                          Text(l.logDropped(record.dropped), style: quiet?.copyWith(color: scheme.error)),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          );
+  }
+}

@@ -30,6 +30,7 @@ import 'features/sync/api.dart';
 import 'features/workspace/api.dart';
 import 'features/terminal/api.dart' show registerCompletionLicenses;
 import 'foundation/data_dir.dart';
+import 'foundation/audit_log.dart';
 import 'foundation/diagnostics.dart';
 import 'l10n/app_localizations.dart';
 
@@ -58,7 +59,9 @@ Future<void> main(List<String> args) async {
   final location = isDesktopPlatform
       ? resolveDataLocation(systemDir: system.path, args: args)
       : DataLocation(bootstrap: system.path, path: system.path, system: system.path);
-  final diagnostics = DiagnosticLog('${location.available ? location.path : system.path}/logs');
+  final logs = '${location.available ? location.path : system.path}/logs';
+  final diagnostics = DiagnosticLog(logs);
+  final audit = AuditLog('$logs/audit');
   diagnostics.record(DiagnosticArea.application, DiagnosticAction.start, DiagnosticOutcome.started);
   // The log keeps no error text (docs/DIAGNOSTICS.md); a debug run still shows it on the console.
   FlutterError.onError = (details) {
@@ -80,6 +83,7 @@ Future<void> main(List<String> args) async {
         dataDirProvider.overrideWithValue(location.path),
         dataLocationProvider.overrideWithValue(location),
         diagnosticLogProvider.overrideWithValue(diagnostics),
+        auditLogProvider.overrideWithValue(audit),
         runningRendererProvider.overrideWithValue(renderer),
         ...appOverrides(),
       ],

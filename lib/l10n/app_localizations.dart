@@ -4628,6 +4628,30 @@ abstract class AppLocalizations {
   /// **'Request'**
   String get logActionRequest;
 
+  /// No description provided for @auditLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Audit'**
+  String get auditLog;
+
+  /// No description provided for @auditDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get auditDone;
+
+  /// No description provided for @auditFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed · {code}'**
+  String auditFailed(String code);
+
+  /// No description provided for @auditRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Not run · {code}'**
+  String auditRefused(String code);
+
   /// No description provided for @logStage.
   ///
   /// In en, this message translates to:

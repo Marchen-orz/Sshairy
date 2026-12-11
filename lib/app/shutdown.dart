@@ -16,6 +16,7 @@ import '../features/settings/api.dart';
 import '../features/snippets/api.dart';
 import '../features/terminal/api.dart';
 import '../features/workspace/api.dart';
+import '../foundation/audit_log.dart';
 import '../foundation/diagnostics.dart';
 import '../l10n/app_localizations.dart';
 import '../platform/desktop_window.dart';
@@ -177,7 +178,7 @@ class _ShutdownGuardState extends ConsumerState<ShutdownGuard> {
     log.record(DiagnosticArea.application, DiagnosticAction.shutdown, DiagnosticOutcome.succeeded);
     // A diagnostic IO failure must not turn a successful business drain into a failed save.
     try {
-      await log.close().timeout(const Duration(seconds: 1));
+      await Future.wait([log.close(), ref.read(auditLogProvider).close()]).timeout(const Duration(seconds: 1));
     } on Object {
       return;
     }

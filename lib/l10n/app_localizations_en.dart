@@ -2540,6 +2540,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get logActionRequest => 'Request';
 
   @override
+  String get auditLog => 'Audit';
+
+  @override
+  String get auditDone => 'Done';
+
+  @override
+  String auditFailed(String code) {
+    return 'Failed · $code';
+  }
+
+  @override
+  String auditRefused(String code) {
+    return 'Not run · $code';
+  }
+
+  @override
   String logStage(String stage) {
     String _temp0 = intl.Intl.selectLogic(stage, {
       'route': 'Route',
