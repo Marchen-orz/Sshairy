@@ -575,6 +575,11 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
   }
 
   void _restoreConversation(List<ConversationEntry> entries) {
+    // Evidence and undo records live only in memory; a new turn of the same conversation keeps them.
+    final kept = {
+      for (final execution in _executions)
+        if (execution.evidence != null || execution.undo != null || execution.undone != null) execution.id: execution,
+    };
     _resolvedHost = null;
     _availableHosts = const [];
     _hostsListed = false;
@@ -600,6 +605,12 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
           ..purpose = entry.purpose ?? ''
           ..sharedText = entry.text.isEmpty ? null : entry.text
           ..historyTruncated = entry.truncated;
+        if (kept[execution.id] case final earlier? when earlier.capability == execution.capability) {
+          execution
+            ..evidence = earlier.evidence
+            ..undo = earlier.undo
+            ..undone = earlier.undone;
+        }
         _executions.add(execution);
         _timeline.add(execution);
       } else {
