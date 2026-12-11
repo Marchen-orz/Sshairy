@@ -9,6 +9,7 @@ class AgentEvidence {
     required this.target,
     required this.collectedAt,
     required this.data,
+    this.sequence = 0,
   });
 
   /// `E` followed by a number, unique for this app session.
@@ -16,6 +17,9 @@ class AgentEvidence {
   final String executionId, capability, target;
   final DateTime collectedAt;
   final Map<String, Object?> data;
+
+  /// Where it was collected relative to the turn's executions; larger is later.
+  final int sequence;
 }
 
 /// `[E3]`, `[E3:L12]`, `[E3:L10-14]` or `[E3:data.memory.total]`.

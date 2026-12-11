@@ -2904,6 +2904,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiPlanPlanned => 'To do';
 
   @override
+  String get aiAgentToolVerify => 'Check a verification item';
+
+  @override
+  String get aiAgentToolVerifyHint =>
+      'Checks a fixed plan item against evidence from after the change';
+
+  @override
+  String get aiPlanCheckManual => 'Needs you to confirm';
+
+  @override
+  String get aiPlanCheckPending => 'Not checked yet';
+
+  @override
+  String get aiPlanCheckPassed => 'Passed';
+
+  @override
+  String get aiPlanCheckFailed => 'Failed';
+
+  @override
+  String get aiPlanOutcomeChangeFailed => 'The change failed';
+
+  @override
+  String get aiPlanOutcomeVerificationFailed => 'Done, but verification failed';
+
+  @override
+  String get aiPlanOutcomeVerified => 'Verified';
+
+  @override
+  String get aiPlanOutcomeNeedsReview => 'Done; needs you to confirm';
+
+  @override
   String get aiAgentToolExecute => 'Execute command';
 
   @override

@@ -46,15 +46,31 @@ class AgentContextNotice extends AgentTimelineEntry {
   AgentContextNotice();
 }
 
+var _agentSequence = 0;
+
+/// Orders executions, evidence and plan checks within this app session.
+int nextAgentSequence() => ++_agentSequence;
+
 /// The turn's plan, shown where it was first set; each step's status comes from its execution cards.
 class AgentPlanEntry extends AgentTimelineEntry {
   AgentPlanEntry(this.steps);
   List<PlanStep> steps;
+
+  /// Fixed once set; [results] hold what the client found for each check.
+  List<PlanCheck> checks = const [];
+  int? checksFixedAt;
+  final results = <String, PlanCheckResult>{};
 }
 
 class AgentExecution extends AgentTimelineEntry {
   AgentExecution(this.id, this.capability, this.target, this.command, this.cwd);
   final String id, capability;
+
+  /// Strictly increasing across executions, evidence and plan checks; clock time can tie within a millisecond.
+  final started = nextAgentSequence();
+
+  /// A change for verification purposes: anything this turn ran that is not a read-only tool.
+  bool get isChange => !archived && !_readOnly.contains(capability);
   String target, command, cwd;
 
   /// Short model-supplied description of what the command does; display only.
@@ -1080,6 +1096,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
               capability: execution.capability,
               target: execution.target,
               collectedAt: DateTime.now(),
+              sequence: nextAgentSequence(),
               data: value,
             );
             execution.evidence = evidence;
@@ -1446,6 +1463,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         'agent.terminals',
         'agent.compare',
         'agent.plan',
+        'agent.verify',
         'local.requestAccess',
       }.contains(capability.id)) {
         return const Ok(null);
@@ -1641,6 +1659,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
         'agent.terminals',
         'agent.compare',
         'agent.plan',
+        'agent.verify',
         'local.requestAccess',
       }.contains(capability.id)) {
         return const Ok(null);
@@ -1724,6 +1743,7 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       'local.requestAccess',
       'agent.compare',
       'agent.plan',
+      'agent.verify',
       'agent.hosts',
       'agent.output',
       'agent.terminals',
@@ -1825,17 +1845,112 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       if (title.isEmpty || title.length > 160 || refs.length > 16) return const Err(AppError('invalidArgument'));
       steps.add(PlanStep(_bounded(title, 480), List.unmodifiable(refs)));
     }
-    if (_plan case final plan?) {
-      plan.steps = steps;
-    } else {
-      final plan = _plan = AgentPlanEntry(steps);
+    List<PlanCheck>? checks;
+    if (args['checks'] case final List raw) {
+      if (raw.length > 8) return const Err(AppError('invalidArgument'));
+      checks = [];
+      for (final check in raw) {
+        if (check is! Map || check['id'] is! String || check['title'] is! String) {
+          return const Err(AppError('invalidArgument'));
+        }
+        final value = check['value'];
+        final op = check['op'], field = check['field'], template = check['template'];
+        if (!RegExp(r'^[A-Za-z0-9_-]{1,32}$').hasMatch(check['id'] as String) ||
+            (check['title'] as String).trim().isEmpty ||
+            (op != null && !planCheckOperators.contains(op)) ||
+            (field != null && (field is! String || !RegExp(r'^[A-Za-z0-9_.:/-]{1,256}$').hasMatch(field))) ||
+            (template != null && template is! String) ||
+            (value != null && value is! String && value is! num && value is! bool) ||
+            ((op == null) != (field == null))) {
+          return const Err(AppError('invalidArgument'));
+        }
+        checks.add(
+          PlanCheck(
+            id: check['id'] as String,
+            title: _bounded((check['title'] as String).trim(), 480),
+            template: template as String?,
+            field: field as String?,
+            op: op as String?,
+            value: value is String ? _bounded(value, 1024) : value,
+          ),
+        );
+      }
+      if (checks.map((check) => check.id).toSet().length != checks.length) {
+        return const Err(AppError('invalidArgument'));
+      }
+    }
+    final fixed = _plan?.checks ?? const <PlanCheck>[];
+    if (checks != null &&
+        fixed.isNotEmpty &&
+        (checks.length != fixed.length || checks.indexed.any((entry) => !entry.$2.sameAs(fixed[entry.$1])))) {
+      // Changing the verification criteria takes the user, in a new turn.
+      return const Err(AppError('checksFixed'));
+    }
+    var plan = _plan;
+    if (plan == null) {
+      plan = _plan = AgentPlanEntry(steps);
       _timeline.add(plan);
+    }
+    plan.steps = steps;
+    if (checks != null && checks.isNotEmpty && plan.checks.isEmpty) {
+      plan
+        ..checks = List.unmodifiable(checks)
+        ..checksFixedAt = nextAgentSequence();
     }
     _emit();
     return Ok({
       'steps': [
         for (final step in steps) {'title': step.title, 'status': planStepStatus(step).name},
       ],
+      if (plan.checks.isNotEmpty) 'checks': [for (final check in plan.checks) check.id],
+      'outcome': planOutcome(plan, _executions).name,
+    });
+  }
+
+  /// The client's verdict on this turn's changes against the plan's fixed checks.
+  static ChangeOutcome planOutcome(AgentPlanEntry plan, Iterable<AgentExecution> executions) {
+    final changes = executions.where((execution) => execution.isChange).toList();
+    final lastChange = changes.isEmpty
+        ? null
+        : changes.map((execution) => execution.started).reduce((a, b) => a > b ? a : b);
+    final fixedAt = plan.checksFixedAt;
+    return changeOutcome(
+      changeStates: changes.map((execution) => execution.state),
+      checks: plan.checks,
+      results: plan.results,
+      checksBeforeLastChange: fixedAt != null && (lastChange == null || fixedAt < lastChange),
+    );
+  }
+
+  /// Checks one fixed criterion against evidence collected after the last change; the client decides.
+  Result<Object?> verifyPlanCheck(Map<String, Object?> args) {
+    _check();
+    final plan = _plan;
+    final check = plan?.checks.where((entry) => entry.id == args['checkId']).firstOrNull;
+    if (plan == null || check == null) return const Err(AppError('notFound'));
+    final evidence = _executions
+        .where((execution) => !execution.retracted && execution.evidence?.id == args['evidenceId'])
+        .firstOrNull
+        ?.evidence;
+    if (evidence == null) return const Err(AppError('evidenceUnavailable'));
+    final changes = _executions.where((execution) => execution.isChange);
+    if (changes.any((execution) => evidence.sequence < execution.started)) {
+      return const Err(AppError('evidenceBeforeChange'));
+    }
+    if (check.template != null && evidence.data['template'] != check.template) {
+      return const Err(AppError('templateMismatch'));
+    }
+    if (!check.deterministic) return Ok({'checkId': check.id, 'result': 'manual'});
+    final actual = planFieldValue(evidence.data, check.field!);
+    final passed = evaluatePlanCheck(check, actual);
+    if (passed == null) return const Err(AppError('fieldUnavailable'));
+    plan.results[check.id] = PlanCheckResult(passed: passed, evidenceId: evidence.id, actual: actual);
+    _emit();
+    return Ok({
+      'checkId': check.id,
+      'passed': passed,
+      'actual': actual,
+      'outcome': planOutcome(plan, _executions).name,
     });
   }
 

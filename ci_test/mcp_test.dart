@@ -143,7 +143,7 @@ void main() {
     // These two work on one Airy turn's evidence and execution cards, so MCP clients do not get them.
     expect(
       tools.map((tool) => tool['name']),
-      agentTools.map((tool) => tool.name).where((name) => !{'diagnostics_compare', 'plan_update'}.contains(name)),
+      agentTools.map((tool) => tool.name).where((name) => !{'diagnostics_compare', 'plan_update', 'plan_verify'}.contains(name)),
     );
     final schema = tools.singleWhere((tool) => tool['name'] == 'diagnostics_collect')['inputSchema'] as Map;
     final internal = h.controller.dispatcher['agent.diagnose']!.inputSchema;

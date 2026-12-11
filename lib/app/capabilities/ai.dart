@@ -156,8 +156,46 @@ List<Capability> aiCapabilities(Ref ref) {
               'additionalProperties': false,
             },
           },
+          'checks': {
+            'type': 'array',
+            'maxItems': 8,
+            'items': {
+              'type': 'object',
+              'properties': {
+                'id': {'type': 'string', 'pattern': r'^[A-Za-z0-9_-]{1,32}$'},
+                'title': {'type': 'string', 'minLength': 1, 'maxLength': 160},
+                'template': {
+                  'type': 'string',
+                  'enum': DiagnosticTemplate.values.map((template) => template.name).toList(),
+                },
+                'field': {'type': 'string', 'minLength': 1, 'maxLength': 256},
+                'op': {
+                  'type': 'string',
+                  'enum': ['eq', 'ne', 'lt', 'le', 'gt', 'ge', 'contains'],
+                },
+                'value': {
+                  'type': ['string', 'number', 'boolean'],
+                },
+              },
+              'required': ['id', 'title'],
+              'additionalProperties': false,
+            },
+          },
         },
         ['steps'],
+      ),
+    ),
+    FunctionCapability(
+      'agent.verify',
+      Effect.query,
+      (a, c) => call(c, (r) async => r.verifyPlanCheck(a.raw)),
+      agentExposed: true,
+      inputSchema: schema(
+        {
+          'checkId': {'type': 'string', 'pattern': r'^[A-Za-z0-9_-]{1,32}$'},
+          'evidenceId': {'type': 'string', 'pattern': r'^E[1-9][0-9]{0,5}$'},
+        },
+        ['checkId', 'evidenceId'],
       ),
     ),
     FunctionCapability(

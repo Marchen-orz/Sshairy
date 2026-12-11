@@ -5252,6 +5252,66 @@ abstract class AppLocalizations {
   /// **'To do'**
   String get aiPlanPlanned;
 
+  /// No description provided for @aiAgentToolVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Check a verification item'**
+  String get aiAgentToolVerify;
+
+  /// No description provided for @aiAgentToolVerifyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks a fixed plan item against evidence from after the change'**
+  String get aiAgentToolVerifyHint;
+
+  /// No description provided for @aiPlanCheckManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs you to confirm'**
+  String get aiPlanCheckManual;
+
+  /// No description provided for @aiPlanCheckPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked yet'**
+  String get aiPlanCheckPending;
+
+  /// No description provided for @aiPlanCheckPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed'**
+  String get aiPlanCheckPassed;
+
+  /// No description provided for @aiPlanCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get aiPlanCheckFailed;
+
+  /// No description provided for @aiPlanOutcomeChangeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The change failed'**
+  String get aiPlanOutcomeChangeFailed;
+
+  /// No description provided for @aiPlanOutcomeVerificationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Done, but verification failed'**
+  String get aiPlanOutcomeVerificationFailed;
+
+  /// No description provided for @aiPlanOutcomeVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get aiPlanOutcomeVerified;
+
+  /// No description provided for @aiPlanOutcomeNeedsReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Done; needs you to confirm'**
+  String get aiPlanOutcomeNeedsReview;
+
   /// No description provided for @aiAgentToolExecute.
   ///
   /// In en, this message translates to:

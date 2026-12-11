@@ -2793,6 +2793,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiPlanPlanned => '待做';
 
   @override
+  String get aiAgentToolVerify => '核对验证项';
+
+  @override
+  String get aiAgentToolVerifyHint => '用变更后的证据核对计划里固定的验证项';
+
+  @override
+  String get aiPlanCheckManual => '需人工确认';
+
+  @override
+  String get aiPlanCheckPending => '待核对';
+
+  @override
+  String get aiPlanCheckPassed => '已通过';
+
+  @override
+  String get aiPlanCheckFailed => '未通过';
+
+  @override
+  String get aiPlanOutcomeChangeFailed => '变更执行失败';
+
+  @override
+  String get aiPlanOutcomeVerificationFailed => '执行完成，但验证未通过';
+
+  @override
+  String get aiPlanOutcomeVerified => '验证通过';
+
+  @override
+  String get aiPlanOutcomeNeedsReview => '执行完成，需人工确认';
+
+  @override
   String get aiAgentToolExecute => '执行命令';
 
   @override

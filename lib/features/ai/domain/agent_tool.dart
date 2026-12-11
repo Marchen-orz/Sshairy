@@ -69,7 +69,14 @@ const agentTools = <AgentTool>[
   AgentTool(
     'plan_update',
     'agent.plan',
-    "Set or replace this turn's short plan, up to 12 steps. For each step give a title and, as it is carried out, refs: the executionIds or evidenceIds from this turn that did it. The client derives each step's status from those execution cards and returns it; your wording cannot mark a step done. Use it for multi-step work, not for single checks.",
+    "Set or replace this turn's short plan, up to 12 steps. For each step give a title and, as it is carried out, refs: the executionIds or evidenceIds from this turn that did it. The client derives each step's status from those execution cards and returns it; your wording cannot mark a step done. Before changing anything, also give checks (up to 8) that will show the change worked: an id, a title and, where possible, a rule - field (a key path in a result, such as data.memory.availableKib), op (eq, ne, lt, le, gt, ge or contains), value and optionally the diagnostics template. Checks are fixed once given; resending different checks is refused and needs the user. Use it for multi-step work, not for single checks.",
+    readOnly: true,
+    approval: false,
+  ),
+  AgentTool(
+    'plan_verify',
+    'agent.verify',
+    "Check one of the plan's fixed checks against one evidenceId collected after the last change in this turn. The client reads the check's field from that evidence and decides pass or fail; a check without a rule needs the user. Use it after a change instead of declaring success.",
     readOnly: true,
     approval: false,
   ),

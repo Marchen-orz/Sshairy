@@ -1373,8 +1373,8 @@ class _ConversationState extends State<_Conversation> {
         : -1;
     return [
       for (final (index, entry) in timeline.indexed)
-        // A plan call shows as the plan card itself, not as one more tool card.
-        if (entry is AgentExecution && entry.capability == 'agent.plan')
+        // Plan and check calls show on the plan card itself, not as more tool cards.
+        if (entry is AgentExecution && const {'agent.plan', 'agent.verify'}.contains(entry.capability))
           ...const <AgentTimelineEntry>[]
         else if (entry is! AgentChatEntry ||
             (!entry.retracted &&
@@ -2030,6 +2030,62 @@ class _PlanCard extends StatelessWidget {
                   ],
                 ),
               ),
+            if (plan.checks.isNotEmpty) ...[
+              const SizedBox(height: Space.xs),
+              const Divider(height: 1),
+              const SizedBox(height: Space.xs),
+              for (final check in plan.checks)
+                Padding(
+                  key: ValueKey('ai-agent-plan-check-${check.id}'),
+                  padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      switch ((check.deterministic, plan.results[check.id]?.passed)) {
+                        (false, _) => Tooltip(
+                          message: l.aiPlanCheckManual,
+                          child: Icon(Icons.person_outline_rounded, size: 16, color: scheme.outline),
+                        ),
+                        (true, null) => Tooltip(
+                          message: l.aiPlanCheckPending,
+                          child: Icon(Icons.radio_button_unchecked_rounded, size: 16, color: scheme.outline),
+                        ),
+                        (true, true) => Tooltip(
+                          message: l.aiPlanCheckPassed,
+                          child: Icon(Icons.verified_outlined, size: 16, color: scheme.primary),
+                        ),
+                        (true, false) => Tooltip(
+                          message: l.aiPlanCheckFailed,
+                          child: Icon(Icons.cancel_outlined, size: 16, color: scheme.error),
+                        ),
+                      },
+                      const SizedBox(width: Space.sm),
+                      Expanded(child: PrivacyText(check.title, style: theme.textTheme.bodySmall)),
+                    ],
+                  ),
+                ),
+            ],
+            if (AgentRuntime.planOutcome(plan, executions) case final outcome when outcome != ChangeOutcome.notRun) ...[
+              const SizedBox(height: Space.xs),
+              Text(
+                key: const ValueKey('ai-agent-plan-outcome'),
+                switch (outcome) {
+                  ChangeOutcome.notRun => '',
+                  ChangeOutcome.changeFailed => l.aiPlanOutcomeChangeFailed,
+                  ChangeOutcome.unknown => l.aiAgentOutcomeUnknown,
+                  ChangeOutcome.verificationFailed => l.aiPlanOutcomeVerificationFailed,
+                  ChangeOutcome.verified => l.aiPlanOutcomeVerified,
+                  ChangeOutcome.needsReview => l.aiPlanOutcomeNeedsReview,
+                },
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: switch (outcome) {
+                    ChangeOutcome.verified => scheme.primary,
+                    ChangeOutcome.needsReview || ChangeOutcome.notRun => scheme.onSurfaceVariant,
+                    _ => scheme.error,
+                  },
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -2141,6 +2197,7 @@ class _ExecutionCardState extends ConsumerState<_ExecutionCard> {
       'agent.diagnose' => (l.aiAgentToolDiagnostics, l.aiAgentToolDiagnosticsHint),
       'agent.compare' => (l.aiAgentToolCompare, l.aiAgentToolCompareHint),
       'agent.plan' => (l.aiAgentToolPlan, l.aiAgentToolPlanHint),
+      'agent.verify' => (l.aiAgentToolVerify, l.aiAgentToolVerifyHint),
       'agent.execute' => (l.aiAgentToolExecute, l.aiAgentToolExecuteHint),
       'agent.output' => (l.aiAgentToolOutput, l.aiAgentToolOutputHint),
       _ => (l.aiAgentExecutionRecord, l.aiAgentExecutionRecord),
