@@ -16,6 +16,8 @@ import '../../../foundation/ids.dart';
 import '../../../foundation/privacy.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../platform/file_drop.dart';
+import '../../../foundation/result.dart';
+import '../../capabilities/api.dart';
 import '../../settings/api.dart';
 import '../application/agent_view.dart';
 import '../application/composer.dart';
@@ -1971,16 +1973,37 @@ class _ThinkingFlowState extends State<_ThinkingFlow> {
   }
 }
 
-class _ExecutionCard extends StatefulWidget {
+class _ExecutionCard extends ConsumerStatefulWidget {
   const _ExecutionCard({super.key, required this.execution, this.revealVersion = 0});
   final AgentExecution execution;
   final int revealVersion;
 
   @override
-  State<_ExecutionCard> createState() => _ExecutionCardState();
+  ConsumerState<_ExecutionCard> createState() => _ExecutionCardState();
 }
 
-class _ExecutionCardState extends State<_ExecutionCard> {
+class _ExecutionCardState extends ConsumerState<_ExecutionCard> {
+  var _undoing = false;
+
+  /// The user's own request, through the same use case as any other local change.
+  Future<void> _undo() async {
+    final undo = widget.execution.undo;
+    if (undo == null || _undoing) return;
+    setState(() => _undoing = true);
+    final result = await ref
+        .read(capabilityDispatcherProvider)
+        .dispatch(undo.capability, undo.args, RequestContext(Origin.ui));
+    if (!mounted) return;
+    setState(() {
+      _undoing = false;
+      if (result case Ok(value: {'restored': final int restored, 'conflicts': final int conflicts})) {
+        widget.execution
+          ..undo = null
+          ..undone = (restored: restored, conflicts: conflicts);
+      }
+    });
+  }
+
   bool _expanded = false;
   bool _revealed = false;
 
@@ -2126,6 +2149,25 @@ class _ExecutionCardState extends State<_ExecutionCard> {
                     onPressed: () => setState(() => _revealed = !_revealed),
                   ),
                 ],
+                if (execution.undo != null && execution.state == 'completed')
+                  TextButton(
+                    key: const ValueKey('ai-execution-undo'),
+                    onPressed: _undoing ? null : _undo,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      textStyle: theme.textTheme.bodySmall,
+                    ),
+                    child: Text(l.aiAgentUndo),
+                  )
+                else if (execution.undone case (:final restored, :final conflicts))
+                  Text(
+                    conflicts == 0
+                        ? l.aiAgentUndone
+                        : restored == 0
+                        ? l.aiAgentUndoConflict
+                        : l.aiAgentUndonePartly(conflicts),
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
                 const SizedBox(width: Space.sm),
                 Tooltip(
                   message: _executionState(l, execution.state),

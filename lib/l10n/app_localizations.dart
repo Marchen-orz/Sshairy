@@ -5258,6 +5258,30 @@ abstract class AppLocalizations {
   /// **'Exit code: {code}'**
   String aiAgentExitCode(int code);
 
+  /// No description provided for @aiAgentUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get aiAgentUndo;
+
+  /// No description provided for @aiAgentUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get aiAgentUndone;
+
+  /// No description provided for @aiAgentUndoConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed since, not undone'**
+  String get aiAgentUndoConflict;
+
+  /// No description provided for @aiAgentUndonePartly.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone; {count} changed since and left as is'**
+  String aiAgentUndonePartly(int count);
+
   /// No description provided for @aiAgentExecutionTimeout.
   ///
   /// In en, this message translates to:

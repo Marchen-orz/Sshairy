@@ -2799,6 +2799,20 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get aiAgentUndo => '撤销';
+
+  @override
+  String get aiAgentUndone => '已撤销';
+
+  @override
+  String get aiAgentUndoConflict => '已被改动，未撤销';
+
+  @override
+  String aiAgentUndonePartly(int count) {
+    return '已撤销，$count 项已被改动未动';
+  }
+
+  @override
   String aiAgentExecutionTimeout(int seconds) {
     return '执行超时：$seconds 秒';
   }

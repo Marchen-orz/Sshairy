@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
@@ -49,21 +50,65 @@ List<Capability> settingsCapabilities(Ref ref) => [
       'required': ['expectedRevision'],
     },
     (a, c) async {
+      final patch = {...a.raw}..remove('expectedRevision');
+      String encoded(String key) =>
+          jsonEncode(SettingKeys.byKey(key)!.encode(ref.read(settingsProvider).get(SettingKeys.byKey(key)!)));
+      final before = {
+        for (final key in patch.keys)
+          if (SettingKeys.byKey(key) != null) key: encoded(key),
+      };
       try {
-        return await ref
+        final result = await ref
             .read(settingsProvider.notifier)
             .patch(
-              {...a.raw}..remove('expectedRevision'),
+              patch,
               exposedOnly: c.origin.isAgent,
               expectedRevision: c.origin.isAgent
                   ? a.require<int>('expectedRevision')
                   : a.optional<int>('expectedRevision'),
             );
+        if (result is Err || c.origin != Origin.agent) return result;
+        // Airy's own record of the change, so the user can undo it; the runtime keeps it from the model.
+        return Ok({
+          'undo': {
+            'capability': 'settings.restore',
+            'args': {
+              'before': before,
+              'after': {for (final key in before.keys) key: encoded(key)},
+            },
+          },
+        });
       } on JsonFileError catch (error) {
         return Err(AppError(error.kind.name));
       }
     },
   ),
+  // Undoes one of Airy's changes for the user: a key goes back only while it still holds the value Airy set.
+  FunctionCapability('settings.restore', Effect.localChange, (a, c) async {
+    if (c.origin.isAgent) return const Err(AppError('notExposed'));
+    final before = a.require<Map<String, Object?>>('before'), after = a.require<Map<String, Object?>>('after');
+    final settings = ref.read(settingsProvider);
+    final restore = <String, Object?>{};
+    final conflicts = <String>[];
+    for (final MapEntry(:key, :value) in before.entries) {
+      final d = SettingKeys.byKey(key);
+      if (d == null || value is! String || after[key] is! String) continue;
+      if (jsonEncode(d.encode(settings.get(d))) == after[key]) {
+        restore[key] = jsonDecode(value);
+      } else {
+        conflicts.add(key);
+      }
+    }
+    if (restore.isNotEmpty) {
+      try {
+        final result = await ref.read(settingsProvider.notifier).patch(restore);
+        if (result case Err(:final error)) return Err(error);
+      } on JsonFileError catch (error) {
+        return Err(AppError(error.kind.name));
+      }
+    }
+    return Ok({'restored': restore.length, 'conflicts': conflicts.length});
+  }),
 ];
 
 /// Uses the same localized strings and stable values as the settings controls.

@@ -70,6 +70,12 @@ class AgentExecution extends AgentTimelineEntry {
 
   /// The result the model received, which citations in the answer are checked against; memory only.
   AgentEvidence? evidence;
+
+  /// The user-only capability call that reverts this change, while it may still apply; memory only.
+  ({String capability, Map<String, Object?> args})? undo;
+
+  /// After an undo: how many values went back and how many had changed since, so stayed.
+  ({int restored, int conflicts})? undone;
 }
 
 class _AgentJob {
@@ -1038,6 +1044,14 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
             Ok(:final value) => value,
             Err(:final error) => {'error': error.code},
           };
+          if (value is Map<String, Object?> && value['undo'] is Map) {
+            final undo = value['undo'] as Map;
+            final execution = _executions.firstWhere((entry) => entry.id == context.operationId.value);
+            if (undo['capability'] case final String capability when undo['args'] is Map) {
+              execution.undo = (capability: capability, args: (undo['args'] as Map).cast<String, Object?>());
+            }
+            value = {...value}..remove('undo');
+          }
           if (result is Ok && value is Map<String, Object?> && _evidenceTools.contains(call.name)) {
             final execution = _executions.firstWhere((entry) => entry.id == context.operationId.value);
             final evidence = AgentEvidence(

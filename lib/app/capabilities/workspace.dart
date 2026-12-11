@@ -281,13 +281,31 @@ List<Capability> workspaceCapabilities(Ref ref) {
       },
       agentExposed: true,
       externalAgentExposed: true,
-      (a, _) async {
+      (a, c) async {
         final id = TabId(a.require<String>('tabId'));
-        if (_tab(ref, id) == null) return const Err(AppError('notFound', detail: 'tab'));
+        final tab = _tab(ref, id);
+        if (tab == null) return const Err(AppError('notFound', detail: 'tab'));
+        final before = tab.title;
         workspace().rename(id, a.optional<String>('title'));
-        return const Ok(null);
+        if (c.origin != Origin.agent) return const Ok(null);
+        // Airy's own record of the change, so the user can undo it; the runtime keeps it from the model.
+        return Ok({
+          'undo': {
+            'capability': 'workspace.restoreTabTitle',
+            'args': {'tabId': id.value, 'before': before, 'after': _tab(ref, id)?.title},
+          },
+        });
       },
     ),
+    // Undoes Airy's rename for the user only while the tab still has the title Airy gave it.
+    FunctionCapability('workspace.restoreTabTitle', Effect.localChange, (a, c) async {
+      if (c.origin.isAgent) return const Err(AppError('notExposed'));
+      final id = TabId(a.require<String>('tabId'));
+      final tab = _tab(ref, id);
+      if (tab == null || tab.title != a.optional<String>('after')) return Ok({'restored': 0, 'conflicts': 1});
+      workspace().rename(id, a.optional<String>('before'));
+      return Ok({'restored': 1, 'conflicts': 0});
+    }),
     FunctionCapability(
       'workspace.duplicateTab',
       Effect.connect,
@@ -336,7 +354,10 @@ bool _matchesLocalShell(LocalShellKind kind, String name) => switch (name) {
   'powershell' => kind == LocalShellKind.powershell,
   'cmd' => kind == LocalShellKind.cmd,
   'posix' =>
-    kind == LocalShellKind.sh || kind == LocalShellKind.bash || kind == LocalShellKind.zsh || kind == LocalShellKind.unix,
+    kind == LocalShellKind.sh ||
+        kind == LocalShellKind.bash ||
+        kind == LocalShellKind.zsh ||
+        kind == LocalShellKind.unix,
   _ => false,
 };
 

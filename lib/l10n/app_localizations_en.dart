@@ -2910,6 +2910,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get aiAgentUndo => 'Undo';
+
+  @override
+  String get aiAgentUndone => 'Undone';
+
+  @override
+  String get aiAgentUndoConflict => 'Changed since, not undone';
+
+  @override
+  String aiAgentUndonePartly(int count) {
+    return 'Undone; $count changed since and left as is';
+  }
+
+  @override
   String aiAgentExecutionTimeout(int seconds) {
     return 'Execution timeout: $seconds s';
   }
