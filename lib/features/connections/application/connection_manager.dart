@@ -179,7 +179,13 @@ class ConnectionManager {
   _Entry _start(String key, List<Host> route, ConnectPrompts prompts) {
     final entry = _Entry(key, List.unmodifiable(route));
     final elapsed = Stopwatch()..start();
-    diagnostics?.record(DiagnosticArea.connection, DiagnosticAction.dial, DiagnosticOutcome.started);
+    final operation = DiagnosticLog.operation();
+    diagnostics?.record(
+      DiagnosticArea.connection,
+      DiagnosticAction.dial,
+      DiagnosticOutcome.started,
+      operation: operation,
+    );
     _pool[key] = entry;
     entry.ready = _dial(entry.route, prompts, entry.dialCancel).then((t) {
       if (entry.dialCancel.isCancelled || _closed) {
@@ -205,6 +211,8 @@ class ConnectionManager {
                 TransportEnd.protocol => DiagnosticOutcome.failed,
               },
               elapsedMilliseconds: lifetime.elapsedMilliseconds,
+              stage: end == TransportEnd.network ? DiagnosticStage.network : null,
+              operation: operation,
             );
             _forget(entry);
             for (final lease in [...entry.leases]) {
@@ -220,6 +228,7 @@ class ConnectionManager {
         DiagnosticAction.dial,
         DiagnosticOutcome.succeeded,
         elapsedMilliseconds: elapsed.elapsedMilliseconds,
+        operation: operation,
       ),
       onError: (Object error) {
         diagnostics?.record(
@@ -229,6 +238,8 @@ class ConnectionManager {
               ? DiagnosticOutcome.cancelled
               : DiagnosticOutcome.failed,
           elapsedMilliseconds: elapsed.elapsedMilliseconds,
+          stage: diagnosticStageOf(error),
+          operation: operation,
         );
         _forget(entry);
       },
@@ -373,4 +384,27 @@ class TransportLease {
     if (_released) throw StateError('lease already released');
     return _transport;
   }
+}
+
+/// The log's stage for a connection failure; null when it was cancelled or is not a [ConnectError].
+DiagnosticStage? diagnosticStageOf(Object error) {
+  if (error is! ConnectError) return null;
+  return switch (error.kind) {
+    ConnectFailure.cancelled => null,
+    ConnectFailure.route => DiagnosticStage.route,
+    ConnectFailure.hostKeyRejected => DiagnosticStage.hostKey,
+    ConnectFailure.auth => error.detail == proxyAuthDetail ? DiagnosticStage.proxy : DiagnosticStage.auth,
+    ConnectFailure.keyFile => DiagnosticStage.keyFile,
+    ConnectFailure.agent => DiagnosticStage.agent,
+    ConnectFailure.algorithms => DiagnosticStage.algorithms,
+    ConnectFailure.network => switch (error.stage) {
+      ConnectStage.dns => DiagnosticStage.dns,
+      ConnectStage.socket => DiagnosticStage.socket,
+      ConnectStage.proxy => DiagnosticStage.proxy,
+      ConnectStage.jump => DiagnosticStage.jump,
+      ConnectStage.timeout => DiagnosticStage.timeout,
+      ConnectStage.tls => DiagnosticStage.tls,
+      ConnectStage.handshake || null => DiagnosticStage.handshake,
+    },
+  };
 }

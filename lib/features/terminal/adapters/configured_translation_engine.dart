@@ -49,7 +49,7 @@ class ConfiguredCompletionTranslationEngine implements CompletionTranslationEngi
       return Future.value(null);
     }
     if (!_config.isValid) {
-      return Future.error(const CompletionTranslationFailure());
+      return Future.error(const CompletionTranslationFailure(kind: TranslationFailureKind.configuration));
     }
     final myMemory = _myMemory;
     if (myMemory != null) return myMemory.translate(original, target, cancel);
@@ -90,7 +90,7 @@ class ConfiguredCompletionTranslationEngine implements CompletionTranslationEngi
     _active.add(abort);
     cancellation.action = abort;
     _watchCancellation(cancel, cancellation);
-    timer = Timer(_timeout, () => finish(null, const CompletionTranslationFailure()));
+    timer = Timer(_timeout, () => finish(null, translationTimeout));
     unawaited(() async {
       try {
         final secret = await credentials.read(_config.credentialId);
@@ -101,7 +101,7 @@ class ConfiguredCompletionTranslationEngine implements CompletionTranslationEngi
         final key = secret?.reveal();
         if ((key == null && !_keylessLoopback(_config)) ||
             (key != null && !_plain(key, characters: 8192, bytes: 8192))) {
-          throw const CompletionTranslationFailure();
+          throw const CompletionTranslationFailure(kind: TranslationFailureKind.configuration);
         }
         final connection = _createClient();
         client = connection;
@@ -131,7 +131,12 @@ class ConfiguredCompletionTranslationEngine implements CompletionTranslationEngi
         }
         if (response.statusCode != 200 || response.contentLength > _maximumResponseBytes) {
           _discard(response);
-          finish(null, const CompletionTranslationFailure());
+          finish(
+            null,
+            response.statusCode != 200
+                ? translationStatusFailure(response.statusCode)
+                : const CompletionTranslationFailure(),
+          );
           return;
         }
         final bytes = BytesBuilder(copy: false);
@@ -144,7 +149,7 @@ class ConfiguredCompletionTranslationEngine implements CompletionTranslationEngi
             }
             bytes.add(chunk);
           },
-          onError: (Object _, StackTrace stack) => finish(null, const CompletionTranslationFailure()),
+          onError: (Object _, StackTrace stack) => finish(null, translationStreamFailure),
           onDone: () {
             if (stopped) return;
             try {
@@ -163,8 +168,8 @@ class ConfiguredCompletionTranslationEngine implements CompletionTranslationEngi
         if (stopped) {
           unawaited(subscription!.cancel().catchError((Object _) {}));
         }
-      } catch (_) {
-        finish(null, const CompletionTranslationFailure());
+      } catch (error) {
+        finish(null, translationFailureOf(error));
       }
     }());
     return result.future;

@@ -278,8 +278,16 @@ class SshDialer {
     } on Object catch (e) {
       routePrompts = null;
       routeLease.release();
-      if (e is ConnectError) rethrow;
-      throw ConnectError(ConnectFailure.network, '$e');
+      final via = route.length > 1
+          ? ConnectStage.jump
+          : host.proxy != null
+          ? ConnectStage.proxy
+          : null;
+      if (e is ConnectError) {
+        if (e.kind != ConnectFailure.network || e.stage != null || via == null) rethrow;
+        throw ConnectError.at(ConnectFailure.network, via, e.detail);
+      }
+      throw ConnectError.at(ConnectFailure.network, connectStageOf(e, via ?? ConnectStage.socket), '$e');
     }
     routePrompts = null;
     if (cancel.isCancelled) {
@@ -353,7 +361,7 @@ class SshDialer {
       if (cause.contains('No matching ')) {
         throw ConnectError(ConnectFailure.algorithms, host.legacy ? '' : host.id.value);
       }
-      throw ConnectError(ConnectFailure.network, cause);
+      throw ConnectError.at(ConnectFailure.network, connectStageOf(e, ConnectStage.handshake), cause);
     }
   }
 
@@ -447,3 +455,15 @@ final _legacyAlgorithms = SSHAlgorithms(
   cipher: [..._ciphers, SSHCipherType.aes128cbc, SSHCipherType.aes192cbc, SSHCipherType.aes256cbc],
   mac: [...const SSHAlgorithms().mac, SSHMacType.hmacSha1],
 );
+
+/// Classifies by exception type and the platform's fixed lookup/timeout wording; the message itself is not kept.
+ConnectStage connectStageOf(Object error, ConnectStage fallback) {
+  if (error is TimeoutException) return ConnectStage.timeout;
+  if (error is HandshakeException || error is TlsException) return ConnectStage.tls;
+  if (error is SocketException) {
+    final text = error.message.toLowerCase();
+    if (text.contains('host lookup') || text.contains('no address associated')) return ConnectStage.dns;
+    if (text.contains('timed out')) return ConnectStage.timeout;
+  }
+  return fallback;
+}

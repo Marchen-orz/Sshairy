@@ -64,6 +64,30 @@ bool _validTranslation(String value) => _plain(value, characters: 2048, bytes: 8
 
 typedef _TranslationKey = (String, String);
 
+/// Keeps only the failure's category; the exception and its message are dropped.
+CompletionTranslationFailure translationFailureOf(Object error) => switch (error) {
+  CompletionTranslationFailure() => error,
+  TimeoutException() => const CompletionTranslationFailure(kind: TranslationFailureKind.timeout),
+  HandshakeException() || TlsException() => const CompletionTranslationFailure(kind: TranslationFailureKind.tls),
+  SocketException(:final message) when message.toLowerCase().contains('host lookup') =>
+    const CompletionTranslationFailure(kind: TranslationFailureKind.dns),
+  SocketException(:final message) when message.toLowerCase().contains('timed out') =>
+    const CompletionTranslationFailure(kind: TranslationFailureKind.timeout),
+  SocketException() || HttpException() => const CompletionTranslationFailure(kind: TranslationFailureKind.network),
+  _ => const CompletionTranslationFailure(),
+};
+
+CompletionTranslationFailure translationStatusFailure(int status) => CompletionTranslationFailure(
+  kind: status >= 500
+      ? TranslationFailureKind.httpServer
+      : status >= 400
+      ? TranslationFailureKind.httpClient
+      : TranslationFailureKind.response,
+);
+
+const translationTimeout = CompletionTranslationFailure(kind: TranslationFailureKind.timeout);
+const translationStreamFailure = CompletionTranslationFailure(kind: TranslationFailureKind.network);
+
 class _CachedTranslation {
   _CachedTranslation(this.text, this.bytes);
   final String text;
@@ -111,6 +135,7 @@ class CompletionTranslations extends ChangeNotifier {
     Duration interval = Duration.zero,
     Duration retryDelay = const Duration(minutes: 1),
     String cacheIdentity = 'mymemory',
+    this.onFailure,
   }) : _directory = Directory.fromUri(Directory(cacheDirectory).absolute.uri.normalizePath()),
        _engine = engine ?? MyMemoryCompletionTranslationEngine(),
        _now = now ?? DateTime.now,
@@ -132,6 +157,9 @@ class CompletionTranslations extends ChangeNotifier {
 
   final Directory _directory;
   final CompletionTranslationEngine _engine;
+
+  /// Told each failed request that was not cancelled; carries only the failure's category.
+  final void Function(CompletionTranslationFailure failure)? onFailure;
   final DateTime Function() _now;
   final int _maxConcurrent;
   final Duration _interval, _retryDelay;
@@ -233,17 +261,17 @@ class CompletionTranslations extends ChangeNotifier {
 
   Future<void> _run(_TranslationJob job) async {
     String? text;
-    var quota = false;
+    CompletionTranslationFailure? failure;
     try {
       text = await Future.any<String?>([
         _engine.translate(job.key.$1, job.key.$2, job.cancel),
         job.cancel.whenCancelled.then<String?>((_) => null),
       ]);
-    } on CompletionTranslationFailure catch (failure) {
-      quota = failure.quotaExceeded;
-    } catch (_) {
-      // External failures never enter logs or the regenerable cache.
+    } catch (error) {
+      // Only the category reaches the diagnostic log; the error itself never leaves here or enters the cache.
+      failure = translationFailureOf(error);
     }
+    final quota = failure?.quotaExceeded ?? false;
     if (!_disposed && !job.cancel.isCancelled) {
       if (text != null && _validTranslation(text)) {
         _remember(job.key, text);
@@ -251,6 +279,7 @@ class CompletionTranslations extends ChangeNotifier {
         _scheduleSave();
         _finish(job, text);
       } else {
+        if (failure != null || text != null) onFailure?.call(failure ?? const CompletionTranslationFailure());
         final delay = quota && _retryDelay < const Duration(hours: 1) ? const Duration(hours: 1) : _retryDelay;
         final until = _now().add(delay);
         if (_blockedUntil == null || until.isAfter(_blockedUntil!)) _blockedUntil = until;
@@ -510,7 +539,7 @@ class MyMemoryCompletionTranslationEngine implements CompletionTranslationEngine
     _active.add(abort);
     cancelAction.action = abort;
     _watchCancellation(cancel, cancelAction);
-    timer = Timer(timeout, () => finish(null, const CompletionTranslationFailure()));
+    timer = Timer(timeout, () => finish(null, translationTimeout));
     unawaited(() async {
       try {
         final connection = _createClient();
@@ -535,7 +564,11 @@ class MyMemoryCompletionTranslationEngine implements CompletionTranslationEngine
           finish(null, const CompletionTranslationFailure(quotaExceeded: true));
           return;
         }
-        if (response.statusCode != 200 || response.contentLength > _maximumResponseBytes) {
+        if (response.statusCode != 200) {
+          finish(null, translationStatusFailure(response.statusCode));
+          return;
+        }
+        if (response.contentLength > _maximumResponseBytes) {
           finish(null, const CompletionTranslationFailure());
           return;
         }
@@ -549,7 +582,7 @@ class MyMemoryCompletionTranslationEngine implements CompletionTranslationEngine
             }
             bytes.add(chunk);
           },
-          onError: (Object _, StackTrace stack) => finish(null, const CompletionTranslationFailure()),
+          onError: (Object _, StackTrace stack) => finish(null, translationStreamFailure),
           onDone: () {
             if (stopped) return;
             try {
@@ -579,8 +612,8 @@ class MyMemoryCompletionTranslationEngine implements CompletionTranslationEngine
         if (stopped) {
           unawaited(subscription!.cancel().catchError((Object _) {}));
         }
-      } catch (_) {
-        finish(null, const CompletionTranslationFailure());
+      } catch (error) {
+        finish(null, translationFailureOf(error));
       }
     }());
     return result.future;

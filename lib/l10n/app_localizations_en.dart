@@ -2534,6 +2534,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get logActionShutdown => 'Shut down';
 
   @override
+  String get logAreaTranslation => 'Translation';
+
+  @override
+  String get logActionRequest => 'Request';
+
+  @override
+  String logStage(String stage) {
+    String _temp0 = intl.Intl.selectLogic(stage, {
+      'route': 'Route',
+      'dns': 'DNS lookup',
+      'socket': 'Socket',
+      'proxy': 'Proxy',
+      'jump': 'Jump host',
+      'timeout': 'Timeout',
+      'tls': 'TLS',
+      'handshake': 'Handshake',
+      'hostKey': 'Host key',
+      'auth': 'Authentication',
+      'keyFile': 'Key file',
+      'agent': 'ssh-agent',
+      'algorithms': 'Algorithms',
+      'scan': 'Scan',
+      'copy': 'Copy',
+      'verify': 'Verify',
+      'publish': 'Publish',
+      'network': 'Network',
+      'httpClient': 'HTTP 4xx',
+      'httpServer': 'HTTP 5xx',
+      'quota': 'Quota',
+      'response': 'Response',
+      'configuration': 'Configuration',
+      'other': '$stage',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get appBackgroundImage => 'Interface background';
 
   @override

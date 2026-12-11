@@ -24,6 +24,7 @@ class _LogsPanelState extends ConsumerState<LogsPanel> {
   DiagnosticRecord? _selected;
   DiagnosticArea? _area;
   DiagnosticOutcome? _outcome;
+  String? _operation;
   var _paused = false, _reading = false, _loading = true, _failed = false, _dirty = false;
   var _epoch = 0;
 
@@ -99,7 +100,10 @@ class _LogsPanelState extends ConsumerState<LogsPanel> {
     final scheme = theme.colorScheme;
     final rows = [
       for (final record in _snapshot.records)
-        if ((_area == null || record.area == _area) && (_outcome == null || record.outcome == _outcome)) record,
+        if ((_area == null || record.area == _area) &&
+            (_outcome == null || record.outcome == _outcome) &&
+            (_operation == null || record.operation == _operation))
+          record,
     ];
     final selected = rows.contains(_selected) ? _selected : null;
     final notices = [
@@ -206,12 +210,31 @@ class _LogsPanelState extends ConsumerState<LogsPanel> {
                   children: [
                     Expanded(
                       child: Text(
-                        '${_actionLabel(l, record.action)} · ${_outcomeLabel(l, record.outcome)}',
+                        [
+                          _actionLabel(l, record.action),
+                          _outcomeLabel(l, record.outcome),
+                          if (record.stage case final stage?) l.logStage(stage.name),
+                        ].join(' · '),
                         style: theme.textTheme.bodySmall,
                       ),
                     ),
                     if (record.elapsedMilliseconds case final elapsed?)
                       Text(l.logElapsed(elapsed), style: theme.textTheme.bodySmall),
+                    if (record.operation case final operation?)
+                      Padding(
+                        padding: const EdgeInsets.only(left: Space.sm),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(Radii.control),
+                          onTap: () => setState(() => _operation = _operation == operation ? null : operation),
+                          child: Text(
+                            operation,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontFamily: 'monospace',
+                              color: _operation == operation ? scheme.primary : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 if (record.dropped > 0)
@@ -230,6 +253,7 @@ String _areaLabel(AppLocalizations l, DiagnosticArea area) => switch (area) {
   DiagnosticArea.connection => l.logAreaConnection,
   DiagnosticArea.transfer => l.logAreaTransfer,
   DiagnosticArea.configuration => l.logAreaConfiguration,
+  DiagnosticArea.translation => l.logAreaTranslation,
 };
 
 String _outcomeLabel(AppLocalizations l, DiagnosticOutcome outcome) => switch (outcome) {
@@ -252,4 +276,5 @@ String _actionLabel(AppLocalizations l, DiagnosticAction action) => switch (acti
   DiagnosticAction.recover => l.logActionRecover,
   DiagnosticAction.uncaught => l.logActionUncaught,
   DiagnosticAction.shutdown => l.logActionShutdown,
+  DiagnosticAction.request => l.logActionRequest,
 };

@@ -44,10 +44,15 @@ const proxyAuthDetail = 'proxy';
 /// [ConnectError.detail] values for [ConnectFailure.route].
 const routeLoop = 'loop', routeMissing = 'missing', routeTooLong = 'tooLong';
 
+/// Which step of opening the connection a [ConnectFailure.network] failure stopped at.
+enum ConnectStage { dns, socket, proxy, jump, timeout, tls, handshake }
+
 class ConnectError implements Exception {
-  const ConnectError(this.kind, [this.detail = '']);
+  const ConnectError(this.kind, [this.detail = '']) : stage = null;
+  const ConnectError.at(this.kind, ConnectStage this.stage, [this.detail = '']);
   final ConnectFailure kind;
   final String detail;
+  final ConnectStage? stage;
 
   @override
   String toString() => 'ConnectError(${kind.name}, $detail)';

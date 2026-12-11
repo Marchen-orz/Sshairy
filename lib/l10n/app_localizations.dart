@@ -4616,6 +4616,24 @@ abstract class AppLocalizations {
   /// **'Shut down'**
   String get logActionShutdown;
 
+  /// No description provided for @logAreaTranslation.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation'**
+  String get logAreaTranslation;
+
+  /// No description provided for @logActionRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Request'**
+  String get logActionRequest;
+
+  /// No description provided for @logStage.
+  ///
+  /// In en, this message translates to:
+  /// **'{stage, select, route{Route} dns{DNS lookup} socket{Socket} proxy{Proxy} jump{Jump host} timeout{Timeout} tls{TLS} handshake{Handshake} hostKey{Host key} auth{Authentication} keyFile{Key file} agent{ssh-agent} algorithms{Algorithms} scan{Scan} copy{Copy} verify{Verify} publish{Publish} network{Network} httpClient{HTTP 4xx} httpServer{HTTP 5xx} quota{Quota} response{Response} configuration{Configuration} other{{stage}}}'**
+  String logStage(String stage);
+
   /// No description provided for @appBackgroundImage.
   ///
   /// In en, this message translates to:

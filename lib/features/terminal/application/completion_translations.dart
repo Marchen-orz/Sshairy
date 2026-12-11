@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../foundation/data_dir.dart';
+import '../../../foundation/diagnostics.dart';
 import '../../credentials/api.dart';
 import '../../settings/api.dart';
 import '../adapters/completion_translations.dart';
 import '../adapters/configured_translation_engine.dart';
+import '../domain/completion_translation.dart';
 
 /// One shared translator for the active service; open panes follow configuration changes.
 final completionTranslationsProvider = Provider<CompletionTranslations>((ref) {
@@ -30,6 +32,24 @@ final completionTranslationsProvider = Provider<CompletionTranslations>((ref) {
     engine: config.provider == TranslationProvider.myMemory
         ? MyMemoryCompletionTranslationEngine(email: config.myMemoryEmail)
         : ConfiguredCompletionTranslationEngine(config: config, credentials: ref.watch(translationCredentialsProvider)),
+    onFailure: (failure) => ref
+        .read(diagnosticLogProvider)
+        .record(
+          DiagnosticArea.translation,
+          DiagnosticAction.request,
+          DiagnosticOutcome.failed,
+          stage: switch (failure.kind) {
+            TranslationFailureKind.timeout => DiagnosticStage.timeout,
+            TranslationFailureKind.dns => DiagnosticStage.dns,
+            TranslationFailureKind.network => DiagnosticStage.network,
+            TranslationFailureKind.tls => DiagnosticStage.tls,
+            TranslationFailureKind.httpClient => DiagnosticStage.httpClient,
+            TranslationFailureKind.httpServer => DiagnosticStage.httpServer,
+            TranslationFailureKind.quota => DiagnosticStage.quota,
+            TranslationFailureKind.response => DiagnosticStage.response,
+            TranslationFailureKind.configuration => DiagnosticStage.configuration,
+          },
+        ),
   );
   ref.onDispose(translations.dispose);
   return translations;

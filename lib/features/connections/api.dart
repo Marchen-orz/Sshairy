@@ -1,4 +1,4 @@
-export 'application/connection_manager.dart' show ConnectionManager, LeasePurpose, TransportLease;
+export 'application/connection_manager.dart' show ConnectionManager, LeasePurpose, TransportLease, diagnosticStageOf;
 export 'application/host_trust.dart' show HostTrustService, TrustImportResult;
 export 'application/known_hosts_import.dart' show KnownHostsImport, SavedEndpoint;
 export 'application/providers.dart';
@@ -8,6 +8,7 @@ export 'domain/prompts.dart'
     show
         ConnectError,
         ConnectFailure,
+        ConnectStage,
         ConnectPrompts,
         HostKeyPrompt,
         SecretAnswer,

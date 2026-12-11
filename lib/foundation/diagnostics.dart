@@ -1,14 +1,58 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-enum DiagnosticArea { application, connection, transfer, configuration }
+enum DiagnosticArea { application, connection, transfer, configuration, translation }
 
-enum DiagnosticAction { start, dial, disconnect, copy, pause, cancel, read, write, recover, uncaught, shutdown }
+enum DiagnosticAction {
+  start,
+  dial,
+  disconnect,
+  copy,
+  pause,
+  cancel,
+  read,
+  write,
+  recover,
+  uncaught,
+  shutdown,
+  request,
+}
 
 enum DiagnosticOutcome { started, succeeded, failed, cancelled, interrupted }
+
+/// Where a failure stopped; adapters classify by exception type and status code, never by message text.
+enum DiagnosticStage {
+  route,
+  dns,
+  socket,
+  proxy,
+  jump,
+  timeout,
+  tls,
+  handshake,
+  hostKey,
+  auth,
+  keyFile,
+  agent,
+  algorithms,
+  scan,
+  copy,
+  verify,
+  publish,
+  network,
+  httpClient,
+  httpServer,
+  quota,
+  response,
+  configuration,
+}
+
+final _operationPattern = RegExp(r'^[0-9a-f]{8}$');
+final _operationRandom = Random.secure();
 
 final diagnosticLogProvider = Provider<DiagnosticLog>((_) => DiagnosticLog.disabled());
 
@@ -20,6 +64,8 @@ class DiagnosticRecord {
     required this.action,
     required this.outcome,
     this.elapsedMilliseconds,
+    this.stage,
+    this.operation,
     this.dropped = 0,
   });
 
@@ -28,6 +74,10 @@ class DiagnosticRecord {
   final DiagnosticAction action;
   final DiagnosticOutcome outcome;
   final int? elapsedMilliseconds;
+  final DiagnosticStage? stage;
+
+  /// Links the records of one dial or transfer; random per process, never derived from a host, path or time.
+  final String? operation;
   final int dropped;
 
   Map<String, Object> toJson() => {
@@ -36,6 +86,8 @@ class DiagnosticRecord {
     'action': action.name,
     'outcome': outcome.name,
     'elapsedMs': ?elapsedMilliseconds,
+    'stage': ?stage?.name,
+    'op': ?operation,
     if (dropped > 0) 'dropped': dropped,
   };
 
@@ -45,7 +97,9 @@ class DiagnosticRecord {
     try {
       final value = jsonDecode(line);
       if (value is! Map<String, dynamic> ||
-          value.keys.any((key) => !const {'time', 'area', 'action', 'outcome', 'elapsedMs', 'dropped'}.contains(key))) {
+          value.keys.any(
+            (key) => !const {'time', 'area', 'action', 'outcome', 'elapsedMs', 'stage', 'op', 'dropped'}.contains(key),
+          )) {
         return null;
       }
       final stamp = value['time'];
@@ -54,13 +108,17 @@ class DiagnosticRecord {
       final action = DiagnosticAction.values.asNameMap()[value['action']];
       final outcome = DiagnosticOutcome.values.asNameMap()[value['outcome']];
       final elapsed = value['elapsedMs'], dropped = value['dropped'];
+      final stageName = value['stage'], operation = value['op'];
+      final stage = stageName == null ? null : DiagnosticStage.values.asNameMap()[stageName];
       bool validInteger(Object? number) => number is int && number >= 0 && number <= 0x1fffffffffffff;
       if (time == null ||
           area == null ||
           action == null ||
           outcome == null ||
           (elapsed != null && !validInteger(elapsed)) ||
-          (dropped != null && !validInteger(dropped))) {
+          (dropped != null && !validInteger(dropped)) ||
+          (stageName != null && stage == null) ||
+          (operation != null && (operation is! String || !_operationPattern.hasMatch(operation)))) {
         return null;
       }
       return DiagnosticRecord(
@@ -69,6 +127,8 @@ class DiagnosticRecord {
         action: action,
         outcome: outcome,
         elapsedMilliseconds: elapsed as int?,
+        stage: stage,
+        operation: operation as String?,
         dropped: dropped as int? ?? 0,
       );
     } on Object {
@@ -112,7 +172,18 @@ class DiagnosticLog {
   int get pending => _pending;
   Future<void> get idle => _tail;
 
-  void record(DiagnosticArea area, DiagnosticAction action, DiagnosticOutcome outcome, {int? elapsedMilliseconds}) {
+  /// A fresh random operation ID for [record]'s `operation`.
+  static String operation() =>
+      [for (var i = 0; i < 4; i++) _operationRandom.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+
+  void record(
+    DiagnosticArea area,
+    DiagnosticAction action,
+    DiagnosticOutcome outcome, {
+    int? elapsedMilliseconds,
+    DiagnosticStage? stage,
+    String? operation,
+  }) {
     if (_directory == null || _failed || _closing) return;
     if (_pending >= maxPending) {
       _dropped++;
@@ -124,6 +195,8 @@ class DiagnosticLog {
       'action': action.name,
       'outcome': outcome.name,
       if (elapsedMilliseconds != null && elapsedMilliseconds >= 0) 'elapsedMs': elapsedMilliseconds,
+      'stage': ?stage?.name,
+      if (operation != null && _operationPattern.hasMatch(operation)) 'op': operation,
       if (_dropped > 0) 'dropped': _dropped,
     });
     _dropped = 0;

@@ -2435,6 +2435,43 @@ class AppLocalizationsZh extends AppLocalizations {
   String get logActionShutdown => '退出';
 
   @override
+  String get logAreaTranslation => '翻译';
+
+  @override
+  String get logActionRequest => '请求';
+
+  @override
+  String logStage(String stage) {
+    String _temp0 = intl.Intl.selectLogic(stage, {
+      'route': '路由',
+      'dns': '域名解析',
+      'socket': '套接字',
+      'proxy': '代理',
+      'jump': '跳板',
+      'timeout': '超时',
+      'tls': 'TLS',
+      'handshake': '握手',
+      'hostKey': '主机密钥',
+      'auth': '认证',
+      'keyFile': '密钥文件',
+      'agent': 'ssh-agent',
+      'algorithms': '算法协商',
+      'scan': '扫描',
+      'copy': '复制',
+      'verify': '校验',
+      'publish': '发布',
+      'network': '网络',
+      'httpClient': 'HTTP 4xx',
+      'httpServer': 'HTTP 5xx',
+      'quota': '配额',
+      'response': '响应格式',
+      'configuration': '配置',
+      'other': '$stage',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get appBackgroundImage => '界面背景';
 
   @override

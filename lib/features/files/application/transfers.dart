@@ -289,7 +289,14 @@ class TransferManager extends Notifier<List<Transfer>> {
   }
 
   Future<void> _run(_Job job) async {
-    ref.read(diagnosticLogProvider).record(DiagnosticArea.transfer, DiagnosticAction.copy, DiagnosticOutcome.started);
+    ref
+        .read(diagnosticLogProvider)
+        .record(
+          DiagnosticArea.transfer,
+          DiagnosticAction.copy,
+          DiagnosticOutcome.started,
+          operation: job.diagnosticOperation,
+        );
     final t = job.transfer;
     FsHandle? src, dst;
     FileEntry? entry;
@@ -366,7 +373,7 @@ class TransferManager extends Notifier<List<Transfer>> {
           ? await _cutOff(job, dst)
           : _finish(job, TransferState.failed, error: e.kind.name, detail: e.detail);
     } on ConnectError catch (e) {
-      _finish(job, TransferState.failed, error: 'connect', detail: e.kind.name);
+      _finish(job, TransferState.failed, error: 'connect', detail: e.kind.name, stage: diagnosticStageOf(e));
     } on Object catch (e) {
       _finish(job, TransferState.failed, error: 'failed', detail: '$e');
     } finally {
@@ -394,7 +401,12 @@ class TransferManager extends Notifier<List<Transfer>> {
     job.state = TransferState.paused;
     ref
         .read(diagnosticLogProvider)
-        .record(DiagnosticArea.transfer, DiagnosticAction.pause, DiagnosticOutcome.succeeded);
+        .record(
+          DiagnosticArea.transfer,
+          DiagnosticAction.pause,
+          DiagnosticOutcome.succeeded,
+          operation: job.diagnosticOperation,
+        );
     job.phase = null;
     _replace(job.snapshot().copyWith(error: () => null, speed: 0));
   }
@@ -470,7 +482,8 @@ class TransferManager extends Notifier<List<Transfer>> {
       ? _finish(job, TransferState.cancelled)
       : _finish(job, TransferState.failed, error: 'leftoverPart', detail: job.checkpoint?.part ?? '');
 
-  void _finish(_Job job, TransferState s, {String? error, String detail = ''}) {
+  void _finish(_Job job, TransferState s, {String? error, String detail = '', DiagnosticStage? stage}) {
+    final failed = s != TransferState.completed && s != TransferState.cancelled;
     ref
         .read(diagnosticLogProvider)
         .record(
@@ -481,6 +494,17 @@ class TransferManager extends Notifier<List<Transfer>> {
               : s == TransferState.cancelled
               ? DiagnosticOutcome.cancelled
               : DiagnosticOutcome.failed,
+          stage: failed
+              ? stage ??
+                    switch (job.phase) {
+                      TransferPhase.scanning => DiagnosticStage.scan,
+                      TransferPhase.copying => DiagnosticStage.copy,
+                      TransferPhase.verifying => DiagnosticStage.verify,
+                      TransferPhase.publishing => DiagnosticStage.publish,
+                      null => null,
+                    }
+              : null,
+          operation: job.diagnosticOperation,
         );
     job.state = s;
     job.phase = null;
@@ -617,6 +641,7 @@ class _Job {
   /// Stopping the source stream parks the copy; only single files may be parked.
   final pause = CancellationToken();
   final finished = Completer<void>();
+  final diagnosticOperation = DiagnosticLog.operation();
   final _meter = SpeedMeter();
   TransferState state;
   TransferPhase? phase;
