@@ -196,6 +196,92 @@ class RaisedSurface extends StatelessWidget {
   }
 }
 
+/// Paint behind the ink without taking a pixel from the row's content or hit area.
+/// Dense lists use bevels only, never a blurred shadow per item.
+class ListRowSurface extends StatefulWidget {
+  const ListRowSurface({
+    super.key,
+    required this.child,
+    this.selected = false,
+    this.enabled = true,
+    this.flatSelection,
+    this.inset = EdgeInsets.zero,
+    this.borderRadius,
+    this.clipBehavior = Clip.none,
+  });
+
+  ListRowSurface.tile(ListTile tile, {Key? key})
+    : this(key: key, selected: tile.selected, enabled: tile.enabled && tile.onTap != null, child: tile);
+
+  final Widget child;
+  final bool selected, enabled;
+  final Color? flatSelection;
+  final EdgeInsets inset;
+  final BorderRadius? borderRadius;
+  final Clip clipBehavior;
+
+  @override
+  State<ListRowSurface> createState() => _ListRowSurfaceState();
+}
+
+class _ListRowSurfaceState extends State<ListRowSurface> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = StyleTokens.of(context);
+    final primary = Theme.of(context).colorScheme.primary;
+    if (!tokens.layered) {
+      if (widget.child is ListTile) return widget.child;
+      return Material(
+        color: widget.selected ? widget.flatSelection ?? primary.withValues(alpha: .14) : Colors.transparent,
+        borderRadius: widget.borderRadius,
+        clipBehavior: widget.clipBehavior,
+        child: widget.child,
+      );
+    }
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final hover = widget.enabled && _hovered;
+    final selected = widget.selected;
+    final radius = widget.borderRadius?.topLeft.x ?? 7;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          if (selected || hover)
+            Positioned.fill(
+              left: widget.inset.left,
+              right: widget.inset.right,
+              top: widget.inset.top,
+              bottom: widget.inset.bottom,
+              child: RaisedSurface(
+                radius: radius,
+                shadows: const [],
+                fill: selected
+                    ? [
+                        Color.lerp(tokens.raisedFill.first, primary, (dark ? .21 : .09) + (hover ? .05 : 0))!,
+                        Color.lerp(tokens.raisedFill.last, primary, (dark ? .13 : .17) + (hover ? .05 : 0))!,
+                      ]
+                    : null,
+                ring: selected
+                    ? [primary.withValues(alpha: dark ? .68 : .36), primary.withValues(alpha: dark ? .32 : .62)]
+                    : null,
+              ),
+            ),
+          Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(radius),
+            clipBehavior: widget.clipBehavior,
+            child: widget.child,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// A sunken well with an inner top shade: fields, segmented tracks, progress tracks.
 class SunkenSurface extends StatelessWidget {
   const SunkenSurface({super.key, this.child, this.radius = 8, this.padding, this.width, this.height, this.fill});

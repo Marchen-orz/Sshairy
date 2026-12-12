@@ -155,8 +155,9 @@ class _Row extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-      child: Material(
-        color: selected ? theme.colorScheme.primary.withValues(alpha: 0.12) : Colors.transparent,
+      child: ListRowSurface(
+        selected: selected,
+        flatSelection: theme.colorScheme.primary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(Radii.control),
         child: InkWell(
           borderRadius: BorderRadius.circular(Radii.control),

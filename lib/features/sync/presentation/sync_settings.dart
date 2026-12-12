@@ -962,16 +962,18 @@ class _HistoryDialogState extends ConsumerState<_HistoryDialog> {
               shrinkWrap: true,
               children: [
                 for (final v in _versions ?? const <VaultVersion>[])
-                  ListTile(
-                    dense: true,
-                    selected: v == _selected,
-                    title: Text(
-                      '#${v.revision}${v.current ? ' · ${l.syncCurrent}' : ''}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  ListRowSurface.tile(
+                    ListTile(
+                      dense: true,
+                      selected: v == _selected,
+                      title: Text(
+                        '#${v.revision}${v.current ? ' · ${l.syncCurrent}' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: Text(_time(context, v.time)),
+                      onTap: _busy ? null : () => _select(v),
                     ),
-                    trailing: Text(_time(context, v.time)),
-                    onTap: _busy ? null : () => _select(v),
                   ),
               ],
             ),

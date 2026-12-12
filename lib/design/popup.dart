@@ -266,8 +266,10 @@ class PopupRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-      child: Material(
-        color: selected ? scheme.primary.withValues(alpha: .12) : Colors.transparent,
+      child: ListRowSurface(
+        selected: selected,
+        enabled: onTap != null,
+        flatSelection: scheme.primary.withValues(alpha: .12),
         borderRadius: BorderRadius.circular(6),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

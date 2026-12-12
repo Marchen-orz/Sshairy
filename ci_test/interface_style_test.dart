@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sshairy/design/popup.dart';
 import 'package:sshairy/design/style_preview.dart';
 import 'package:sshairy/design/theme.dart';
 import 'package:sshairy/features/settings/api.dart';
@@ -80,6 +82,50 @@ void main() {
           expect(cumulus.canvas.computeLuminance(), lessThanOrEqualTo(cumulus.raisedFill.first.computeLuminance()));
         }
       }
+    });
+
+    testWidgets('list hover and selection stay distinct without shadow or layout shift', (tester) async {
+      Future<void> show(InterfaceStyle style, {bool selected = false, bool enabled = true}) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildTheme(Brightness.light, Accent.blue, AppFonts.uiSize, null, null, style),
+            home: Center(
+              child: PopupRow(selected: selected, onTap: enabled ? () {} : null, child: const Text('Folder')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final bevel = find.byType(RaisedSurface);
+      await show(InterfaceStyle.cumulus);
+      final label = find.text('Folder');
+      final bounds = tester.getRect(label);
+      expect(bevel, findsNothing);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(bounds.center);
+      await tester.pumpAndSettle();
+      expect(tester.widget<RaisedSurface>(bevel).shadows, isEmpty);
+      expect(tester.widget<RaisedSurface>(bevel).fill, isNull);
+      await show(InterfaceStyle.cumulus, selected: true);
+      final hovered = tester.widget<RaisedSurface>(bevel);
+      expect(hovered.fill, isNotNull);
+      expect(hovered.shadows, isEmpty);
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      final selected = tester.widget<RaisedSurface>(bevel);
+      expect(selected.fill, isNotNull);
+      expect(selected.fill, isNot(equals(hovered.fill)));
+      expect(tester.getRect(label), bounds);
+      await show(InterfaceStyle.cumulus, enabled: false);
+      await mouse.moveTo(bounds.center);
+      await tester.pumpAndSettle();
+      expect(bevel, findsNothing);
+      await show(InterfaceStyle.clear, selected: true);
+      expect(bevel, findsNothing);
+      expect(tester.getRect(label), bounds);
     });
 
     testWidgets('a raised surface is flat and bordered in Clear, bevelled with shadows in Cumulus', (tester) async {

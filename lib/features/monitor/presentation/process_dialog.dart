@@ -501,11 +501,9 @@ class _ProcessDialogState extends State<ProcessDialog> {
         _focus.requestFocus();
       },
       onSecondaryTapUp: (d) => _menu(p, d.globalPosition),
-      child: Container(
-        decoration: BoxDecoration(
-          color: selected ? scheme.primary.withValues(alpha: .14) : null,
-          borderRadius: BorderRadius.circular(Radii.control),
-        ),
+      child: ListRowSurface(
+        selected: selected,
+        borderRadius: BorderRadius.circular(Radii.control),
         child: Row(
           children: [
             cell(_Column.pid, '${p.pid}', color: scheme.onSurfaceVariant),

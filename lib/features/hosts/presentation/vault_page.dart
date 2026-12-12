@@ -1007,7 +1007,9 @@ class _VaultTileState extends State<_VaultTile> {
             child: TweenAnimationBuilder<Color?>(
               tween: ColorTween(end: widget.selected ? theme.colorScheme.primaryContainer : theme.colorScheme.surface),
               duration: Motion.of(context, Motion.quick),
-              builder: (context, color, child) => layered && !widget.list
+              builder: (context, color, child) => layered && widget.list
+                  ? ListRowSurface(selected: widget.selected, clipBehavior: Clip.antiAlias, child: child!)
+                  : layered
                   ? RaisedSurface(
                       radius: Radii.card,
                       lift: _hovered ? 1.8 : 1,

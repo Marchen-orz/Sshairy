@@ -171,8 +171,8 @@ class _DirectoryTreeState extends State<DirectoryTree> {
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.xs),
           // Keep selection and ink on the row's own material so the viewport clips both while scrolling.
-          child: Material(
-            color: current ? scheme.primary.withValues(alpha: .14) : Colors.transparent,
+          child: ListRowSurface(
+            selected: current,
             borderRadius: BorderRadius.circular(Radii.control),
             child: InkWell(
               borderRadius: BorderRadius.circular(Radii.control),

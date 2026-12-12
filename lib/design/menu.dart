@@ -111,6 +111,7 @@ class _MenuList<T> extends StatelessWidget {
                         opacity: enabled ? 1 : .4,
                         child: PopupRow(
                           autofocus: i == first,
+                          selected: checked == true && StyleTokens.of(context).layered,
                           onTap: enabled ? () => Navigator.pop(context, (value,)) : null,
                           child: Row(
                             mainAxisSize: MainAxisSize.min,

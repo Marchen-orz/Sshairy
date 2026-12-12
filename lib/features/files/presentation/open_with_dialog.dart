@@ -124,8 +124,8 @@ class _OpenWithDialogState extends ConsumerState<OpenWithDialog> {
           ],
         ),
       );
-      return Material(
-        color: selected ? scheme.primary.withValues(alpha: 0.14) : Colors.transparent,
+      return ListRowSurface(
+        selected: selected,
         borderRadius: BorderRadius.circular(Radii.control),
         child: InkWell(
           borderRadius: BorderRadius.circular(Radii.control),

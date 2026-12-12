@@ -615,8 +615,9 @@ extension _AssistancePane on _TerminalPaneState {
                                 selected: selected,
                                 button: true,
                                 label: detail == null ? title : '$title, $detail',
-                                child: Material(
-                                  color: selected ? scheme.primaryContainer : Colors.transparent,
+                                child: ListRowSurface(
+                                  selected: selected,
+                                  flatSelection: scheme.primaryContainer,
                                   child: InkWell(
                                     canRequestFocus: false,
                                     onTap: () {

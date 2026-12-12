@@ -585,6 +585,21 @@ class _FilePaneState extends ConsumerState<FilePane> {
       style: IconButton.styleFrom(minimumSize: const Size(28, 28), padding: EdgeInsets.zero),
       icon: Icon(i, size: 16),
     );
+    final layered = StyleTokens.of(context).layered;
+    // Keep the bevel behind the controls so narrow panes retain the full hit areas.
+    List<Widget> group(List<Widget> buttons) => !layered
+        ? buttons
+        : [
+            Stack(
+              children: [
+                const Positioned.fill(child: RaisedSurface(radius: Radii.control, lift: .45)),
+                Material(
+                  type: MaterialType.transparency,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
+                ),
+              ],
+            ),
+          ];
     final ready = b.ready;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -595,12 +610,17 @@ class _FilePaneState extends ConsumerState<FilePane> {
           padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: Space.xs),
           child: Row(
             children: [
-              if (widget.pickHost) _HostPicker(browser: b, maxWidth: compact ? 96 : 160),
-              if (!compact) ...[
-                icon(l.back, AppIcons.arrow_back, ready && b.canBack ? b.back : null),
-                icon(l.forward, AppIcons.arrow_forward, ready && b.canForward ? b.forward : null),
+              if (widget.pickHost) ...[
+                ...group([_HostPicker(browser: b, maxWidth: compact ? (layered ? 76 : 96) : 160)]),
+                if (layered) const SizedBox(width: Space.xs),
               ],
-              icon(l.up, AppIcons.arrow_upward, ready ? b.up : null),
+              ...group([
+                if (!compact) ...[
+                  icon(l.back, AppIcons.arrow_back, ready && b.canBack ? b.back : null),
+                  icon(l.forward, AppIcons.arrow_forward, ready && b.canForward ? b.forward : null),
+                ],
+                icon(l.up, AppIcons.arrow_upward, ready ? b.up : null),
+              ]),
               const SizedBox(width: Space.xs),
               Expanded(child: ready ? _path(theme) : const SizedBox.shrink()),
               const SizedBox(width: Space.xs),
@@ -621,33 +641,36 @@ class _FilePaneState extends ConsumerState<FilePane> {
                   ),
                 ),
               ),
-              if (!crowded) icon(l.refresh, AppIcons.refresh, ready ? b.refresh : null),
-              if (_bookmarkKey case final key?) _bookmarkMenu(key, ready),
-              AppMenuButton<VoidCallback>(
-                tooltip: l.more,
-                enabled: ready,
-                icon: Icon(AppIcons.more_horiz, size: 16),
-                onSelected: (run) => run(),
-                items: () => [
-                  if (compact) ...[
-                    AppMenuItem(value: b.back, label: l.back, icon: AppIcons.arrow_back, enabled: b.canBack),
-                    AppMenuItem(value: b.forward, label: l.forward, icon: AppIcons.arrow_forward, enabled: b.canForward),
-                    if (crowded) AppMenuItem(value: b.refresh, label: l.refresh, icon: AppIcons.refresh),
-                    const AppMenuDivider(),
+              if (layered) const SizedBox(width: Space.xs),
+              ...group([
+                if (!crowded) icon(l.refresh, AppIcons.refresh, ready ? b.refresh : null),
+                if (_bookmarkKey case final key?) _bookmarkMenu(key, ready),
+                AppMenuButton<VoidCallback>(
+                  tooltip: l.more,
+                  enabled: ready,
+                  icon: Icon(AppIcons.more_horiz, size: 16),
+                  onSelected: (run) => run(),
+                  items: () => [
+                    if (compact) ...[
+                      AppMenuItem(value: b.back, label: l.back, icon: AppIcons.arrow_back, enabled: b.canBack),
+                      AppMenuItem(value: b.forward, label: l.forward, icon: AppIcons.arrow_forward, enabled: b.canForward),
+                      if (crowded) AppMenuItem(value: b.refresh, label: l.refresh, icon: AppIcons.refresh),
+                      const AppMenuDivider(),
+                    ],
+                    AppMenuItem(value: _newFolder, label: l.newFolder),
+                    if (!b.local) AppMenuItem(value: _uploadPicked, label: l.uploadFiles),
+                    AppMenuItem(
+                      checked: b.showHidden,
+                      value: () => ref.read(settingsProvider.notifier).set(SettingKeys.showHidden, !b.showHidden),
+                      label: l.hiddenFiles,
+                    ),
+                    AppMenuItem(
+                      value: () => Clipboard.setData(ClipboardData(text: b.path)),
+                      label: l.copyPath,
+                    ),
                   ],
-                  AppMenuItem(value: _newFolder, label: l.newFolder),
-                  if (!b.local) AppMenuItem(value: _uploadPicked, label: l.uploadFiles),
-                  AppMenuItem(
-                    checked: b.showHidden,
-                    value: () => ref.read(settingsProvider.notifier).set(SettingKeys.showHidden, !b.showHidden),
-                    label: l.hiddenFiles,
-                  ),
-                  AppMenuItem(
-                    value: () => Clipboard.setData(ClipboardData(text: b.path)),
-                    label: l.copyPath,
-                  ),
-                ],
-              ),
+                ),
+              ]),
               ...widget.toolbarActions,
             ],
           ),
@@ -728,7 +751,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
       );
     }
     final crumbs = b.style.crumbs(b.path);
-    return Stack(
+    final trail = Stack(
       children: [
         Positioned.fill(
           child: Tooltip(
@@ -767,6 +790,12 @@ class _FilePaneState extends ConsumerState<FilePane> {
           ),
         ),
       ],
+    );
+    if (!StyleTokens.of(context).layered) return trail;
+    return SunkenSurface(
+      height: 28,
+      radius: Radii.control,
+      child: Material(type: MaterialType.transparency, child: trail),
     );
   }
 
@@ -968,9 +997,12 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final style = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final layered = StyleTokens.of(context).layered;
     Widget cell(String text, FileSort? sort, {TextAlign align = TextAlign.start}) {
       final active = sort != null && browser.sort == sort;
+      final style = theme.textTheme.labelSmall?.copyWith(
+        color: layered && active ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+      );
       final label = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -981,15 +1013,15 @@ class _Header extends StatelessWidget {
             Icon(browser.descending ? AppIcons.arrow_downward : AppIcons.arrow_upward, size: 12, color: style?.color),
         ],
       );
-      return sort == null
-          ? label
-          : InkWell(
-              onTap: () => browser.setSort(sort),
-              child: Align(
-                alignment: align == TextAlign.end ? Alignment.centerRight : Alignment.centerLeft,
-                child: label,
-              ),
-            );
+      if (sort == null) return label;
+      final button = InkWell(
+        onTap: () => browser.setSort(sort),
+        child: Align(
+          alignment: align == TextAlign.end ? Alignment.centerRight : Alignment.centerLeft,
+          child: label,
+        ),
+      );
+      return layered ? ListRowSurface(child: button) : button;
     }
 
     return SizedBox(
@@ -1045,9 +1077,11 @@ class _Row extends StatelessWidget {
       FileKind.file => AppIcons.description_outlined,
       FileKind.other => AppIcons.insert_drive_file_outlined,
     };
-    return Material(
-      color: selected ? scheme.primary.withValues(alpha: 0.14) : Colors.transparent,
+    return ListRowSurface(
+      selected: selected,
+      inset: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: 1),
       child: InkWell(
+        hoverColor: StyleTokens.of(context).layered ? Colors.transparent : null,
         onTap: onTap,
         onSecondaryTapUp: (d) => onSecondaryTap(d.globalPosition),
         child: Stack(
@@ -1141,12 +1175,25 @@ class _HostPicker extends ConsumerWidget {
     final places = ref.watch(fileLocationsProvider);
     final current = browser.host;
     final location = browser.location;
+    final mark = StyleTokens.of(context).layered && browser.ready;
     return AppMenuButton<Object?>(
       onSelected: (v) => v is FileLocation ? browser.openLocation(v) : browser.open(v as Host?, DialogPrompts(context)),
       items: () => [
-        AppMenuItem(value: null, label: l.thisComputer, icon: AppIcons.computer),
-        for (final p in places) AppMenuItem(value: p, label: PrivacyScope.mask(context, p.label), icon: AppIcons.smartphone),
-        for (final h in hosts) AppMenuItem(value: h, label: PrivacyScope.mask(context, h.title), icon: AppIcons.dns_outlined),
+        AppMenuItem(value: null, label: l.thisComputer, icon: AppIcons.computer, checked: mark ? browser.local : null),
+        for (final p in places)
+          AppMenuItem(
+            value: p,
+            label: PrivacyScope.mask(context, p.label),
+            icon: AppIcons.smartphone,
+            checked: mark ? p.id == location?.id : null,
+          ),
+        for (final h in hosts)
+          AppMenuItem(
+            value: h,
+            label: PrivacyScope.mask(context, h.title),
+            icon: AppIcons.dns_outlined,
+            checked: mark ? h.id == current?.id : null,
+          ),
       ],
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xs),
@@ -1197,26 +1244,32 @@ class _HostList extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(Space.md),
       children: [
-        ListTile(
-          dense: true,
-          leading: Icon(AppIcons.computer),
-          title: Text(l.thisComputer),
-          onTap: () => browser.open(null, DialogPrompts(context)),
+        ListRowSurface.tile(
+          ListTile(
+            dense: true,
+            leading: Icon(AppIcons.computer),
+            title: Text(l.thisComputer),
+            onTap: () => browser.open(null, DialogPrompts(context)),
+          ),
         ),
         for (final p in ref.watch(fileLocationsProvider))
-          ListTile(
-            dense: true,
-            leading: Icon(AppIcons.smartphone),
-            title: PrivacyText(p.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            onTap: () => browser.openLocation(p),
+          ListRowSurface.tile(
+            ListTile(
+              dense: true,
+              leading: Icon(AppIcons.smartphone),
+              title: PrivacyText(p.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              onTap: () => browser.openLocation(p),
+            ),
           ),
         for (final h in hosts)
-          ListTile(
-            dense: true,
-            leading: Icon(AppIcons.dns_outlined),
-            title: PrivacyText(h.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: PrivacyText(h.target, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
-            onTap: () => browser.open(h, DialogPrompts(context)),
+          ListRowSurface.tile(
+            ListTile(
+              dense: true,
+              leading: Icon(AppIcons.dns_outlined),
+              title: PrivacyText(h.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: PrivacyText(h.target, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+              onTap: () => browser.open(h, DialogPrompts(context)),
+            ),
           ),
       ],
     );

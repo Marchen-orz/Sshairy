@@ -105,17 +105,19 @@ class _ConfigSnapshotDialogState extends ConsumerState<ConfigSnapshotDialog> {
                 shrinkWrap: true,
                 children: [
                   for (final snapshot in _snapshots)
-                    ListTile(
-                      selected: identical(_selected, snapshot),
-                      leading: Icon(
-                        identical(_selected, snapshot) ? AppIcons.radio_button_checked : AppIcons.radio_button_off,
+                    ListRowSurface.tile(
+                      ListTile(
+                        selected: identical(_selected, snapshot),
+                        leading: Icon(
+                          identical(_selected, snapshot) ? AppIcons.radio_button_checked : AppIcons.radio_button_off,
+                        ),
+                        title: Text(l.configSnapshotRevision(snapshot.revision)),
+                        subtitle: Text(
+                          '${dates.formatMediumDate(snapshot.created)} '
+                          '${dates.formatTimeOfDay(TimeOfDay.fromDateTime(snapshot.created))}',
+                        ),
+                        onTap: _busy ? null : () => setState(() => _selected = snapshot),
                       ),
-                      title: Text(l.configSnapshotRevision(snapshot.revision)),
-                      subtitle: Text(
-                        '${dates.formatMediumDate(snapshot.created)} '
-                        '${dates.formatTimeOfDay(TimeOfDay.fromDateTime(snapshot.created))}',
-                      ),
-                      onTap: _busy ? null : () => setState(() => _selected = snapshot),
                     ),
                 ],
               ),

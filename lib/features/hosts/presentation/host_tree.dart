@@ -50,8 +50,7 @@ class _HostTreeState extends ConsumerState<HostTree> {
               padding: EdgeInsets.only(left: Space.sm + depth.clamp(0, 8) * Space.md),
               child: SizedBox(
                 height: WorkspaceSize.treeRow,
-                child: Material(
-                  color: Colors.transparent,
+                child: ListRowSurface(
                   child: InkWell(
                     onTap: () =>
                         setState(() => _collapsed.contains(child) ? _collapsed.remove(child) : _collapsed.add(child)),
@@ -86,8 +85,9 @@ class _HostTreeState extends ConsumerState<HostTree> {
           padding: EdgeInsets.only(left: Space.sm + depth.clamp(0, 8) * Space.md, right: Space.sm),
           child: Tooltip(
             message: PrivacyScope.mask(context, host.target),
-            child: Material(
-              color: widget.activeHost == host.id ? scheme.primary.withValues(alpha: .12) : Colors.transparent,
+            child: ListRowSurface(
+              selected: widget.activeHost == host.id,
+              flatSelection: scheme.primary.withValues(alpha: .12),
               borderRadius: BorderRadius.circular(Radii.control),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
