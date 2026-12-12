@@ -915,13 +915,9 @@ class _VaultTileState extends State<_VaultTile> {
             width: 34,
             height: 34,
             radius: Radii.control + 1,
-            fill: dark
-                ? [primary.withValues(alpha: .26), primary.withValues(alpha: .16)]
-                : [Color.lerp(surface, primary, .08)!, Color.lerp(surface, primary, .16)!],
-            ring: dark
-                ? [primary.withValues(alpha: .45), primary.withValues(alpha: .15)]
-                : [Colors.white.withValues(alpha: .9), primary.withValues(alpha: .28)],
-            shadows: [BoxShadow(color: primary.withValues(alpha: .16), blurRadius: 6, offset: const Offset(0, 2))],
+            fill: List.filled(2, dark ? primary.withValues(alpha: .18) : Color.lerp(surface, primary, .1)!),
+            ring: List.filled(2, primary.withValues(alpha: dark ? .22 : .14)),
+            shadows: const [],
             alignment: Alignment.center,
             child: glyph,
           )
@@ -1014,7 +1010,7 @@ class _VaultTileState extends State<_VaultTile> {
                       radius: Radii.card,
                       lift: _hovered ? 1.8 : 1,
                       fill: widget.selected ? [color!, color] : null,
-                      ring: widget.selected ? [primary.withValues(alpha: .55), primary.withValues(alpha: .35)] : null,
+                      ring: widget.selected ? List.filled(2, primary.withValues(alpha: .45)) : null,
                       child: Material(
                         type: MaterialType.transparency,
                         borderRadius: BorderRadius.circular(Radii.card - 1),

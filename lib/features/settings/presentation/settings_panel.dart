@@ -744,6 +744,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < WorkspaceSize.settingsDialog * .7;
+          final layered = StyleTokens.of(context).layered;
           return SizedBox(
             height: math.min(WorkspaceSize.settingsHeight, constraints.maxHeight),
             child: Column(
@@ -782,16 +783,32 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
                                               horizontal: compact ? Space.sm : Space.md,
                                               vertical: Space.md,
                                             ),
-                                            backgroundColor: t == 0
+                                            backgroundColor: t == 0 || layered
                                                 ? null
                                                 : theme.colorScheme.primaryContainer.withValues(
                                                     alpha: theme.colorScheme.primaryContainer.a * t,
                                                   ),
                                             foregroundColor: Color.lerp(
                                               theme.colorScheme.onSurfaceVariant,
-                                              theme.colorScheme.onPrimaryContainer,
+                                              layered
+                                                  ? theme.colorScheme.primary
+                                                  : theme.colorScheme.onPrimaryContainer,
                                               t,
                                             ),
+                                            // Cumulus raises the selected category like the navigation rail.
+                                            backgroundBuilder: !layered || t == 0
+                                                ? null
+                                                : (context, states, child) => Stack(
+                                                    children: [
+                                                      Positioned.fill(
+                                                        child: Opacity(
+                                                          opacity: t,
+                                                          child: const RaisedSurface(radius: Radii.control),
+                                                        ),
+                                                      ),
+                                                      ?child,
+                                                    ],
+                                                  ),
                                           ),
                                           onPressed: () => _goTo(index),
                                           child: child!,
@@ -1104,6 +1121,40 @@ class _ChoiceCard extends StatefulWidget {
 class _ChoiceCardState extends State<_ChoiceCard> {
   var _hovered = false, _focused = false;
 
+  /// Flat with an outline in Clear; raised in Cumulus, lifting on hover. Selection draws the accent ring in both.
+  Widget _surface(BuildContext context, Widget child) {
+    final scheme = Theme.of(context).colorScheme;
+    final selected = widget.selected;
+    final border = BoxDecoration(
+      borderRadius: BorderRadius.circular(Radii.card),
+      border: Border.all(
+        color: selected
+            ? scheme.primary
+            : _hovered
+            ? scheme.outline
+            : scheme.outlineVariant,
+        width: selected ? 2 : 1,
+      ),
+    );
+    if (StyleTokens.of(context).layered) {
+      return Container(
+        foregroundDecoration: selected ? border : null,
+        child: RaisedSurface(
+          radius: Radii.card,
+          lift: _hovered ? 1.8 : 1,
+          padding: const EdgeInsets.all(Space.sm - 1),
+          child: child,
+        ),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.all(Space.sm),
+      decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(Radii.card)),
+      foregroundDecoration: border,
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1134,21 +1185,9 @@ class _ChoiceCardState extends State<_ChoiceCard> {
                 borderRadius: BorderRadius.circular(Radii.card + 2),
                 border: Border.all(color: _focused ? scheme.primary : Colors.transparent, width: 2),
               ),
-              child: Container(
-                padding: const EdgeInsets.all(Space.sm),
-                decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(Radii.card)),
-                foregroundDecoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(Radii.card),
-                  border: Border.all(
-                    color: selected
-                        ? scheme.primary
-                        : _hovered
-                        ? scheme.outline
-                        : scheme.outlineVariant,
-                    width: selected ? 2 : 1,
-                  ),
-                ),
-                child: Column(
+              child: _surface(
+                context,
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     widget.preview,

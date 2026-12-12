@@ -182,17 +182,7 @@ class MonitorBar extends StatelessWidget {
               child: AnimatedContainer(
                 duration: Motion.of(context, Motion.normal),
                 decoration: BoxDecoration(
-                  color: layered ? null : fillColor(context, f, color),
-                  gradient: layered
-                      ? LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Color.lerp(fillColor(context, f, color), Colors.white, .25)!,
-                            fillColor(context, f, color),
-                          ],
-                        )
-                      : null,
+                  color: fillColor(context, f, color),
                   borderRadius: BorderRadius.circular(height),
                 ),
               ),

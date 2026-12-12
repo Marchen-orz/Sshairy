@@ -9,32 +9,25 @@ abstract final class AppIcons {
 
   static bool get _lucide => style.lucideIcons;
 
-  static IconData get add =>
-      _lucide ? const IconData(0xe140, fontFamily: 'Lucide') : Icons.add;
+  static IconData get add => _lucide ? const IconData(0xe140, fontFamily: 'Lucide') : Icons.add;
   static IconData get add_circle_outline =>
       _lucide ? const IconData(0xe086, fontFamily: 'Lucide') : Icons.add_circle_outline;
   static IconData get add_comment_outlined =>
       _lucide ? const IconData(0xe410, fontFamily: 'Lucide') : Icons.add_comment_outlined;
-  static IconData get add_rounded =>
-      _lucide ? const IconData(0xe140, fontFamily: 'Lucide') : Icons.add_rounded;
-  static IconData get air =>
-      _lucide ? const IconData(0xe1af, fontFamily: 'Lucide') : Icons.air;
+  static IconData get add_rounded => _lucide ? const IconData(0xe140, fontFamily: 'Lucide') : Icons.add_rounded;
+  static IconData get air => _lucide ? const IconData(0xe1af, fontFamily: 'Lucide') : Icons.air;
   static IconData get alt_route_rounded =>
       _lucide ? const IconData(0xe444, fontFamily: 'Lucide') : Icons.alt_route_rounded;
-  static IconData get apps =>
-      _lucide ? const IconData(0xe104, fontFamily: 'Lucide') : Icons.apps;
+  static IconData get apps => _lucide ? const IconData(0xe104, fontFamily: 'Lucide') : Icons.apps;
   static IconData get arrow_back =>
       _lucide ? const IconData(0xe04c, fontFamily: 'Lucide', matchTextDirection: true) : Icons.arrow_back;
   static IconData get arrow_back_rounded =>
       _lucide ? const IconData(0xe04c, fontFamily: 'Lucide', matchTextDirection: true) : Icons.arrow_back_rounded;
-  static IconData get arrow_downward =>
-      _lucide ? const IconData(0xe046, fontFamily: 'Lucide') : Icons.arrow_downward;
-  static IconData get arrow_drop_down =>
-      _lucide ? const IconData(0xe071, fontFamily: 'Lucide') : Icons.arrow_drop_down;
+  static IconData get arrow_downward => _lucide ? const IconData(0xe046, fontFamily: 'Lucide') : Icons.arrow_downward;
+  static IconData get arrow_drop_down => _lucide ? const IconData(0xe071, fontFamily: 'Lucide') : Icons.arrow_drop_down;
   static IconData get arrow_forward =>
       _lucide ? const IconData(0xe04d, fontFamily: 'Lucide', matchTextDirection: true) : Icons.arrow_forward;
-  static IconData get arrow_upward =>
-      _lucide ? const IconData(0xe04e, fontFamily: 'Lucide') : Icons.arrow_upward;
+  static IconData get arrow_upward => _lucide ? const IconData(0xe04e, fontFamily: 'Lucide') : Icons.arrow_upward;
   static IconData get arrow_upward_rounded =>
       _lucide ? const IconData(0xe04e, fontFamily: 'Lucide') : Icons.arrow_upward_rounded;
   static IconData get article_outlined =>
@@ -49,71 +42,50 @@ abstract final class AppIcons {
       _lucide ? const IconData(0xe35a, fontFamily: 'Lucide') : Icons.auto_fix_high_rounded;
   static IconData get backspace_outlined =>
       _lucide ? const IconData(0xe0b2, fontFamily: 'Lucide', matchTextDirection: true) : Icons.backspace_outlined;
-  static IconData get badge_outlined =>
-      _lucide ? const IconData(0xe61b, fontFamily: 'Lucide') : Icons.badge_outlined;
-  static IconData get block =>
-      _lucide ? const IconData(0xe055, fontFamily: 'Lucide') : Icons.block;
-  static IconData get block_rounded =>
-      _lucide ? const IconData(0xe055, fontFamily: 'Lucide') : Icons.block_rounded;
-  static IconData get bolt =>
-      _lucide ? const IconData(0xe1b3, fontFamily: 'Lucide') : Icons.bolt;
-  static IconData get bolt_outlined =>
-      _lucide ? const IconData(0xe1b3, fontFamily: 'Lucide') : Icons.bolt_outlined;
-  static IconData get bolt_rounded =>
-      _lucide ? const IconData(0xe1b3, fontFamily: 'Lucide') : Icons.bolt_rounded;
-  static IconData get bookmark =>
-      _lucide ? const IconData(0xe064, fontFamily: 'Lucide') : Icons.bookmark;
+  static IconData get badge_outlined => _lucide ? const IconData(0xe61b, fontFamily: 'Lucide') : Icons.badge_outlined;
+  static IconData get block => _lucide ? const IconData(0xe055, fontFamily: 'Lucide') : Icons.block;
+  static IconData get block_rounded => _lucide ? const IconData(0xe055, fontFamily: 'Lucide') : Icons.block_rounded;
+  static IconData get bolt => _lucide ? const IconData(0xe1b3, fontFamily: 'Lucide') : Icons.bolt;
+  static IconData get bolt_outlined => _lucide ? const IconData(0xe1b3, fontFamily: 'Lucide') : Icons.bolt_outlined;
+  static IconData get bolt_rounded => _lucide ? const IconData(0xe1b3, fontFamily: 'Lucide') : Icons.bolt_rounded;
+  static IconData get bookmark => _lucide ? const IconData(0xe064, fontFamily: 'Lucide') : Icons.bookmark;
   static IconData get bookmark_add_outlined =>
       _lucide ? const IconData(0xe23c, fontFamily: 'Lucide') : Icons.bookmark_add_outlined;
-  static IconData get bookmark_border =>
-      _lucide ? const IconData(0xe064, fontFamily: 'Lucide') : Icons.bookmark_border;
+  static IconData get bookmark_border => _lucide ? const IconData(0xe064, fontFamily: 'Lucide') : Icons.bookmark_border;
   static IconData get bookmark_remove_outlined =>
       _lucide ? const IconData(0xe23b, fontFamily: 'Lucide') : Icons.bookmark_remove_outlined;
   static IconData get brightness_auto_outlined =>
       _lucide ? const IconData(0xe2b1, fontFamily: 'Lucide') : Icons.brightness_auto_outlined;
   static IconData get broken_image_outlined =>
       _lucide ? const IconData(0xe1bf, fontFamily: 'Lucide') : Icons.broken_image_outlined;
-  static IconData get build_outlined =>
-      _lucide ? const IconData(0xe1b0, fontFamily: 'Lucide') : Icons.build_outlined;
-  static IconData get cancel_outlined =>
-      _lucide ? const IconData(0xe088, fontFamily: 'Lucide') : Icons.cancel_outlined;
-  static IconData get check =>
-      _lucide ? const IconData(0xe070, fontFamily: 'Lucide') : Icons.check;
+  static IconData get build_outlined => _lucide ? const IconData(0xe1b0, fontFamily: 'Lucide') : Icons.build_outlined;
+  static IconData get cancel_outlined => _lucide ? const IconData(0xe088, fontFamily: 'Lucide') : Icons.cancel_outlined;
+  static IconData get check => _lucide ? const IconData(0xe070, fontFamily: 'Lucide') : Icons.check;
   static IconData get check_circle_outline =>
       _lucide ? const IconData(0xe225, fontFamily: 'Lucide') : Icons.check_circle_outline;
   static IconData get check_circle_outline_rounded =>
       _lucide ? const IconData(0xe225, fontFamily: 'Lucide') : Icons.check_circle_outline_rounded;
-  static IconData get check_rounded =>
-      _lucide ? const IconData(0xe070, fontFamily: 'Lucide') : Icons.check_rounded;
+  static IconData get check_rounded => _lucide ? const IconData(0xe070, fontFamily: 'Lucide') : Icons.check_rounded;
   static IconData get chevron_right =>
       _lucide ? const IconData(0xe073, fontFamily: 'Lucide', matchTextDirection: true) : Icons.chevron_right;
   static IconData get chevron_right_rounded =>
       _lucide ? const IconData(0xe073, fontFamily: 'Lucide', matchTextDirection: true) : Icons.chevron_right_rounded;
   static const circle = Icons.circle;
-  static IconData get circle_outlined =>
-      _lucide ? const IconData(0xe07a, fontFamily: 'Lucide') : Icons.circle_outlined;
-  static IconData get clear_all =>
-      _lucide ? const IconData(0xe23f, fontFamily: 'Lucide') : Icons.clear_all;
-  static IconData get close =>
-      _lucide ? const IconData(0xe1b1, fontFamily: 'Lucide') : Icons.close;
-  static IconData get close_rounded =>
-      _lucide ? const IconData(0xe1b1, fontFamily: 'Lucide') : Icons.close_rounded;
+  static IconData get circle_outlined => _lucide ? const IconData(0xe07a, fontFamily: 'Lucide') : Icons.circle_outlined;
+  static IconData get clear_all => _lucide ? const IconData(0xe23f, fontFamily: 'Lucide') : Icons.clear_all;
+  static IconData get close => _lucide ? const IconData(0xe1b1, fontFamily: 'Lucide') : Icons.close;
+  static IconData get close_rounded => _lucide ? const IconData(0xe1b1, fontFamily: 'Lucide') : Icons.close_rounded;
   static IconData get cloud_sync_outlined =>
       _lucide ? const IconData(0xe309, fontFamily: 'Lucide') : Icons.cloud_sync_outlined;
-  static IconData get code =>
-      _lucide ? const IconData(0xe097, fontFamily: 'Lucide') : Icons.code;
-  static IconData get code_outlined =>
-      _lucide ? const IconData(0xe097, fontFamily: 'Lucide') : Icons.code_outlined;
-  static IconData get code_rounded =>
-      _lucide ? const IconData(0xe097, fontFamily: 'Lucide') : Icons.code_rounded;
-  static IconData get computer =>
-      _lucide ? const IconData(0xe120, fontFamily: 'Lucide') : Icons.computer;
+  static IconData get code => _lucide ? const IconData(0xe097, fontFamily: 'Lucide') : Icons.code;
+  static IconData get code_outlined => _lucide ? const IconData(0xe097, fontFamily: 'Lucide') : Icons.code_outlined;
+  static IconData get code_rounded => _lucide ? const IconData(0xe097, fontFamily: 'Lucide') : Icons.code_rounded;
+  static IconData get computer => _lucide ? const IconData(0xe120, fontFamily: 'Lucide') : Icons.computer;
   static IconData get computer_outlined =>
       _lucide ? const IconData(0xe120, fontFamily: 'Lucide') : Icons.computer_outlined;
   static IconData get computer_rounded =>
       _lucide ? const IconData(0xe120, fontFamily: 'Lucide') : Icons.computer_rounded;
-  static IconData get content_copy =>
-      _lucide ? const IconData(0xe0a2, fontFamily: 'Lucide') : Icons.content_copy;
+  static IconData get content_copy => _lucide ? const IconData(0xe0a2, fontFamily: 'Lucide') : Icons.content_copy;
   static IconData get content_paste_go_rounded =>
       _lucide ? const IconData(0xe3eb, fontFamily: 'Lucide') : Icons.content_paste_go_rounded;
   static IconData get content_paste_outlined =>
@@ -122,22 +94,18 @@ abstract final class AppIcons {
       _lucide ? const IconData(0xe089, fontFamily: 'Lucide') : Icons.content_paste_rounded;
   static IconData get copy_all_outlined =>
       _lucide ? const IconData(0xe0a2, fontFamily: 'Lucide') : Icons.copy_all_outlined;
-  static IconData get copy_outlined =>
-      _lucide ? const IconData(0xe0a2, fontFamily: 'Lucide') : Icons.copy_outlined;
-  static IconData get copy_rounded =>
-      _lucide ? const IconData(0xe0a2, fontFamily: 'Lucide') : Icons.copy_rounded;
+  static IconData get copy_outlined => _lucide ? const IconData(0xe0a2, fontFamily: 'Lucide') : Icons.copy_outlined;
+  static IconData get copy_rounded => _lucide ? const IconData(0xe0a2, fontFamily: 'Lucide') : Icons.copy_rounded;
   static IconData get create_new_folder_outlined =>
       _lucide ? const IconData(0xe0de, fontFamily: 'Lucide') : Icons.create_new_folder_outlined;
-  static IconData get crop_square =>
-      _lucide ? const IconData(0xe16a, fontFamily: 'Lucide') : Icons.crop_square;
+  static IconData get crop_square => _lucide ? const IconData(0xe16a, fontFamily: 'Lucide') : Icons.crop_square;
   static IconData get dangerous_outlined =>
       _lucide ? const IconData(0xe12b, fontFamily: 'Lucide') : Icons.dangerous_outlined;
   static IconData get dark_mode_outlined =>
       _lucide ? const IconData(0xe121, fontFamily: 'Lucide') : Icons.dark_mode_outlined;
   static IconData get data_object_outlined =>
       _lucide ? const IconData(0xe36d, fontFamily: 'Lucide') : Icons.data_object_outlined;
-  static IconData get delete_outline =>
-      _lucide ? const IconData(0xe18d, fontFamily: 'Lucide') : Icons.delete_outline;
+  static IconData get delete_outline => _lucide ? const IconData(0xe18d, fontFamily: 'Lucide') : Icons.delete_outline;
   static IconData get delete_outline_rounded =>
       _lucide ? const IconData(0xe18d, fontFamily: 'Lucide') : Icons.delete_outline_rounded;
   static IconData get delete_sweep_outlined =>
@@ -152,46 +120,34 @@ abstract final class AppIcons {
       _lucide ? const IconData(0xe0ad, fontFamily: 'Lucide') : Icons.developer_board_outlined;
   static IconData get devices_other_rounded =>
       _lucide ? const IconData(0xe3a5, fontFamily: 'Lucide') : Icons.devices_other_rounded;
-  static IconData get dns =>
-      _lucide ? const IconData(0xe156, fontFamily: 'Lucide') : Icons.dns;
-  static IconData get dns_outlined =>
-      _lucide ? const IconData(0xe156, fontFamily: 'Lucide') : Icons.dns_outlined;
-  static IconData get dns_rounded =>
-      _lucide ? const IconData(0xe156, fontFamily: 'Lucide') : Icons.dns_rounded;
-  static IconData get done_all =>
-      _lucide ? const IconData(0xe391, fontFamily: 'Lucide') : Icons.done_all;
-  static IconData get download =>
-      _lucide ? const IconData(0xe0b6, fontFamily: 'Lucide') : Icons.download;
-  static IconData get download_done =>
-      _lucide ? const IconData(0xe225, fontFamily: 'Lucide') : Icons.download_done;
+  static IconData get dns => _lucide ? const IconData(0xe156, fontFamily: 'Lucide') : Icons.dns;
+  static IconData get dns_outlined => _lucide ? const IconData(0xe156, fontFamily: 'Lucide') : Icons.dns_outlined;
+  static IconData get dns_rounded => _lucide ? const IconData(0xe156, fontFamily: 'Lucide') : Icons.dns_rounded;
+  static IconData get done_all => _lucide ? const IconData(0xe391, fontFamily: 'Lucide') : Icons.done_all;
+  static IconData get download => _lucide ? const IconData(0xe0b6, fontFamily: 'Lucide') : Icons.download;
+  static IconData get download_done => _lucide ? const IconData(0xe225, fontFamily: 'Lucide') : Icons.download_done;
   static IconData get download_outlined =>
       _lucide ? const IconData(0xe0b6, fontFamily: 'Lucide') : Icons.download_outlined;
-  static IconData get drag_handle =>
-      _lucide ? const IconData(0xe0ed, fontFamily: 'Lucide') : Icons.drag_handle;
-  static IconData get drag_indicator =>
-      _lucide ? const IconData(0xe0ee, fontFamily: 'Lucide') : Icons.drag_indicator;
+  static IconData get drag_handle => _lucide ? const IconData(0xe0ed, fontFamily: 'Lucide') : Icons.drag_handle;
+  static IconData get drag_indicator => _lucide ? const IconData(0xe0ee, fontFamily: 'Lucide') : Icons.drag_indicator;
   static IconData get drive_file_rename_outline =>
       _lucide ? const IconData(0xe4f4, fontFamily: 'Lucide') : Icons.drive_file_rename_outline;
-  static IconData get edit_note =>
-      _lucide ? const IconData(0xe59a, fontFamily: 'Lucide') : Icons.edit_note;
+  static IconData get edit_note => _lucide ? const IconData(0xe59a, fontFamily: 'Lucide') : Icons.edit_note;
   static IconData get edit_note_outlined =>
       _lucide ? const IconData(0xe59a, fontFamily: 'Lucide') : Icons.edit_note_outlined;
   static IconData get edit_note_rounded =>
       _lucide ? const IconData(0xe59a, fontFamily: 'Lucide') : Icons.edit_note_rounded;
-  static IconData get edit_outlined =>
-      _lucide ? const IconData(0xe1f8, fontFamily: 'Lucide') : Icons.edit_outlined;
+  static IconData get edit_outlined => _lucide ? const IconData(0xe1f8, fontFamily: 'Lucide') : Icons.edit_outlined;
   static IconData get error_outline_rounded =>
       _lucide ? const IconData(0xe07b, fontFamily: 'Lucide') : Icons.error_outline_rounded;
   static IconData get expand_less_rounded =>
       _lucide ? const IconData(0xe074, fontFamily: 'Lucide') : Icons.expand_less_rounded;
-  static IconData get expand_more =>
-      _lucide ? const IconData(0xe071, fontFamily: 'Lucide') : Icons.expand_more;
+  static IconData get expand_more => _lucide ? const IconData(0xe071, fontFamily: 'Lucide') : Icons.expand_more;
   static IconData get expand_more_rounded =>
       _lucide ? const IconData(0xe071, fontFamily: 'Lucide') : Icons.expand_more_rounded;
   static IconData get extension_outlined =>
       _lucide ? const IconData(0xe29b, fontFamily: 'Lucide') : Icons.extension_outlined;
-  static IconData get fast_forward =>
-      _lucide ? const IconData(0xe0c1, fontFamily: 'Lucide') : Icons.fast_forward;
+  static IconData get fast_forward => _lucide ? const IconData(0xe0c1, fontFamily: 'Lucide') : Icons.fast_forward;
   static IconData get fast_forward_outlined =>
       _lucide ? const IconData(0xe0c1, fontFamily: 'Lucide') : Icons.fast_forward_outlined;
   static IconData get file_download_outlined =>
@@ -202,56 +158,40 @@ abstract final class AppIcons {
       _lucide ? const IconData(0xe0c5, fontFamily: 'Lucide') : Icons.file_present_outlined;
   static IconData get file_upload_outlined =>
       _lucide ? const IconData(0xe32a, fontFamily: 'Lucide') : Icons.file_upload_outlined;
-  static IconData get filter_list =>
-      _lucide ? const IconData(0xe464, fontFamily: 'Lucide') : Icons.filter_list;
-  static IconData get filter_none =>
-      _lucide ? const IconData(0xe0a2, fontFamily: 'Lucide') : Icons.filter_none;
-  static IconData get find_replace =>
-      _lucide ? const IconData(0xe3de, fontFamily: 'Lucide') : Icons.find_replace;
+  static IconData get filter_list => _lucide ? const IconData(0xe464, fontFamily: 'Lucide') : Icons.filter_list;
+  static IconData get filter_none => _lucide ? const IconData(0xe0a2, fontFamily: 'Lucide') : Icons.filter_none;
+  static IconData get find_replace => _lucide ? const IconData(0xe3de, fontFamily: 'Lucide') : Icons.find_replace;
   static IconData get fingerprint_rounded =>
       _lucide ? const IconData(0xe2ca, fontFamily: 'Lucide') : Icons.fingerprint_rounded;
-  static IconData get flash_off =>
-      _lucide ? const IconData(0xe1b4, fontFamily: 'Lucide') : Icons.flash_off;
-  static IconData get flash_on =>
-      _lucide ? const IconData(0xe1b3, fontFamily: 'Lucide') : Icons.flash_on;
-  static IconData get folder =>
-      _lucide ? const IconData(0xe0dc, fontFamily: 'Lucide') : Icons.folder;
+  static IconData get flash_off => _lucide ? const IconData(0xe1b4, fontFamily: 'Lucide') : Icons.flash_off;
+  static IconData get flash_on => _lucide ? const IconData(0xe1b3, fontFamily: 'Lucide') : Icons.flash_on;
+  static IconData get folder => _lucide ? const IconData(0xe0dc, fontFamily: 'Lucide') : Icons.folder;
   static IconData get folder_copy_outlined =>
       _lucide ? const IconData(0xe342, fontFamily: 'Lucide') : Icons.folder_copy_outlined;
   static IconData get folder_off_outlined =>
       _lucide ? const IconData(0xe341, fontFamily: 'Lucide') : Icons.folder_off_outlined;
-  static IconData get folder_open =>
-      _lucide ? const IconData(0xe246, fontFamily: 'Lucide') : Icons.folder_open;
+  static IconData get folder_open => _lucide ? const IconData(0xe246, fontFamily: 'Lucide') : Icons.folder_open;
   static IconData get folder_open_outlined =>
       _lucide ? const IconData(0xe246, fontFamily: 'Lucide') : Icons.folder_open_outlined;
-  static IconData get folder_outlined =>
-      _lucide ? const IconData(0xe0dc, fontFamily: 'Lucide') : Icons.folder_outlined;
-  static IconData get folder_rounded =>
-      _lucide ? const IconData(0xe0dc, fontFamily: 'Lucide') : Icons.folder_rounded;
+  static IconData get folder_outlined => _lucide ? const IconData(0xe0dc, fontFamily: 'Lucide') : Icons.folder_outlined;
+  static IconData get folder_rounded => _lucide ? const IconData(0xe0dc, fontFamily: 'Lucide') : Icons.folder_rounded;
   static IconData get format_align_left =>
       _lucide ? const IconData(0xe041, fontFamily: 'Lucide') : Icons.format_align_left;
-  static IconData get forum_outlined =>
-      _lucide ? const IconData(0xe411, fontFamily: 'Lucide') : Icons.forum_outlined;
+  static IconData get forum_outlined => _lucide ? const IconData(0xe411, fontFamily: 'Lucide') : Icons.forum_outlined;
   static IconData get gpp_maybe_outlined =>
       _lucide ? const IconData(0xe1fd, fontFamily: 'Lucide') : Icons.gpp_maybe_outlined;
   static IconData get grid_view_outlined =>
       _lucide ? const IconData(0xe104, fontFamily: 'Lucide') : Icons.grid_view_outlined;
   static IconData get help_outline_rounded =>
       _lucide ? const IconData(0xe082, fontFamily: 'Lucide', matchTextDirection: true) : Icons.help_outline_rounded;
-  static IconData get history =>
-      _lucide ? const IconData(0xe1f4, fontFamily: 'Lucide') : Icons.history;
-  static IconData get history_rounded =>
-      _lucide ? const IconData(0xe1f4, fontFamily: 'Lucide') : Icons.history_rounded;
+  static IconData get history => _lucide ? const IconData(0xe1f4, fontFamily: 'Lucide') : Icons.history;
+  static IconData get history_rounded => _lucide ? const IconData(0xe1f4, fontFamily: 'Lucide') : Icons.history_rounded;
   static IconData get horizontal_split_outlined =>
       _lucide ? const IconData(0xe43d, fontFamily: 'Lucide') : Icons.horizontal_split_outlined;
-  static IconData get hub_outlined =>
-      _lucide ? const IconData(0xe128, fontFamily: 'Lucide') : Icons.hub_outlined;
-  static IconData get image_outlined =>
-      _lucide ? const IconData(0xe0f9, fontFamily: 'Lucide') : Icons.image_outlined;
-  static IconData get import_export =>
-      _lucide ? const IconData(0xe04a, fontFamily: 'Lucide') : Icons.import_export;
-  static IconData get info_outline =>
-      _lucide ? const IconData(0xe0fe, fontFamily: 'Lucide') : Icons.info_outline;
+  static IconData get hub_outlined => _lucide ? const IconData(0xe128, fontFamily: 'Lucide') : Icons.hub_outlined;
+  static IconData get image_outlined => _lucide ? const IconData(0xe0f9, fontFamily: 'Lucide') : Icons.image_outlined;
+  static IconData get import_export => _lucide ? const IconData(0xe04a, fontFamily: 'Lucide') : Icons.import_export;
+  static IconData get info_outline => _lucide ? const IconData(0xe0fe, fontFamily: 'Lucide') : Icons.info_outline;
   static IconData get info_outline_rounded =>
       _lucide ? const IconData(0xe0fe, fontFamily: 'Lucide') : Icons.info_outline_rounded;
   static IconData get input_rounded =>
@@ -260,10 +200,8 @@ abstract final class AppIcons {
       _lucide ? const IconData(0xe0c4, fontFamily: 'Lucide') : Icons.insert_drive_file_outlined;
   static IconData get integration_instructions_outlined =>
       _lucide ? const IconData(0xe0c7, fontFamily: 'Lucide') : Icons.integration_instructions_outlined;
-  static IconData get key_outlined =>
-      _lucide ? const IconData(0xe4a7, fontFamily: 'Lucide') : Icons.key_outlined;
-  static IconData get key_rounded =>
-      _lucide ? const IconData(0xe4a7, fontFamily: 'Lucide') : Icons.key_rounded;
+  static IconData get key_outlined => _lucide ? const IconData(0xe4a7, fontFamily: 'Lucide') : Icons.key_outlined;
+  static IconData get key_rounded => _lucide ? const IconData(0xe4a7, fontFamily: 'Lucide') : Icons.key_rounded;
   static IconData get keyboard_alt_outlined =>
       _lucide ? const IconData(0xe283, fontFamily: 'Lucide') : Icons.keyboard_alt_outlined;
   static IconData get keyboard_arrow_down =>
@@ -286,42 +224,31 @@ abstract final class AppIcons {
       _lucide ? const IconData(0xe5e2, fontFamily: 'Lucide') : Icons.keyboard_hide_rounded;
   static IconData get keyboard_outlined =>
       _lucide ? const IconData(0xe283, fontFamily: 'Lucide') : Icons.keyboard_outlined;
-  static IconData get keyboard_return =>
-      _lucide ? const IconData(0xe0a5, fontFamily: 'Lucide') : Icons.keyboard_return;
+  static IconData get keyboard_return => _lucide ? const IconData(0xe0a5, fontFamily: 'Lucide') : Icons.keyboard_return;
   static IconData get keyboard_return_rounded =>
       _lucide ? const IconData(0xe0a5, fontFamily: 'Lucide') : Icons.keyboard_return_rounded;
   static IconData get keyboard_rounded =>
       _lucide ? const IconData(0xe283, fontFamily: 'Lucide') : Icons.keyboard_rounded;
   static IconData get keyboard_tab_rounded =>
       _lucide ? const IconData(0xe45d, fontFamily: 'Lucide', matchTextDirection: true) : Icons.keyboard_tab_rounded;
-  static IconData get lan_outlined =>
-      _lucide ? const IconData(0xe128, fontFamily: 'Lucide') : Icons.lan_outlined;
-  static IconData get language =>
-      _lucide ? const IconData(0xe0eb, fontFamily: 'Lucide') : Icons.language;
+  static IconData get lan_outlined => _lucide ? const IconData(0xe128, fontFamily: 'Lucide') : Icons.lan_outlined;
+  static IconData get language => _lucide ? const IconData(0xe0eb, fontFamily: 'Lucide') : Icons.language;
   static IconData get light_mode_outlined =>
       _lucide ? const IconData(0xe17b, fontFamily: 'Lucide') : Icons.light_mode_outlined;
-  static IconData get link =>
-      _lucide ? const IconData(0xe107, fontFamily: 'Lucide') : Icons.link;
-  static IconData get link_off =>
-      _lucide ? const IconData(0xe19b, fontFamily: 'Lucide') : Icons.link_off;
-  static IconData get link_rounded =>
-      _lucide ? const IconData(0xe107, fontFamily: 'Lucide') : Icons.link_rounded;
-  static IconData get lock_outline =>
-      _lucide ? const IconData(0xe10e, fontFamily: 'Lucide') : Icons.lock_outline;
-  static IconData get memory_outlined =>
-      _lucide ? const IconData(0xe449, fontFamily: 'Lucide') : Icons.memory_outlined;
+  static IconData get link => _lucide ? const IconData(0xe107, fontFamily: 'Lucide') : Icons.link;
+  static IconData get link_off => _lucide ? const IconData(0xe19b, fontFamily: 'Lucide') : Icons.link_off;
+  static IconData get link_rounded => _lucide ? const IconData(0xe107, fontFamily: 'Lucide') : Icons.link_rounded;
+  static IconData get lock_outline => _lucide ? const IconData(0xe10e, fontFamily: 'Lucide') : Icons.lock_outline;
+  static IconData get memory_outlined => _lucide ? const IconData(0xe449, fontFamily: 'Lucide') : Icons.memory_outlined;
   static IconData get monitor_heart_outlined =>
       _lucide ? const IconData(0xe038, fontFamily: 'Lucide') : Icons.monitor_heart_outlined;
-  static IconData get more_horiz =>
-      _lucide ? const IconData(0xe0ba, fontFamily: 'Lucide') : Icons.more_horiz;
+  static IconData get more_horiz => _lucide ? const IconData(0xe0ba, fontFamily: 'Lucide') : Icons.more_horiz;
   static IconData get more_horiz_rounded =>
       _lucide ? const IconData(0xe0ba, fontFamily: 'Lucide') : Icons.more_horiz_rounded;
-  static IconData get more_vert =>
-      _lucide ? const IconData(0xe0bb, fontFamily: 'Lucide') : Icons.more_vert;
+  static IconData get more_vert => _lucide ? const IconData(0xe0bb, fontFamily: 'Lucide') : Icons.more_vert;
   static IconData get more_vert_rounded =>
       _lucide ? const IconData(0xe0bb, fontFamily: 'Lucide') : Icons.more_vert_rounded;
-  static IconData get north_rounded =>
-      _lucide ? const IconData(0xe04e, fontFamily: 'Lucide') : Icons.north_rounded;
+  static IconData get north_rounded => _lucide ? const IconData(0xe04e, fontFamily: 'Lucide') : Icons.north_rounded;
   static IconData get note_add_outlined =>
       _lucide ? const IconData(0xe0cd, fontFamily: 'Lucide') : Icons.note_add_outlined;
   static IconData get open_in_full_rounded =>
@@ -334,26 +261,20 @@ abstract final class AppIcons {
       _lucide ? const IconData(0xe1dc, fontFamily: 'Lucide') : Icons.palette_outlined;
   static IconData get pause_circle_outline_rounded =>
       _lucide ? const IconData(0xe084, fontFamily: 'Lucide') : Icons.pause_circle_outline_rounded;
-  static IconData get pause_outlined =>
-      _lucide ? const IconData(0xe131, fontFamily: 'Lucide') : Icons.pause_outlined;
-  static IconData get pause_rounded =>
-      _lucide ? const IconData(0xe131, fontFamily: 'Lucide') : Icons.pause_rounded;
+  static IconData get pause_outlined => _lucide ? const IconData(0xe131, fontFamily: 'Lucide') : Icons.pause_outlined;
+  static IconData get pause_rounded => _lucide ? const IconData(0xe131, fontFamily: 'Lucide') : Icons.pause_rounded;
   static IconData get person_outline_rounded =>
       _lucide ? const IconData(0xe19e, fontFamily: 'Lucide') : Icons.person_outline_rounded;
-  static IconData get person_rounded =>
-      _lucide ? const IconData(0xe19e, fontFamily: 'Lucide') : Icons.person_rounded;
+  static IconData get person_rounded => _lucide ? const IconData(0xe19e, fontFamily: 'Lucide') : Icons.person_rounded;
   static IconData get phone_android_rounded =>
       _lucide ? const IconData(0xe166, fontFamily: 'Lucide') : Icons.phone_android_rounded;
-  static IconData get phonelink =>
-      _lucide ? const IconData(0xe3a5, fontFamily: 'Lucide') : Icons.phonelink;
+  static IconData get phonelink => _lucide ? const IconData(0xe3a5, fontFamily: 'Lucide') : Icons.phonelink;
   static IconData get phonelink_outlined =>
       _lucide ? const IconData(0xe3a5, fontFamily: 'Lucide') : Icons.phonelink_outlined;
   static IconData get phonelink_rounded =>
       _lucide ? const IconData(0xe3a5, fontFamily: 'Lucide') : Icons.phonelink_rounded;
-  static IconData get pin_outlined =>
-      _lucide ? const IconData(0xe258, fontFamily: 'Lucide') : Icons.pin_outlined;
-  static IconData get play_arrow =>
-      _lucide ? const IconData(0xe13f, fontFamily: 'Lucide') : Icons.play_arrow;
+  static IconData get pin_outlined => _lucide ? const IconData(0xe258, fontFamily: 'Lucide') : Icons.pin_outlined;
+  static IconData get play_arrow => _lucide ? const IconData(0xe13f, fontFamily: 'Lucide') : Icons.play_arrow;
   static IconData get play_arrow_outlined =>
       _lucide ? const IconData(0xe13f, fontFamily: 'Lucide') : Icons.play_arrow_outlined;
   static IconData get play_arrow_rounded =>
@@ -364,10 +285,8 @@ abstract final class AppIcons {
       _lucide ? const IconData(0xe2e1, fontFamily: 'Lucide') : Icons.playlist_play_rounded;
   static IconData get psychology_outlined =>
       _lucide ? const IconData(0xe3c9, fontFamily: 'Lucide') : Icons.psychology_outlined;
-  static IconData get public_outlined =>
-      _lucide ? const IconData(0xe0eb, fontFamily: 'Lucide') : Icons.public_outlined;
-  static IconData get push_pin =>
-      _lucide ? const IconData(0xe258, fontFamily: 'Lucide') : Icons.push_pin;
+  static IconData get public_outlined => _lucide ? const IconData(0xe0eb, fontFamily: 'Lucide') : Icons.public_outlined;
+  static IconData get push_pin => _lucide ? const IconData(0xe258, fontFamily: 'Lucide') : Icons.push_pin;
   static IconData get push_pin_outlined =>
       _lucide ? const IconData(0xe258, fontFamily: 'Lucide') : Icons.push_pin_outlined;
   static IconData get push_pin_rounded =>
@@ -376,121 +295,87 @@ abstract final class AppIcons {
       _lucide ? const IconData(0xe1de, fontFamily: 'Lucide') : Icons.qr_code_2_rounded;
   static IconData get qr_code_scanner_rounded =>
       _lucide ? const IconData(0xe5fa, fontFamily: 'Lucide') : Icons.qr_code_scanner_rounded;
-  static IconData get radar_rounded =>
-      _lucide ? const IconData(0xe49b, fontFamily: 'Lucide') : Icons.radar_rounded;
+  static IconData get radar_rounded => _lucide ? const IconData(0xe49b, fontFamily: 'Lucide') : Icons.radar_rounded;
   static const radio_button_checked = Icons.radio_button_checked;
   static const radio_button_off = Icons.radio_button_off;
   static const radio_button_unchecked_rounded = Icons.radio_button_unchecked_rounded;
   static IconData get receipt_long_outlined =>
       _lucide ? const IconData(0xe463, fontFamily: 'Lucide') : Icons.receipt_long_outlined;
-  static IconData get refresh =>
-      _lucide ? const IconData(0xe148, fontFamily: 'Lucide') : Icons.refresh;
-  static IconData get refresh_rounded =>
-      _lucide ? const IconData(0xe148, fontFamily: 'Lucide') : Icons.refresh_rounded;
-  static IconData get remove =>
-      _lucide ? const IconData(0xe11f, fontFamily: 'Lucide') : Icons.remove;
+  static IconData get refresh => _lucide ? const IconData(0xe148, fontFamily: 'Lucide') : Icons.refresh;
+  static IconData get refresh_rounded => _lucide ? const IconData(0xe148, fontFamily: 'Lucide') : Icons.refresh_rounded;
+  static IconData get remove => _lucide ? const IconData(0xe11f, fontFamily: 'Lucide') : Icons.remove;
   static IconData get remove_circle_outline_rounded =>
       _lucide ? const IconData(0xe083, fontFamily: 'Lucide') : Icons.remove_circle_outline_rounded;
-  static IconData get restore =>
-      _lucide ? const IconData(0xe14b, fontFamily: 'Lucide') : Icons.restore;
-  static IconData get restore_rounded =>
-      _lucide ? const IconData(0xe14b, fontFamily: 'Lucide') : Icons.restore_rounded;
-  static IconData get route_outlined =>
-      _lucide ? const IconData(0xe542, fontFamily: 'Lucide') : Icons.route_outlined;
-  static IconData get save_outlined =>
-      _lucide ? const IconData(0xe150, fontFamily: 'Lucide') : Icons.save_outlined;
-  static IconData get schedule =>
-      _lucide ? const IconData(0xe08b, fontFamily: 'Lucide') : Icons.schedule;
+  static IconData get restore => _lucide ? const IconData(0xe14b, fontFamily: 'Lucide') : Icons.restore;
+  static IconData get restore_rounded => _lucide ? const IconData(0xe14b, fontFamily: 'Lucide') : Icons.restore_rounded;
+  static IconData get route_outlined => _lucide ? const IconData(0xe542, fontFamily: 'Lucide') : Icons.route_outlined;
+  static IconData get save_outlined => _lucide ? const IconData(0xe150, fontFamily: 'Lucide') : Icons.save_outlined;
+  static IconData get schedule => _lucide ? const IconData(0xe08b, fontFamily: 'Lucide') : Icons.schedule;
   static IconData get schedule_rounded =>
       _lucide ? const IconData(0xe08b, fontFamily: 'Lucide') : Icons.schedule_rounded;
   static IconData get screen_share_outlined =>
       _lucide ? const IconData(0xe152, fontFamily: 'Lucide', matchTextDirection: true) : Icons.screen_share_outlined;
-  static IconData get search =>
-      _lucide ? const IconData(0xe154, fontFamily: 'Lucide') : Icons.search;
-  static IconData get search_rounded =>
-      _lucide ? const IconData(0xe154, fontFamily: 'Lucide') : Icons.search_rounded;
-  static IconData get select_all =>
-      _lucide ? const IconData(0xe3e1, fontFamily: 'Lucide') : Icons.select_all;
+  static IconData get search => _lucide ? const IconData(0xe154, fontFamily: 'Lucide') : Icons.search;
+  static IconData get search_rounded => _lucide ? const IconData(0xe154, fontFamily: 'Lucide') : Icons.search_rounded;
+  static IconData get select_all => _lucide ? const IconData(0xe3e1, fontFamily: 'Lucide') : Icons.select_all;
   static IconData get send_outlined =>
       _lucide ? const IconData(0xe155, fontFamily: 'Lucide', matchTextDirection: true) : Icons.send_outlined;
   static IconData get send_rounded =>
       _lucide ? const IconData(0xe155, fontFamily: 'Lucide', matchTextDirection: true) : Icons.send_rounded;
   static IconData get settings_outlined =>
       _lucide ? const IconData(0xe157, fontFamily: 'Lucide') : Icons.settings_outlined;
-  static IconData get shield_outlined =>
-      _lucide ? const IconData(0xe15b, fontFamily: 'Lucide') : Icons.shield_outlined;
-  static IconData get smartphone =>
-      _lucide ? const IconData(0xe166, fontFamily: 'Lucide') : Icons.smartphone;
+  static IconData get shield_outlined => _lucide ? const IconData(0xe15b, fontFamily: 'Lucide') : Icons.shield_outlined;
+  static IconData get smartphone => _lucide ? const IconData(0xe166, fontFamily: 'Lucide') : Icons.smartphone;
   static IconData get smartphone_rounded =>
       _lucide ? const IconData(0xe166, fontFamily: 'Lucide') : Icons.smartphone_rounded;
   static IconData get sort =>
       _lucide ? const IconData(0xe04b, fontFamily: 'Lucide', matchTextDirection: true) : Icons.sort;
-  static IconData get south_east =>
-      _lucide ? const IconData(0xe049, fontFamily: 'Lucide') : Icons.south_east;
-  static IconData get south_rounded =>
-      _lucide ? const IconData(0xe046, fontFamily: 'Lucide') : Icons.south_rounded;
+  static IconData get south_east => _lucide ? const IconData(0xe049, fontFamily: 'Lucide') : Icons.south_east;
+  static IconData get south_rounded => _lucide ? const IconData(0xe046, fontFamily: 'Lucide') : Icons.south_rounded;
   static IconData get space_dashboard_outlined =>
       _lucide ? const IconData(0xe1c0, fontFamily: 'Lucide') : Icons.space_dashboard_outlined;
-  static IconData get speed =>
-      _lucide ? const IconData(0xe1be, fontFamily: 'Lucide') : Icons.speed;
-  static IconData get speed_rounded =>
-      _lucide ? const IconData(0xe1be, fontFamily: 'Lucide') : Icons.speed_rounded;
-  static IconData get star_rounded =>
-      _lucide ? const IconData(0xe179, fontFamily: 'Lucide') : Icons.star_rounded;
+  static IconData get speed => _lucide ? const IconData(0xe1be, fontFamily: 'Lucide') : Icons.speed;
+  static IconData get speed_rounded => _lucide ? const IconData(0xe1be, fontFamily: 'Lucide') : Icons.speed_rounded;
+  static IconData get star_rounded => _lucide ? const IconData(0xe179, fontFamily: 'Lucide') : Icons.star_rounded;
   static const stop = Icons.stop;
   static IconData get stop_circle_outlined =>
       _lucide ? const IconData(0xe087, fontFamily: 'Lucide') : Icons.stop_circle_outlined;
   static const stop_rounded = Icons.stop_rounded;
-  static IconData get storage_rounded =>
-      _lucide ? const IconData(0xe0f0, fontFamily: 'Lucide') : Icons.storage_rounded;
+  static IconData get storage_rounded => _lucide ? const IconData(0xe0f0, fontFamily: 'Lucide') : Icons.storage_rounded;
   static IconData get subdirectory_arrow_right =>
       _lucide ? const IconData(0xe0a6, fontFamily: 'Lucide') : Icons.subdirectory_arrow_right;
-  static IconData get swap_horiz =>
-      _lucide ? const IconData(0xe249, fontFamily: 'Lucide') : Icons.swap_horiz;
+  static IconData get swap_horiz => _lucide ? const IconData(0xe249, fontFamily: 'Lucide') : Icons.swap_horiz;
   static IconData get swap_horiz_rounded =>
       _lucide ? const IconData(0xe249, fontFamily: 'Lucide') : Icons.swap_horiz_rounded;
-  static IconData get swap_vert =>
-      _lucide ? const IconData(0xe380, fontFamily: 'Lucide') : Icons.swap_vert;
-  static IconData get sync_alt =>
-      _lucide ? const IconData(0xe249, fontFamily: 'Lucide') : Icons.sync_alt;
-  static IconData get sync_rounded =>
-      _lucide ? const IconData(0xe148, fontFamily: 'Lucide') : Icons.sync_rounded;
+  static IconData get swap_vert => _lucide ? const IconData(0xe380, fontFamily: 'Lucide') : Icons.swap_vert;
+  static IconData get sync_alt => _lucide ? const IconData(0xe249, fontFamily: 'Lucide') : Icons.sync_alt;
+  static IconData get sync_rounded => _lucide ? const IconData(0xe148, fontFamily: 'Lucide') : Icons.sync_rounded;
   static IconData get system_update_alt =>
       _lucide ? const IconData(0xe0b6, fontFamily: 'Lucide') : Icons.system_update_alt;
   static IconData get system_update_outlined =>
       _lucide ? const IconData(0xe425, fontFamily: 'Lucide') : Icons.system_update_outlined;
-  static IconData get tab_unselected =>
-      _lucide ? const IconData(0xe42a, fontFamily: 'Lucide') : Icons.tab_unselected;
-  static IconData get tag =>
-      _lucide ? const IconData(0xe0f2, fontFamily: 'Lucide') : Icons.tag;
-  static IconData get terminal =>
-      _lucide ? const IconData(0xe184, fontFamily: 'Lucide') : Icons.terminal;
+  static IconData get tab_unselected => _lucide ? const IconData(0xe42a, fontFamily: 'Lucide') : Icons.tab_unselected;
+  static IconData get tag => _lucide ? const IconData(0xe0f2, fontFamily: 'Lucide') : Icons.tag;
+  static IconData get terminal => _lucide ? const IconData(0xe184, fontFamily: 'Lucide') : Icons.terminal;
   static IconData get terminal_outlined =>
       _lucide ? const IconData(0xe184, fontFamily: 'Lucide') : Icons.terminal_outlined;
   static IconData get terminal_rounded =>
       _lucide ? const IconData(0xe184, fontFamily: 'Lucide') : Icons.terminal_rounded;
   static IconData get thermostat_outlined =>
       _lucide ? const IconData(0xe185, fontFamily: 'Lucide') : Icons.thermostat_outlined;
-  static IconData get timer_outlined =>
-      _lucide ? const IconData(0xe1df, fontFamily: 'Lucide') : Icons.timer_outlined;
-  static IconData get translate =>
-      _lucide ? const IconData(0xe103, fontFamily: 'Lucide') : Icons.translate;
+  static IconData get timer_outlined => _lucide ? const IconData(0xe1df, fontFamily: 'Lucide') : Icons.timer_outlined;
+  static IconData get translate => _lucide ? const IconData(0xe103, fontFamily: 'Lucide') : Icons.translate;
   static IconData get translate_outlined =>
       _lucide ? const IconData(0xe103, fontFamily: 'Lucide') : Icons.translate_outlined;
-  static IconData get tune =>
-      _lucide ? const IconData(0xe299, fontFamily: 'Lucide') : Icons.tune;
-  static IconData get tune_outlined =>
-      _lucide ? const IconData(0xe299, fontFamily: 'Lucide') : Icons.tune_outlined;
-  static IconData get tune_rounded =>
-      _lucide ? const IconData(0xe299, fontFamily: 'Lucide') : Icons.tune_rounded;
+  static IconData get tune => _lucide ? const IconData(0xe299, fontFamily: 'Lucide') : Icons.tune;
+  static IconData get tune_outlined => _lucide ? const IconData(0xe299, fontFamily: 'Lucide') : Icons.tune_outlined;
+  static IconData get tune_rounded => _lucide ? const IconData(0xe299, fontFamily: 'Lucide') : Icons.tune_rounded;
   static IconData get undo_rounded =>
       _lucide ? const IconData(0xe2a0, fontFamily: 'Lucide', matchTextDirection: true) : Icons.undo_rounded;
-  static IconData get upload =>
-      _lucide ? const IconData(0xe19d, fontFamily: 'Lucide') : Icons.upload;
+  static IconData get upload => _lucide ? const IconData(0xe19d, fontFamily: 'Lucide') : Icons.upload;
   static IconData get upload_file_outlined =>
       _lucide ? const IconData(0xe32a, fontFamily: 'Lucide') : Icons.upload_file_outlined;
-  static IconData get upload_outlined =>
-      _lucide ? const IconData(0xe19d, fontFamily: 'Lucide') : Icons.upload_outlined;
+  static IconData get upload_outlined => _lucide ? const IconData(0xe19d, fontFamily: 'Lucide') : Icons.upload_outlined;
   static IconData get verified_outlined =>
       _lucide ? const IconData(0xe240, fontFamily: 'Lucide') : Icons.verified_outlined;
   static IconData get verified_user_outlined =>

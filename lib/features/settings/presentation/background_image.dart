@@ -31,7 +31,7 @@ class BackgroundImageView extends ConsumerWidget {
     return IgnorePointer(
       child: ExcludeSemantics(
         child: ColoredBox(
-          color: baseColor ?? Theme.of(context).colorScheme.surface,
+          color: baseColor ?? StyleTokens.of(context).canvasOr(Theme.of(context).colorScheme.surface),
           child: file == null
               ? const SizedBox.expand()
               : Image.file(

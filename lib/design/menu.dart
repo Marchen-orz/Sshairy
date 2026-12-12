@@ -202,7 +202,11 @@ class AppMenuButton<T> extends StatelessWidget {
   Widget build(BuildContext context) => Builder(
     builder: (context) {
       if (child == null) {
-        return IconButton(tooltip: tooltip, onPressed: enabled ? () => _open(context) : null, icon: icon ?? Icon(AppIcons.more_horiz));
+        return IconButton(
+          tooltip: tooltip,
+          onPressed: enabled ? () => _open(context) : null,
+          icon: icon ?? Icon(AppIcons.more_horiz),
+        );
       }
       final button = Material(
         type: MaterialType.transparency,

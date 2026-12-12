@@ -100,6 +100,7 @@ class _SidebarFrameState extends State<SidebarFrame> with SingleTickerProviderSt
         final next = clamp(w);
         if (next != width) widget.onResize(next);
       }
+
       final content = visible == null
           ? null
           : KeyedSubtree(

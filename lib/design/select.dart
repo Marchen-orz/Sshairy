@@ -220,10 +220,7 @@ class _OptionListState<T> extends State<_OptionList<T>> {
                 padding: const EdgeInsets.fromLTRB(Space.xs, 0, Space.xs, Space.xs),
                 child: TextField(
                   autofocus: true,
-                  decoration: InputDecoration(
-                    hintText: widget.searchHint,
-                    prefixIcon: Icon(AppIcons.search, size: 16),
-                  ),
+                  decoration: InputDecoration(hintText: widget.searchHint, prefixIcon: Icon(AppIcons.search, size: 16)),
                   onChanged: (v) => setState(() => _query = v),
                   onSubmitted: (_) {
                     if (shown.isNotEmpty) Navigator.pop(context, shown.first);

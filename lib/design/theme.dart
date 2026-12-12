@@ -171,7 +171,7 @@ ThemeData buildTheme(
   final scheme = ColorScheme(
     brightness: brightness,
     surface: palette.surface,
-    surfaceContainerLowest: palette.background,
+    surfaceContainerLowest: layered ? tokens.canvas : palette.background,
     surfaceContainerLow: palette.sidebar,
     surfaceContainer: Color.lerp(palette.surface, palette.raised, .5),
     surfaceContainerHigh: palette.raised,
@@ -354,15 +354,29 @@ ThemeData buildTheme(
     ),
     chipTheme: ChipThemeData(
       shape: const StadiumBorder(),
-      // Layered: idle chips sit flat on the canvas, the chosen one rises like a segmented thumb.
+      // Layered: idle chips sit flat on the canvas, the chosen one is a white raised pill.
       side: layered
           ? WidgetStateBorderSide.resolveWith(
-              (s) => BorderSide(color: s.contains(WidgetState.selected) ? tokens.raisedRing.last : Colors.transparent),
+              (s) => BorderSide(
+                color: s.contains(WidgetState.selected)
+                    ? tokens.raisedRing.last
+                    : scheme.onSurface.withValues(alpha: .08),
+              ),
             )
           : BorderSide(color: scheme.outlineVariant),
+      color: layered
+          ? WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.selected)
+                  ? tokens.raisedFill.first
+                  : s.contains(WidgetState.hovered)
+                  ? scheme.onSurface.withValues(alpha: .05)
+                  : Colors.transparent,
+            )
+          : null,
       backgroundColor: layered ? Colors.transparent : scheme.surface,
       selectedColor: layered ? tokens.raisedFill.first : scheme.primary.withValues(alpha: .14),
       elevation: 0,
+      selectedShadowColor: tokens.shadowFar,
       shadowColor: tokens.shadowFar,
       labelStyle: text(small, FontWeight.w500).copyWith(color: scheme.onSurface),
       padding: const EdgeInsets.symmetric(horizontal: Space.xs),

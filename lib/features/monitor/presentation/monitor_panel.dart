@@ -520,7 +520,11 @@ class _ProcessPreviewState extends State<_ProcessPreview> {
                 SizedBox(
                   width: 10,
                   child: selected
-                      ? Icon(_descending ? AppIcons.arrow_downward : AppIcons.arrow_upward, size: 10, color: scheme.onSurface)
+                      ? Icon(
+                          _descending ? AppIcons.arrow_downward : AppIcons.arrow_upward,
+                          size: 10,
+                          color: scheme.onSurface,
+                        )
                       : null,
                 ),
               ],

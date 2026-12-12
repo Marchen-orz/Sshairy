@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'brand_palette.dart';
@@ -47,21 +48,24 @@ class StyleTokens extends ThemeExtension<StyleTokens> {
   factory StyleTokens.build(InterfaceStyle style, BrandPalette p) {
     final dark = p.brightness == Brightness.dark;
     Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
-    final canvas = dark ? p.background : mix(p.background, p.surface, .55);
+    // The palette's own page tint behind white cards; dark pages sit a step below the raised surfaces.
+    final canvas = dark ? mix(p.background, Colors.black, .22) : p.background;
     return StyleTokens(
       style: style,
       canvas: style.layered ? canvas : p.surface,
-      raisedFill: dark ? [mix(p.raised, Colors.white, .045), p.raised] : [p.surface, mix(p.surface, p.background, .5)],
+      // Solid surfaces with neutral edges, lighter on top and heavier below, like light from above.
+      raisedFill: dark ? [mix(p.raised, Colors.white, .03), p.raised] : [p.surface, p.surface],
       raisedRing: dark
-          ? [Colors.white.withValues(alpha: .10), Colors.white.withValues(alpha: .03)]
-          : [mix(p.borderSubtle, p.surface, .45), mix(p.borderSubtle, p.text, .12)],
-      sunkenFill: dark ? mix(p.background, Colors.black, .28) : mix(canvas, p.text, .035),
+          ? [Colors.white.withValues(alpha: .12), Colors.white.withValues(alpha: .05)]
+          : [Colors.black.withValues(alpha: .07), Colors.black.withValues(alpha: .14)],
+      // Light fields are white wells on the tinted page; dark ones go below the page.
+      sunkenFill: dark ? mix(p.background, Colors.black, .4) : p.surface,
       sunkenRing: dark
-          ? [Colors.black.withValues(alpha: .5), Colors.white.withValues(alpha: .07)]
-          : [p.text.withValues(alpha: .15), p.surface.withValues(alpha: .9)],
-      sunkenShade: Colors.black.withValues(alpha: dark ? .22 : .05),
-      shadowNear: dark ? Colors.black.withValues(alpha: .35) : p.text.withValues(alpha: .07),
-      shadowFar: dark ? Colors.black.withValues(alpha: .28) : p.text.withValues(alpha: .055),
+          ? [Colors.black.withValues(alpha: .5), Colors.white.withValues(alpha: .08)]
+          : [Colors.black.withValues(alpha: .18), Colors.black.withValues(alpha: .1)],
+      sunkenShade: Colors.black.withValues(alpha: dark ? .28 : .05),
+      shadowNear: Colors.black.withValues(alpha: dark ? .5 : .08),
+      shadowFar: Colors.black.withValues(alpha: dark ? .4 : .08),
       flatFill: p.surface,
       flatBorder: p.borderSubtle,
     );
@@ -84,11 +88,14 @@ class StyleTokens extends ThemeExtension<StyleTokens> {
 
   bool get layered => style.layered;
 
+  /// The page colour: [canvas] in layered styles, [flat] otherwise.
+  Color canvasOr(Color flat) => layered ? canvas : flat;
+
   /// Two soft shadows under a raised surface; [lift] raises the far one (cards 1, hovered 1.8, dialogs ~3).
   List<BoxShadow> shadows([double lift = 1]) => layered
       ? [
-          BoxShadow(color: shadowNear, blurRadius: 1.5, offset: const Offset(0, 1)),
-          BoxShadow(color: shadowFar, blurRadius: 12 * lift, offset: Offset(0, 4 * lift)),
+          BoxShadow(color: shadowNear, blurRadius: 2, offset: const Offset(0, 1)),
+          BoxShadow(color: shadowFar, blurRadius: 14 * lift, offset: Offset(0, 5 * lift), spreadRadius: -3),
         ]
       : const [];
 
@@ -130,7 +137,7 @@ class RaisedSurface extends StatelessWidget {
     AlignmentGeometry? alignment,
     bool hovered = false,
   }) {
-    final top = Color.lerp(color, Colors.white, hovered ? .24 : .16)!;
+    final body = hovered ? Color.lerp(color, Colors.white, .06)! : color;
     return RaisedSurface(
       key: key,
       radius: radius,
@@ -138,11 +145,17 @@ class RaisedSurface extends StatelessWidget {
       width: width,
       height: height,
       alignment: alignment,
-      fill: [top, color],
-      ring: [Color.lerp(color, Colors.white, .4)!, Color.lerp(color, Colors.black, .28)!],
+      fill: [body, body],
+      ring: [Color.lerp(body, Colors.white, .18)!, Color.lerp(body, Colors.black, .18)!],
+      // Neutral shadows only; a coloured glow smears under the button.
       shadows: [
-        BoxShadow(color: color.withValues(alpha: .32), blurRadius: hovered ? 14 : 12, offset: const Offset(0, 4)),
-        BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 1, offset: const Offset(0, 1)),
+        BoxShadow(color: Colors.black.withValues(alpha: .16), blurRadius: 2, offset: const Offset(0, 1)),
+        BoxShadow(
+          color: Colors.black.withValues(alpha: hovered ? .12 : .08),
+          blurRadius: hovered ? 10 : 6,
+          offset: const Offset(0, 3),
+          spreadRadius: -2,
+        ),
       ],
       child: child,
     );
@@ -174,26 +187,44 @@ class RaisedSurface extends StatelessWidget {
         child: child,
       );
     }
-    return Container(
-      width: width,
-      height: height,
-      padding: const EdgeInsets.all(1),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        gradient: _vertical(ring ?? t.raisedRing),
-        boxShadow: shadows ?? t.shadows(lift),
-      ),
+    // The edge is a 1 px stroke over the fill, so a translucent fill never tints itself with the edge colour.
+    return CustomPaint(
+      foregroundPainter: _Ring(ring ?? t.raisedRing, radius),
       child: Container(
-        padding: padding,
-        alignment: alignment,
+        width: width,
+        height: height,
+        padding: const EdgeInsets.all(1),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radius - 1),
+          borderRadius: BorderRadius.circular(radius),
           gradient: _vertical(fill ?? t.raisedFill),
+          boxShadow: shadows ?? t.shadows(lift),
         ),
-        child: child,
+        child: Container(padding: padding, alignment: alignment, child: child),
       ),
     );
   }
+}
+
+class _Ring extends CustomPainter {
+  const _Ring(this.colors, this.radius);
+
+  final List<Color> colors;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(.5);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, Radius.circular(radius - .5)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = _vertical(colors).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Ring old) => old.radius != radius || !listEquals(old.colors, colors);
 }
 
 /// Paint behind the ink without taking a pixel from the row's content or hit area.
@@ -258,16 +289,12 @@ class _ListRowSurfaceState extends State<ListRowSurface> {
               bottom: widget.inset.bottom,
               child: RaisedSurface(
                 radius: radius,
+                // Flat tints, no shadow: a light accent wash with a crisp accent edge; neutral on hover.
                 shadows: const [],
                 fill: selected
-                    ? [
-                        Color.lerp(tokens.raisedFill.first, primary, (dark ? .21 : .09) + (hover ? .05 : 0))!,
-                        Color.lerp(tokens.raisedFill.last, primary, (dark ? .13 : .17) + (hover ? .05 : 0))!,
-                      ]
-                    : null,
-                ring: selected
-                    ? [primary.withValues(alpha: dark ? .68 : .36), primary.withValues(alpha: dark ? .32 : .62)]
-                    : null,
+                    ? List.filled(2, primary.withValues(alpha: (dark ? .18 : .09) + (hover ? .03 : 0)))
+                    : List.filled(2, Theme.of(context).colorScheme.onSurface.withValues(alpha: dark ? .07 : .045)),
+                ring: List.filled(2, selected ? primary.withValues(alpha: dark ? .55 : .45) : Colors.transparent),
               ),
             ),
           Material(

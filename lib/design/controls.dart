@@ -60,39 +60,45 @@ class AppSwitch extends StatelessWidget {
         opacity: enabled ? 1 : .45,
         child: _Pressable(
           onTap: enabled ? () => onChanged!(!value) : null,
-          builder: (context, hovered, focused) => AnimatedContainer(
-            duration: Motion.of(context, Motion.quick),
-            width: 34,
-            height: 20,
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: !enabled
-                  ? scheme.outlineVariant
-                  : value
-                  ? scheme.primary
-                  : hovered
-                  ? scheme.outline
-                  : scheme.outlineVariant,
-              borderRadius: BorderRadius.circular(Radii.pill),
-              border: _ring(context, focused, 2),
-            ),
-            child: AnimatedAlign(
-              duration: Motion.of(context, Motion.normal),
-              curve: Curves.easeOutCubic,
-              alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-              child: Container(
-                width: 16,
-                height: 16,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: !enabled ? palette.textMuted : (value ? scheme.onPrimary : Colors.white),
-                  boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 2, offset: const Offset(0, 1)),
-                  ],
+          builder: (context, hovered, focused) => StyleTokens.of(context).layered
+              ? _LayeredSwitch(value: value, enabled: enabled, hovered: hovered, focused: focused)
+              : AnimatedContainer(
+                  duration: Motion.of(context, Motion.quick),
+                  width: 34,
+                  height: 20,
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: !enabled
+                        ? scheme.outlineVariant
+                        : value
+                        ? scheme.primary
+                        : hovered
+                        ? scheme.outline
+                        : scheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                    border: _ring(context, focused, 2),
+                  ),
+                  child: AnimatedAlign(
+                    duration: Motion.of(context, Motion.normal),
+                    curve: Curves.easeOutCubic,
+                    alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                    child: Container(
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: !enabled ? palette.textMuted : (value ? scheme.onPrimary : Colors.white),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: .18),
+                            blurRadius: 2,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ),
         ),
       ),
     );
@@ -120,25 +126,126 @@ class AppCheckbox extends StatelessWidget {
         child: _Pressable(
           radius: 5,
           onTap: enabled ? () => onChanged!(!value) : null,
-          builder: (context, hovered, focused) => AnimatedContainer(
-            duration: Motion.of(context, Motion.quick),
+          builder: (context, hovered, focused) => StyleTokens.of(context).layered
+              ? _LayeredCheckbox(value: value, enabled: enabled, hovered: hovered, focused: focused)
+              : AnimatedContainer(
+                  duration: Motion.of(context, Motion.quick),
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: !enabled ? palette.disabledSurface : (value ? scheme.primary : scheme.surface),
+                    borderRadius: BorderRadius.circular(4),
+                    border: !enabled
+                        ? Border.all(color: scheme.outlineVariant)
+                        : focused
+                        ? Border.all(color: scheme.primary, width: 2)
+                        : Border.all(
+                            color: value ? scheme.primary : (hovered ? scheme.onSurfaceVariant : scheme.outline),
+                          ),
+                  ),
+                  child: value
+                      ? Icon(AppIcons.check_rounded, size: 13, color: enabled ? scheme.onPrimary : palette.textMuted)
+                      : null,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Off track and unchecked well in Cumulus: the sunken fill pulled toward the outline so it reads on the canvas.
+Color _layeredWell(BuildContext context, bool hovered) {
+  final scheme = Theme.of(context).colorScheme;
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return Color.lerp(
+    StyleTokens.of(context).sunkenFill,
+    hovered ? scheme.outline : scheme.outlineVariant,
+    dark ? .45 : .7,
+  )!;
+}
+
+/// Cumulus switch: a sunken track (accent-filled when on) with a light raised knob.
+class _LayeredSwitch extends StatelessWidget {
+  const _LayeredSwitch({required this.value, required this.enabled, required this.hovered, required this.focused});
+
+  final bool value, enabled, hovered, focused;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final knob = dark ? BrandPalette.of(context).text : Colors.white;
+    final track = enabled && value ? scheme.primary : _layeredWell(context, hovered && enabled);
+    return Container(
+      foregroundDecoration: focused
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(Radii.pill),
+              border: Border.all(color: scheme.primary, width: 2),
+            )
+          : null,
+      child: TweenAnimationBuilder<Color?>(
+        duration: Motion.of(context, Motion.quick),
+        tween: ColorTween(end: track),
+        builder: (context, color, child) => SunkenSurface(
+          width: 34,
+          height: 20,
+          radius: 10,
+          padding: const EdgeInsets.all(1),
+          fill: color,
+          child: child,
+        ),
+        child: AnimatedAlign(
+          duration: Motion.of(context, Motion.normal),
+          curve: Curves.easeOutCubic,
+          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+          child: RaisedSurface(
             width: 16,
             height: 16,
-            decoration: BoxDecoration(
-              color: !enabled ? palette.disabledSurface : (value ? scheme.primary : scheme.surface),
-              borderRadius: BorderRadius.circular(4),
-              border: !enabled
-                  ? Border.all(color: scheme.outlineVariant)
-                  : focused
-                  ? Border.all(color: scheme.primary, width: 2)
-                  : Border.all(color: value ? scheme.primary : (hovered ? scheme.onSurfaceVariant : scheme.outline)),
-            ),
-            child: value
-                ? Icon(AppIcons.check_rounded, size: 13, color: enabled ? scheme.onPrimary : palette.textMuted)
-                : null,
+            radius: 8,
+            fill: [knob, knob],
+            ring: List.filled(2, Colors.black.withValues(alpha: .08)),
+            shadows: [
+              BoxShadow(color: Colors.black.withValues(alpha: .22), blurRadius: 2, offset: const Offset(0, 1)),
+              BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 5, offset: const Offset(0, 2)),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Cumulus checkbox: a sunken well, a raised accent tile once checked.
+class _LayeredCheckbox extends StatelessWidget {
+  const _LayeredCheckbox({required this.value, required this.enabled, required this.hovered, required this.focused});
+
+  final bool value, enabled, hovered, focused;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final palette = BrandPalette.of(context);
+    final color = enabled ? scheme.primary : palette.textMuted;
+    final box = value
+        ? RaisedSurface(
+            width: 16,
+            height: 16,
+            radius: 4,
+            alignment: Alignment.center,
+            fill: List.filled(2, hovered ? Color.lerp(color, Colors.white, .08)! : color),
+            ring: [Color.lerp(color, Colors.white, .2)!, Color.lerp(color, Colors.black, .14)!],
+            shadows: [BoxShadow(color: Colors.black.withValues(alpha: .15), blurRadius: 2, offset: const Offset(0, 1))],
+            child: Icon(AppIcons.check_rounded, size: 12, color: enabled ? scheme.onPrimary : palette.disabledSurface),
+          )
+        : SunkenSurface(width: 16, height: 16, radius: 4, fill: _layeredWell(context, hovered && enabled));
+    return Container(
+      foregroundDecoration: focused
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: scheme.primary, width: 2),
+            )
+          : null,
+      child: box,
     );
   }
 }

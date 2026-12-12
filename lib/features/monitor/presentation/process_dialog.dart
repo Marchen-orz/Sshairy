@@ -383,7 +383,8 @@ class _ProcessDialogState extends State<ProcessDialog> {
               style: active ? style?.copyWith(color: scheme.onSurface) : style,
             ),
           ),
-          if (active) Icon(_descending ? AppIcons.arrow_downward : AppIcons.arrow_upward, size: 11, color: scheme.onSurface),
+          if (active)
+            Icon(_descending ? AppIcons.arrow_downward : AppIcons.arrow_upward, size: 11, color: scheme.onSurface),
         ],
       );
       final button = InkWell(

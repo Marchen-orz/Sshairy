@@ -13,8 +13,7 @@ class PrivacyScope extends InheritedWidget {
 
   final bool enabled;
 
-  static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<PrivacyScope>()?.enabled ?? false;
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<PrivacyScope>()?.enabled ?? false;
 
   static String mask(BuildContext context, String text, {bool maskAll = false}) =>
       of(context) ? maskSensitiveText(text, maskAll: maskAll) : text;
@@ -340,11 +339,7 @@ class _PrivacyTextState extends State<PrivacyText> with SingleTickerProviderStat
     if (duration == Duration.zero) {
       _controller.value = next ? 1.0 : 0.0;
     } else {
-      _controller.animateTo(
-        next ? 1.0 : 0.0,
-        duration: duration,
-        curve: next ? Motion.enter : Motion.exit,
-      );
+      _controller.animateTo(next ? 1.0 : 0.0, duration: duration, curve: next ? Motion.enter : Motion.exit);
     }
   }
 
@@ -394,8 +389,11 @@ class _PrivacyTextState extends State<PrivacyText> with SingleTickerProviderStat
         final dark = theme.brightness == Brightness.dark;
         final resolvedStyle = DefaultTextStyle.of(context).style.merge(widget.style);
         final baseColor = resolvedStyle.color ?? scheme.onSurface;
-        final maskedTextColor = Color.lerp(baseColor, scheme.onSurfaceVariant, 0.55 * progress)!
-            .withValues(alpha: (baseColor.a * (1.0 - 0.35 * progress)).clamp(0.0, 1.0));
+        final maskedTextColor = Color.lerp(
+          baseColor,
+          scheme.onSurfaceVariant,
+          0.55 * progress,
+        )!.withValues(alpha: (baseColor.a * (1.0 - 0.35 * progress)).clamp(0.0, 1.0));
         final maskedSpanStyle = progress > 0.05
             ? _blurredTextStyle(resolvedStyle, maskedTextColor, 3.2 * progress)
             : resolvedStyle;
@@ -647,9 +645,7 @@ class _PrivacyTextFormFieldState extends State<PrivacyTextFormField> {
         onPressed: () => setState(() => _revealed = !_revealed),
       );
       decoration = widget.decoration.copyWith(
-        suffixIcon: existingSuffix == null
-            ? eye
-            : Row(mainAxisSize: MainAxisSize.min, children: [eye, existingSuffix]),
+        suffixIcon: existingSuffix == null ? eye : Row(mainAxisSize: MainAxisSize.min, children: [eye, existingSuffix]),
         suffixIconConstraints: BoxConstraints(
           minWidth: existingSuffix == null ? WorkspaceSize.control : WorkspaceSize.control * 2,
           minHeight: WorkspaceSize.control,
