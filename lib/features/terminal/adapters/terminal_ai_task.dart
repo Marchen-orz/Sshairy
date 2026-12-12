@@ -17,6 +17,7 @@ class _AiTask {
   final String sgr;
   final cancel = CancellationToken();
   final executed = <String>[];
+  final steps = <TerminalAiStep>[];
   StreamSubscription<void>? changes;
   Completer<void>? _wake;
   _PendingCommandResult? pending;
@@ -212,7 +213,7 @@ extension _TerminalAiTask on TerminalSession {
   }) async {
     var context = readAiContext();
     if (_aiTask != null || instruction.trim().isEmpty || !service.canGenerate(context)) return;
-    final task = _aiTask = _AiTask(instruction.trim(), terminalAiTaskLimit(instruction, maxSteps), style);
+    final task = _aiTask = _AiTask(instruction.trim(), maxSteps, style);
     task.changes = service.changes.listen((_) {
       if (identical(_aiTask, task)) _stopAiTask();
     });
@@ -239,7 +240,7 @@ extension _TerminalAiTask on TerminalSession {
             task.instruction,
             task.cancel,
             history: history,
-            steps: List.unmodifiable(task.executed),
+            steps: List.unmodifiable(task.steps),
             stepsLeft: stepsLeft,
             previous: previous,
             onMessage: streamOutput && stepsLeft > 0
@@ -273,6 +274,7 @@ extension _TerminalAiTask on TerminalSession {
         final ran = await _aiRun(task, prompt, command);
         if (ran == null) return;
         task.executed.add(ran);
+        task.steps.add((command: command, message: message, submittedAt: task.pending?.entry.at, callId: step.callId));
         final next = await _aiPrompt(task, timeout: null);
         if (next == null) return;
         context = next;

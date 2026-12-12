@@ -34,6 +34,7 @@ final aiResponseLanguageProvider = Provider<String Function()>((ref) {
 
 final aiTerminalServiceProvider = Provider<AiTerminalService>((ref) {
   final service = AiTerminalService(
+    compatibility: () => ref.read(settingsProvider).get(SettingKeys.aiInlineCompatibility),
     model: ref.read(aiModelProvider),
     configuration: () => ref.read(aiConfigurationProvider),
     hosts: () => ref.read(aiTerminalHostsProvider),
@@ -41,6 +42,7 @@ final aiTerminalServiceProvider = Provider<AiTerminalService>((ref) {
     specOffers: CompletionSpecs.shared.offers,
   );
   ref.listen(aiConfigurationProvider, (_, _) => service.invalidate());
+  ref.listen(settingsProvider.select((s) => s.get(SettingKeys.aiInlineCompatibility)), (_, _) => service.invalidate());
   ref.listen(aiTerminalHostsProvider, (_, _) => service.invalidate());
   final keys = ref.read(aiCredentialsProvider).changes.listen((_) => service.invalidate());
   ref.onDispose(keys.cancel);

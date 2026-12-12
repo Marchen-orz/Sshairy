@@ -4578,6 +4578,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortcutAiCandidateNext => 'Next AI completion';
 
   @override
+  String get aiInlineCompatibility =>
+      'Inline AI compatibility mode (no tool calls)';
+
+  @override
   String get aiStreamOutput => 'AI streaming output';
 
   @override

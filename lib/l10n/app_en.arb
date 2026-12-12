@@ -1589,6 +1589,7 @@
   "aiAgentToolFilesSearch": "Search files",
   "shortcutAiCandidatePrevious": "Previous AI completion",
   "shortcutAiCandidateNext": "Next AI completion",
+  "aiInlineCompatibility": "Inline AI compatibility mode (no tool calls)",
   "aiStreamOutput": "AI streaming output",
   "aiStreamOutputHint": "Show replies incrementally as they arrive in Airy and inline terminal tasks",
   "linkPermAgent": "Control Airy",

@@ -8204,6 +8204,12 @@ abstract class AppLocalizations {
   /// **'Next AI completion'**
   String get shortcutAiCandidateNext;
 
+  /// No description provided for @aiInlineCompatibility.
+  ///
+  /// In en, this message translates to:
+  /// **'Inline AI compatibility mode (no tool calls)'**
+  String get aiInlineCompatibility;
+
   /// No description provided for @aiStreamOutput.
   ///
   /// In en, this message translates to:

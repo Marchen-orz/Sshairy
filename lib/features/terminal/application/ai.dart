@@ -19,7 +19,7 @@ class _DisabledTerminalAi implements TerminalAiService {
     String instruction,
     CancellationToken cancel, {
     List<TerminalAiHistoryEntry> history = const [],
-    List<String> steps = const [],
+    List<TerminalAiStep> steps = const [],
     int stepsLeft = 12,
     List<TerminalAiExchange> previous = const [],
     void Function(String message)? onMessage,

@@ -1394,6 +1394,7 @@
   "aiAgentToolFilesSearch": "搜索文件",
   "shortcutAiCandidatePrevious": "上一个 AI 补全候选",
   "shortcutAiCandidateNext": "下一个 AI 补全候选",
+  "aiInlineCompatibility": "行内 AI 兼容模式（不使用工具调用）",
   "aiStreamOutput": "AI 流式输出",
   "aiStreamOutputHint": "在 Airy 对话和终端行内任务中逐字实时显示回复；关闭后等待整段回复完成后一次呈现",
   "linkPermAgent": "控制 Airy",

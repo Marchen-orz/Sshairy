@@ -7,7 +7,6 @@ import 'package:sshairy/features/ai/application/terminal_service.dart';
 import 'package:sshairy/features/ai/domain/model.dart';
 import 'package:sshairy/features/terminal/adapters/terminal_paths.dart';
 import 'package:sshairy/features/terminal/api.dart';
-import 'package:sshairy/features/terminal/domain/ai_intent.dart';
 import 'package:sshairy/features/terminal/domain/spec_completion.dart';
 import 'package:sshairy/features/terminal/domain/terminal_paths.dart';
 import 'package:sshairy/foundation/cancellation.dart';
@@ -18,13 +17,14 @@ class _FakeModel implements ModelProvider {
   _FakeModel(this.reply);
 
   final String reply;
+  List<ModelCall> calls = const [];
   final requests = <ModelRequest>[];
 
   @override
   Stream<ModelEvent> stream(ModelRequest request, CancellationToken cancel) async* {
     requests.add(request);
     yield ModelTextDelta(reply);
-    yield ModelMessageComplete(ModelMessage(ModelRole.assistant, text: reply));
+    yield ModelMessageComplete(ModelMessage(ModelRole.assistant, text: reply, calls: calls));
   }
 
   @override
@@ -151,17 +151,8 @@ void main() {
       ),
     );
 
-    test('only a standalone retry shortens the command budget', () {
-      for (final request in ['重试', '请再试一次。', '再跑一遍', 'Retry!', 'try again']) {
-        expect(terminalAiTaskLimit(request, 12), 1, reason: request);
-      }
-      for (final request in ['重试三次', '重试直到成功', '查日志后重试', 'retry twice', 'show disk usage']) {
-        expect(terminalAiTaskLimit(request, 12), 12, reason: request);
-      }
-    });
-
-    test('a retry result is a continuation with the original context and only a summary allowed', () async {
-      final model = _FakeModel('{"status":"done","message":"HTTP 403"}');
+    test('inline conversation keeps requests, assistant turns and terminal feedback in order', () async {
+      final model = _FakeModel('HTTP 403');
       final service = AiTerminalService(model: model, configuration: enabledConfig, hosts: () => const []);
       addTearDown(service.dispose);
       const context = TerminalAiContext(
@@ -173,24 +164,86 @@ void main() {
         draft: '',
       );
       const previous = [TerminalAiExchange(request: '测速', reply: 'IPv6 连接失败', generation: 1)];
-      const steps = ['curl -4 example.com'];
+      final at = DateTime.now();
+      const command = 'curl -4 example.com';
+      model.calls = [
+        ModelCall('call_1', 'suggest_command', {'command': command}),
+      ];
+      final first = await service.generate(context, '重试', CancellationToken(), previous: previous);
+      expect(first.command, command);
+      expect(model.requests.single.tools.single.name, 'suggest_command');
+      model.calls = const [];
+      final steps = [(command: command, message: '切换 IPv4', submittedAt: at, callId: first.callId)];
       final result = await service.generate(
         context,
         '重试',
         CancellationToken(),
         steps: steps,
+        history: [
+          TerminalAiHistoryEntry(
+            text: command,
+            at: at,
+            generation: 1,
+            output: 'http_code=403',
+            resultStatus: TerminalAiHistoryResultStatus.available,
+            boundary: TerminalAiHistoryBoundary.prompt,
+          ),
+        ],
         previous: previous,
         stepsLeft: 0,
       );
       expect(result.message, 'HTTP 403');
-      final request = model.requests.single;
-      final data = jsonDecode(request.messages.single.text.split('\n')[1]) as Map;
-      expect(data, isNot(contains('instruction')));
-      expect(data['originalInstruction'], '重试');
-      expect(data['previous'].single['request'], '测速');
-      expect(data['executed'], steps);
+      final request = model.requests.last;
+      final messages = request.messages;
+      expect(messages.map((m) => m.role), [
+        ModelRole.user,
+        ModelRole.assistant,
+        ModelRole.user,
+        ModelRole.assistant,
+        ModelRole.tool,
+      ]);
+      expect(messages.first.text, contains('测速'));
+      expect(messages[1].text, contains('IPv6 连接失败'));
+      expect(messages[2].text, contains('重试'));
+      expect(messages[2].text, isNot(contains('http_code')));
+      expect(messages[3].calls.single.arguments['command'], command);
+      expect(messages.last.toolCallId, 'call_1');
+      expect(messages.last.toolCallId, messages[3].calls.single.id);
+      expect(messages[3].text, contains('切换 IPv4'));
+      expect(messages.last.text, contains('terminalResult'));
+      expect(messages.last.text, contains('http_code=403'));
+      expect(messages.last.text, isNot(contains('instruction')));
       expect(request.system, isNot(contains('"status":"command"')));
-      expect(request.system, contains('"status":"done"'));
+      expect(request.tools, isEmpty);
+    });
+
+    test('inline compatibility is opt-in and a rejected call never triggers a fallback', () async {
+      const context = TerminalAiContext(
+        sessionId: SessionId('compat'),
+        target: LocalTerminalAiTarget(LocalShellKind.powershell),
+        generation: 1,
+        revision: 1,
+        prompt: TerminalAiPrompt.recognized,
+        draft: '',
+      );
+      final model = _FakeModel('{"status":"command","command":"pwd"}');
+      var compatibility = false;
+      final service = AiTerminalService(
+        model: model,
+        configuration: enabledConfig,
+        compatibility: () => compatibility,
+        hosts: () => const [],
+      );
+      addTearDown(service.dispose);
+      model.calls = [ModelCall('call_1', 'other_tool', {})];
+      await expectLater(service.generate(context, 'where', CancellationToken()), throwsA(isA<TerminalAiFailure>()));
+      expect(model.requests.single.tools.single.name, 'suggest_command');
+      model.calls = const [];
+      compatibility = true;
+      final suggestion = await service.generate(context, 'where', CancellationToken());
+      expect(suggestion.command, 'pwd');
+      expect(model.requests.last.tools, isEmpty);
+      expect(model.requests.last.profile.tools, isFalse);
     });
 
     test('allows local PowerShell/CMD targets, accepts Windows drafts, and requests grounded completions', () async {

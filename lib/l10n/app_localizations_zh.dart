@@ -4374,6 +4374,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shortcutAiCandidateNext => '下一个 AI 补全候选';
 
   @override
+  String get aiInlineCompatibility => '行内 AI 兼容模式（不使用工具调用）';
+
+  @override
   String get aiStreamOutput => 'AI 流式输出';
 
   @override

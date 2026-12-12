@@ -748,9 +748,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
               key: const ValueKey('ai-config-stream-output'),
               title: l.aiStreamOutput,
               value: ref.watch(settingsProvider).get(SettingKeys.aiStreamOutput),
-              onChanged: locked
-                  ? null
-                  : (v) => ref.read(settingsProvider.notifier).set(SettingKeys.aiStreamOutput, v),
+              onChanged: locked ? null : (v) => ref.read(settingsProvider.notifier).set(SettingKeys.aiStreamOutput, v),
             ),
             const SizedBox(height: Space.xs),
             Text(
@@ -788,6 +786,13 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
               onChanged: locked || _draftProvider == null ? null : (value) => _selectModel(value, inline: true),
             ),
             if (_inlineEnabled) ...[
+              AppToggleRow(
+                title: l.aiInlineCompatibility,
+                value: ref.watch(settingsProvider).get(SettingKeys.aiInlineCompatibility),
+                onChanged: locked
+                    ? null
+                    : (v) => ref.read(settingsProvider.notifier).set(SettingKeys.aiInlineCompatibility, v),
+              ),
               const SizedBox(height: Space.xs),
               _hostFilter(
                 feature: 'inline',

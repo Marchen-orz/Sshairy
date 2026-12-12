@@ -3,16 +3,6 @@ import 'completion_context.dart';
 
 enum TerminalInputIntent { command, naturalLanguage, uncertain }
 
-// Only a standalone retry shortens the task. Requests with a count or other conditions keep their budget.
-final _singleRetry = RegExp(
-  r'^(?:(?:请|帮我|请帮我)?(?:重试|再试|再跑|再执行|重新执行|再来)(?:一次|一下|一遍)?|'
-  r'(?:please\s+)?(?:retry|try again|run it again|repeat)(?: once)?)[。.!！]?$',
-  caseSensitive: false,
-);
-
-int terminalAiTaskLimit(String instruction, int configured) =>
-    configured > 1 && _singleRetry.hasMatch(instruction.trim()) ? 1 : configured;
-
 TerminalInputIntent terminalInputIntent(String text) {
   final line = text.trim();
   if (line.isEmpty || line.length > 2048) return TerminalInputIntent.uncertain;

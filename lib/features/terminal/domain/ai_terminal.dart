@@ -134,9 +134,9 @@ abstract interface class TerminalContextReader {
 enum TerminalAiGenerationKind { command, done }
 
 class TerminalAiGeneration {
-  const TerminalAiGeneration(this.kind, {this.command, this.message});
+  const TerminalAiGeneration(this.kind, {this.command, this.message, this.callId});
   final TerminalAiGenerationKind kind;
-  final String? command, message;
+  final String? command, message, callId;
 }
 
 enum TerminalAiHistoryResultStatus { available, truncated, unavailable }
@@ -337,6 +337,9 @@ class TerminalAiExchange {
   final int generation;
 }
 
+/// A proposal and the identity of the submitted line. Results come only from filtered history.
+typedef TerminalAiStep = ({String command, String message, DateTime? submittedAt, String? callId});
+
 abstract interface class TerminalAiService {
   bool canGenerate(TerminalAiContext context);
   bool canComplete(TerminalAiContext context);
@@ -346,7 +349,7 @@ abstract interface class TerminalAiService {
     String instruction,
     CancellationToken cancel, {
     List<TerminalAiHistoryEntry> history = const [],
-    List<String> steps = const [],
+    List<TerminalAiStep> steps = const [],
     int stepsLeft = 12,
     List<TerminalAiExchange> previous = const [],
     void Function(String message)? onMessage,

@@ -435,6 +435,7 @@ abstract final class SettingKeys {
   static const aiTextStyle = EnumSetting('aiTextStyle', AiTextStyle.italicFaint, AiTextStyle.values);
 
   /// Whether Airy and inline AI tasks reveal replies progressively as tokens arrive.
+  static const aiInlineCompatibility = BoolSetting('aiInlineCompatibility', false, agentExposed: false);
   static const aiStreamOutput = BoolSetting('aiStreamOutput', true);
 
   /// How many commands one inline AI task may run; the AI must not raise its own limit.
@@ -595,6 +596,7 @@ abstract final class SettingKeys {
     rightClick,
     confirmPaste,
     aiTextStyle,
+    aiInlineCompatibility,
     aiStreamOutput,
     aiTaskSteps,
     aiCompletionDelay,
