@@ -3,7 +3,15 @@ part of 'terminal_session.dart';
 /// Track destructive screen changes even when a TUI enters and leaves within one output chunk.
 class _HistoryTerminal extends Terminal {
   _HistoryTerminal({required super.maxLines});
-  var resultMutation = 0;
+  var resultMutation = 0, cursorMutation = 0;
+  void Function()? onResultStart;
+
+  @override
+  void lineFeed() {
+    // Observe the parsed LF inside write(): redraw, output and prompt can arrive in one chunk.
+    onResultStart?.call();
+    super.lineFeed();
+  }
 
   /// Offered each single character the view types before it reaches the shell; true means it was handled.
   bool Function(String text)? onTyped;
@@ -62,31 +70,31 @@ class _HistoryTerminal extends Terminal {
 
   @override
   void setCursor(int x, int y) {
-    resultMutation++;
+    cursorMutation++;
     super.setCursor(x, y);
   }
 
   @override
   void setCursorY(int y) {
-    resultMutation++;
+    cursorMutation++;
     super.setCursorY(y);
   }
 
   @override
   void moveCursorY(int amount) {
-    resultMutation++;
+    cursorMutation++;
     super.moveCursorY(amount);
   }
 
   @override
   void cursorNextLine(int amount) {
-    resultMutation++;
+    cursorMutation++;
     super.cursorNextLine(amount);
   }
 
   @override
   void cursorPrecedingLine(int amount) {
-    resultMutation++;
+    cursorMutation++;
     super.cursorPrecedingLine(amount);
   }
 
@@ -122,7 +130,7 @@ class _HistoryTerminal extends Terminal {
 
   @override
   void restoreCursor() {
-    resultMutation++;
+    cursorMutation++;
     super.restoreCursor();
   }
 
@@ -169,6 +177,7 @@ class _PendingCommandResult {
   final CellAnchor submitted;
   final String prefix;
   final int mutation, screenGeneration;
+  int? cursorMutation;
   CellAnchor? start;
   TerminalAiHistoryBoundary? boundary;
   bool sensitive = false;
@@ -193,6 +202,7 @@ extension _TerminalHistoryResults on TerminalSession {
       _aiHistory.removeWhere((entry) => identical(entry, pending.entry));
       if (_aiHistory.length != count) _historyRevision++;
     }
+    _terminal.onResultStart = null;
     pending.dispose();
     _pendingCommandResult = null;
   }
@@ -208,13 +218,23 @@ extension _TerminalHistoryResults on TerminalSession {
     _discardPendingCommandResult();
     if (pendingOutputBytes != 0 || _echoedCommand() != entry.text || _terminal.isUsingAltBuffer) return;
     final buffer = _terminal.mainBuffer;
-    _pendingCommandResult = _PendingCommandResult(
+    final pending = _pendingCommandResult = _PendingCommandResult(
       entry,
       buffer.createAnchorFromCursor(),
       _logicalLinePrefix(buffer.absoluteCursorY, buffer.cursorX),
       _terminal.resultMutation,
       buffer.screenClearGeneration,
     );
+    // Readline may move up to redraw a wrapped paste before accepting it. Only cursor
+    // movement is tolerated here; destructive changes remain tracked from submission.
+    _terminal.onResultStart = () {
+      _terminal.onResultStart = null;
+      if (!buffer.ownsAnchor(pending.submitted) || buffer.absoluteCursorY != pending.submitted.y) {
+        _discardPendingCommandResult();
+        return;
+      }
+      pending.cursorMutation = _terminal.cursorMutation;
+    };
   }
 
   void _scanCommandResult(String data) {
@@ -230,6 +250,7 @@ extension _TerminalHistoryResults on TerminalSession {
     return pending.entry.generation == _shellGeneration &&
         !_terminal.isUsingAltBuffer &&
         pending.mutation == _terminal.resultMutation &&
+        (pending.cursorMutation == null || pending.cursorMutation == _terminal.cursorMutation) &&
         pending.screenGeneration == buffer.screenClearGeneration &&
         buffer.ownsAnchor(pending.submitted) &&
         _logicalLinePrefix(pending.submitted.y, pending.submitted.x) == pending.prefix;
@@ -258,6 +279,8 @@ extension _TerminalHistoryResults on TerminalSession {
 
   void _historyOsc(String code, List<String> arguments) {
     if (code != '133' && code != '633' || arguments.isEmpty) return;
+    // Some shells mark execution before sending a line feed.
+    if (arguments.first == 'C') _terminal.onResultStart?.call();
     final pending = _pendingCommandResult;
     if (pending == null) return;
     final boundary = code == '133' ? TerminalAiHistoryBoundary.osc133 : TerminalAiHistoryBoundary.osc633;
@@ -299,6 +322,8 @@ extension _TerminalHistoryResults on TerminalSession {
   void _finishRecognizedCommandResult() {
     final pending = _pendingCommandResult;
     if (pending == null || pending.start != null) return;
+    // A split redraw may temporarily erase the submitted prefix.
+    if (pending.cursorMutation == null && pending.mutation == _terminal.resultMutation) return;
     if (!_resultBoundaryCurrent(pending)) {
       _discardPendingCommandResult();
       return;

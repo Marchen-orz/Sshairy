@@ -91,6 +91,66 @@ void main() {
     });
   });
 
+  testWidgets('wrapped readline redraw before the first line feed preserves only the command output', (tester) async {
+    final channel = _Channel();
+    final session = TerminalSession.remote(
+      const SessionId('wrapped-input'),
+      const LinkTerminalTarget(
+        peerId: 'peer',
+        peerName: 'Peer',
+        remoteId: 'remote',
+        title: 'Shell',
+        targetLabel: 'Shell',
+        kind: LinkTerminalKind.mirror,
+      ),
+      (_, _) async => channel,
+    );
+    addTearDown(session.dispose);
+    unawaited(session.connect());
+    await tester.pump();
+    Future<void> feed(String text) async {
+      channel.emit(utf8.encode(text));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+    }
+
+    const prompt = 'u@box:~\$ ';
+    final padding = 'x' * session.cols;
+    final command = 'printf $padding';
+    await feed('$prompt$command');
+    expect(session.readAiContext().draft, command);
+    session.commandSubmitted();
+    await feed('\x1b[A\r\x1b[K');
+    await feed('$prompt$command\r\nfirst\r\nsecond\r\n$prompt');
+    final result = session.readAiHistory(session.readAiContext()).single;
+    expect(result.resultStatus, TerminalAiHistoryResultStatus.available);
+    expect(result.output.trim(), 'first\nsecond');
+    expect(result.exitCode, isNull);
+
+    await feed(command);
+    session.commandSubmitted();
+    await feed('\x1b[A\x1b[B\r\nvalue\x1b[A\x1b[B\r\n$prompt');
+    final changed = session.readAiHistory(session.readAiContext()).last;
+    expect(changed.resultStatus, TerminalAiHistoryResultStatus.unavailable);
+    expect(changed.output, isEmpty);
+
+    await feed(command);
+    session.commandSubmitted();
+    await feed('\x1b[?1049hprivate\x1b[?1049l\r\nvalue\r\n$prompt');
+    final switched = session.readAiHistory(session.readAiContext()).last;
+    expect(switched.resultStatus, TerminalAiHistoryResultStatus.unavailable);
+    expect(switched.output, isEmpty);
+
+    const semantic = '\x1b]133;A\x07$prompt\x1b]133;B\x07';
+    await feed('\r\n$semantic$command');
+    session.commandSubmitted();
+    await feed('\x1b[A\x1b[B\x1b]133;C\x07\r\nvalue\r\n\x1b]133;D;7\x07$semantic');
+    final marked = session.readAiHistory(session.readAiContext()).last;
+    expect(marked.output.trim(), 'value');
+    expect(marked.exitCode, 7);
+  });
+
   test('raw sequence writes exact bytes once, without paste framing or added return', () async {
     final channel = _Channel();
     final session = TerminalSession.remote(
