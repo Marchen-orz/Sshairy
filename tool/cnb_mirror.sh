@@ -60,11 +60,19 @@ upload() {
 
 echo "Creating the release on CNB"
 id=$(release_id "$tag" "$(jq -r .name "$work/meta.json")" "$(jq -r .body "$work/meta.json")" "$(jq .isPrerelease "$work/meta.json")" true)
+# A rerun keeps files already there with the same name and size, so fixing the notes does not resend every package.
+have=$(cnb "$api/$CNB_REPO/-/releases/tags/$tag" | jq -r '.assets[]? | "\(.name) \(.size)"')
+mirror() {
+  local name size
+  name=$(basename "$1")
+  size=$(stat -c %s "$1")
+  if grep -qxF "$name $size" <<<"$have"; then echo "  kept $name"; else upload "$id" "$1"; fi
+}
 # Checksums go last: the feed only lists a release once it has them, so a half-uploaded release is never offered.
 for file in "$work"/dist/*; do
-  [[ "$(basename "$file")" == SHA256SUMS ]] || upload "$id" "$file"
+  [[ "$(basename "$file")" == SHA256SUMS ]] || mirror "$file"
 done
-upload "$id" "$work/dist/SHA256SUMS"
+mirror "$work/dist/SHA256SUMS"
 
 echo "Refreshing the feed"
 cnb "$api/$CNB_REPO/-/releases?page=1&page_size=20" |
