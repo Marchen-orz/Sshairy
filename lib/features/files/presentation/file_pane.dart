@@ -586,26 +586,26 @@ class _FilePaneState extends ConsumerState<FilePane> {
       icon: Icon(i, size: 16),
     );
     final layered = StyleTokens.of(context).layered;
+    const actionGap = Space.xs / 2;
     // Keep the bevel behind the controls so narrow panes retain the full hit areas.
-    List<Widget> group(List<Widget> buttons) => !layered
-        ? buttons
-        : [
-            Stack(
-              children: [
-                const Positioned.fill(child: RaisedSurface(radius: Radii.control, lift: .45)),
-                Material(
-                  type: MaterialType.transparency,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
-                ),
-              ],
-            ),
-          ];
+    Widget bevel(Widget child) => !layered
+        ? child
+        : Stack(
+            children: [
+              const Positioned.fill(child: RaisedSurface(radius: Radii.control, lift: .45)),
+              Material(type: MaterialType.transparency, child: child),
+            ],
+          );
+    List<Widget> group(List<Widget> buttons) =>
+        layered ? [bevel(Row(mainAxisSize: MainAxisSize.min, children: buttons))] : buttons;
     final ready = b.ready;
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = widget.toolbarActions.isNotEmpty && constraints.maxWidth < 560;
         // The host picker takes the room refresh had in a narrow column of the standalone page.
         final crowded = compact && widget.pickHost;
+        final narrowDock = compact && constraints.maxWidth < WorkspaceSize.filePaneMinWidth;
+        final filterWidth = compact ? 80.0 : 120.0;
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: Space.xs),
           child: Row(
@@ -625,7 +625,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
               Expanded(child: ready ? _path(theme) : const SizedBox.shrink()),
               const SizedBox(width: Space.xs),
               SizedBox(
-                width: compact ? 80 : 120,
+                width: narrowDock ? filterWidth - Space.md : filterWidth,
                 height: 28,
                 child: TextField(
                   controller: _filter,
@@ -642,36 +642,47 @@ class _FilePaneState extends ConsumerState<FilePane> {
                 ),
               ),
               if (layered) const SizedBox(width: Space.xs),
-              ...group([
-                if (!crowded) icon(l.refresh, AppIcons.refresh, ready ? b.refresh : null),
-                if (_bookmarkKey case final key?) _bookmarkMenu(key, ready),
-                AppMenuButton<VoidCallback>(
-                  tooltip: l.more,
-                  enabled: ready,
-                  icon: Icon(AppIcons.more_horiz, size: 16),
-                  onSelected: (run) => run(),
-                  items: () => [
-                    if (compact) ...[
-                      AppMenuItem(value: b.back, label: l.back, icon: AppIcons.arrow_back, enabled: b.canBack),
-                      AppMenuItem(value: b.forward, label: l.forward, icon: AppIcons.arrow_forward, enabled: b.canForward),
-                      if (crowded) AppMenuItem(value: b.refresh, label: l.refresh, icon: AppIcons.refresh),
-                      const AppMenuDivider(),
-                    ],
-                    AppMenuItem(value: _newFolder, label: l.newFolder),
-                    if (!b.local) AppMenuItem(value: _uploadPicked, label: l.uploadFiles),
-                    AppMenuItem(
-                      checked: b.showHidden,
-                      value: () => ref.read(settingsProvider.notifier).set(SettingKeys.showHidden, !b.showHidden),
-                      label: l.hiddenFiles,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: actionGap,
+                children: [
+                  ...<Widget>[
+                    if (!crowded) icon(l.refresh, AppIcons.refresh, ready ? b.refresh : null),
+                    if (_bookmarkKey case final key?) _bookmarkMenu(key, ready),
+                    AppMenuButton<VoidCallback>(
+                      tooltip: l.more,
+                      enabled: ready,
+                      icon: Icon(AppIcons.more_horiz, size: 16),
+                      onSelected: (run) => run(),
+                      items: () => [
+                        if (compact) ...[
+                          AppMenuItem(value: b.back, label: l.back, icon: AppIcons.arrow_back, enabled: b.canBack),
+                          AppMenuItem(
+                            value: b.forward,
+                            label: l.forward,
+                            icon: AppIcons.arrow_forward,
+                            enabled: b.canForward,
+                          ),
+                          if (crowded) AppMenuItem(value: b.refresh, label: l.refresh, icon: AppIcons.refresh),
+                          const AppMenuDivider(),
+                        ],
+                        AppMenuItem(value: _newFolder, label: l.newFolder),
+                        if (!b.local) AppMenuItem(value: _uploadPicked, label: l.uploadFiles),
+                        AppMenuItem(
+                          checked: b.showHidden,
+                          value: () => ref.read(settingsProvider.notifier).set(SettingKeys.showHidden, !b.showHidden),
+                          label: l.hiddenFiles,
+                        ),
+                        AppMenuItem(
+                          value: () => Clipboard.setData(ClipboardData(text: b.path)),
+                          label: l.copyPath,
+                        ),
+                      ],
                     ),
-                    AppMenuItem(
-                      value: () => Clipboard.setData(ClipboardData(text: b.path)),
-                      label: l.copyPath,
-                    ),
-                  ],
-                ),
-              ]),
-              ...widget.toolbarActions,
+                  ].map(bevel),
+                  ...widget.toolbarActions,
+                ],
+              ),
             ],
           ),
         );
