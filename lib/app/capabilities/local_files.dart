@@ -28,10 +28,10 @@ Future<String> resolveGrantPath(FileSystem fs, LocalGrant grant, String relative
   final parts = localRelativeParts(relative);
   if (parts == null) throw const OpFailure('invalidArgument');
   if (!grant.directory && parts.isNotEmpty) throw const OpFailure('outsideScope');
-  if (localSensitivePath([grant.label, ...parts])) throw const OpFailure('denied');
+  if (localSensitivePath([grant.label, ...parts])) throw const OpFailure('sensitive');
   final root = await fs.resolve(grant.root);
   if (grant.pinned && root != grant.root) throw const OpFailure('outsideScope');
-  if (localSensitivePath(_pathParts(root))) throw const OpFailure('denied');
+  if (localSensitivePath(_pathParts(root))) throw const OpFailure('sensitive');
   final rootEntry = await fs.stat(root);
   if (rootEntry == null || rootEntry.isDir != grant.directory) throw const FsError(FsFailure.notFound);
   final canonical = parts.isEmpty ? root : await fs.resolve(parts.fold(root, fs.style.join));
@@ -169,7 +169,7 @@ List<Capability> localFileCapabilities(Ref ref) {
           final path = raw == null ? null : _requestPath(fs.style, raw);
           if (raw != null && path == null) return const Err(AppError('invalidArgument'));
           if (path != null) {
-            if (localSensitivePath(_pathParts(path))) return const Err(AppError('denied'));
+            if (localSensitivePath(_pathParts(path))) return const Err(AppError('sensitive'));
             final grants = mcp?.activeLocalGrants ?? airy!.activeLocalGrants;
             final currentGrant = mcp?.localGrant ?? airy!.localGrant;
             final reused = await _reuseGrant(

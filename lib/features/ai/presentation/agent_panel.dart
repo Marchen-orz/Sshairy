@@ -2797,6 +2797,7 @@ String _executionState(AppLocalizations l, String state) => switch (state) {
 String _fileError(AppLocalizations l, String code) => switch (code) {
   'denied' => l.aiAgentErrorFileDenied,
   'sensitive' => l.aiAgentErrorFileSensitive,
+  'redacted' => l.aiAgentErrorFileRedacted,
   'outsideScope' => l.aiAgentErrorFileScope,
   'unsupported' => l.aiAgentErrorFileUnsupported,
   'invalidArgument' => l.aiAgentErrorFileInvalid,

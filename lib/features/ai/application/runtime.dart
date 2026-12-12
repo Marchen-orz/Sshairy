@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import '../../../foundation/cancellation.dart';
 import '../../../foundation/ids.dart';
 import '../../../foundation/result.dart';
+import '../../../foundation/secret_redaction.dart';
 import '../../capabilities/api.dart';
 import '../../monitor/api.dart';
 import '../../terminal/api.dart';
@@ -167,10 +168,9 @@ class _JobTextSink implements Sink<String> {
   final void Function(String) onText;
   final void Function() onFiltered;
   final _line = StringBuffer();
-  var _lineBytes = 0, _discardLine = false, _privateKey = false;
+  final _redactor = SecretRedactor();
+  var _lineBytes = 0, _discardLine = false;
   static final _controls = RegExp(r'[\x00-\x08\x0b-\x1f\x7f-\x9f]');
-  static final _privateKeyStart = RegExp(r'BEGIN [A-Z ]*PRIVATE KEY', caseSensitive: false);
-  static final _privateKeyEnd = RegExp(r'END [A-Z ]*PRIVATE KEY', caseSensitive: false);
 
   @override
   void add(String data) {
@@ -198,13 +198,13 @@ class _JobTextSink implements Sink<String> {
   void _finishLine(bool newline) {
     if (!_discardLine) {
       final text = _line.toString().replaceFirst(RegExp(r'\r$'), '');
-      _privateKey |= _privateKeyStart.hasMatch(text);
-      if (_privateKey || terminalAiSensitiveText(text) || _controls.hasMatch(text)) {
+      if (_controls.hasMatch(text)) {
         onFiltered();
-      } else if (text.isNotEmpty || newline) {
-        onText('$text${newline ? '\n' : ''}');
+      } else {
+        final before = _redactor.count, shown = _redactor.line(text);
+        if (_redactor.count != before) onFiltered();
+        if (shown != null && (shown.isNotEmpty || newline)) onText('$shown${newline ? '\n' : ''}');
       }
-      if (_privateKeyEnd.hasMatch(text)) _privateKey = false;
     }
     _line.clear();
     _lineBytes = 0;
@@ -1098,7 +1098,10 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
           }
           var value = switch (result) {
             Ok(:final value) => value,
-            Err(:final error) => {'error': error.code},
+            Err(:final error) => {
+              'error': error.code,
+              if (error.code == 'sensitive') 'hint': 'The user can turn off privacy filtering in Settings > AI.',
+            },
           };
           if (value is Map<String, Object?> && value['undo'] is Map) {
             final undo = value['undo'] as Map;
@@ -1252,7 +1255,9 @@ class AgentRuntime extends ChangeNotifier implements AgentAuthority, AgentInvoca
       'Never silently substitute another host after a connection failure or repeat an operation with unknown outcome. '
       'No mode grants credentials, host trust changes or policy changes. Respect declined hosts and actions. '
       'Prefer files_* tools for inspecting or editing remote files: every call needs an explicit saved hostId and an absolute POSIX path. '
-      'Never use a shell command to read or edit a file that a file tool refused for sensitive content, binary or oversized data, or unsupported server behavior; report the refusal and ask the user. '
+      'File reads, searches and command output show secret-like values as [REDACTED]; never write [REDACTED] back into a file. '
+      'Never use a shell command to read or edit a file that a file tool refused for a sensitive location, binary or oversized data, or unsupported server behavior; report the refusal and ask the user. '
+      'Sensitive refusals and redactions come from the user\'s privacy filtering, which they can turn off in Settings > AI. '
       'Shell commands are for command-line work the file tools cannot express, not a way around a refusal. '
       'For scoped local file browsing, reading or transfers, use local grants created from attachments with localGrantId or local_request_access with local_list, local_stat and local_read (paths relative to grantId). '
       'For running local commands, background jobs or diagnostics on this computer, use command_execute, job_start or diagnostics_collect with hostId="local". '

@@ -3156,7 +3156,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiAgentErrorFileSensitive =>
-      'The file contains credential-like or key material and was not read. Ask the user to inspect it, or narrow the request to content that excludes it.';
+      'Privacy filtering refused this credential location. Turn it off in Settings → AI if the AI may read it.';
 
   @override
   String get aiAgentErrorFileUnsupported =>
@@ -4587,6 +4587,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiStreamOutputHint =>
       'Show replies incrementally as they arrive in Airy and inline terminal tasks';
+
+  @override
+  String get aiSecretFilter => 'Privacy filtering';
+
+  @override
+  String get aiSecretFilterHint =>
+      'Files, command output and screens read by AI show passwords, tokens and keys as [REDACTED]; credential locations such as .env and .ssh are refused';
+
+  @override
+  String get aiAgentErrorFileRedacted =>
+      'The new text still contains [REDACTED] from a filtered read; writing it would replace the real values.';
 
   @override
   String get linkPermAgent => 'Control Airy';

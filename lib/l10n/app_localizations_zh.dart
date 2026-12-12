@@ -3023,7 +3023,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiAgentErrorFileSensitive =>
-      '文件包含疑似凭据或密钥内容，已拒绝读取；请让用户直接检查，或缩小到不含该内容的范围。';
+      '隐私信息过滤拒绝了该凭据位置；如允许 AI 读取，可在 设置 → AI 中关闭「隐私信息过滤」。';
 
   @override
   String get aiAgentErrorFileUnsupported =>
@@ -4381,6 +4381,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiStreamOutputHint => '在 Airy 对话和终端行内任务中逐字实时显示回复；关闭后等待整段回复完成后一次呈现';
+
+  @override
+  String get aiSecretFilter => '隐私信息过滤';
+
+  @override
+  String get aiSecretFilterHint =>
+      'AI 读取的文件、命令输出和屏幕中，密码、令牌与密钥显示为 [REDACTED]；.env、.ssh 等凭据位置拒绝读取';
+
+  @override
+  String get aiAgentErrorFileRedacted =>
+      '新内容里还有过滤读取留下的 [REDACTED]，写入会覆盖真实值，已拒绝。';
 
   @override
   String get linkPermAgent => '控制 Airy';

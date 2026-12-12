@@ -1,3 +1,5 @@
+import '../../../foundation/secret_redaction.dart';
+
 /// A local file or folder the user granted to one conversation (docs/AI.md §7.1). [root] never reaches the model.
 class LocalGrant {
   const LocalGrant({
@@ -35,8 +37,9 @@ List<String>? localRelativeParts(String path) {
   return parts;
 }
 
-/// Credential and history locations stay refused even inside a granted folder.
+/// Credential and history locations stay refused even inside a granted folder, unless secret filtering is off.
 bool localSensitivePath(List<String> parts) {
+  if (!SecretFilter.enabled) return false;
   const names = {
     '.ssh',
     '.gnupg',

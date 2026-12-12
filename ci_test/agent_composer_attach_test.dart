@@ -20,8 +20,8 @@ void main() {
     expect(container.read(agentComposerProvider).attachments, hasLength(AgentAttachmentLimits.count));
   });
 
-  test('sensitive rows are masked before they reach the draft', () {
-    final masked = terminalAiRedactSensitiveLines('ok\nexport API_KEY=abc\nfine');
-    expect(masked.text, 'ok\n***\nfine');
+  test('sensitive values are masked before they reach the draft', () {
+    final masked = terminalAiRedactSensitiveLines('ok\nexport API_KEY=abc123\nfine');
+    expect(masked.text, 'ok\nexport API_KEY=[REDACTED]\nfine');
   });
 }

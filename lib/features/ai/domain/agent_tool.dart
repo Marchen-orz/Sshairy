@@ -137,7 +137,7 @@ const agentTools = <AgentTool>[
   AgentTool(
     'files_read',
     'file.read',
-    'Read a bounded UTF-8 page of one remote text file, returning the whole-file sha256 baseline. Requires a saved hostId and an absolute remote POSIX path. Use nextOffset to continue. Binary, malformed-UTF-8, oversized (>256 KiB), sensitive-location and credential-like files are refused; report a refusal and ask the user rather than reading the file through a shell command.',
+    'Read a bounded UTF-8 page of one remote text file, returning the whole-file sha256 baseline. Requires a saved hostId and an absolute remote POSIX path. Use nextOffset to continue. Secret-like values are shown as [REDACTED] (counted in redacted); never write them back. Binary, malformed-UTF-8, oversized (>256 KiB) and sensitive-location files are refused; report a refusal and ask the user rather than reading the file through a shell command.',
     readOnly: true,
     hostFields: ['hostId'],
   ),

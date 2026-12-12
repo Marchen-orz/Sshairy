@@ -438,6 +438,9 @@ abstract final class SettingKeys {
   static const aiInlineCompatibility = BoolSetting('aiInlineCompatibility', false, agentExposed: false);
   static const aiStreamOutput = BoolSetting('aiStreamOutput', true);
 
+  /// Masks secret-like values in what AI tools return and refuses credential locations; only the user may turn it off.
+  static const aiSecretFilter = BoolSetting('aiSecretFilter', true, agentExposed: false);
+
   /// How many commands one inline AI task may run; the AI must not raise its own limit.
   static const aiTaskSteps = IntSetting('aiTaskSteps', 12, 1, 100, agentExposed: false);
   static const aiCompletionDelay = IntSetting('aiCompletionDelay', 500, 200, 3000);
@@ -598,6 +601,7 @@ abstract final class SettingKeys {
     aiTextStyle,
     aiInlineCompatibility,
     aiStreamOutput,
+    aiSecretFilter,
     aiTaskSteps,
     aiCompletionDelay,
     aiAgentPauseSteps,

@@ -32,6 +32,7 @@ import 'features/terminal/api.dart' show registerCompletionLicenses;
 import 'foundation/data_dir.dart';
 import 'foundation/audit_log.dart';
 import 'foundation/diagnostics.dart';
+import 'foundation/secret_redaction.dart';
 import 'l10n/app_localizations.dart';
 
 /// Held for the process lifetime, so the lock and the loopback listener stay alive with it.
@@ -111,6 +112,7 @@ class _SshairyAppState extends ConsumerState<SshairyApp> {
     final problem = ref.watch(configurationCheckProvider);
     if (problem == null) ref.read(syncProvider);
     final settings = problem == null ? ref.watch(settingsProvider) : const Settings();
+    SecretFilter.enabled = settings.get(SettingKeys.aiSecretFilter);
     if (problem == null && _mirroredRenderer != settings.renderer) {
       _mirroredRenderer = settings.renderer;
       try {

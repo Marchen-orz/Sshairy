@@ -26,6 +26,19 @@ final class KnownSecrets {
     return _used.keys.any(text.contains);
   }
 
+  /// Replaces every occurrence of a remembered value with [mark]; [count] is how many were replaced.
+  ({String text, int count}) mask(String text, String mark) {
+    if (!foundIn(text)) return (text: text, count: 0);
+    var count = 0;
+    for (final value in _used.keys.toList()..sort((a, b) => b.length - a.length)) {
+      text = text.replaceAllMapped(value, (_) {
+        count++;
+        return mark;
+      });
+    }
+    return (text: text, count: count);
+  }
+
   void clear() => _used.clear();
 }
 

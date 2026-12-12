@@ -9,8 +9,8 @@ import '../../foundation/result.dart';
 import '../../features/capabilities/api.dart';
 import '../../features/hosts/api.dart';
 import '../../features/files/api.dart';
-import '../../features/terminal/api.dart' show terminalAiSensitiveText;
 import '../../features/ai/api.dart' show localSensitiveExcludes;
+import '../../foundation/secret_redaction.dart';
 import '../mcp/controller.dart';
 import 'local_files.dart';
 import '../../design/interface_style.dart';
@@ -501,13 +501,15 @@ void _checkAgentPath(String path) {
     '.mysql_history',
     '.psql_history',
   };
-  if (parts.any((p) => privateParts.contains(p) || p == '.env' || p.startsWith('.env.')) ||
-      parts.isNotEmpty && {'proc', 'sys', 'dev'}.contains(parts.first) ||
-      RegExp(r'^/etc/(?:shadow|gshadow|ssh)(?:/|$)').hasMatch(path.toLowerCase()) ||
-      RegExp(r'\.(?:pem|key|p12|pfx|kdbx)$').hasMatch(path.toLowerCase()) ||
-      RegExp(r'/\.config/(?:gcloud|gh|rclone)(?:/|$)').hasMatch(path.toLowerCase()) ||
-      RegExp(r'/id_(?:rsa|dsa|ecdsa|ed25519)(?:\.|$)').hasMatch(path.toLowerCase())) {
-    throw const OpFailure('denied');
+  if (parts.isNotEmpty && {'proc', 'sys', 'dev'}.contains(parts.first)) throw const OpFailure('denied');
+  // Distinct from a policy denial: the user's secret filtering refuses these and can be turned off.
+  if (SecretFilter.enabled &&
+      (parts.any((p) => privateParts.contains(p) || p == '.env' || p.startsWith('.env.')) ||
+          RegExp(r'^/etc/(?:shadow|gshadow|ssh)(?:/|$)').hasMatch(path.toLowerCase()) ||
+          RegExp(r'\.(?:pem|key|p12|pfx|kdbx)$').hasMatch(path.toLowerCase()) ||
+          RegExp(r'/\.config/(?:gcloud|gh|rclone)(?:/|$)').hasMatch(path.toLowerCase()) ||
+          RegExp(r'/id_(?:rsa|dsa|ecdsa|ed25519)(?:\.|$)').hasMatch(path.toLowerCase()))) {
+    throw const OpFailure('sensitive');
   }
 }
 
@@ -579,18 +581,15 @@ Future<Uint8List> _readTextBytes(FileSystem fs, String path, RequestContext? con
   if (raw.any((byte) => byte < 32 && byte != 9 && byte != 10 && byte != 13 || byte == 127)) {
     throw const FsError(FsFailure.unsupported, 'binary');
   }
-  final String text;
   try {
-    text = utf8.decode(raw);
+    utf8.decode(raw);
   } on FormatException {
     throw const FsError(FsFailure.unsupported, 'encoding');
   }
-  // Distinct from a policy denial so the model can report why the file is unavailable.
-  if (terminalAiSensitiveText(text)) throw const OpFailure('sensitive');
   return raw;
 }
 
-/// Validates the whole bounded file before returning a page, so secrets cannot hide across page boundaries.
+/// Redacts the whole bounded file before returning a page, so secrets cannot hide across page boundaries.
 Future<Object?> readTextFile(FileSystem fs, Args a, {RequestContext? context}) async {
   final path = a.require<String>('path');
   final canonical = await _checkedPath(fs, path, context: context);
@@ -606,7 +605,9 @@ Future<Object?> readTextPage(
   RequestContext? context,
 }) async {
   final path = shown;
-  final raw = await _readTextBytes(fs, canonical, context);
+  final file = await _readTextBytes(fs, canonical, context);
+  final redaction = redactSecrets(utf8.decode(file));
+  final raw = redaction.count == 0 ? file : utf8.encode(redaction.text);
   if (offset < 0 || offset > raw.length || offset < raw.length && (raw[offset] & 0xC0) == 0x80) {
     throw const OpFailure('invalidArgument');
   }
@@ -617,11 +618,12 @@ Future<Object?> readTextPage(
   return {
     'path': path,
     'text': utf8.decode(raw.sublist(offset, end)),
-    'sha256': fileTextSha256(raw),
+    'sha256': fileTextSha256(file),
     'offset': offset,
     'nextOffset': end < raw.length ? end : null,
     'eof': end == raw.length,
     'size': raw.length,
+    if (redaction.count > 0) 'redacted': redaction.count,
   };
 }
 
@@ -643,6 +645,13 @@ Future<Object?> writeTextFile(FileSystem fs, Args a, {RequestContext? context}) 
   final expected = a.optional<String>('expectedSha256');
   if (existing != null && (expected == null || !RegExp(r'^[0-9a-f]{64}$').hasMatch(expected))) {
     throw const OpFailure('invalidArgument');
+  }
+  // A redacted read written back would replace the real values with the mark.
+  if (text.contains(redactedMark)) {
+    final before = existing == null
+        ? 0
+        : redactedMark.allMatches(utf8.decode(await _readTextBytes(fs, canonical, context))).length;
+    if (redactedMark.allMatches(text).length > before) throw const OpFailure('redacted');
   }
   Future<void> checkBaseline() async {
     _checkRequest(context);
@@ -807,11 +816,8 @@ Future<Object?> searchFiles(FileSystem fs, Args a, {RequestContext? context}) as
       }
       final String text;
       try {
-        text = utf8.decode(await _readTextBytes(fs, path, context));
+        text = redactSecrets(utf8.decode(await _readTextBytes(fs, path, context))).text;
       } on FsError {
-        continue;
-      } on OpFailure catch (e) {
-        if (e.code != 'sensitive') rethrow;
         continue;
       }
       final lines = text.split('\n');

@@ -756,6 +756,18 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             gap,
+            AppToggleRow(
+              key: const ValueKey('ai-config-secret-filter'),
+              title: l.aiSecretFilter,
+              value: ref.watch(settingsProvider).get(SettingKeys.aiSecretFilter),
+              onChanged: blocked ? null : (v) => ref.read(settingsProvider.notifier).set(SettingKeys.aiSecretFilter, v),
+            ),
+            const SizedBox(height: Space.xs),
+            Text(
+              l.aiSecretFilterHint,
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            gap,
             const Divider(),
             gap,
             AppToggleRow(

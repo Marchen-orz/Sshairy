@@ -143,7 +143,9 @@ void main() {
     // These two work on one Airy turn's evidence and execution cards, so MCP clients do not get them.
     expect(
       tools.map((tool) => tool['name']),
-      agentTools.map((tool) => tool.name).where((name) => !{'diagnostics_compare', 'plan_update', 'plan_verify'}.contains(name)),
+      agentTools
+          .map((tool) => tool.name)
+          .where((name) => !{'diagnostics_compare', 'plan_update', 'plan_verify'}.contains(name)),
     );
     final schema = tools.singleWhere((tool) => tool['name'] == 'diagnostics_collect')['inputSchema'] as Map;
     final internal = h.controller.dispatcher['agent.diagnose']!.inputSchema;
@@ -314,7 +316,7 @@ void main() {
         name: name,
         arguments: request(sensitive, kind: 'file'),
       ),
-      'denied',
+      'sensitive',
     );
     expect(await h.error(session, name: name, arguments: request('relative/report.txt')), 'invalidArgument');
     expect(jsonEncode(granted), isNot(contains(directory.path)));
@@ -391,7 +393,7 @@ void main() {
     expect(h.backend.prepared, 0);
   });
 
-  test('screen redaction masks whole wrapped lines and private key blocks', () {
+  test('screen redaction masks values across wrapped rows and private key blocks', () {
     final result = terminalAiRedactSensitiveLines(
       [
         r'$ export API_',
@@ -404,8 +406,12 @@ void main() {
       ].join('\n'),
       wrapped: {1},
     );
-    expect(result.text, '***\n***\nok\n***\n***\n***\ndone');
-    expect(result.lines, 5);
+    expect(
+      result.text,
+      '\$ export API_KEY=[REDACTED]\nok\n-----BEGIN OPENSSH PRIVATE KEY-----\n[REDACTED]\n'
+      '-----END OPENSSH PRIVATE KEY-----\ndone',
+    );
+    expect(result.lines, 3);
   });
 
   test('automatic scope still requires approval for each visible screen read', () async {
@@ -425,7 +431,7 @@ void main() {
     final sensitive = h.tool(session, name: name, arguments: first);
     h.controller.decide(await h.approval<McpTerminalApproval>(), true);
     final masked = (await sensitive)['structuredContent'];
-    expect(masked['text'], 'error: boom\n***\nfine');
+    expect(masked['text'], 'error: boom\npassword=[REDACTED]\nfine');
     expect(masked['redactedLines'], 1);
     expect(h.reviewed, 0);
     expect(h.backend.prepared, 0);

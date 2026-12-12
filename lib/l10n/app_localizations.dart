@@ -5693,7 +5693,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAgentErrorFileSensitive.
   ///
   /// In en, this message translates to:
-  /// **'The file contains credential-like or key material and was not read. Ask the user to inspect it, or narrow the request to content that excludes it.'**
+  /// **'Privacy filtering refused this credential location. Turn it off in Settings → AI if the AI may read it.'**
   String get aiAgentErrorFileSensitive;
 
   /// No description provided for @aiAgentErrorFileUnsupported.
@@ -8221,6 +8221,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show replies incrementally as they arrive in Airy and inline terminal tasks'**
   String get aiStreamOutputHint;
+
+  /// No description provided for @aiSecretFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy filtering'**
+  String get aiSecretFilter;
+
+  /// No description provided for @aiSecretFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Files, command output and screens read by AI show passwords, tokens and keys as [REDACTED]; credential locations such as .env and .ssh are refused'**
+  String get aiSecretFilterHint;
+
+  /// No description provided for @aiAgentErrorFileRedacted.
+  ///
+  /// In en, this message translates to:
+  /// **'The new text still contains [REDACTED] from a filtered read; writing it would replace the real values.'**
+  String get aiAgentErrorFileRedacted;
 
   /// No description provided for @linkPermAgent.
   ///
