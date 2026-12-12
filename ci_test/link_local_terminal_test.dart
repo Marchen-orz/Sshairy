@@ -66,7 +66,7 @@ class _FakeLocalProxyShell implements LinkProxyShell {
   }
 }
 
-class _LocalDesktopBridge implements LinkDesktopBridge {
+class _LocalDesktopBridge implements LinkAgentControls {
   final sessionsChangedController = StreamController<void>.broadcast();
   final hostsChangedController = StreamController<void>.broadcast();
   final approvalsChangedController = StreamController<void>.broadcast();
@@ -205,10 +205,45 @@ class _LocalDesktopBridge implements LinkDesktopBridge {
 
   @override
   bool decideApproval(String approvalId, bool allowed) => false;
+  final agentChanges = StreamController<void>.broadcast();
+  var model = 'alpha', mode = 'confirm';
+  final selections = <String>[];
+  CancellationToken? pendingCatalog;
+
   @override
-  LinkAgentSnapshot agentSnapshot() => LinkAgentSnapshot.empty;
+  String get agentBinding => 'conversation-1';
   @override
-  Stream<void> get agentChanged => const Stream.empty();
+  Future<List<String>> agentModels(CancellationToken cancel) async {
+    if (pendingCatalog != null) {
+      pendingCatalog = cancel;
+      await cancel.whenCancelled;
+    }
+    return ['alpha', 'beta'];
+  }
+
+  @override
+  void agentSelectModel(String value) {
+    selections.add(model = value);
+    agentChanges.add(null);
+  }
+
+  @override
+  void agentSelectMode(String value) {
+    selections.add(mode = value);
+    agentChanges.add(null);
+  }
+
+  @override
+  LinkAgentSnapshot agentSnapshot() => LinkAgentSnapshot(
+    binding: agentBinding,
+    model: model,
+    mode: mode,
+    contextWindow: 8192,
+    contextUsedTokens: 2048,
+    contextReported: true,
+  );
+  @override
+  Stream<void> get agentChanged => agentChanges.stream;
   @override
   Future<void> agentSend(String goal) async {}
   @override
@@ -255,6 +290,7 @@ class _LocalDesktopBridge implements LinkDesktopBridge {
     unawaited(sessionsChangedController.close());
     unawaited(hostsChangedController.close());
     unawaited(approvalsChangedController.close());
+    unawaited(agentChanges.close());
   }
 }
 
@@ -357,6 +393,42 @@ void main() {
     desktopBridge.dispose();
     await Future<void>.delayed(const Duration(milliseconds: 20));
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+  });
+
+  test('Airy picker reads desktop models and enforces live approval rights and conversation binding', () async {
+    final device = host.peers.single.deviceId;
+    await host.updatePermissions(device, const LinkPeerPermissions(allowAgent: true, allowApproval: false));
+    await client.setAgentWatch(true);
+    await _waitUntil(() => client.agentAttached);
+    final snapshot = client.remoteAgent;
+    expect(snapshot.model, 'alpha');
+    expect(snapshot.mode, 'confirm');
+    expect(snapshot.canChangeMode, isFalse);
+    expect(snapshot.contextWindow, 8192);
+    expect(snapshot.contextUsedTokens, 2048);
+    expect(snapshot.contextReported, isTrue);
+    final binding = snapshot.binding;
+    expect(await client.agentModels(binding, CancellationToken()), ['alpha', 'beta']);
+    await client.agentSelectMode(binding, 'auto');
+    await client.agentSelectModel('old', 'expired');
+    await client.agentSelectModel(binding, 'beta');
+    await _waitUntil(() => client.remoteAgent.model == 'beta');
+    expect(desktopBridge.selections, ['beta']);
+
+    await host.updatePermissions(device, const LinkPeerPermissions(allowAgent: true));
+    await _waitUntil(() => client.remoteAgent.canChangeMode);
+    await client.agentSelectMode('old', 'auto');
+    await client.agentSelectMode(binding, 'observe');
+    await _waitUntil(() => client.remoteAgent.mode == 'observe');
+    expect(desktopBridge.selections, ['beta', 'observe']);
+
+    final initial = desktopBridge.pendingCatalog = CancellationToken();
+    final cancelled = expectLater(client.agentModels(binding, CancellationToken()), throwsStateError);
+    await _waitUntil(() => desktopBridge.pendingCatalog != initial);
+    await host.updatePermissions(device, const LinkPeerPermissions());
+    await cancelled;
+    expect(desktopBridge.pendingCatalog!.isCancelled, isTrue);
+    expect(client.remoteAgent.model, isEmpty);
   });
 
   test('mirrors desktop local terminal with coalesced output, input, resize, and clean exit', () async {

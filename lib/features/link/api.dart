@@ -8,6 +8,7 @@ export 'application/link_service.dart'
     show
         MirrorAttachment,
         LinkDesktopBridge,
+        LinkAgentControls,
         LinkTerminalResources,
         LinkProxyShell,
         LinkMobileBridge,

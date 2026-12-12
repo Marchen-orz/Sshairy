@@ -55,6 +55,14 @@ class MirrorAttachment {
   final LinkTerminalResources? resources;
 }
 
+/// Optional controls for the current desktop conversation and model destination.
+abstract interface class LinkAgentControls implements LinkDesktopBridge {
+  String get agentBinding;
+  Future<List<String>> agentModels(CancellationToken cancel);
+  void agentSelectModel(String model);
+  void agentSelectMode(String mode);
+}
+
 /// Composition-layer bridge wired on Desktop to connect Sshairy Link to workspace, SSH, hosts, snippets, trust & AI/MCP.
 abstract interface class LinkDesktopBridge {
   List<LinkSessionSummary> listSessions();
@@ -88,7 +96,7 @@ abstract interface class LinkDesktopBridge {
   Stream<void> get approvalsChanged;
   bool decideApproval(String approvalId, bool allowed);
 
-  /// Bounded read-only view of the desktop Airy Agent plus its change signal and the three controls a phone may use.
+  /// Bounded read-only view of the desktop Airy Agent plus its change signal and basic controls.
   LinkAgentSnapshot agentSnapshot();
   Stream<void> get agentChanged;
   Future<void> agentSend(String goal);
@@ -321,6 +329,13 @@ class _ConnectedPeer {
   Object? sharedFilesBinding;
   var acceptsUpdates = false;
   var agentAttached = false;
+  ({String id, CancellationToken cancel})? catalog;
+
+  void cancelCatalog() {
+    catalog?.cancel.cancel();
+    catalog = null;
+  }
+
   String? version;
   List<String> updateAbis = const [];
   final updateLifetime = CancellationToken();
@@ -354,6 +369,7 @@ class _ConnectedPeer {
   }
 
   void cleanup() {
+    cancelCatalog();
     updateLifetime.cancel();
     for (final request in monitorRequests.values) {
       request.cancel.cancel();
@@ -726,8 +742,10 @@ class LinkHostController extends ChangeNotifier {
       }
       if (!permissions.allowAgent && active.agentAttached) {
         active.agentAttached = false;
+        active.cancelCatalog();
         unawaited(active.session.sendMessage({'type': 'agent.state', 'attached': false}).catchError((Object _) {}));
       }
+      _pushAgentTo(active);
       if (permissions.allowApproval) {
         _pushApprovalsTo(active);
       } else {
@@ -1271,6 +1289,29 @@ class LinkHostController extends ChangeNotifier {
         _pushAgentTo(peer);
       case 'agent.detach':
         peer.agentAttached = false;
+        peer.cancelCatalog();
+      case 'agent.models.cancel':
+        if (peer.catalog?.id == msg['reqId']) peer.cancelCatalog();
+      case 'agent.models':
+      case 'agent.model':
+      case 'agent.mode':
+        final controls = bridge;
+        if (!perms.allowAgent || !peer.agentAttached || controls is! LinkAgentControls) return;
+        final binding = msg['binding'];
+        if (binding is! String || binding.isEmpty || binding != controls.agentBinding) {
+          _pushAgentTo(peer);
+          return;
+        }
+        if (type == 'agent.models') {
+          final id = msg['reqId'];
+          if (id is String && id.isNotEmpty && id.length <= 64) {
+            unawaited(_sendAgentModels(peer, controls, binding, id));
+          }
+        } else if (type == 'agent.model') {
+          if (msg['model'] case final String model) controls.agentSelectModel(model);
+        } else if (perms.allowApproval && msg['mode'] is String) {
+          controls.agentSelectMode(msg['mode'] as String);
+        }
       case 'agent.send':
         if (!perms.allowAgent) return;
         final goal = (msg['goal'] as String? ?? '').trim();
@@ -1436,12 +1477,48 @@ class LinkHostController extends ChangeNotifier {
     unawaited(peer.session.sendMessage({'type': 'approvals.list', 'items': items}).catchError((Object _) {}));
   }
 
+  Future<void> _sendAgentModels(_ConnectedPeer peer, LinkAgentControls controls, String binding, String id) async {
+    peer.cancelCatalog();
+    final cancel = CancellationToken();
+    peer.catalog = (id: id, cancel: cancel);
+    final reply = <String, Object?>{'type': 'agent.models.result', 'reqId': id};
+    try {
+      final models = await controls.agentModels(cancel);
+      if (!cancel.isCancelled && binding == controls.agentBinding) {
+        var remaining = linkSnapshotMaxBytes;
+        final ids = <String>[];
+        for (final model in models) {
+          remaining -= utf8.encode(jsonEncode(model)).length + 1;
+          if (remaining < 0) break;
+          ids.add(model);
+        }
+        reply['models'] = ids;
+      }
+    } on Object {
+      // Missing models signals failure without forwarding provider errors or credentials.
+    } finally {
+      if (peer.catalog?.cancel == cancel) peer.catalog = null;
+    }
+    if (cancel.isCancelled ||
+        peer.session.isClosed ||
+        !peer.agentAttached ||
+        _findPeer(peer.deviceId)?.permissions.allowAgent != true) {
+      return;
+    }
+    await peer.session.sendMessage(reply).catchError((Object _) {});
+  }
+
   void _pushAgentTo(_ConnectedPeer peer) {
     final record = _findPeer(peer.deviceId);
     if (!peer.agentAttached || record == null || !record.permissions.allowAgent || peer.session.isClosed) return;
     unawaited(
       peer.session
-          .sendMessage({'type': 'agent.state', 'attached': true, ...bridge.agentSnapshot().toJson()})
+          .sendMessage({
+            'type': 'agent.state',
+            'attached': true,
+            ...bridge.agentSnapshot().toJson(),
+            'canChangeMode': record.permissions.allowApproval,
+          })
           .catchError((Object _) {}),
     );
   }
@@ -1604,6 +1681,15 @@ class LinkClientController extends ChangeNotifier {
   List<LinkApprovalItem> _approvals = const [];
   LinkAgentSnapshot _agent = LinkAgentSnapshot.empty;
   var _agentWanted = false, _agentAttached = false;
+  final _catalogWaiters = <String, Completer<List<String>?>>{};
+
+  void _clearCatalogWaiters() {
+    for (final waiter in _catalogWaiters.values) {
+      waiter.complete(null);
+    }
+    _catalogWaiters.clear();
+  }
+
   LinkSyncSummary? _lastSync;
   LinkCredentialBundle? _pendingCredentialOffer;
   LinkPasswordSyncStatus _passwordSyncStatus = LinkPasswordSyncStatus.idle;
@@ -1660,6 +1746,7 @@ class LinkClientController extends ChangeNotifier {
   /// Starts (or stops) following the desktop Airy Agent; it is re-attached after every reconnect.
   Future<void> setAgentWatch(bool watch) async {
     _agentWanted = watch;
+    if (!watch) _clearCatalogWaiters();
     final session = _session;
     if (!connected || session == null) return;
     await session.sendMessage({'type': watch ? 'agent.attach' : 'agent.detach'}).catchError((Object _) {});
@@ -1674,6 +1761,32 @@ class LinkClientController extends ChangeNotifier {
     if (!connected || session == null || !_agentAttached) return;
     await session.sendMessage({'type': type, ...extra});
   }
+
+  Future<List<String>> agentModels(String binding, CancellationToken cancel) async {
+    final session = _session;
+    if (session == null || !_agentAttached || _agent.binding != binding || cancel.isCancelled) {
+      throw StateError('agentUnavailable');
+    }
+    final id = newId();
+    final waiter = Completer<List<String>?>();
+    _catalogWaiters[id] = waiter;
+    try {
+      await session.sendMessage({'type': 'agent.models', 'binding': binding, 'reqId': id});
+      final models = await Future.any([waiter.future, cancel.whenCancelled.then((_) => null)])
+          .timeout(const Duration(seconds: 15));
+      if (models == null || !_agentAttached || _agent.binding != binding) throw StateError('catalogUnavailable');
+      return models;
+    } finally {
+      if (_catalogWaiters.remove(id) != null && !session.isClosed) {
+        unawaited(session.sendMessage({'type': 'agent.models.cancel', 'reqId': id}).catchError((Object _) {}));
+      }
+    }
+  }
+
+  Future<void> agentSelectModel(String binding, String model) =>
+      sendAgent('agent.model', {'binding': binding, 'model': model});
+  Future<void> agentSelectMode(String binding, String mode) =>
+      sendAgent('agent.mode', {'binding': binding, 'mode': mode});
 
   Future<void> agentSend(String goal) => sendAgent('agent.send', {'goal': goal});
   Future<void> agentStop() => sendAgent('agent.stop');
@@ -2134,6 +2247,7 @@ class LinkClientController extends ChangeNotifier {
       if (!waiter.isCompleted) waiter.completeError(const LinkException(LinkErrorKind.network));
     }
     _monitorWaiters.clear();
+    _clearCatalogWaiters();
     for (final waiter in _connectWaiters.values) {
       if (!waiter.isCompleted) waiter.complete(false);
     }
@@ -2600,8 +2714,13 @@ class LinkClientController extends ChangeNotifier {
         ];
         _notify();
 
+      case 'agent.models.result':
+        final models = msg['models'];
+        _catalogWaiters.remove(msg['reqId'])?.complete(models is List ? models.whereType<String>().toList() : null);
+
       case 'agent.state':
-        _agentAttached = msg['attached'] == true;
+        _agentAttached = _agentWanted && msg['attached'] == true;
+        if (!_agentAttached) _clearCatalogWaiters();
         _agent = _agentAttached ? LinkAgentSnapshot.fromJson(msg) : LinkAgentSnapshot.empty;
         _notify();
 

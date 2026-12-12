@@ -141,11 +141,23 @@ class _RemoteAiryPanelState extends ConsumerState<RemoteAiryPanel> {
           );
         }
         final snapshot = _link.remoteAgent;
+        final binding = snapshot.binding;
         return RemoteAgentPanel(
           view: _mirror,
           listenable: _mirror,
           enabled: snapshot.configured,
           target: snapshot.host,
+          model: snapshot.model,
+          binding: binding,
+          loadModels: snapshot.model.isEmpty ? null : (cancel) => _link.agentModels(binding, cancel),
+          onModelChanged: binding.isEmpty ? null : (model) => unawaited(_link.agentSelectModel(binding, model)),
+          mode: AgentPermissionMode.values.where((mode) => mode.name == snapshot.mode).firstOrNull,
+          onModeChanged: binding.isEmpty || !snapshot.canChangeMode
+              ? null
+              : (mode) => unawaited(_link.agentSelectMode(binding, mode.name)),
+          contextUsedTokens: snapshot.contextUsedTokens,
+          contextWindow: snapshot.contextWindow,
+          contextReported: snapshot.contextReported,
           error: snapshot.error,
           onSend: (text) => unawaited(_link.agentSend(text)),
           onStop: () => unawaited(_link.agentStop()),

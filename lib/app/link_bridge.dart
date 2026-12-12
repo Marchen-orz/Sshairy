@@ -28,7 +28,7 @@ import 'mcp/controller.dart';
 
 /// Composition-layer bridge connecting desktop [LinkHostController] to local terminals, SSH, hosts,
 /// snippets, trust store, opt-in credentials, and Airy Agent / MCP approvals (docs/MOBILE.md §4, §6).
-class AppLinkDesktopBridge implements LinkDesktopBridge {
+class AppLinkDesktopBridge implements LinkAgentControls {
   AppLinkDesktopBridge(this._ref) {
     _sessionsSub = _ref.listen<Map<SessionId, TerminalSession>>(
       terminalSessionsProvider,
@@ -41,6 +41,11 @@ class AppLinkDesktopBridge implements LinkDesktopBridge {
     _agent = _ref.read(agentRuntimeProvider);
     _agent.addListener(_onApprovalsChanged);
     _agent.addListener(_onAgentChanged);
+    _profileSub = _ref.listen(effectiveAgentProfileProvider, (_, _) {
+      _profileGeneration = newId();
+      _onAgentChanged();
+    });
+    _modeSub = _ref.listen(selectedAgentPermissionModeProvider, (_, _) => _onAgentChanged());
     _mcp = _ref.read(mcpControllerProvider);
     _mcp.addListener(_onApprovalsChanged);
   }
@@ -49,6 +54,9 @@ class AppLinkDesktopBridge implements LinkDesktopBridge {
   late final ProviderSubscription<Map<SessionId, TerminalSession>> _sessionsSub;
   late final ProviderSubscription<List<Host>> _hostsSub;
   late final AgentRuntime _agent;
+  late final ProviderSubscription<ModelProfile?> _profileSub;
+  late final ProviderSubscription<AgentPermissionMode> _modeSub;
+  String _profileGeneration = newId();
   late final McpController _mcp;
 
   final _sessionsChanged = StreamController<void>.broadcast();
@@ -126,16 +134,58 @@ class AppLinkDesktopBridge implements LinkDesktopBridge {
   @override
   Stream<void> get agentChanged => _agentChanged.stream;
 
+  // Bind picker actions to the same conversation and configuration without disclosing the endpoint.
+  @override
+  String get agentBinding {
+    final config = _ref.read(aiConfigurationProvider);
+    if (!config.enabled || config.loadFailed || config.profile == null) return '';
+    final conversation = _ref.read(agentConversationsProvider).selectedId;
+    return '$conversation:$_profileGeneration';
+  }
+
+  @override
+  Future<List<String>> agentModels(CancellationToken cancel) async {
+    final profile = _ref.read(aiConfigurationProvider).profile;
+    if (_agent.busy || profile == null || agentBinding.isEmpty) throw StateError('agentUnavailable');
+    return _ref
+        .read(aiModelCatalogProvider)
+        .list(
+          protocol: profile.protocol,
+          endpoint: profile.endpoint,
+          credentialIdentity: profile.identity,
+          cancel: cancel,
+        );
+  }
+
+  @override
+  void agentSelectModel(String model) {
+    if (_agent.busy || !ModelProfile.validModelId(model)) return;
+    _ref.read(selectedAgentModelProvider.notifier).select(model);
+  }
+
+  @override
+  void agentSelectMode(String mode) {
+    final selected = AgentPermissionMode.values.where((value) => value.name == mode).firstOrNull;
+    if (selected != null) _ref.read(selectedAgentPermissionModeProvider.notifier).select(selected);
+  }
+
   @override
   LinkAgentSnapshot agentSnapshot() {
+    final profile = _ref.read(effectiveAgentProfileProvider);
+    final binding = agentBinding;
     final hostId = _ref.read(agentComposerProvider).host;
     final host = hostId == null ? null : _ref.read(hostsProvider).where((h) => h.id == hostId).firstOrNull;
     return LinkAgentSnapshot(
       phase: _agent.phase.name,
       busy: _agent.busy,
-      configured: _ref.read(aiConfigurationProvider).profile != null,
+      configured: binding.isNotEmpty,
       error: _agent.error,
-      mode: _agent.permissionMode.name,
+      mode: _ref.read(selectedAgentPermissionModeProvider).name,
+      model: profile?.model ?? '',
+      binding: binding,
+      contextUsedTokens: _agent.contextUsedTokens,
+      contextWindow: _agent.contextWindow > 0 ? _agent.contextWindow : profile?.contextWindow ?? 0,
+      contextReported: _agent.contextReported,
       host: host?.title ?? '',
       pausedAfter: _agent.pausedAfter,
       reviewing: _agent.reviewing,
@@ -652,6 +702,8 @@ class AppLinkDesktopBridge implements LinkDesktopBridge {
   void dispose() {
     _sessionsSub.close();
     _hostsSub.close();
+    _profileSub.close();
+    _modeSub.close();
     for (final s in _watchedSessions.values) {
       s.removeListener(_emitSessionsChanged);
     }

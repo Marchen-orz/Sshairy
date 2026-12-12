@@ -12,7 +12,6 @@ import '../../../foundation/secret.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/model_catalog.dart';
 import '../domain/model.dart';
-import '../domain/model_catalog.dart';
 
 /// Settings and the composer use the same explicit, searchable provider directory.
 class AiModelPicker extends ConsumerStatefulWidget {
@@ -20,18 +19,33 @@ class AiModelPicker extends ConsumerStatefulWidget {
     super.key,
     required this.value,
     required this.onChanged,
-    required this.protocol,
+    required ModelProtocol this.protocol,
     required this.endpoint,
     this.credentialIdentity,
     this.draftKey,
     this.compact = false,
     this.label,
     this.footer,
-  });
+  }) : loadRemote = null;
 
+  const AiModelPicker.remote({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    required Future<List<String>> Function(CancellationToken) load,
+  }) : loadRemote = load,
+       compact = true,
+       endpoint = '',
+       protocol = null,
+       credentialIdentity = null,
+       draftKey = null,
+       label = null,
+       footer = null;
+
+  final Future<List<String>> Function(CancellationToken)? loadRemote;
   final String value, endpoint;
   final ValueChanged<String>? onChanged;
-  final ModelProtocol protocol;
+  final ModelProtocol? protocol;
   final String? credentialIdentity, label;
   final Secret? draftKey;
   final bool compact;
@@ -71,23 +85,24 @@ class _AiModelPickerState extends ConsumerState<AiModelPicker> {
     _cancel = cancel;
     final value = widget.value, protocol = widget.protocol, endpoint = widget.endpoint;
     final credentialIdentity = widget.credentialIdentity, draftKey = widget.draftKey, footer = widget.footer;
-    final catalog = ref.read(aiModelCatalogProvider);
+    final load =
+        widget.loadRemote ??
+        (CancellationToken token) => ref
+            .read(aiModelCatalogProvider)
+            .list(
+              protocol: protocol!,
+              endpoint: endpoint,
+              credentialIdentity: credentialIdentity,
+              draftKey: draftKey,
+              cancel: token,
+            );
     final anchor = anchorOf(_anchor.currentContext!);
     final selected = await showAnchoredPopup<String>(
       context: context,
       anchor: anchor,
       width: max(anchor.width, WorkspaceSize.toolPanelMin),
       maxHeight: WorkspaceSize.toolPanel,
-      builder: (_) => _Models(
-        catalog: catalog,
-        value: value,
-        protocol: protocol,
-        endpoint: endpoint,
-        credentialIdentity: credentialIdentity,
-        draftKey: draftKey,
-        cancel: cancel,
-        footer: footer,
-      ),
+      builder: (_) => _Models(load: load, value: value, cancel: cancel, footer: footer),
     );
     if (mounted && !cancel.isCancelled && selected != null) {
       widget.onChanged?.call(selected);
@@ -99,7 +114,7 @@ class _AiModelPickerState extends ConsumerState<AiModelPicker> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final enabled = widget.onChanged != null && widget.endpoint.trim().isNotEmpty;
+    final enabled = widget.onChanged != null && (widget.loadRemote != null || widget.endpoint.trim().isNotEmpty);
     final label = widget.value.isEmpty ? l.aiConfigModel : widget.value;
     final content = Row(
       children: [
@@ -174,24 +189,12 @@ class _AiModelPickerState extends ConsumerState<AiModelPicker> {
 }
 
 class _Models extends StatefulWidget {
-  const _Models({
-    required this.catalog,
-    required this.value,
-    required this.protocol,
-    required this.endpoint,
-    required this.cancel,
-    this.credentialIdentity,
-    this.draftKey,
-    this.footer,
-  });
+  const _Models({required this.load, required this.value, required this.cancel, this.footer});
 
   final WidgetBuilder? footer;
-  final ModelCatalog catalog;
-  final String value, endpoint;
-  final ModelProtocol protocol;
+  final Future<List<String>> Function(CancellationToken) load;
+  final String value;
   final CancellationToken cancel;
-  final String? credentialIdentity;
-  final Secret? draftKey;
 
   @override
   State<_Models> createState() => _ModelsState();
@@ -236,13 +239,7 @@ class _ModelsState extends State<_Models> {
       _failure = null;
     });
     try {
-      final models = await widget.catalog.list(
-        protocol: widget.protocol,
-        endpoint: widget.endpoint,
-        credentialIdentity: widget.credentialIdentity,
-        draftKey: widget.draftKey,
-        cancel: cancel,
-      );
+      final models = await widget.load(cancel);
       if (!mounted || generation != _generation || widget.cancel.isCancelled) {
         return;
       }
@@ -265,9 +262,6 @@ class _ModelsState extends State<_Models> {
     _ => l.aiModelsLoadFailed,
   };
 
-  bool _valid(String value) =>
-      value.isNotEmpty && value.length <= 256 && !RegExp(r'[\x00-\x20\x7f-\x9f]').hasMatch(value);
-
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -278,7 +272,7 @@ class _ModelsState extends State<_Models> {
         widget.value.toLowerCase().contains(query.toLowerCase())) {
       matches.insert(0, widget.value);
     }
-    final custom = _valid(query) && !matches.contains(query);
+    final custom = ModelProfile.validModelId(query) && !matches.contains(query);
     final available = !widget.cancel.isCancelled;
     return PopupSurface(
       padding: const EdgeInsets.all(Space.sm),
@@ -304,7 +298,7 @@ class _ModelsState extends State<_Models> {
                     ),
                     onChanged: (_) => setState(() {}),
                     onSubmitted: (_) {
-                      if (available && _valid(query) && _search.value.composing.isCollapsed) {
+                      if (available && ModelProfile.validModelId(query) && _search.value.composing.isCollapsed) {
                         Navigator.pop(context, query);
                       }
                     },

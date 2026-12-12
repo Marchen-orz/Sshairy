@@ -10,6 +10,8 @@ export 'application/agent_view.dart';
 export 'application/composer.dart';
 export 'application/target.dart';
 export 'application/permission_mode.dart';
+export 'application/model_selection.dart' show effectiveAgentProfileProvider, selectedAgentModelProvider;
+export 'application/model_catalog.dart' show aiModelCatalogProvider;
 export 'application/conversations.dart';
 export 'adapters/conversation_route.dart' show conversationRouteFingerprint;
 export 'application/providers.dart';

@@ -436,6 +436,12 @@ class LinkAgentSnapshot {
     this.configured = true,
     this.error,
     this.mode = '',
+    this.model = '',
+    this.binding = '',
+    this.canChangeMode = false,
+    this.contextUsedTokens = 0,
+    this.contextWindow = 0,
+    this.contextReported = false,
     this.host = '',
     this.entries = const [],
     this.pausedAfter,
@@ -445,7 +451,9 @@ class LinkAgentSnapshot {
   static const maxEntries = 60;
   static const empty = LinkAgentSnapshot();
 
-  final String phase, mode, host;
+  final String phase, mode, host, model, binding;
+  final bool canChangeMode, contextReported;
+  final int contextUsedTokens, contextWindow;
   final bool busy, configured, reviewing;
   final int? pausedAfter;
   final String? error;
@@ -457,6 +465,12 @@ class LinkAgentSnapshot {
     'configured': configured,
     'error': error,
     'mode': mode,
+    'model': model,
+    'binding': binding,
+    'canChangeMode': canChangeMode,
+    'contextUsedTokens': contextUsedTokens,
+    'contextWindow': contextWindow,
+    'contextReported': contextReported,
     'host': host,
     'pausedAfter': pausedAfter,
     'reviewing': reviewing,
@@ -471,6 +485,12 @@ class LinkAgentSnapshot {
     configured: j['configured'] != false,
     error: j['error'] as String?,
     mode: j['mode'] as String? ?? '',
+    model: j['model'] as String? ?? '',
+    binding: j['binding'] as String? ?? '',
+    canChangeMode: j['canChangeMode'] == true,
+    contextUsedTokens: j['contextUsedTokens'] as int? ?? 0,
+    contextWindow: j['contextWindow'] as int? ?? 0,
+    contextReported: j['contextReported'] == true,
     host: j['host'] as String? ?? '',
     pausedAfter: j['pausedAfter'] as int?,
     reviewing: j['reviewing'] == true,

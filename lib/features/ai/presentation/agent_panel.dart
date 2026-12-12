@@ -13,6 +13,7 @@ import '../../../design/popup.dart';
 import '../../../design/privacy.dart';
 import '../../../design/text_prompt.dart';
 import '../../../design/theme.dart';
+import '../../../foundation/cancellation.dart';
 import '../../../foundation/ids.dart';
 import '../../../foundation/privacy.dart';
 import '../../../l10n/app_localizations.dart';
@@ -666,7 +667,13 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                                               : ref.read(selectedAgentModelProvider.notifier).select,
                                           footer: (_) => const _ReasoningOptions(),
                                         );
-                                  final usage = _ContextUsage(runtime: runtime, window: profile?.contextWindow ?? 0);
+                                  final usage = _ContextUsage(
+                                    used: runtime.contextUsedTokens,
+                                    total: runtime.contextWindow > 0
+                                        ? runtime.contextWindow
+                                        : profile?.contextWindow ?? 0,
+                                    reported: runtime.contextReported,
+                                  );
                                   final permission = _PermissionPicker(
                                     compact: toolbar.maxWidth < 480 * MediaQuery.textScalerOf(context).scale(1),
                                     mode: permissionMode,
@@ -751,6 +758,15 @@ class RemoteAgentPanel extends StatefulWidget {
     required this.onSend,
     required this.onStop,
     this.error,
+    this.model = '',
+    this.binding = '',
+    this.loadModels,
+    this.onModelChanged,
+    this.mode,
+    this.onModeChanged,
+    this.contextUsedTokens = 0,
+    this.contextWindow = 0,
+    this.contextReported = false,
   });
 
   final AgentConversationView view;
@@ -760,6 +776,13 @@ class RemoteAgentPanel extends StatefulWidget {
   final String? error;
   final ValueChanged<String> onSend;
   final VoidCallback onStop;
+  final String model, binding;
+  final Future<List<String>> Function(CancellationToken)? loadModels;
+  final ValueChanged<String>? onModelChanged;
+  final AgentPermissionMode? mode;
+  final ValueChanged<AgentPermissionMode>? onModeChanged;
+  final int contextUsedTokens, contextWindow;
+  final bool contextReported;
 
   @override
   State<RemoteAgentPanel> createState() => _RemoteAgentPanelState();
@@ -885,23 +908,55 @@ class _RemoteAgentPanelState extends State<RemoteAgentPanel> {
                       ),
                     ),
                     const SizedBox(height: Space.sm),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: view.busy
-                          ? IconButton.filledTonal(
-                              tooltip: l.stop,
-                              onPressed: widget.onStop,
-                              style: actionStyle,
-                              icon: const Icon(AppIcons.stop_rounded, size: 16),
-                            )
-                          : IconButton.filled(
-                              tooltip: l.aiAgentSendShortcut,
-                              onPressed: !widget.enabled || _goal.text.trim().isEmpty ? null : _send,
-                              style: actionStyle.merge(
-                                IconButton.styleFrom(foregroundColor: theme.colorScheme.onPrimary),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: widget.loadModels == null
+                              ? const SizedBox.shrink()
+                              : KeyedSubtree(
+                                  key: ValueKey(widget.binding),
+                                  child: AiModelPicker.remote(
+                                    key: const ValueKey('ai-agent-model'),
+                                    value: widget.model,
+                                    load: widget.loadModels!,
+                                    onChanged: widget.enabled && !view.busy ? widget.onModelChanged : null,
+                                  ),
+                                ),
+                        ),
+                        if (widget.contextWindow > 0) ...[
+                          const SizedBox(width: Space.xs),
+                          _ContextUsage(
+                            used: widget.contextUsedTokens,
+                            total: widget.contextWindow,
+                            reported: widget.contextReported,
+                            tapToShow: true,
+                          ),
+                        ],
+                        if (widget.mode case final mode?) ...[
+                          const SizedBox(width: Space.sm),
+                          _PermissionPicker(
+                            compact: constraints.maxWidth < 480 * MediaQuery.textScalerOf(context).scale(1),
+                            mode: mode,
+                            onChanged: widget.enabled ? widget.onModeChanged : null,
+                          ),
+                        ],
+                        const SizedBox(width: Space.sm),
+                        view.busy
+                            ? IconButton.filledTonal(
+                                tooltip: l.stop,
+                                onPressed: widget.onStop,
+                                style: actionStyle,
+                                icon: const Icon(AppIcons.stop_rounded, size: 16),
+                              )
+                            : IconButton.filled(
+                                tooltip: l.aiAgentSendShortcut,
+                                onPressed: !widget.enabled || _goal.text.trim().isEmpty ? null : _send,
+                                style: actionStyle.merge(
+                                  IconButton.styleFrom(foregroundColor: theme.colorScheme.onPrimary),
+                                ),
+                                icon: Icon(AppIcons.arrow_upward_rounded, size: 16),
                               ),
-                              icon: Icon(AppIcons.arrow_upward_rounded, size: 16),
-                            ),
+                      ],
                     ),
                   ],
                 ),
@@ -1042,22 +1097,21 @@ class _Flows extends StatelessWidget {
 }
 
 class _ContextUsage extends StatelessWidget {
-  const _ContextUsage({required this.runtime, required this.window});
-  final AgentRuntime runtime;
-  final int window;
+  const _ContextUsage({required this.used, required this.total, required this.reported, this.tapToShow = false});
+  final int used, total;
+  final bool reported, tapToShow;
 
   @override
   Widget build(BuildContext context) {
-    final total = runtime.contextWindow > 0 ? runtime.contextWindow : window;
-    final used = runtime.contextUsedTokens;
     final ratio = total > 0 ? (used / total).clamp(0.0, 1.0) : 0.0;
     final percent = (ratio * 100).ceil();
     final l = AppLocalizations.of(context);
-    final label = runtime.contextReported
+    final label = reported
         ? l.aiAgentContextUsageReported(percent, used, total)
         : l.aiAgentContextUsage(percent, used, total);
     return Tooltip(
       message: label,
+      triggerMode: tapToShow ? TooltipTriggerMode.tap : null,
       child: Semantics(
         label: label,
         child: Row(

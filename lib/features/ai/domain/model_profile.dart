@@ -25,10 +25,7 @@ class ModelProfile {
     this.contextWindow = 1000000,
     this.reasoningEffort = ReasoningEffort.modelDefault,
   }) : endpoint = normalizeEndpoint(endpoint) {
-    if (model.trim().isEmpty ||
-        model != model.trim() ||
-        model.length > 256 ||
-        _controls.hasMatch(model) ||
+    if (!validModelId(model) ||
         maxOutputTokens < 1 ||
         maxOutputTokens > 65536 ||
         contextWindow < 1024 ||
@@ -37,6 +34,9 @@ class ModelProfile {
       throw const FormatException('invalidModelProfile');
     }
   }
+
+  static bool validModelId(String model) =>
+      model.isNotEmpty && model.length <= 256 && model == model.trim() && !_controls.hasMatch(model);
 
   final ModelProtocol protocol;
   final String endpoint;
