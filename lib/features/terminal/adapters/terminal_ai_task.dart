@@ -212,7 +212,7 @@ extension _TerminalAiTask on TerminalSession {
   }) async {
     var context = readAiContext();
     if (_aiTask != null || instruction.trim().isEmpty || !service.canGenerate(context)) return;
-    final task = _aiTask = _AiTask(instruction.trim(), maxSteps, style);
+    final task = _aiTask = _AiTask(instruction.trim(), terminalAiTaskLimit(instruction, maxSteps), style);
     task.changes = service.changes.listen((_) {
       if (identical(_aiTask, task)) _stopAiTask();
     });
@@ -223,10 +223,11 @@ extension _TerminalAiTask on TerminalSession {
         if (erased != InsertResult.sent || !identical(_aiTask, task)) return;
         context = readAiContext();
       }
+      final previous = readAiExchanges(context);
       var heading = task.instruction;
       while (identical(_aiTask, task) && context.ready && context.draft!.isEmpty) {
         final sequence = _inputSequence, history = readAiHistory(context);
-        final previous = task.executed.isEmpty ? readAiExchanges(context) : const <TerminalAiExchange>[];
+        final stepsLeft = task.maxSteps - task.executed.length;
         _aiPrint(task, heading);
         _setAiTaskThinking(task, true);
         task.streamed = '';
@@ -239,9 +240,9 @@ extension _TerminalAiTask on TerminalSession {
             task.cancel,
             history: history,
             steps: List.unmodifiable(task.executed),
-            stepsLeft: task.maxSteps - task.executed.length,
+            stepsLeft: stepsLeft,
             previous: previous,
-            onMessage: streamOutput
+            onMessage: streamOutput && stepsLeft > 0
                 ? (partial) {
                     if (identical(_aiTask, task) && _inputSequence == sequence) _aiStream(task, partial);
                   }
@@ -256,6 +257,8 @@ extension _TerminalAiTask on TerminalSession {
         }
         // A `cd` result may still be resolving the directory; reconnects stop the task in _resetCommandDraft.
         if (!identical(_aiTask, task) || _inputSequence != sequence) return;
+        // An over-budget plan must not appear as a new action or become the next task's context.
+        if (stepsLeft <= 0 && step.kind == TerminalAiGenerationKind.command) return;
         final message = _aiClean(step.message ?? '');
         if (!failed && task.streamed.isNotEmpty && message.startsWith(task.streamed.trimRight())) {
           _aiStream(task, message);
@@ -264,9 +267,7 @@ extension _TerminalAiTask on TerminalSession {
         }
         task.streamed = '';
         if (!failed && message.isNotEmpty) task.reply = message;
-        final command = step.kind == TerminalAiGenerationKind.command && task.executed.length < task.maxSteps
-            ? step.command
-            : null;
+        final command = step.kind == TerminalAiGenerationKind.command ? step.command : null;
         final prompt = await _aiPrompt(task);
         if (command == null || prompt == null || !validTerminalAiCommand(command)) return;
         final ran = await _aiRun(task, prompt, command);
