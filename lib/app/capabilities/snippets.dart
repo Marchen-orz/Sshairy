@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../foundation/result.dart';
 import '../../features/capabilities/api.dart';
 import '../../features/terminal/api.dart';
 import '../../features/snippets/api.dart';
+import '../../design/interface_style.dart';
 
 List<Capability> snippetCapabilities(Ref ref) {
   Snippets snippets() => ref.read(snippetsProvider.notifier);
@@ -98,7 +98,7 @@ List<PaletteEntry> snippetPaletteEntries(PaletteContext c) => [
       title: '${c.l.insertSnippet} · ${s.label}',
       subtitle: s.tags.join(' · '),
       keywords: s.text,
-      icon: Icons.code,
+      icon: AppIcons.code,
       // Key snippets skip the capability: it only pastes, and raw keys are not a JSON action.
       run: s.isKeys
           ? () => c.ref.read(snippetsProvider.notifier).send(s.id)

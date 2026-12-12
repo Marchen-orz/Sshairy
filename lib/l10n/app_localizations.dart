@@ -1124,6 +1124,48 @@ abstract class AppLocalizations {
   /// **'Sakura Pink'**
   String get themeNamePink;
 
+  /// No description provided for @interfaceStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface style'**
+  String get interfaceStyle;
+
+  /// No description provided for @styleNameClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get styleNameClear;
+
+  /// No description provided for @styleNameCumulus.
+  ///
+  /// In en, this message translates to:
+  /// **'Cumulus'**
+  String get styleNameCumulus;
+
+  /// No description provided for @styleIntroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New interface style: Cumulus'**
+  String get styleIntroTitle;
+
+  /// No description provided for @styleIntroBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Soft depth and a new icon set, same colors. Switch back anytime in Settings › Appearance.'**
+  String get styleIntroBody;
+
+  /// No description provided for @styleIntroTry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try Cumulus'**
+  String get styleIntroTry;
+
+  /// No description provided for @styleIntroKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep current'**
+  String get styleIntroKeep;
+
   /// No description provided for @navigationExpand.
   ///
   /// In en, this message translates to:

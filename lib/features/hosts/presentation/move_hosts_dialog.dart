@@ -70,7 +70,7 @@ class _MoveHostsDialogState extends ConsumerState<MoveHostsDialog> {
             options: [
               AppOption('', l.importNoGroup),
               for (final path in library.groupPaths)
-                AppOption(library.groupIdFor(path)!, path, icon: Icons.folder_outlined),
+                AppOption(library.groupIdFor(path)!, path, icon: AppIcons.folder_outlined),
             ],
             onChanged: _saving ? null : (value) => setState(() => _group = value),
           ),

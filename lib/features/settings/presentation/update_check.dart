@@ -232,7 +232,7 @@ class UpdateAvailableButton extends ConsumerWidget {
       icon: Badge(
         smallSize: 6,
         backgroundColor: Theme.of(context).colorScheme.primary,
-        child: const Icon(Icons.system_update_alt, size: 18),
+        child: Icon(AppIcons.system_update_alt, size: 18),
       ),
     );
   }
@@ -445,12 +445,7 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
       if (ready.path != null && ready.sha256 != null) {
         try {
           await store.write(
-            UpdateRecord(
-              version: widget.latest.version,
-              path: ready.path!,
-              size: ready.received,
-              sha256: ready.sha256,
-            ),
+            UpdateRecord(version: widget.latest.version, path: ready.path!, size: ready.received, sha256: ready.sha256),
           );
         } on Object {
           // A read-only update store still lets this dialog install what it just downloaded.

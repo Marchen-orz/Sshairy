@@ -31,9 +31,9 @@ class ForwardingPanel extends ConsumerWidget {
             Expanded(child: Text(l.portForwarding, style: Theme.of(context).textTheme.titleMedium)),
             IconButton(
               onPressed: () => showSideDrawer<void>(context, (_) => const _ForwardEditor()),
-              icon: const Icon(Icons.add),
+              icon: Icon(AppIcons.add),
             ),
-            IconButton(tooltip: l.closePane, onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+            IconButton(tooltip: l.closePane, onPressed: () => Navigator.pop(context), icon: Icon(AppIcons.close)),
           ],
         ),
         const SizedBox(height: Space.md),
@@ -172,24 +172,24 @@ class _RuleCard extends ConsumerWidget {
                   ),
                 ),
                 if (forward.connections > 0) ...[
-                  const Icon(Icons.swap_horiz, size: 14),
+                  Icon(AppIcons.swap_horiz, size: 14),
                   const SizedBox(width: Space.xs),
                   Text('${forward.connections}', style: theme.textTheme.bodySmall),
                 ],
                 IconButton(
                   tooltip: forward.active ? l.stop : l.fwStart,
                   onPressed: stopping ? null : () => _toggle(context, ref),
-                  icon: Icon(forward.active ? Icons.stop : Icons.play_arrow, size: 16),
+                  icon: Icon(forward.active ? AppIcons.stop : AppIcons.play_arrow, size: 16),
                 ),
                 IconButton(
                   tooltip: l.edit,
                   onPressed: forward.active ? null : () => showSideDrawer<void>(context, (_) => _ForwardEditor(rule)),
-                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  icon: Icon(AppIcons.edit_outlined, size: 16),
                 ),
                 IconButton(
                   tooltip: l.delete,
                   onPressed: forward.active ? null : () => _delete(context, ref),
-                  icon: const Icon(Icons.delete_outline, size: 16),
+                  icon: Icon(AppIcons.delete_outline, size: 16),
                 ),
               ],
             ),
@@ -223,9 +223,9 @@ class _PhaseMark extends StatelessWidget {
         ForwardPhase.starting ||
         ForwardPhase.reconnecting ||
         ForwardPhase.stopping => const CircularProgressIndicator(strokeWidth: 2),
-        ForwardPhase.running => Icon(Icons.circle, size: 12, color: scheme.primary),
-        ForwardPhase.failed || ForwardPhase.stopFailed => Icon(Icons.circle, size: 12, color: scheme.error),
-        ForwardPhase.stopped => Icon(Icons.circle_outlined, size: 12, color: scheme.outline),
+        ForwardPhase.running => Icon(AppIcons.circle, size: 12, color: scheme.primary),
+        ForwardPhase.failed || ForwardPhase.stopFailed => Icon(AppIcons.circle, size: 12, color: scheme.error),
+        ForwardPhase.stopped => Icon(AppIcons.circle_outlined, size: 12, color: scheme.outline),
       },
     );
   }
@@ -392,7 +392,7 @@ class _ForwardEditorState extends ConsumerState<_ForwardEditor> {
                     decoration: InputDecoration(
                       labelText: l.fwListen,
                       hintText: '127.0.0.1',
-                      prefixIcon: Icon(remote ? Icons.dns_outlined : Icons.computer_outlined, size: 16),
+                      prefixIcon: Icon(remote ? AppIcons.dns_outlined : AppIcons.computer_outlined, size: 16),
                       helperText: exposed ? l.fwExposed : null,
                       helperStyle: TextStyle(color: scheme.error),
                     ),
@@ -411,7 +411,7 @@ class _ForwardEditorState extends ConsumerState<_ForwardEditor> {
                       decoration: InputDecoration(
                         labelText: l.fwDestination,
                         hintText: '127.0.0.1',
-                        prefixIcon: Icon(remote ? Icons.computer_outlined : Icons.dns_outlined, size: 16),
+                        prefixIcon: Icon(remote ? AppIcons.computer_outlined : AppIcons.dns_outlined, size: 16),
                       ),
                     ),
                     TextField(

@@ -271,11 +271,11 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                       pickHost: true,
                       toolbarActions: [
                         if (!hasGrid)
-                          _action(l.addFilePane, Icons.add, () => _add(browser), const ValueKey('files-add-pane')),
+                          _action(l.addFilePane, AppIcons.add, () => _add(browser), const ValueKey('files-add-pane')),
                         if (hasColumns)
                           _action(
                             l.closeFilePane,
-                            Icons.close,
+                            AppIcons.close,
                             () => _close(browser),
                             const ValueKey('files-close-pane'),
                           ),
@@ -525,7 +525,7 @@ class _SideFilesPanelState extends ConsumerState<SideFilesPanel> {
         if (widget.directory != null && _hostFollows)
           AppIconToggle(
             size: 28,
-            icon: const Icon(Icons.sync_alt, size: 16),
+            icon: Icon(AppIcons.sync_alt, size: 16),
             tooltip: AppLocalizations.of(context).followTerminalDirectory,
             value: ref.watch(_followSetting),
             onChanged: (enabled) =>
@@ -606,7 +606,7 @@ class TransfersButton extends ConsumerWidget {
         ref.watch(transfersProvider.select((ts) => ts.where((t) => t.state.active).length)) +
         ref.watch(editProgressProvider.select((p) => p.length));
     final notice = ref.watch(_noticeProvider);
-    const icon = Icon(Icons.swap_vert, size: 16);
+    final icon = Icon(AppIcons.swap_vert, size: 16);
     return IconButton(
       tooltip: l.transfers,
       onPressed: () => showTransfers(context, anchor: anchorOf(context)),

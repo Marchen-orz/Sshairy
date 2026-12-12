@@ -1024,7 +1024,7 @@ class _LinkHostLifecycleState extends ConsumerState<LinkHostLifecycle> {
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Row(
                         children: [
-                          Icon(Icons.key_outlined, size: 14, color: scheme.onSurfaceVariant),
+                          Icon(AppIcons.key_outlined, size: 14, color: scheme.onSurfaceVariant),
                           const SizedBox(width: Space.xs),
                           Expanded(child: Text(h.label, overflow: TextOverflow.ellipsis)),
                         ],

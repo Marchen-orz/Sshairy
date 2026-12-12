@@ -181,7 +181,7 @@ class TransfersPanel extends ConsumerWidget {
           children: [
             TextButton.icon(
               onPressed: transfers.any((t) => !t.state.active) || settled.isNotEmpty ? clear : null,
-              icon: const Icon(Icons.clear_all, size: 16),
+              icon: Icon(AppIcons.clear_all, size: 16),
               label: Text(l.clearFinished),
             ),
           ],
@@ -252,7 +252,7 @@ class TransferRow extends ConsumerWidget {
       child: Row(
         children: [
           Icon(
-            t.upload ? Icons.upload : (t.download ? Icons.download : Icons.swap_horiz),
+            t.upload ? AppIcons.upload : (t.download ? AppIcons.download : AppIcons.swap_horiz),
             size: 16,
             color: t.state == TransferState.failed ? scheme.error : scheme.primary,
           ),
@@ -292,32 +292,32 @@ class TransferRow extends ConsumerWidget {
             IconButton(
               tooltip: l.pause,
               onPressed: () => manager.pause(t.id),
-              icon: const Icon(Icons.pause_outlined, size: 16),
+              icon: Icon(AppIcons.pause_outlined, size: 16),
             ),
           if (t.state == TransferState.paused ||
               (t.state == TransferState.interrupted && t.checkpoint?.settled == true))
             IconButton(
               tooltip: l.resume,
               onPressed: () => manager.resume(t.id),
-              icon: const Icon(Icons.play_arrow, size: 16),
+              icon: Icon(AppIcons.play_arrow, size: 16),
             ),
           if (t.state.active && t.state != TransferState.paused)
             IconButton(
               tooltip: l.cancel,
               onPressed: () => manager.cancel(t.id),
-              icon: const Icon(Icons.close, size: 16),
+              icon: Icon(AppIcons.close, size: 16),
             )
           else ...[
             if (t.state.canRetry && !t.sessionOnly)
               IconButton(
                 tooltip: l.retry,
                 onPressed: () => manager.retry(t.id),
-                icon: const Icon(Icons.refresh, size: 16),
+                icon: Icon(AppIcons.refresh, size: 16),
               ),
             IconButton(
               tooltip: l.remove,
               onPressed: () => manager.remove(t.id),
-              icon: const Icon(Icons.delete_outline, size: 16),
+              icon: Icon(AppIcons.delete_outline, size: 16),
             ),
           ],
         ],
@@ -339,7 +339,7 @@ class _EditProgressRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: Space.md),
       child: Row(
         children: [
-          Icon(Icons.download, size: 16, color: theme.colorScheme.primary),
+          Icon(AppIcons.download, size: 16, color: theme.colorScheme.primary),
           const SizedBox(width: Space.md),
           Expanded(
             child: Column(
@@ -463,7 +463,7 @@ class _EditRow extends ConsumerWidget {
           Row(
             children: [
               Icon(
-                settled ? Icons.download_done : Icons.edit_note,
+                settled ? AppIcons.download_done : AppIcons.edit_note,
                 size: settled ? 16 : 18,
                 color: warn ? scheme.error : scheme.primary,
               ),
@@ -490,12 +490,12 @@ class _EditRow extends ConsumerWidget {
                 IconButton(
                   tooltip: l.upload,
                   onPressed: () => edits.upload(e.id),
-                  icon: const Icon(Icons.upload, size: 16),
+                  icon: Icon(AppIcons.upload, size: 16),
                 ),
-              IconButton(tooltip: l.open, onPressed: () => reopen(), icon: const Icon(Icons.open_in_new, size: 16)),
+              IconButton(tooltip: l.open, onPressed: () => reopen(), icon: Icon(AppIcons.open_in_new, size: 16)),
               AppMenuButton<VoidCallback>(
                 tooltip: l.more,
-                icon: const Icon(Icons.more_horiz, size: 16),
+                icon: Icon(AppIcons.more_horiz, size: 16),
                 onSelected: (run) => run(),
                 items: () => [
                   if (canChoose || isCommonTextFile(e.name)) AppMenuItem(value: openWith, label: l.openWith),
@@ -507,7 +507,7 @@ class _EditRow extends ConsumerWidget {
                 IconButton(
                   tooltip: l.remove,
                   onPressed: () => edits.finish(e.id),
-                  icon: const Icon(Icons.delete_outline, size: 16),
+                  icon: Icon(AppIcons.delete_outline, size: 16),
                 ),
             ],
           ),

@@ -182,25 +182,25 @@ class _ProcessDialogState extends State<ProcessDialog> {
         AppMenuItem(
           value: () => Clipboard.setData(ClipboardData(text: '${p.pid}')),
           label: l.copyPid,
-          icon: Icons.tag,
+          icon: AppIcons.tag,
         ),
         AppMenuItem(
           value: () => Clipboard.setData(ClipboardData(text: p.command)),
           label: l.copyCommand,
-          icon: Icons.content_copy,
+          icon: AppIcons.content_copy,
         ),
         if (widget.monitor.canSignal) ...[
           const AppMenuDivider(),
           AppMenuItem(
             value: () => _signal(p, ProcessSignal.term),
             label: l.terminateProcess,
-            icon: Icons.stop_circle_outlined,
+            icon: AppIcons.stop_circle_outlined,
             destructive: true,
           ),
           AppMenuItem(
             value: () => _signal(p, ProcessSignal.kill),
             label: l.killProcess,
-            icon: Icons.dangerous_outlined,
+            icon: AppIcons.dangerous_outlined,
             destructive: true,
           ),
         ],
@@ -236,7 +236,7 @@ class _ProcessDialogState extends State<ProcessDialog> {
     final size = MediaQuery.sizeOf(context);
     return AppDialog(
       width: min(1100, size.width - 2 * Space.xl),
-      icon: const Icon(Icons.view_list_outlined),
+      icon: Icon(AppIcons.view_list_outlined),
       title: Text(widget.monitor.name),
       content: SizedBox(
         height: max(320, size.height * .72),
@@ -342,7 +342,7 @@ class _ProcessDialogState extends State<ProcessDialog> {
             decoration: InputDecoration(
               isDense: true,
               hintText: l.searchProcesses,
-              prefixIcon: const Icon(Icons.search, size: 16),
+              prefixIcon: Icon(AppIcons.search, size: 16),
               prefixIconConstraints: const BoxConstraints(minWidth: 32),
             ),
           ),
@@ -355,12 +355,12 @@ class _ProcessDialogState extends State<ProcessDialog> {
             _paused = !_paused;
             _frozen = null;
           }),
-          icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 18),
+          icon: Icon(_paused ? AppIcons.play_arrow_rounded : AppIcons.pause_rounded, size: 18),
         ),
         const Spacer(),
         Text('$count', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
         const SizedBox(width: Space.xs),
-        IconButton(tooltip: l.close, onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, size: 18)),
+        IconButton(tooltip: l.close, onPressed: () => Navigator.pop(context), icon: Icon(AppIcons.close, size: 18)),
       ],
     );
   }
@@ -383,7 +383,7 @@ class _ProcessDialogState extends State<ProcessDialog> {
               style: active ? style?.copyWith(color: scheme.onSurface) : style,
             ),
           ),
-          if (active) Icon(_descending ? Icons.arrow_downward : Icons.arrow_upward, size: 11, color: scheme.onSurface),
+          if (active) Icon(_descending ? AppIcons.arrow_downward : AppIcons.arrow_upward, size: 11, color: scheme.onSurface),
         ],
       );
       final button = InkWell(

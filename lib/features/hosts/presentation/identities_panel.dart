@@ -54,7 +54,7 @@ class IdentitiesPanel extends ConsumerWidget {
           children: [
             TextButton.icon(
               onPressed: () => showSideDrawer<void>(context, (_) => const IdentityForm()),
-              icon: const Icon(Icons.add, size: 16),
+              icon: Icon(AppIcons.add, size: 16),
               label: Text(l.newIdentity),
             ),
           ],
@@ -72,7 +72,7 @@ class IdentitiesPanel extends ConsumerWidget {
                       padding: const EdgeInsets.only(bottom: Space.sm),
                       child: Row(
                         children: [
-                          Icon(Icons.badge_outlined, size: 18, color: theme.colorScheme.primary),
+                          Icon(AppIcons.badge_outlined, size: 18, color: theme.colorScheme.primary),
                           const SizedBox(width: Space.md),
                           Expanded(
                             child: Column(
@@ -93,13 +93,13 @@ class IdentitiesPanel extends ConsumerWidget {
                           IconButton(
                             tooltip: l.edit,
                             onPressed: () => showSideDrawer<void>(context, (_) => IdentityForm(identity: identity)),
-                            icon: const Icon(Icons.edit_outlined, size: 16),
+                            icon: Icon(AppIcons.edit_outlined, size: 16),
                           ),
                           // An identity something still uses cannot go: the host would be left without a login.
                           IconButton(
                             tooltip: l.delete,
                             onPressed: users.isEmpty ? () => remove(identity) : null,
-                            icon: const Icon(Icons.delete_outline, size: 16),
+                            icon: Icon(AppIcons.delete_outline, size: 16),
                           ),
                         ],
                       ),

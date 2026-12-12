@@ -193,7 +193,7 @@ class _MobileTerminalKeyBarState extends State<MobileTerminalKeyBar> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.auto_awesome_rounded, size: 13, color: palette.primary),
+                                Icon(AppIcons.auto_awesome_rounded, size: 13, color: palette.primary),
                                 const SizedBox(width: 4),
                                 ConstrainedBox(
                                   constraints: const BoxConstraints(maxWidth: 220),
@@ -208,7 +208,7 @@ class _MobileTerminalKeyBarState extends State<MobileTerminalKeyBar> {
                                   ),
                                 ),
                                 const SizedBox(width: 4),
-                                Icon(Icons.keyboard_tab_rounded, size: 13, color: palette.primary),
+                                Icon(AppIcons.keyboard_tab_rounded, size: 13, color: palette.primary),
                               ],
                             ),
                           ),
@@ -237,7 +237,7 @@ class _MobileTerminalKeyBarState extends State<MobileTerminalKeyBar> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (widget.suggestions[i].isDir) ...[
-                                  Icon(Icons.folder_outlined, size: 12, color: scheme.onSurfaceVariant),
+                                  Icon(AppIcons.folder_outlined, size: 12, color: scheme.onSurfaceVariant),
                                   const SizedBox(width: 4),
                                 ],
                                 ConstrainedBox(
@@ -294,13 +294,13 @@ class _MobileTerminalKeyBarState extends State<MobileTerminalKeyBar> {
                       onPressed: _generating ? null : _runAiDraft,
                       icon: _generating
                           ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                          : Icon(Icons.auto_awesome_rounded, size: 18, color: palette.primary),
+                          : Icon(AppIcons.auto_awesome_rounded, size: 18, color: palette.primary),
                     ),
                   IconButton(
                     tooltip: l.terminalMultilineSend,
                     visualDensity: VisualDensity.compact,
                     onPressed: () => _submitDraft(run: true),
-                    icon: Icon(Icons.send_rounded, size: 18, color: palette.primary),
+                    icon: Icon(AppIcons.send_rounded, size: 18, color: palette.primary),
                   ),
                 ],
               ),
@@ -408,7 +408,7 @@ class _MobileTerminalKeyBarState extends State<MobileTerminalKeyBar> {
                     }
                   },
                   icon: Icon(
-                    Icons.edit_note_rounded,
+                    AppIcons.edit_note_rounded,
                     size: 20,
                     color: _draftOpen ? palette.primary : scheme.onSurfaceVariant,
                   ),
@@ -421,7 +421,7 @@ class _MobileTerminalKeyBarState extends State<MobileTerminalKeyBar> {
                       _haptic();
                       widget.onOpenSnippets!();
                     },
-                    icon: const Icon(Icons.bolt_rounded, size: 20),
+                    icon: Icon(AppIcons.bolt_rounded, size: 20),
                   ),
                 IconButton(
                   tooltip: l.paste,
@@ -430,7 +430,7 @@ class _MobileTerminalKeyBarState extends State<MobileTerminalKeyBar> {
                     _haptic();
                     widget.onPaste();
                   },
-                  icon: const Icon(Icons.content_paste_rounded, size: 18),
+                  icon: Icon(AppIcons.content_paste_rounded, size: 18),
                 ),
                 if (widget.onOpenInlineAi != null)
                   IconButton(
@@ -441,7 +441,7 @@ class _MobileTerminalKeyBarState extends State<MobileTerminalKeyBar> {
                       _haptic();
                       widget.onOpenInlineAi!();
                     },
-                    icon: Icon(Icons.auto_fix_high_rounded, size: 18, color: palette.primary),
+                    icon: Icon(AppIcons.auto_fix_high_rounded, size: 18, color: palette.primary),
                   ),
                 if (widget.onOpenAiry != null)
                   IconButton(
@@ -452,19 +452,19 @@ class _MobileTerminalKeyBarState extends State<MobileTerminalKeyBar> {
                       _haptic();
                       widget.onOpenAiry!();
                     },
-                    icon: Icon(Icons.auto_awesome_rounded, size: 18, color: palette.primary),
+                    icon: Icon(AppIcons.auto_awesome_rounded, size: 18, color: palette.primary),
                   ),
                 IconButton(
                   tooltip: l.find,
                   visualDensity: VisualDensity.compact,
                   onPressed: widget.onOpenSearch,
-                  icon: const Icon(Icons.search_rounded, size: 18),
+                  icon: Icon(AppIcons.search_rounded, size: 18),
                 ),
                 IconButton(
                   tooltip: widget.keyboardFocused ? l.close : l.terminal,
                   visualDensity: VisualDensity.compact,
                   onPressed: widget.onToggleKeyboard,
-                  icon: Icon(widget.keyboardFocused ? Icons.keyboard_hide_rounded : Icons.keyboard_rounded, size: 18),
+                  icon: Icon(widget.keyboardFocused ? AppIcons.keyboard_hide_rounded : AppIcons.keyboard_rounded, size: 18),
                 ),
               ],
             ),
@@ -547,7 +547,7 @@ class _TrackpadChipState extends State<_TrackpadChip> {
                 borderRadius: BorderRadius.circular(Radii.control),
               ),
               alignment: Alignment.center,
-              child: Icon(Icons.open_with_rounded, size: 16, color: _active ? scheme.onPrimary : palette.primary),
+              child: Icon(AppIcons.open_with_rounded, size: 16, color: _active ? scheme.onPrimary : palette.primary),
             ),
           ),
         ),

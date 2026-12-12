@@ -142,7 +142,7 @@ class _AppSelectState<T> extends State<AppSelect<T>> {
                 AnimatedRotation(
                   turns: _open ? .5 : 0,
                   duration: Motion.of(context, Motion.normal),
-                  child: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: foreground),
+                  child: Icon(AppIcons.keyboard_arrow_down_rounded, size: 18, color: foreground),
                 ),
               ],
             ),
@@ -222,7 +222,7 @@ class _OptionListState<T> extends State<_OptionList<T>> {
                   autofocus: true,
                   decoration: InputDecoration(
                     hintText: widget.searchHint,
-                    prefixIcon: const Icon(Icons.search, size: 16),
+                    prefixIcon: Icon(AppIcons.search, size: 16),
                   ),
                   onChanged: (v) => setState(() => _query = v),
                   onSubmitted: (_) {
@@ -252,7 +252,7 @@ class _OptionListState<T> extends State<_OptionList<T>> {
                         Expanded(
                           child: Text(o.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: o.style),
                         ),
-                        if (selected) Icon(Icons.check, size: 15, color: scheme.primary),
+                        if (selected) Icon(AppIcons.check, size: 15, color: scheme.primary),
                       ],
                     ),
                   );

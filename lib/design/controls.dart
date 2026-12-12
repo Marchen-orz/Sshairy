@@ -134,7 +134,7 @@ class AppCheckbox extends StatelessWidget {
                   : Border.all(color: value ? scheme.primary : (hovered ? scheme.onSurfaceVariant : scheme.outline)),
             ),
             child: value
-                ? Icon(Icons.check_rounded, size: 13, color: enabled ? scheme.onPrimary : palette.textMuted)
+                ? Icon(AppIcons.check_rounded, size: 13, color: enabled ? scheme.onPrimary : palette.textMuted)
                 : null,
           ),
         ),
@@ -195,16 +195,22 @@ class _AppSegmentedState<T> extends State<AppSegmented<T>> {
           : null,
     );
     final thumb = _thumb;
-    return Container(
-      height: 30,
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: enabled
-            ? scheme.surfaceContainerHighest.withValues(alpha: theme.brightness == Brightness.light ? 1 : .7)
-            : palette.disabledSurface,
-        borderRadius: BorderRadius.circular(Radii.pill),
-      ),
-      child: Stack(
+    final layered = enabled && StyleTokens.of(context).layered;
+    Widget track(Widget child) => layered
+        ? SunkenSurface(height: 30, radius: 15, padding: const EdgeInsets.all(1), child: child)
+        : Container(
+            height: 30,
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: enabled
+                  ? scheme.surfaceContainerHighest.withValues(alpha: theme.brightness == Brightness.light ? 1 : .7)
+                  : palette.disabledSurface,
+              borderRadius: BorderRadius.circular(Radii.pill),
+            ),
+            child: child,
+          );
+    return track(
+      Stack(
         key: _track,
         children: [
           if (thumb != null)
@@ -212,7 +218,7 @@ class _AppSegmentedState<T> extends State<AppSegmented<T>> {
               rect: thumb,
               duration: Motion.of(context, Motion.normal),
               curve: Motion.move,
-              child: DecoratedBox(decoration: fill),
+              child: layered ? const RaisedSurface(radius: 13) : DecoratedBox(decoration: fill),
             ),
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -230,10 +236,11 @@ class _AppSegmentedState<T> extends State<AppSegmented<T>> {
                       builder: (context, hovered, focused) => Container(
                         padding: const EdgeInsets.symmetric(horizontal: Space.md),
                         alignment: Alignment.center,
-                        decoration: (value == selected && thumb == null ? fill : const BoxDecoration()).copyWith(
-                          borderRadius: BorderRadius.circular(Radii.pill),
-                          border: _ring(context, focused, 0),
-                        ),
+                        decoration: (value == selected && thumb == null && !layered ? fill : const BoxDecoration())
+                            .copyWith(
+                              borderRadius: BorderRadius.circular(Radii.pill),
+                              border: _ring(context, focused, 0),
+                            ),
                         child: Text(
                           label,
                           // One weight for every segment: a bolder selection would widen it and shift the others.
@@ -363,7 +370,7 @@ class AppToggleChip extends StatelessWidget {
       scheme.surface,
     );
     final ink = readableColor(palette.controlPrimary, fill, 4.5);
-    final glyph = value ? Icons.check_rounded : icon;
+    final glyph = value ? AppIcons.check_rounded : icon;
     return Semantics(
       button: true,
       toggled: value,

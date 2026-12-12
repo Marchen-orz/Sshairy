@@ -173,7 +173,7 @@ class _DockPanelState extends State<DockPanel> with SingleTickerProviderStateMix
                         IconButton(
                           tooltip: widget.closeLabel,
                           onPressed: widget.onClose,
-                          icon: const Icon(Icons.close, size: 16),
+                          icon: Icon(AppIcons.close, size: 16),
                         ),
                         const SizedBox(width: Space.xs),
                       ],

@@ -120,7 +120,7 @@ class _MenuList<T> extends StatelessWidget {
                                   width: 22,
                                   child: checked == true
                                       ? Icon(
-                                          Icons.check,
+                                          AppIcons.check,
                                           size: 15,
                                           color: enabled ? scheme.primary : BrandPalette.of(context).textMuted,
                                         )
@@ -175,7 +175,7 @@ class AppMenuButton<T> extends StatelessWidget {
     super.key,
     required this.items,
     required this.onSelected,
-    this.icon = const Icon(Icons.more_horiz),
+    this.icon,
     this.tooltip,
     this.child,
     this.enabled = true,
@@ -184,7 +184,7 @@ class AppMenuButton<T> extends StatelessWidget {
 
   final List<AppMenuEntry<T>> Function() items;
   final ValueChanged<T> onSelected;
-  final Widget icon;
+  final Widget? icon;
   final String? tooltip;
   final Widget? child;
   final bool enabled;
@@ -201,7 +201,7 @@ class AppMenuButton<T> extends StatelessWidget {
   Widget build(BuildContext context) => Builder(
     builder: (context) {
       if (child == null) {
-        return IconButton(tooltip: tooltip, onPressed: enabled ? () => _open(context) : null, icon: icon);
+        return IconButton(tooltip: tooltip, onPressed: enabled ? () => _open(context) : null, icon: icon ?? Icon(AppIcons.more_horiz));
       }
       final button = Material(
         type: MaterialType.transparency,

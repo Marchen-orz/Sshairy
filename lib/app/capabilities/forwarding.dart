@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../foundation/ids.dart';
@@ -6,6 +5,7 @@ import '../../foundation/result.dart';
 import '../../features/capabilities/api.dart';
 import '../../features/forwarding/api.dart';
 import '../mcp/controller.dart';
+import '../../design/interface_style.dart';
 
 const _ruleSchema = {
   'id': {'type': 'string'},
@@ -153,7 +153,7 @@ List<PaletteEntry> forwardPaletteEntries(PaletteContext c) => [
         section: PaletteSection.actions,
         title: '${s.active ? c.l.stop : c.l.fwStart} · ${s.rule.title}',
         subtitle: s.rule.kind == ForwardKind.dynamic ? s.rule.endpoint : '${s.rule.endpoint} → ${s.rule.destination}',
-        icon: Icons.swap_horiz,
+        icon: AppIcons.swap_horiz,
         run: () => c.dispatch(s.active ? 'forward.stop' : 'forward.start', {'id': s.rule.id.value}),
       ),
 ];

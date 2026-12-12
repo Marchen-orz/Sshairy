@@ -215,7 +215,7 @@ class _HostFormState extends ConsumerState<HostForm> {
           suffixIcon: IconButton(
             tooltip: _showPassword ? l.hidePassword : l.showPassword,
             onPressed: () => setState(() => _showPassword = !_showPassword),
-            icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
+            icon: Icon(_showPassword ? AppIcons.visibility_off_outlined : AppIcons.visibility_outlined, size: 18),
           ),
         ),
         onChanged: (_) => setState(() {

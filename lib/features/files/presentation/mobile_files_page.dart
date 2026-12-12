@@ -137,10 +137,10 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
   };
 
   static IconData _placeIcon(Object place) => switch (place) {
-    FileLocation(kind: FileLocationKind.computer) => Icons.computer,
-    FileLocation(kind: FileLocationKind.server) => Icons.lan_outlined,
-    FileLocation() => Icons.smartphone,
-    _ => Icons.dns_outlined,
+    FileLocation(kind: FileLocationKind.computer) => AppIcons.computer,
+    FileLocation(kind: FileLocationKind.server) => AppIcons.lan_outlined,
+    FileLocation() => AppIcons.smartphone,
+    _ => AppIcons.dns_outlined,
   };
 
   void _go(FileBrowser b, Object place) {
@@ -316,7 +316,7 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
-                  leading: Icon(entry.browsable ? Icons.folder_outlined : Icons.description_outlined),
+                  leading: Icon(entry.browsable ? AppIcons.folder_outlined : AppIcons.description_outlined),
                   title: Text(entry.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: PrivacyText(
                     fullPath,
@@ -328,21 +328,21 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
                 ),
                 const Divider(height: 1),
                 if (!entry.browsable)
-                  action(Icons.edit_outlined, l.mobileFileEditor, () => unawaited(_openEditor(b, entry))),
+                  action(AppIcons.edit_outlined, l.mobileFileEditor, () => unawaited(_openEditor(b, entry))),
                 if (toTerminal != null &&
                     (b.host != null && b.host!.id == widget.host?.id ||
                         widget.location != null && b.location?.id == widget.location!.id))
-                  action(Icons.terminal, l.mobileSendPathToTerminal, () {
+                  action(AppIcons.terminal, l.mobileSendPathToTerminal, () {
                     toTerminal(fullPath);
                     Navigator.of(this.context).maybePop();
                   }),
-                action(Icons.copy_outlined, l.copy, () {
+                action(AppIcons.copy_outlined, l.copy, () {
                   unawaited(Clipboard.setData(ClipboardData(text: fullPath)));
                   _flash(l.linkCopied);
                 }),
-                action(Icons.drive_file_rename_outline, l.rename, () => unawaited(_rename(b, entry))),
+                action(AppIcons.drive_file_rename_outline, l.rename, () => unawaited(_rename(b, entry))),
                 action(
-                  Icons.delete_outline,
+                  AppIcons.delete_outline,
                   l.delete,
                   () => unawaited(_delete(b, entry)),
                   color: Theme.of(context).colorScheme.error,
@@ -373,9 +373,9 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                action(Icons.upload_file_outlined, l.mobileUploadFile, _upload),
-                action(Icons.create_new_folder_outlined, l.mobileNewFolder, _newFolder),
-                action(Icons.note_add_outlined, l.mobileNewFile, _newFile),
+                action(AppIcons.upload_file_outlined, l.mobileUploadFile, _upload),
+                action(AppIcons.create_new_folder_outlined, l.mobileNewFolder, _newFolder),
+                action(AppIcons.note_add_outlined, l.mobileNewFile, _newFile),
               ],
             ),
           );
@@ -385,19 +385,19 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
   }
 
   IconData _iconFor(FileEntry e) {
-    if (e.browsable) return Icons.folder_rounded;
+    if (e.browsable) return AppIcons.folder_rounded;
     final lower = e.name.toLowerCase();
-    if (lower.endsWith('.log') || lower.endsWith('.txt') || lower.endsWith('.md')) return Icons.article_outlined;
+    if (lower.endsWith('.log') || lower.endsWith('.txt') || lower.endsWith('.md')) return AppIcons.article_outlined;
     if (lower.endsWith('.json') || lower.endsWith('.yaml') || lower.endsWith('.yml') || lower.endsWith('.toml')) {
-      return Icons.data_object_outlined;
+      return AppIcons.data_object_outlined;
     }
     if (lower.endsWith('.sh') || lower.endsWith('.py') || lower.endsWith('.dart') || lower.endsWith('.conf')) {
-      return Icons.code_rounded;
+      return AppIcons.code_rounded;
     }
     if (lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.webp')) {
-      return Icons.image_outlined;
+      return AppIcons.image_outlined;
     }
-    return Icons.insert_drive_file_outlined;
+    return AppIcons.insert_drive_file_outlined;
   }
 
   @override
@@ -451,12 +451,12 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
             IconButton(
               key: const ValueKey('mobile-files-split'),
               tooltip: columns ? l.splitDown : l.splitRight,
-              icon: Icon(columns ? Icons.horizontal_split_outlined : Icons.vertical_split_outlined),
+              icon: Icon(columns ? AppIcons.horizontal_split_outlined : AppIcons.vertical_split_outlined),
               onPressed: () => ref.read(settingsProvider.notifier).set(SettingKeys.mobileFilesColumns, !columns),
             ),
           IconButton(
             tooltip: l.hiddenFiles,
-            icon: Icon(hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+            icon: Icon(hidden ? AppIcons.visibility_outlined : AppIcons.visibility_off_outlined),
             onPressed: () => ref.read(settingsProvider.notifier).set(SettingKeys.showHidden, !hidden),
           ),
         ],
@@ -562,14 +562,14 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
                         IconButton(
                           tooltip: l.refresh,
                           visualDensity: compact ? VisualDensity.compact : null,
-                          icon: const Icon(Icons.refresh_rounded),
+                          icon: Icon(AppIcons.refresh_rounded),
                           onPressed: b.ready ? () => unawaited(b.refresh()) : null,
                         ),
                       IconButton(
                         key: ValueKey('mobile-files-add-$index'),
                         tooltip: l.more,
                         visualDensity: compact ? VisualDensity.compact : null,
-                        icon: const Icon(Icons.add),
+                        icon: Icon(AppIcons.add),
                         onPressed: b.ready && !_busy ? () => _showAddSheet(b) : null,
                       ),
                     ],
@@ -583,7 +583,7 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
                       reverse: true,
                       padding: EdgeInsets.symmetric(horizontal: compact ? Space.sm : Space.lg),
                       itemCount: crumbs.length,
-                      separatorBuilder: (_, _) => Icon(Icons.chevron_right, size: 16, color: scheme.onSurfaceVariant),
+                      separatorBuilder: (_, _) => Icon(AppIcons.chevron_right, size: 16, color: scheme.onSurfaceVariant),
                       itemBuilder: (context, i) {
                         final (label, target) = crumbs[crumbs.length - 1 - i];
                         final last = i == 0;
@@ -663,7 +663,7 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
                 const SizedBox(height: Space.md),
                 FilledButton.icon(
                   onPressed: () => unawaited(b.reconnect(DialogPrompts(context))),
-                  icon: const Icon(Icons.refresh),
+                  icon: Icon(AppIcons.refresh),
                   label: Text(l.retry),
                 ),
               ],
@@ -733,7 +733,7 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
             ),
             IconButton(
               visualDensity: compact ? VisualDensity.compact : null,
-              icon: Icon(Icons.more_vert, size: compact ? 18 : 20),
+              icon: Icon(AppIcons.more_vert, size: compact ? 18 : 20),
               onPressed: () => _showEntryActions(b, e),
             ),
           ],
@@ -883,7 +883,7 @@ class _MobileFileEditorPageState extends State<_MobileFileEditorPage> {
         title: Text(widget.fileName, overflow: TextOverflow.ellipsis),
         actions: [
           if (widget.onAskAiry != null && !_loading && _error == null)
-            IconButton(tooltip: l.mobileAskAiry, icon: const Icon(Icons.auto_awesome_outlined), onPressed: _askAiry),
+            IconButton(tooltip: l.mobileAskAiry, icon: Icon(AppIcons.auto_awesome_outlined), onPressed: _askAiry),
           if (!_loading && _error == null)
             _editing
                 ? TextButton(
@@ -894,7 +894,7 @@ class _MobileFileEditorPageState extends State<_MobileFileEditorPage> {
                   )
                 : IconButton(
                     tooltip: l.mobileFileEditor,
-                    icon: const Icon(Icons.edit_outlined),
+                    icon: Icon(AppIcons.edit_outlined),
                     onPressed: () => setState(() => _editing = true),
                   ),
         ],

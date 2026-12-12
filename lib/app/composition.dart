@@ -1,6 +1,5 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/material.dart' show Icons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 
@@ -38,6 +37,7 @@ import 'capabilities/settings.dart';
 import 'capabilities/snippets.dart';
 import 'capabilities/forwarding.dart';
 import 'mcp/settings.dart';
+import '../design/interface_style.dart';
 
 /// The composition root: the one place that knows every feature and registers what each one offers.
 List<Override> appOverrides() => [
@@ -161,14 +161,14 @@ List<Override> appOverrides() => [
         (l) => l.aiConfigTitle,
         (_) => const AiSettings(),
         id: SettingsSectionId.ai,
-        icon: Icons.auto_awesome_outlined,
+        icon: AppIcons.auto_awesome_outlined,
       ),
       if (isDesktopPlatform)
         SettingsSection(
           (l) => l.mcpTitle,
           (_) => const McpSettings(),
           id: SettingsSectionId.mcp,
-          icon: Icons.extension_outlined,
+          icon: AppIcons.extension_outlined,
         ),
       SettingsSection(
         (l) => l.translationService,
@@ -177,20 +177,20 @@ List<Override> appOverrides() => [
           onCredentialsChanged: () => ref.invalidate(completionTranslationsProvider),
         ),
         id: SettingsSectionId.translation,
-        icon: Icons.translate_outlined,
+        icon: AppIcons.translate_outlined,
       ),
       if (isDesktopPlatform)
         SettingsSection(
           (l) => l.backupTitle,
           (_) => const BackupSettings(),
           id: SettingsSectionId.backup,
-          icon: Icons.import_export,
+          icon: AppIcons.import_export,
         ),
       SettingsSection(
         (l) => l.syncTitle,
         (_) => const SyncSettings(),
         id: SettingsSectionId.sync,
-        icon: Icons.cloud_sync_outlined,
+        icon: AppIcons.cloud_sync_outlined,
       ),
     ],
   ),

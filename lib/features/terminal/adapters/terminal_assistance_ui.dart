@@ -326,7 +326,7 @@ extension _AssistancePane on _TerminalPaneState {
       child: SizedBox(
         width: double.infinity,
         height: Space.lg,
-        child: Icon(Icons.drag_handle, size: Space.lg, color: scheme.onSurfaceVariant),
+        child: Icon(AppIcons.drag_handle, size: Space.lg, color: scheme.onSurfaceVariant),
       ),
     ),
   );
@@ -540,7 +540,7 @@ extension _AssistancePane on _TerminalPaneState {
                           children: [
                             IconButton(
                               tooltip: l.back,
-                              icon: const Icon(Icons.arrow_back, size: 14),
+                              icon: Icon(AppIcons.arrow_back, size: 14),
                               onPressed: _session.returnCommandBrowse,
                               visualDensity: VisualDensity.compact,
                             ),
@@ -637,16 +637,16 @@ extension _AssistancePane on _TerminalPaneState {
                                         children: [
                                           Icon(
                                             switch (candidate.source) {
-                                              CommandCandidateSource.history => Icons.history,
+                                              CommandCandidateSource.history => AppIcons.history,
                                               CommandCandidateSource.path =>
                                                 candidate.directory != null
-                                                    ? Icons.folder_outlined
-                                                    : Icons.insert_drive_file_outlined,
-                                              CommandCandidateSource.snippet => Icons.code,
+                                                    ? AppIcons.folder_outlined
+                                                    : AppIcons.insert_drive_file_outlined,
+                                              CommandCandidateSource.snippet => AppIcons.code,
                                               _ => switch (candidate.kind) {
-                                                CommandKind.option => Icons.tune,
-                                                CommandKind.subcommand => Icons.subdirectory_arrow_right,
-                                                _ => Icons.terminal,
+                                                CommandKind.option => AppIcons.tune,
+                                                CommandKind.subcommand => AppIcons.subdirectory_arrow_right,
+                                                _ => AppIcons.terminal,
                                               },
                                             },
                                             size: 14,
@@ -704,9 +704,9 @@ extension _AssistancePane on _TerminalPaneState {
                                             ),
                                           ),
                                           if (candidate.preview != null)
-                                            const Padding(
+                                            Padding(
                                               padding: EdgeInsets.only(left: Space.xs),
-                                              child: Icon(Icons.chevron_right, size: 14),
+                                              child: Icon(AppIcons.chevron_right, size: 14),
                                             ),
                                         ],
                                       ),

@@ -61,10 +61,10 @@ class _HostTreeState extends ConsumerState<HostTree> {
                           turns: expanded ? .25 : 0,
                           duration: Motion.of(context, Motion.normal),
                           curve: Motion.move,
-                          child: const Icon(Icons.chevron_right, size: 16),
+                          child: Icon(AppIcons.chevron_right, size: 16),
                         ),
                         const SizedBox(width: Space.xs),
-                        Icon(Icons.folder_outlined, size: 16, color: scheme.onSurfaceVariant),
+                        Icon(AppIcons.folder_outlined, size: 16, color: scheme.onSurfaceVariant),
                         const SizedBox(width: Space.sm),
                         Expanded(child: Text(child.split('/').last, maxLines: 1, overflow: TextOverflow.ellipsis)),
                       ],
@@ -99,7 +99,7 @@ class _HostTreeState extends ConsumerState<HostTree> {
                     padding: const EdgeInsets.symmetric(horizontal: Space.sm),
                     child: Row(
                       children: [
-                        Icon(Icons.dns_outlined, size: 16, color: scheme.onSurfaceVariant),
+                        Icon(AppIcons.dns_outlined, size: 16, color: scheme.onSurfaceVariant),
                         const SizedBox(width: Space.sm),
                         Expanded(
                           child: PrivacyText(host.title, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -125,7 +125,7 @@ class _HostTreeState extends ConsumerState<HostTree> {
           Padding(
             padding: const EdgeInsets.all(Space.sm),
             child: TextField(
-              decoration: InputDecoration(hintText: l.searchHint, prefixIcon: const Icon(Icons.search, size: 16)),
+              decoration: InputDecoration(hintText: l.searchHint, prefixIcon: Icon(AppIcons.search, size: 16)),
               onChanged: (value) => setState(() => _query = value),
             ),
           ),

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../foundation/ids.dart';
@@ -6,6 +5,7 @@ import '../../foundation/json_file.dart';
 import '../../features/capabilities/api.dart';
 import '../../features/hosts/api.dart';
 import 'host_library.dart';
+import '../../design/interface_style.dart';
 
 /// Host metadata for callers outside the vault: effective values, no secret references, no key paths.
 Map<String, Object?> hostDto(Host h) => {
@@ -242,7 +242,7 @@ List<PaletteEntry> hostPaletteEntries(PaletteContext c) => [
       section: PaletteSection.hosts,
       title: h.title,
       subtitle: h.group.isEmpty ? h.target : '${h.target} · ${h.group}',
-      icon: Icons.dns_outlined,
+      icon: AppIcons.dns_outlined,
       run: () => c.dispatch('session.open', {'hostId': h.id.value}),
     ),
 ];

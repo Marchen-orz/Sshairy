@@ -84,11 +84,11 @@ class KeysPanel extends ConsumerWidget {
             children: [
               TextButton.icon(
                 onPressed: () => showAppDialog<void>(context: context, builder: (_) => const _ImportDialog()),
-                icon: const Icon(Icons.file_download_outlined, size: 16),
+                icon: Icon(AppIcons.file_download_outlined, size: 16),
                 label: Text(l.importKey),
               ),
               const SizedBox(width: Space.xs),
-              TextButton.icon(onPressed: generate, icon: const Icon(Icons.add, size: 16), label: Text(l.generateKey)),
+              TextButton.icon(onPressed: generate, icon: Icon(AppIcons.add, size: 16), label: Text(l.generateKey)),
             ],
           ),
           const SizedBox(height: Space.md),
@@ -108,7 +108,7 @@ class KeysPanel extends ConsumerWidget {
                           padding: const EdgeInsets.only(bottom: Space.sm),
                           child: Row(
                             children: [
-                              Icon(Icons.key_outlined, size: 18, color: theme.colorScheme.primary),
+                              Icon(AppIcons.key_outlined, size: 18, color: theme.colorScheme.primary),
                               const SizedBox(width: Space.md),
                               Expanded(
                                 child: Column(
@@ -137,11 +137,11 @@ class KeysPanel extends ConsumerWidget {
                               IconButton(
                                 tooltip: l.copyPublicKey,
                                 onPressed: () => Clipboard.setData(ClipboardData(text: key.publicKey)),
-                                icon: const Icon(Icons.copy_outlined, size: 16),
+                                icon: Icon(AppIcons.copy_outlined, size: 16),
                               ),
                               AppMenuButton<VoidCallback>(
                                 tooltip: l.more,
-                                icon: const Icon(Icons.more_horiz, size: 16),
+                                icon: Icon(AppIcons.more_horiz, size: 16),
                                 onSelected: (run) => run(),
                                 items: () => [
                                   AppMenuItem(value: () => rename(key), label: l.rename),
@@ -274,7 +274,7 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton.icon(
                   onPressed: _busy ? null : _browse,
-                  icon: const Icon(Icons.folder_open_outlined, size: 18),
+                  icon: Icon(AppIcons.folder_open_outlined, size: 18),
                   label: Text(l.chooseFile),
                 ),
               ),

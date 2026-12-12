@@ -52,7 +52,7 @@ class PrivacyEyeButton extends StatelessWidget {
       icon: AnimatedSwitcher(
         duration: Motion.of(context, Motion.quick),
         child: Icon(
-          revealed ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+          revealed ? AppIcons.visibility_off_outlined : AppIcons.visibility_outlined,
           key: ValueKey(revealed),
         ),
       ),

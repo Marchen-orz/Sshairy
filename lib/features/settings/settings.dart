@@ -384,6 +384,9 @@ class TranslationConfigSetting extends SettingDef<TranslationConfig> {
 abstract final class SettingKeys {
   static const themeMode = EnumSetting('themeMode', ThemeMode.system, ThemeMode.values);
   static const accent = EnumSetting('accent', Accent.blue, Accent.values);
+
+  /// Shape and layering, orthogonal to [accent] (docs/UI.md §2).
+  static const interfaceStyle = EnumSetting('interfaceStyle', InterfaceStyle.clear, InterfaceStyle.values);
   static const locale = OptionalChoice('locale', ['zh', 'en']);
   static const renderer = EnumSetting(
     'renderer',
@@ -569,6 +572,7 @@ abstract final class SettingKeys {
     mobileTabletFilesOpen,
     themeMode,
     accent,
+    interfaceStyle,
     locale,
     renderer,
     uiScale,
@@ -652,6 +656,7 @@ class Settings {
 
   ThemeMode get themeMode => get(SettingKeys.themeMode);
   Accent get accent => get(SettingKeys.accent);
+  InterfaceStyle get interfaceStyle => get(SettingKeys.interfaceStyle);
   String? get locale => get(SettingKeys.locale);
   Renderer get renderer => get(SettingKeys.renderer);
   double get fontSize => get(SettingKeys.fontSize);

@@ -276,7 +276,7 @@ class _CommandHistoryPopupState extends State<_CommandHistoryPopup> {
                       ),
                       IconButton(
                         tooltip: l.commandHistoryClear,
-                        icon: const Icon(Icons.delete_sweep_outlined, size: 16),
+                        icon: Icon(AppIcons.delete_sweep_outlined, size: 16),
                         constraints: const BoxConstraints.tightFor(
                           width: WorkspaceSize.control,
                           height: WorkspaceSize.control,
@@ -287,8 +287,8 @@ class _CommandHistoryPopupState extends State<_CommandHistoryPopup> {
                       IconButton(
                         tooltip: widget.pinned ? l.unpin : l.pin,
                         isSelected: widget.pinned,
-                        icon: const Icon(Icons.push_pin_outlined, size: 16),
-                        selectedIcon: const Icon(Icons.push_pin, size: 16),
+                        icon: Icon(AppIcons.push_pin_outlined, size: 16),
+                        selectedIcon: Icon(AppIcons.push_pin, size: 16),
                         constraints: const BoxConstraints.tightFor(
                           width: WorkspaceSize.control,
                           height: WorkspaceSize.control,
@@ -298,7 +298,7 @@ class _CommandHistoryPopupState extends State<_CommandHistoryPopup> {
                       ),
                       IconButton(
                         tooltip: l.close,
-                        icon: const Icon(Icons.close, size: 16),
+                        icon: Icon(AppIcons.close, size: 16),
                         constraints: const BoxConstraints.tightFor(
                           width: WorkspaceSize.control,
                           height: WorkspaceSize.control,
@@ -316,7 +316,7 @@ class _CommandHistoryPopupState extends State<_CommandHistoryPopup> {
                       autofocus: widget.active,
                       focusNode: _searchFocus,
                       controller: _search,
-                      decoration: InputDecoration(hintText: l.find, prefixIcon: const Icon(Icons.search, size: 16)),
+                      decoration: InputDecoration(hintText: l.find, prefixIcon: Icon(AppIcons.search, size: 16)),
                       onChanged: (_) {
                         setState(() => _index = 0);
                         if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -358,13 +358,13 @@ class _CommandHistoryPopupState extends State<_CommandHistoryPopup> {
                                   ),
                                   IconButton(
                                     tooltip: l.copy,
-                                    icon: const Icon(Icons.copy_outlined, size: 14),
+                                    icon: Icon(AppIcons.copy_outlined, size: 14),
                                     visualDensity: VisualDensity.compact,
                                     onPressed: () => widget.onCopy(text),
                                   ),
                                   IconButton(
                                     tooltip: l.commandHistoryInsert,
-                                    icon: const Icon(Icons.keyboard_return, size: 14),
+                                    icon: Icon(AppIcons.keyboard_return, size: 14),
                                     visualDensity: VisualDensity.compact,
                                     onPressed: canInsert ? () => _insert(text) : null,
                                   ),
@@ -413,7 +413,7 @@ class _CommandHistoryPopupState extends State<_CommandHistoryPopup> {
                           child: SizedBox.square(
                             dimension: HistoryPopupSize.resizeGrip,
                             child: Icon(
-                              Icons.south_east,
+                              AppIcons.south_east,
                               size: Space.md,
                               color: _resizeFocus.hasFocus
                                   ? Theme.of(context).colorScheme.primary
@@ -574,7 +574,7 @@ class _MultilineComposerState extends State<_MultilineComposer> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  IconButton(tooltip: l.close, icon: const Icon(Icons.close, size: 16), onPressed: widget.onClose),
+                  IconButton(tooltip: l.close, icon: Icon(AppIcons.close, size: 16), onPressed: widget.onClose),
                   const SizedBox(width: Space.sm),
                   Flexible(
                     child: Tooltip(
@@ -582,7 +582,7 @@ class _MultilineComposerState extends State<_MultilineComposer> {
                       child: FilledButton.icon(
                         key: const ValueKey('terminal-multiline-send'),
                         onPressed: _canSend ? _send : null,
-                        icon: const Icon(Icons.send_outlined, size: 16),
+                        icon: Icon(AppIcons.send_outlined, size: 16),
                         label: Text(l.terminalMultilineSend, maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                     ),

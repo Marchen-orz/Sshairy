@@ -152,20 +152,20 @@ class _LogsPanelState extends ConsumerState<LogsPanel> {
               IconButton(
                 tooltip: _paused ? l.resume : l.pause,
                 onPressed: _pause,
-                icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 18),
+                icon: Icon(_paused ? AppIcons.play_arrow_rounded : AppIcons.pause_rounded, size: 18),
               ),
             IconButton(
               tooltip: l.refresh,
               onPressed: _audit ? _loadAudit : _load,
-              icon: const Icon(Icons.refresh, size: 18),
+              icon: Icon(AppIcons.refresh, size: 18),
             ),
             if (!_audit)
               IconButton(
                 tooltip: l.logCopyRecord,
                 onPressed: selected == null ? null : () => Clipboard.setData(ClipboardData(text: selected.text)),
-                icon: const Icon(Icons.copy_rounded, size: 16),
+                icon: Icon(AppIcons.copy_rounded, size: 16),
               ),
-            IconButton(tooltip: l.closePane, onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+            IconButton(tooltip: l.closePane, onPressed: () => Navigator.pop(context), icon: Icon(AppIcons.close)),
           ],
         ),
         if (_audit) ...[

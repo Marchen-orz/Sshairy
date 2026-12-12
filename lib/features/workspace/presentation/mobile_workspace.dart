@@ -287,20 +287,20 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> with WidgetsB
                               onDestinationSelected: (index) => setState(() => _tab = _MobileNavTab.values[index]),
                               destinations: [
                                 NavigationRailDestination(
-                                  icon: const Icon(Icons.dns_outlined),
-                                  selectedIcon: Icon(Icons.dns, color: palette.primary),
+                                  icon: Icon(AppIcons.dns_outlined),
+                                  selectedIcon: Icon(AppIcons.dns, color: palette.primary),
                                   label: Text(l.hosts),
                                 ),
                                 NavigationRailDestination(
                                   icon: Badge(
                                     isLabelVisible: airyAlert,
                                     backgroundColor: palette.primary,
-                                    child: const Icon(Icons.auto_awesome_outlined),
+                                    child: Icon(AppIcons.auto_awesome_outlined),
                                   ),
                                   selectedIcon: Badge(
                                     isLabelVisible: airyAlert,
                                     backgroundColor: palette.primary,
-                                    child: Icon(Icons.auto_awesome_rounded, color: palette.primary),
+                                    child: Icon(AppIcons.auto_awesome_rounded, color: palette.primary),
                                   ),
                                   label: Text(l.mobileTabAiry),
                                 ),
@@ -309,19 +309,19 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> with WidgetsB
                                     isLabelVisible: approvals > 0 || linkClient.connected,
                                     backgroundColor: approvals > 0 ? scheme.error : palette.primary,
                                     label: approvals > 0 ? Text('$approvals') : null,
-                                    child: const Icon(Icons.phonelink_outlined),
+                                    child: Icon(AppIcons.phonelink_outlined),
                                   ),
                                   selectedIcon: Badge(
                                     isLabelVisible: approvals > 0 || linkClient.connected,
                                     backgroundColor: approvals > 0 ? scheme.error : palette.primary,
                                     label: approvals > 0 ? Text('$approvals') : null,
-                                    child: Icon(Icons.phonelink, color: palette.primary),
+                                    child: Icon(AppIcons.phonelink, color: palette.primary),
                                   ),
                                   label: Text(l.linkTab),
                                 ),
                                 NavigationRailDestination(
-                                  icon: const Icon(Icons.person_outline_rounded),
-                                  selectedIcon: Icon(Icons.person_rounded, color: palette.primary),
+                                  icon: Icon(AppIcons.person_outline_rounded),
+                                  selectedIcon: Icon(AppIcons.person_rounded, color: palette.primary),
                                   label: Text(l.mobileTabMe),
                                 ),
                               ],
@@ -354,20 +354,20 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> with WidgetsB
                       onDestinationSelected: (index) => setState(() => _tab = _MobileNavTab.values[index]),
                       destinations: [
                         NavigationDestination(
-                          icon: const Icon(Icons.dns_outlined),
-                          selectedIcon: Icon(Icons.dns, color: palette.primary),
+                          icon: Icon(AppIcons.dns_outlined),
+                          selectedIcon: Icon(AppIcons.dns, color: palette.primary),
                           label: l.hosts,
                         ),
                         NavigationDestination(
                           icon: Badge(
                             isLabelVisible: airyAlert,
                             backgroundColor: palette.primary,
-                            child: const Icon(Icons.auto_awesome_outlined),
+                            child: Icon(AppIcons.auto_awesome_outlined),
                           ),
                           selectedIcon: Badge(
                             isLabelVisible: airyAlert,
                             backgroundColor: palette.primary,
-                            child: Icon(Icons.auto_awesome_rounded, color: palette.primary),
+                            child: Icon(AppIcons.auto_awesome_rounded, color: palette.primary),
                           ),
                           label: l.mobileTabAiry,
                         ),
@@ -376,19 +376,19 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> with WidgetsB
                             isLabelVisible: approvals > 0 || linkClient.connected,
                             backgroundColor: approvals > 0 ? scheme.error : palette.primary,
                             label: approvals > 0 ? Text('$approvals') : null,
-                            child: const Icon(Icons.phonelink_outlined),
+                            child: Icon(AppIcons.phonelink_outlined),
                           ),
                           selectedIcon: Badge(
                             isLabelVisible: approvals > 0 || linkClient.connected,
                             backgroundColor: approvals > 0 ? scheme.error : palette.primary,
                             label: approvals > 0 ? Text('$approvals') : null,
-                            child: Icon(Icons.phonelink, color: palette.primary),
+                            child: Icon(AppIcons.phonelink, color: palette.primary),
                           ),
                           label: l.linkTab,
                         ),
                         NavigationDestination(
-                          icon: const Icon(Icons.person_outline_rounded),
-                          selectedIcon: Icon(Icons.person_rounded, color: palette.primary),
+                          icon: Icon(AppIcons.person_outline_rounded),
+                          selectedIcon: Icon(AppIcons.person_rounded, color: palette.primary),
                           label: l.mobileTabMe,
                         ),
                       ],
@@ -563,7 +563,7 @@ class _ActiveSessionCapsule extends StatelessWidget {
                       IconButton(
                         tooltip: l.close,
                         visualDensity: VisualDensity.compact,
-                        icon: Icon(Icons.close_rounded, size: 18, color: scheme.onSurfaceVariant),
+                        icon: Icon(AppIcons.close_rounded, size: 18, color: scheme.onSurfaceVariant),
                         onPressed: onClose,
                       ),
                     ],
@@ -672,7 +672,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.terminal_rounded),
+                leading: Icon(AppIcons.terminal_rounded),
                 title: Text(l.connect),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -680,7 +680,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.folder_outlined),
+                leading: Icon(AppIcons.folder_outlined),
                 title: Text(l.files),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -701,7 +701,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.monitor_heart_outlined),
+                leading: Icon(AppIcons.monitor_heart_outlined),
                 title: Text(l.monitor),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -716,7 +716,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.copy_rounded),
+                leading: Icon(AppIcons.copy_rounded),
                 title: Text(l.copyAddress),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -725,7 +725,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
               ),
               if (link.connected && !host.transient)
                 ListTile(
-                  leading: const Icon(Icons.desktop_windows_outlined),
+                  leading: Icon(AppIcons.desktop_windows_outlined),
                   title: Text(l.mobileHandoffToDesktop),
                   onTap: () async {
                     Navigator.pop(sheetContext);
@@ -736,7 +736,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                   },
                 ),
               ListTile(
-                leading: Icon(host.pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded),
+                leading: Icon(host.pinned ? AppIcons.push_pin_outlined : AppIcons.push_pin_rounded),
                 title: Text(host.pinned ? l.unpin : l.pin),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -744,7 +744,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.edit_outlined),
+                leading: Icon(AppIcons.edit_outlined),
                 title: Text(l.edit),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -752,7 +752,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                 },
               ),
               ListTile(
-                leading: Icon(Icons.delete_outline, color: scheme.error),
+                leading: Icon(AppIcons.delete_outline, color: scheme.error),
                 title: Text(l.delete, style: TextStyle(color: scheme.error)),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -821,7 +821,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                     key: const ValueKey('mobile-privacy-mode-toggle'),
                     tooltip: privacyMode ? l.privacyModeDisable : l.privacyModeEnable,
                     icon: Icon(
-                      privacyMode ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      privacyMode ? AppIcons.visibility_off_outlined : AppIcons.visibility_outlined,
                       size: 20,
                       color: privacyMode ? palette.primary : scheme.onSurfaceVariant,
                     ),
@@ -833,7 +833,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
               IconButton(
                 key: const ValueKey('mobile-add-host-button'),
                 tooltip: l.newHost,
-                icon: Icon(Icons.add_rounded, size: 24, color: palette.primary),
+                icon: Icon(AppIcons.add_rounded, size: 24, color: palette.primary),
                 onPressed: () => _openHostEditor(),
               ),
             ],
@@ -860,13 +860,13 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                         FilledButton.icon(
                           style: FilledButton.styleFrom(minimumSize: const Size(0, 46)),
                           onPressed: () => _openHostEditor(),
-                          icon: const Icon(Icons.add_rounded, size: 18),
+                          icon: Icon(AppIcons.add_rounded, size: 18),
                           label: Text(l.newHost),
                         ),
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)),
                           onPressed: widget.onGoLink,
-                          icon: const Icon(Icons.phonelink_outlined, size: 18),
+                          icon: Icon(AppIcons.phonelink_outlined, size: 18),
                           label: Text(l.linkTitle),
                         ),
                       ],
@@ -892,11 +892,11 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                           controller: _search,
                           onChanged: (_) => setState(() {}),
                           decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                            prefixIcon: Icon(AppIcons.search_rounded, size: 20),
                             suffixIcon: q.isEmpty
                                 ? null
                                 : IconButton(
-                                    icon: const Icon(Icons.close_rounded, size: 18),
+                                    icon: Icon(AppIcons.close_rounded, size: 18),
                                     onPressed: () {
                                       _search.clear();
                                       setState(() {});
@@ -917,7 +917,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                       if (desktopSessions.isNotEmpty || desktopLocalShells.isNotEmpty) ...[
                         Row(
                           children: [
-                            Icon(Icons.desktop_windows_outlined, size: 16, color: palette.primary),
+                            Icon(AppIcons.desktop_windows_outlined, size: 16, color: palette.primary),
                             const SizedBox(width: Space.xs),
                             Text(l.linkDesktopTerminals, style: Theme.of(context).textTheme.labelLarge),
                           ],
@@ -955,7 +955,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(
-                                            s.isLocal ? Icons.terminal_rounded : Icons.dns_outlined,
+                                            s.isLocal ? AppIcons.terminal_rounded : AppIcons.dns_outlined,
                                             size: 16,
                                             color: palette.primary,
                                           ),
@@ -999,7 +999,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(Icons.add_rounded, size: 16, color: palette.primary),
+                                        Icon(AppIcons.add_rounded, size: 16, color: palette.primary),
                                         const SizedBox(width: 2),
                                         Text(shell.name, style: Theme.of(context).textTheme.labelLarge),
                                       ],
@@ -1025,7 +1025,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                               final host = quickHosts[index];
                               return ActionChip(
                                 avatar: Icon(
-                                  host.pinned ? Icons.push_pin_rounded : Icons.bolt_rounded,
+                                  host.pinned ? AppIcons.push_pin_rounded : AppIcons.bolt_rounded,
                                   size: 15,
                                   color: palette.primary,
                                 ),
@@ -1138,7 +1138,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 alignment: Alignment.center,
-                child: Icon(Icons.dns_outlined, size: 20, color: palette.primary),
+                child: Icon(AppIcons.dns_outlined, size: 20, color: palette.primary),
               ),
               const SizedBox(width: Space.md),
               Expanded(
@@ -1157,7 +1157,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                         ),
                         if (host.pinned) ...[
                           const SizedBox(width: 4),
-                          Icon(Icons.push_pin_rounded, size: 13, color: palette.primary),
+                          Icon(AppIcons.push_pin_rounded, size: 13, color: palette.primary),
                         ],
                       ],
                     ),
@@ -1173,7 +1173,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
               ),
               IconButton(
                 tooltip: l.more,
-                icon: Icon(Icons.more_vert_rounded, size: 20, color: scheme.onSurfaceVariant),
+                icon: Icon(AppIcons.more_vert_rounded, size: 20, color: scheme.onSurfaceVariant),
                 onPressed: () => _openHostActions(host),
               ),
             ],
@@ -1210,10 +1210,10 @@ class _MobileAiryTabState extends ConsumerState<_MobileAiryTab> {
     final linkClient = ref.watch(linkClientControllerProvider);
 
     final quickOps = [
-      (label: l.mobileAiQuickSystem, icon: Icons.speed_rounded),
-      (label: l.mobileAiQuickDisk, icon: Icons.storage_rounded),
-      (label: l.mobileAiQuickLogs, icon: Icons.article_outlined),
-      (label: l.mobileAiQuickPorts, icon: Icons.lan_outlined),
+      (label: l.mobileAiQuickSystem, icon: AppIcons.speed_rounded),
+      (label: l.mobileAiQuickDisk, icon: AppIcons.storage_rounded),
+      (label: l.mobileAiQuickLogs, icon: AppIcons.article_outlined),
+      (label: l.mobileAiQuickPorts, icon: AppIcons.lan_outlined),
     ];
 
     final desktop = linkClient.connected && (_desktop ?? true);
@@ -1221,7 +1221,7 @@ class _MobileAiryTabState extends ConsumerState<_MobileAiryTab> {
       key: const ValueKey('mobile-airy-tab'),
       children: [
         _MobileTabHeader(
-          leading: Icon(Icons.auto_awesome_rounded, size: 22, color: palette.primary),
+          leading: Icon(AppIcons.auto_awesome_rounded, size: 22, color: palette.primary),
           title: l.mobileTabAiry,
           trailing: ListenableBuilder(
             listenable: linkClient,
@@ -1241,7 +1241,7 @@ class _MobileAiryTabState extends ConsumerState<_MobileAiryTab> {
               if (aiConfig.profile != null) return const SizedBox.shrink();
               return TextButton.icon(
                 onPressed: () => unawaited(linkClient.pullConfigSync()),
-                icon: const Icon(Icons.sync_rounded, size: 16),
+                icon: Icon(AppIcons.sync_rounded, size: 16),
                 label: Text(l.mobileSyncAiFromDesktop),
               );
             },
@@ -1436,7 +1436,7 @@ class _MobileMeTab extends ConsumerWidget {
                                               : null,
                                         ),
                                         child: settings.accent == accent
-                                            ? Icon(Icons.check_rounded, size: 16, color: onColor(accent.of(brightness)))
+                                            ? Icon(AppIcons.check_rounded, size: 16, color: onColor(accent.of(brightness)))
                                             : null,
                                       ),
                                     ),
@@ -1630,15 +1630,15 @@ class _MobileMeTab extends ConsumerWidget {
         const SizedBox(height: Space.md),
         group([
           ListTile(
-            leading: const Icon(Icons.key_outlined),
+            leading: Icon(AppIcons.key_outlined),
             title: Text(l.keys),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: Icon(AppIcons.chevron_right_rounded),
             onTap: () => _pushTool(context, l.keys, const KeysPanel(), padding: const EdgeInsets.all(Space.md)),
           ),
           ListTile(
-            leading: const Icon(Icons.verified_user_outlined),
+            leading: Icon(AppIcons.verified_user_outlined),
             title: Text(l.trustedKeys),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: Icon(AppIcons.chevron_right_rounded),
             onTap: () => _pushTool(
               context,
               l.trustedKeys,
@@ -1650,24 +1650,24 @@ class _MobileMeTab extends ConsumerWidget {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.alt_route_rounded),
+            leading: Icon(AppIcons.alt_route_rounded),
             title: Text(l.proxies),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: Icon(AppIcons.chevron_right_rounded),
             onTap: () => _pushTool(context, l.proxies, const ProxyPanel()),
           ),
           ListTile(
-            leading: const Icon(Icons.swap_horiz_rounded),
+            leading: Icon(AppIcons.swap_horiz_rounded),
             title: Text(l.portForwarding),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: Icon(AppIcons.chevron_right_rounded),
             onTap: () => _pushTool(context, l.portForwarding, const ForwardingPanel()),
           ),
         ]),
         const SizedBox(height: Space.md),
         group([
           ListTile(
-            leading: Icon(Icons.auto_awesome_outlined, color: palette.primary),
+            leading: Icon(AppIcons.auto_awesome_outlined, color: palette.primary),
             title: Text(l.aiConfigTitle),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: Icon(AppIcons.chevron_right_rounded),
             onTap: () => _pushTool(
               context,
               l.aiConfigTitle,
@@ -1677,9 +1677,9 @@ class _MobileMeTab extends ConsumerWidget {
           ),
           ListTile(
             key: const ValueKey('mobile-sync-entry'),
-            leading: const Icon(Icons.cloud_sync_outlined),
+            leading: Icon(AppIcons.cloud_sync_outlined),
             title: Text(l.syncTitle),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: Icon(AppIcons.chevron_right_rounded),
             onTap: () => _pushTool(
               context,
               l.syncTitle,
@@ -1688,15 +1688,15 @@ class _MobileMeTab extends ConsumerWidget {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.code_rounded),
+            leading: Icon(AppIcons.code_rounded),
             title: Text(l.snippets),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: Icon(AppIcons.chevron_right_rounded),
             onTap: () => _pushTool(context, l.snippets, const SnippetsPanel()),
           ),
           ListTile(
-            leading: const Icon(Icons.receipt_long_outlined),
+            leading: Icon(AppIcons.receipt_long_outlined),
             title: Text(l.logs),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: Icon(AppIcons.chevron_right_rounded),
             onTap: () => _pushTool(context, l.logs, const LogsPanel()),
           ),
         ]),

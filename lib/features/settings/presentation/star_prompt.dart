@@ -8,6 +8,7 @@ import '../../../design/popup.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/star_prompt.dart';
+import '../application/style_intro.dart';
 
 const defaultStarTickInterval = Duration(minutes: 1);
 
@@ -88,7 +89,10 @@ class _StarPromptHostState extends ConsumerState<StarPromptHost> with WidgetsBin
 
   void _onTick() {
     if (!mounted || !widget.enabled || !_resumed) return;
-    final canShow = ModalRoute.of(context)?.isCurrent ?? true;
+    // The style intro, when due, goes first (docs/UI.md §5).
+    final canShow =
+        (ModalRoute.of(context)?.isCurrent ?? true) &&
+        !(ref.read(styleIntroProvider.exists) && ref.read(styleIntroProvider).visible);
     final notifier = ref.read(starPromptProvider.notifier);
     _notifier = notifier;
     notifier.tick(widget.tickInterval, canShow: canShow);
@@ -107,13 +111,7 @@ class _StarPromptHostState extends ConsumerState<StarPromptHost> with WidgetsBin
   @override
   Widget build(BuildContext context) {
     if (!widget.enabled) return widget.child;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        widget.child,
-        const _StarPromptOverlay(),
-      ],
-    );
+    return Stack(fit: StackFit.expand, children: [widget.child, const _StarPromptOverlay()]);
   }
 }
 
@@ -272,7 +270,7 @@ class _StarPromptCard extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     tooltip: l.close,
                     onPressed: onLater,
-                    icon: const Icon(Icons.close, size: 16),
+                    icon: Icon(AppIcons.close, size: 16),
                   ),
                 ),
               ],
@@ -289,7 +287,7 @@ class _StarPromptCard extends StatelessWidget {
                 FilledButton.icon(
                   style: primaryButton,
                   onPressed: onStar,
-                  icon: const Icon(Icons.star_rounded, size: 16),
+                  icon: Icon(AppIcons.star_rounded, size: 16),
                   label: Text(l.starPromptAction),
                 ),
               ],

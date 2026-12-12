@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/theme.dart';
+import '../../design/style_preview.dart';
 import '../../design/theme_names.dart';
 import '../../foundation/result.dart';
 import '../../foundation/json_file.dart';
@@ -116,6 +117,7 @@ Map<String, Object?> settingDescription(SettingDef<Object?> d, AppLocalizations 
   final label = switch (d.key) {
     'themeMode' => l.theme,
     'accent' => l.accent,
+    'interfaceStyle' => l.interfaceStyle,
     'locale' => l.language,
     'uiScale' => l.uiScale,
     'uiFontFamily' => l.uiFont,
@@ -154,6 +156,7 @@ Map<String, Object?> settingDescription(SettingDef<Object?> d, AppLocalizations 
   final options = switch (d.key) {
     'themeMode' => <Object?, String>{'system': l.themeSystem, 'light': l.themeLight, 'dark': l.themeDark},
     'accent' => <Object?, String>{for (final a in Accent.values) a.name: a.label(l)},
+    'interfaceStyle' => <Object?, String>{for (final s in InterfaceStyle.values) s.name: s.label(l)},
     'locale' => <Object?, String>{null: l.themeSystem, 'zh': l.langZh, 'en': l.langEn},
     'cursorShape' => <Object?, String>{'block': l.cursorBlock, 'underline': l.cursorUnderline, 'bar': l.cursorBar},
     'rightClick' => <Object?, String>{'menu': l.rightClickMenu, 'paste': l.paste},
@@ -196,7 +199,7 @@ List<PaletteEntry> settingsPaletteEntries(PaletteContext c) {
     PaletteEntry(
       section: PaletteSection.actions,
       title: l.settings,
-      icon: Icons.settings_outlined,
+      icon: AppIcons.settings_outlined,
       run: () async {
         if (!c.context.mounted) return;
         await showSettingsDialog(c.context);
@@ -204,12 +207,12 @@ List<PaletteEntry> settingsPaletteEntries(PaletteContext c) {
     ),
     entry(
       privacyMode ? l.privacyModeDisable : l.privacyModeEnable,
-      privacyMode ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+      privacyMode ? AppIcons.visibility_outlined : AppIcons.visibility_off_outlined,
       {'privacyMode': !privacyMode},
     ),
-    entry('${l.theme}: ${l.themeLight}', Icons.light_mode_outlined, {'themeMode': 'light'}),
-    entry('${l.theme}: ${l.themeDark}', Icons.dark_mode_outlined, {'themeMode': 'dark'}),
-    entry('${l.theme}: ${l.themeSystem}', Icons.brightness_auto_outlined, {'themeMode': 'system'}),
-    for (final a in Accent.values) entry('${l.accent}: ${a.label(l)}', Icons.palette_outlined, {'accent': a.name}),
+    entry('${l.theme}: ${l.themeLight}', AppIcons.light_mode_outlined, {'themeMode': 'light'}),
+    entry('${l.theme}: ${l.themeDark}', AppIcons.dark_mode_outlined, {'themeMode': 'dark'}),
+    entry('${l.theme}: ${l.themeSystem}', AppIcons.brightness_auto_outlined, {'themeMode': 'system'}),
+    for (final a in Accent.values) entry('${l.accent}: ${a.label(l)}', AppIcons.palette_outlined, {'accent': a.name}),
   ];
 }

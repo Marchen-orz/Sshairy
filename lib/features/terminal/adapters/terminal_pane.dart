@@ -594,26 +594,26 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
         if (link != null) ...[
           item(
             l.openLink,
-            Icons.open_in_new,
+            AppIcons.open_in_new,
             () => isMobilePlatform ? MobilePlatform.openUrl(link) : openExternal(link),
           ),
-          item(l.copyLink, Icons.link, () => unawaited(_copyText(link))),
+          item(l.copyLink, AppIcons.link, () => unawaited(_copyText(link))),
           const AppMenuDivider(),
         ],
-        item(l.copy, Icons.copy_outlined, _copy, enabled: hasSelection),
-        item(l.paste, Icons.content_paste_outlined, _paste),
-        item(l.selectAll, Icons.select_all, _selectAll),
+        item(l.copy, AppIcons.copy_outlined, _copy, enabled: hasSelection),
+        item(l.paste, AppIcons.content_paste_outlined, _paste),
+        item(l.selectAll, AppIcons.select_all, _selectAll),
         if (!touch) ...[
-          item(l.find, Icons.search, () => setState(() => _searching = true)),
+          item(l.find, AppIcons.search, () => setState(() => _searching = true)),
           if (widget.onAttachToAgent != null)
-            item(l.terminalSendToAiry, Icons.auto_awesome_outlined, () => _attachToAgent(hasSelection)),
-          item(l.commandHistory, Icons.history, () => _showHistory(globalPosition)),
-          item(l.terminalMultilineInput, Icons.edit_note_outlined, _showComposer, enabled: _session.canInsert),
-          item(l.clearScreen, Icons.clear_all, _terminal.clear),
+            item(l.terminalSendToAiry, AppIcons.auto_awesome_outlined, () => _attachToAgent(hasSelection)),
+          item(l.commandHistory, AppIcons.history, () => _showHistory(globalPosition)),
+          item(l.terminalMultilineInput, AppIcons.edit_note_outlined, _showComposer, enabled: _session.canInsert),
+          item(l.clearScreen, AppIcons.clear_all, _terminal.clear),
           if (_session.sshHost != null)
             item(
               _session.shellIntegrated ? l.shellIntegrationRemove : l.shellIntegrationInstall,
-              Icons.integration_instructions_outlined,
+              AppIcons.integration_instructions_outlined,
               () => _setShellIntegration(!_session.shellIntegrated),
             ),
           if (widget.actions.isNotEmpty) const AppMenuDivider(),
@@ -892,7 +892,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
                   child: IconButton(
                     key: const ValueKey('terminal-multiline-toggle'),
                     tooltip: l.terminalMultilineInput,
-                    icon: const Icon(Icons.edit_note_outlined, size: 18),
+                    icon: Icon(AppIcons.edit_note_outlined, size: 18),
                     visualDensity: VisualDensity.compact,
                     onPressed: _showComposer,
                   ),
@@ -1100,7 +1100,7 @@ class _ZModemCard extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                transfer.upload ? Icons.upload_outlined : Icons.download_outlined,
+                transfer.upload ? AppIcons.upload_outlined : AppIcons.download_outlined,
                 size: 18,
                 color: failed ? scheme.error : scheme.primary,
               ),
@@ -1127,7 +1127,7 @@ class _ZModemCard extends StatelessWidget {
                 IconButton(
                   key: const ValueKey('terminal-zmodem-cancel'),
                   tooltip: l.cancel,
-                  icon: const Icon(Icons.close, size: 16),
+                  icon: Icon(AppIcons.close, size: 16),
                   visualDensity: VisualDensity.compact,
                   onPressed: onCancel,
                 ),
@@ -1169,7 +1169,7 @@ class _CopyNotice extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.check_rounded, size: 14, color: scheme.primary),
+              Icon(AppIcons.check_rounded, size: 14, color: scheme.primary),
               const SizedBox(width: Space.xs),
               Text(label, style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurface)),
             ],

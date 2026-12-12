@@ -46,7 +46,7 @@ class QuickBarStrip extends StatelessWidget {
                         key: const ValueKey('quick-bar-empty'),
                         onPressed: onManage,
                         style: _buttonStyle(theme),
-                        icon: const Icon(Icons.add_rounded, size: 15),
+                        icon: Icon(AppIcons.add_rounded, size: 15),
                         label: Text(emptyLabel, maxLines: 1),
                       ),
                     )
@@ -88,7 +88,7 @@ class QuickBarStrip extends StatelessWidget {
                 visualDensity: VisualDensity.standard,
                 shape: const RoundedRectangleBorder(),
               ),
-              icon: const Icon(Icons.tune_rounded, size: 15),
+              icon: Icon(AppIcons.tune_rounded, size: 15),
             ),
           ],
         ),

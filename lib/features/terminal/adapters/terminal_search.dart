@@ -142,9 +142,9 @@ class _SearchBarState extends State<_SearchBar> {
                 _regex = !_regex;
                 _search();
               }),
-              icon(Icons.keyboard_arrow_up, l.previous, _matches.isEmpty ? null : () => _step(-1)),
-              icon(Icons.keyboard_arrow_down, l.next, _matches.isEmpty ? null : () => _step(1)),
-              icon(Icons.close, l.close, widget.onClose),
+              icon(AppIcons.keyboard_arrow_up, l.previous, _matches.isEmpty ? null : () => _step(-1)),
+              icon(AppIcons.keyboard_arrow_down, l.next, _matches.isEmpty ? null : () => _step(1)),
+              icon(AppIcons.close, l.close, widget.onClose),
             ],
           ),
         ),

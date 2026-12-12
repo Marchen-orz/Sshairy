@@ -42,7 +42,7 @@ class _Inheritable extends StatelessWidget {
           tooltip: linked ? l.inheritedFrom(source) : l.useInherited(source),
           onPressed: canLink ? () => onChanged(!linked) : null,
           icon: Icon(
-            linked ? Icons.link : Icons.link_off,
+            linked ? AppIcons.link : AppIcons.link_off,
             size: 16,
             color: linked ? scheme.primary : scheme.onSurfaceVariant,
           ),
@@ -206,7 +206,7 @@ class ConnectionEditorState extends ConsumerState<ConnectionEditor> {
         IconButton(
           tooltip: l.identities,
           onPressed: _loginLinked ? null : () => showSideDrawer<void>(context, (_) => const IdentitiesPanel()),
-          icon: const Icon(Icons.badge_outlined, size: 18),
+          icon: Icon(AppIcons.badge_outlined, size: 18),
         ),
       ],
     );

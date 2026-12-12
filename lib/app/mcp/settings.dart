@@ -224,17 +224,17 @@ class _McpSettingsState extends ConsumerState<McpSettings> {
     final outcome = '${record['outcome']}';
     final finished = record['stage'] == 'finished' || record['stage'] == 'withheld';
     final (icon, color, status) = switch (outcome) {
-      _ when !finished => (Icons.schedule_rounded, scheme.onSurfaceVariant, l.mcpAuditRunning),
-      'completed' => (Icons.check_circle_outline_rounded, scheme.primary, l.mcpAuditCompleted),
-      'cancelled' => (Icons.remove_circle_outline_rounded, scheme.onSurfaceVariant, l.mcpAuditCancelled),
-      'hostDenied' => (Icons.block_rounded, scheme.error, l.mcpAuditHostDenied),
-      'reviewDenied' => (Icons.block_rounded, scheme.error, l.mcpAuditReviewDenied),
-      'reviewUnavailable' => (Icons.error_outline_rounded, scheme.error, l.mcpAuditReviewUnavailable),
-      'outsideScope' => (Icons.block_rounded, scheme.error, l.mcpAuditOutsideScope),
-      'scopeChanged' => (Icons.error_outline_rounded, scheme.error, l.mcpAuditScopeChanged),
-      'notExposed' => (Icons.block_rounded, scheme.error, l.mcpAuditNotExposed),
-      'invalidArgument' => (Icons.error_outline_rounded, scheme.error, l.mcpAuditInvalid),
-      _ => (Icons.error_outline_rounded, scheme.error, l.mcpAuditFailed(outcome)),
+      _ when !finished => (AppIcons.schedule_rounded, scheme.onSurfaceVariant, l.mcpAuditRunning),
+      'completed' => (AppIcons.check_circle_outline_rounded, scheme.primary, l.mcpAuditCompleted),
+      'cancelled' => (AppIcons.remove_circle_outline_rounded, scheme.onSurfaceVariant, l.mcpAuditCancelled),
+      'hostDenied' => (AppIcons.block_rounded, scheme.error, l.mcpAuditHostDenied),
+      'reviewDenied' => (AppIcons.block_rounded, scheme.error, l.mcpAuditReviewDenied),
+      'reviewUnavailable' => (AppIcons.error_outline_rounded, scheme.error, l.mcpAuditReviewUnavailable),
+      'outsideScope' => (AppIcons.block_rounded, scheme.error, l.mcpAuditOutsideScope),
+      'scopeChanged' => (AppIcons.error_outline_rounded, scheme.error, l.mcpAuditScopeChanged),
+      'notExposed' => (AppIcons.block_rounded, scheme.error, l.mcpAuditNotExposed),
+      'invalidArgument' => (AppIcons.error_outline_rounded, scheme.error, l.mcpAuditInvalid),
+      _ => (AppIcons.error_outline_rounded, scheme.error, l.mcpAuditFailed(outcome)),
     };
     final tool = switch (record['tool']) {
       'host_list' => l.aiAgentToolHosts,
@@ -417,7 +417,7 @@ class _McpSettingsState extends ConsumerState<McpSettings> {
                             onPressed: _scope,
                             style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: Space.sm)),
                             icon: Icon(
-                              changed ? Icons.error_outline_rounded : Icons.dns_outlined,
+                              changed ? AppIcons.error_outline_rounded : AppIcons.dns_outlined,
                               size: 16,
                               color: changed ? theme.colorScheme.error : null,
                             ),
@@ -442,7 +442,7 @@ class _McpSettingsState extends ConsumerState<McpSettings> {
             child: TextButton.icon(
               onPressed: () => _change(() => _audit(controller)),
               style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: Space.xs)),
-              icon: const Icon(Icons.history_rounded, size: 16),
+              icon: Icon(AppIcons.history_rounded, size: 16),
               label: Text(l.mcpAudit),
             ),
           ),

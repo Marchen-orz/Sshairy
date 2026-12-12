@@ -187,7 +187,7 @@ class _ShellBlockBuilder extends MarkdownElementBuilder {
             style: IconButton.styleFrom(minimumSize: const Size.square(24), fixedSize: const Size.square(24)),
             padding: EdgeInsets.zero,
             onPressed: () => onFill(command),
-            icon: const Icon(Icons.keyboard_return_rounded),
+            icon: Icon(AppIcons.keyboard_return_rounded),
           ),
         ),
       ],
@@ -309,7 +309,7 @@ class _EvidenceBuilder extends MarkdownElementBuilder {
               TextSpan(text: label),
               WidgetSpan(
                 alignment: PlaceholderAlignment.middle,
-                child: Icon(Icons.check_rounded, size: 12, color: scheme.primary),
+                child: Icon(AppIcons.check_rounded, size: 12, color: scheme.primary),
               ),
             ],
           ),

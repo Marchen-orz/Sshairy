@@ -128,7 +128,7 @@ class LoginEditorState extends ConsumerState<LoginEditor> {
                     IconButton(
                       tooltip: l.keys,
                       onPressed: enabled ? () => showSideDrawer<void>(context, (_) => const KeysPanel()) : null,
-                      icon: const Icon(Icons.key_outlined, size: 18),
+                      icon: Icon(AppIcons.key_outlined, size: 18),
                     ),
                   ],
                 ),
@@ -148,7 +148,7 @@ class LoginEditorState extends ConsumerState<LoginEditor> {
                                 if (picked != null && mounted) setState(() => _keyPath.text = picked);
                               }
                             : null,
-                        icon: const Icon(Icons.folder_open_outlined, size: 18),
+                        icon: Icon(AppIcons.folder_open_outlined, size: 18),
                       ),
                     ),
                   ),

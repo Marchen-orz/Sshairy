@@ -44,6 +44,11 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    # Subset of Lucide (ISC) for the Cumulus interface style; regenerate with tool/generate_app_icons.py.
+    - family: Lucide
+      fonts:
+        - asset: assets/fonts/lucide.ttf
   generate: true
   assets:
     - assets/import_sources/

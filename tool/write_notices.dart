@@ -59,6 +59,14 @@ Future<void> main(List<String> args) async {
   } else {
     missing.add('assets/completions');
   }
+  // Bundled font: a glyph subset of Lucide for the Cumulus interface style (tool/generate_app_icons.py).
+  final lucideLicense = File('assets/fonts/LICENSE-lucide');
+  if (lucideLicense.existsSync()) {
+    text.writeln('\n${'=' * 72}\nLucide icons 0.469.0 (bundled font subset)\n${'=' * 72}\n');
+    text.writeln(await lucideLicense.readAsString());
+  } else {
+    missing.add('assets/fonts/lucide.ttf');
+  }
   if (missing.isNotEmpty) {
     stderr.writeln('Missing license text: ${missing.join(', ')}');
     exitCode = 1;

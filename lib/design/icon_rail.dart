@@ -111,7 +111,9 @@ class IconRail extends StatelessWidget {
               ),
               _RailButton(
                 RailItem(
-                  icon: expanded ? Icons.keyboard_double_arrow_left_rounded : Icons.keyboard_double_arrow_right_rounded,
+                  icon: expanded
+                      ? AppIcons.keyboard_double_arrow_left_rounded
+                      : AppIcons.keyboard_double_arrow_right_rounded,
                   label: toggleLabel,
                   onTap: onToggle,
                 ),
@@ -139,7 +141,10 @@ class _RailButton extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final palette = BrandPalette.fromTheme(theme);
-    final color = item.selected ? palette.onNavigationSelection : scheme.onSurfaceVariant;
+    final layered = StyleTokens.of(context).layered;
+    final color = item.selected
+        ? (layered ? palette.controlPrimary : palette.onNavigationSelection)
+        : scheme.onSurfaceVariant;
     final baseIcon = Icon(item.icon, size: 18, color: item.selected ? color : (item.statusColor ?? color));
     final icon = item.statusColor == null
         ? baseIcon
@@ -179,20 +184,37 @@ class _RailButton extends StatelessWidget {
             ),
             duration: Motion.of(context, Motion.normal),
             curve: Motion.move,
-            builder: (context, color, child) => Material(
-              color: color,
-              borderRadius: BorderRadius.circular(Radii.control),
-              clipBehavior: Clip.antiAlias,
-              child: child,
-            ),
+            builder: (context, color, child) => layered
+                ? RaisedSurface(
+                    radius: Radii.control + 2,
+                    fill: item.selected ? null : const [Colors.transparent, Colors.transparent],
+                    ring: item.selected ? null : const [Colors.transparent, Colors.transparent],
+                    shadows: item.selected ? null : const [],
+                    child: Material(
+                      type: MaterialType.transparency,
+                      borderRadius: BorderRadius.circular(Radii.control + 1),
+                      clipBehavior: Clip.antiAlias,
+                      child: child,
+                    ),
+                  )
+                : Material(
+                    color: color,
+                    borderRadius: BorderRadius.circular(Radii.control),
+                    clipBehavior: Clip.antiAlias,
+                    child: child,
+                  ),
             child: InkWell(
               onTap: item.onTap,
               hoverColor: scheme.onSurface.withValues(alpha: .06),
               child: SizedBox(
                 width: double.infinity,
-                height: WorkspaceSize.railItem + (WorkspaceSize.navigationItem - WorkspaceSize.railItem) * progress,
+                // The layered bevel ring takes 1 px on each side; the item keeps its outer size.
+                height:
+                    WorkspaceSize.railItem +
+                    (WorkspaceSize.navigationItem - WorkspaceSize.railItem) * progress -
+                    (layered ? 2 : 0),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 9 + 3 * progress),
+                  padding: EdgeInsets.symmetric(horizontal: 9 + 3 * progress - (layered ? 1 : 0)),
                   child: Row(
                     children: [
                       icon,

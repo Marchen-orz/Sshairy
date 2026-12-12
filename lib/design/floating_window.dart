@@ -392,13 +392,13 @@ class FloatingWindowBar extends StatelessWidget {
               ),
               ...actions,
               const SizedBox(width: Space.xs),
-              button(l.windowMinimize, Icons.remove, window.minimize),
+              button(l.windowMinimize, AppIcons.remove, window.minimize),
               button(
                 window._maximized ? l.windowRestore : l.windowMaximize,
-                window._maximized ? Icons.filter_none : Icons.crop_square,
+                window._maximized ? AppIcons.filter_none : AppIcons.crop_square,
                 window.toggleMaximize,
               ),
-              button(l.close, Icons.close, onClose ?? window.close),
+              button(l.close, AppIcons.close, onClose ?? window.close),
               const SizedBox(width: Space.xs),
             ],
           ),
@@ -436,7 +436,7 @@ class _RestoreStrip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.description_outlined, size: Space.lg, color: scheme.onSurfaceVariant),
+                Icon(AppIcons.description_outlined, size: Space.lg, color: scheme.onSurfaceVariant),
                 const SizedBox(width: Space.sm),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 200),

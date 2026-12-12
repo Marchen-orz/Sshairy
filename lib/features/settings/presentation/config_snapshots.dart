@@ -108,7 +108,7 @@ class _ConfigSnapshotDialogState extends ConsumerState<ConfigSnapshotDialog> {
                     ListTile(
                       selected: identical(_selected, snapshot),
                       leading: Icon(
-                        identical(_selected, snapshot) ? Icons.radio_button_checked : Icons.radio_button_off,
+                        identical(_selected, snapshot) ? AppIcons.radio_button_checked : AppIcons.radio_button_off,
                       ),
                       title: Text(l.configSnapshotRevision(snapshot.revision)),
                       subtitle: Text(

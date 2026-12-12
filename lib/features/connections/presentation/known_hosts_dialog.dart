@@ -96,7 +96,7 @@ class _KnownHostsImportDialogState extends State<KnownHostsImportDialog> {
 
     final rows = <Widget Function()>[
       for (final c in p.conflicts.take(_shownConflicts))
-        () => item(Icons.warning_amber_rounded, scheme.error, [
+        () => item(AppIcons.warning_amber_rounded, scheme.error, [
           PrivacyText('${c.endpoint} · ${c.type}', maxLines: 1, overflow: TextOverflow.ellipsis),
           if (c.saved case final saved?)
             fingerprint(l.knownHostsSavedKey, saved)
@@ -112,7 +112,7 @@ class _KnownHostsImportDialogState extends State<KnownHostsImportDialog> {
                 if (i.detail.isNotEmpty) PrivacyScope.mask(context, i.detail),
             }.take(4);
             final lines = group.take(_shownLines).map((i) => '#${i.line}');
-            return item(Icons.block, scheme.tertiary, [
+            return item(AppIcons.block, scheme.tertiary, [
               Text(_reason(l, kind)),
               Text(
                 [...details, ...lines, if (group.length > _shownLines) '…'].join('  '),
@@ -123,7 +123,7 @@ class _KnownHostsImportDialogState extends State<KnownHostsImportDialog> {
             ]);
           },
       for (final a in p.additions.take(_shownAdditions))
-        () => item(Icons.add_circle_outline, scheme.primary, [
+        () => item(AppIcons.add_circle_outline, scheme.primary, [
           PrivacyText('${a.endpoint} · ${a.type}', maxLines: 1, overflow: TextOverflow.ellipsis),
           fingerprint('', a.fingerprint),
         ]),
@@ -137,17 +137,17 @@ class _KnownHostsImportDialogState extends State<KnownHostsImportDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            summary(Icons.add_circle_outline, scheme.primary, p.additions.length, l.knownHostsNew),
+            summary(AppIcons.add_circle_outline, scheme.primary, p.additions.length, l.knownHostsNew),
             if (p.alreadyTrusted.isNotEmpty)
               summary(
-                Icons.check_circle_outline,
+                AppIcons.check_circle_outline,
                 scheme.onSurfaceVariant,
                 p.alreadyTrusted.length,
                 l.knownHostsTrusted,
               ),
             if (p.conflicts.isNotEmpty)
-              summary(Icons.warning_amber_rounded, scheme.error, p.conflicts.length, l.knownHostsConflict),
-            if (p.issues.isNotEmpty) summary(Icons.block, scheme.tertiary, p.issues.length, l.knownHostsSkipped),
+              summary(AppIcons.warning_amber_rounded, scheme.error, p.conflicts.length, l.knownHostsConflict),
+            if (p.issues.isNotEmpty) summary(AppIcons.block, scheme.tertiary, p.issues.length, l.knownHostsSkipped),
             const SizedBox(height: Space.sm),
             const Divider(),
             Expanded(

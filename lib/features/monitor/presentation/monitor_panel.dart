@@ -199,7 +199,7 @@ class _Content extends ConsumerWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.timer_outlined, size: 14, color: scheme.onSurfaceVariant),
+                      Icon(AppIcons.timer_outlined, size: 14, color: scheme.onSurfaceVariant),
                       const SizedBox(width: 3),
                       Text('${seconds}s', style: muted),
                     ],
@@ -211,7 +211,7 @@ class _Content extends ConsumerWidget {
         ),
         if (address case final address?)
           _Info(
-            icon: Icons.lan_outlined,
+            icon: AppIcons.lan_outlined,
             tooltip: l.address,
             text: address,
             revealable: true,
@@ -222,7 +222,7 @@ class _Content extends ConsumerWidget {
               padding: EdgeInsets.zero,
               iconSize: 13,
               onPressed: () => Clipboard.setData(ClipboardData(text: address)),
-              icon: const Icon(Icons.copy_rounded),
+              icon: Icon(AppIcons.copy_rounded),
             ),
           ),
         if (s != null)
@@ -230,12 +230,12 @@ class _Content extends ConsumerWidget {
             children: [
               if (uptime != null)
                 Expanded(
-                  child: _Info(icon: Icons.schedule, tooltip: l.uptime, text: uptime),
+                  child: _Info(icon: AppIcons.schedule, tooltip: l.uptime, text: uptime),
                 ),
               if (s.load.isNotEmpty)
                 Expanded(
                   child: _Info(
-                    icon: Icons.speed,
+                    icon: AppIcons.speed,
                     tooltip: l.load,
                     text: s.load.map((v) => v.toStringAsFixed(2)).join(' '),
                   ),
@@ -259,7 +259,7 @@ class _Content extends ConsumerWidget {
             child: Row(
               children: [
                 Icon(
-                  monitor.state == MonitorState.offline ? Icons.link_off : Icons.info_outline,
+                  monitor.state == MonitorState.offline ? AppIcons.link_off : AppIcons.info_outline,
                   size: 16,
                   color: scheme.onSurfaceVariant,
                 ),
@@ -343,9 +343,9 @@ class _Content extends ConsumerWidget {
           children: [
             Row(
               children: [
-                _Rate(Icons.south_rounded, rate?.rx ?? snap.rxPerSecond, scheme.primary),
+                _Rate(AppIcons.south_rounded, rate?.rx ?? snap.rxPerSecond, scheme.primary),
                 const SizedBox(width: Space.sm),
-                _Rate(Icons.north_rounded, rate?.tx ?? snap.txPerSecond, scheme.tertiary),
+                _Rate(AppIcons.north_rounded, rate?.tx ?? snap.txPerSecond, scheme.tertiary),
                 const Spacer(),
                 if (names.length > 1)
                   AppMenuButton<String>(
@@ -374,7 +374,7 @@ class _Content extends ConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          Icon(Icons.arrow_drop_down, size: 16, color: scheme.onSurfaceVariant),
+                          Icon(AppIcons.arrow_drop_down, size: 16, color: scheme.onSurfaceVariant),
                         ],
                       ),
                     ),
@@ -520,7 +520,7 @@ class _ProcessPreviewState extends State<_ProcessPreview> {
                 SizedBox(
                   width: 10,
                   child: selected
-                      ? Icon(_descending ? Icons.arrow_downward : Icons.arrow_upward, size: 10, color: scheme.onSurface)
+                      ? Icon(_descending ? AppIcons.arrow_downward : AppIcons.arrow_upward, size: 10, color: scheme.onSurface)
                       : null,
                 ),
               ],
@@ -546,7 +546,7 @@ class _ProcessPreviewState extends State<_ProcessPreview> {
                 onPressed: expand,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(width: 20, height: 24),
-                icon: const Icon(Icons.open_in_full_rounded, size: 12),
+                icon: Icon(AppIcons.open_in_full_rounded, size: 12),
               ),
             ],
           ),
@@ -682,11 +682,11 @@ class _GpuCard extends StatelessWidget {
         ? '${gpu.fanRpm} RPM'
         : null;
     final stats = [
-      if (gpu.temperature case final t?) (Icons.thermostat_outlined, l.gpuTemperature, '${t.round()}°C'),
-      if (power.isNotEmpty) (Icons.bolt_outlined, l.gpuPower, '$power W'),
-      if (fan != null) (Icons.air, l.gpuFan, fan),
-      if (gpu.coreClockMhz case final c?) (Icons.developer_board_outlined, l.gpuCoreClock, '$c MHz'),
-      if (gpu.memoryClockMhz case final c?) (Icons.memory_outlined, l.gpuMemoryClock, '$c MHz'),
+      if (gpu.temperature case final t?) (AppIcons.thermostat_outlined, l.gpuTemperature, '${t.round()}°C'),
+      if (power.isNotEmpty) (AppIcons.bolt_outlined, l.gpuPower, '$power W'),
+      if (fan != null) (AppIcons.air, l.gpuFan, fan),
+      if (gpu.coreClockMhz case final c?) (AppIcons.developer_board_outlined, l.gpuCoreClock, '$c MHz'),
+      if (gpu.memoryClockMhz case final c?) (AppIcons.memory_outlined, l.gpuMemoryClock, '$c MHz'),
     ];
 
     return MonitorCard(

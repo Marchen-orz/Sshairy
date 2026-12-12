@@ -174,9 +174,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
       context: context,
       builder: (context) => AppDialog(
         content: Text(
-          targets.length == 1
-              ? l.deleteHost(PrivacyScope.mask(context, title))
-              : l.deleteHostsConfirm(targets.length),
+          targets.length == 1 ? l.deleteHost(PrivacyScope.mask(context, title)) : l.deleteHostsConfirm(targets.length),
         ),
         actions: [
           TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
@@ -399,7 +397,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
       key: ValueKey('local-${local.id}'),
       title: local.title,
       subtitle: local.subtitle,
-      icon: Icons.terminal,
+      icon: AppIcons.terminal,
       list: view == HostView.list,
       selected: false,
       onSelect: () {},
@@ -445,7 +443,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
                   controller: _search,
                   focusNode: _searchFocus,
                   autofocus: true,
-                  decoration: InputDecoration(hintText: l.searchHint, prefixIcon: const Icon(Icons.search, size: 16)),
+                  decoration: InputDecoration(hintText: l.searchHint, prefixIcon: Icon(AppIcons.search, size: 16)),
                   onChanged: (_) => setState(() {}),
                   onSubmitted: (_) => _submit(matches, locals, quick),
                 ),
@@ -456,11 +454,11 @@ class _VaultPageState extends ConsumerState<VaultPage> {
                 onPressed: () => ref
                     .read(settingsProvider.notifier)
                     .set(SettingKeys.hostView, view == HostView.grid ? HostView.list : HostView.grid),
-                icon: Icon(view == HostView.grid ? Icons.view_list_outlined : Icons.grid_view_outlined, size: 18),
+                icon: Icon(view == HostView.grid ? AppIcons.view_list_outlined : AppIcons.grid_view_outlined, size: 18),
               ),
               AppMenuButton<HostOrder>(
                 tooltip: order == HostOrder.name ? l.sortName : l.sortRecent,
-                icon: const Icon(Icons.sort, size: 18),
+                icon: Icon(AppIcons.sort, size: 18),
                 onSelected: (v) => ref.read(settingsProvider.notifier).set(SettingKeys.hostOrder, v),
                 items: () => [
                   AppMenuItem(value: HostOrder.name, label: l.sortName, checked: order == HostOrder.name),
@@ -470,16 +468,16 @@ class _VaultPageState extends ConsumerState<VaultPage> {
               IconButton(
                 tooltip: l.newGroup,
                 onPressed: () => showSideDrawer<void>(context, (_) => GroupPanel(parent: _group)),
-                icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                icon: Icon(AppIcons.create_new_folder_outlined, size: 18),
               ),
               IconButton(
                 tooltip: l.importHosts,
                 onPressed: () => showImportDialog(context),
-                icon: const Icon(Icons.input_rounded, size: 18),
+                icon: Icon(AppIcons.input_rounded, size: 18),
               ),
               AppMenuButton<VoidCallback>(
                 tooltip: l.more,
-                icon: const Icon(Icons.tune_outlined, size: 18),
+                icon: Icon(AppIcons.tune_outlined, size: 18),
                 onSelected: (run) => run(),
                 items: () => [
                   if (_selected.isNotEmpty) ...[
@@ -499,7 +497,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
                 ],
               ),
               const SizedBox(width: Space.sm),
-              FilledButton.icon(onPressed: _edit, icon: const Icon(Icons.add, size: 16), label: Text(l.newHost)),
+              FilledButton.icon(onPressed: _edit, icon: Icon(AppIcons.add, size: 16), label: Text(l.newHost)),
             ],
           ),
           if (groups.isNotEmpty) ...[
@@ -524,7 +522,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
               alignment: Alignment.centerLeft,
               child: OutlinedButton.icon(
                 onPressed: () => widget.onConnect(quick),
-                icon: const Icon(Icons.bolt, size: 16),
+                icon: Icon(AppIcons.bolt, size: 16),
                 label: Text(l.connectTo(quick.target)),
               ),
             ),
@@ -686,7 +684,7 @@ class _VaultSectionHeader extends StatelessWidget {
                   turns: collapsed ? 0 : .25,
                   duration: Motion.of(context, Motion.normal),
                   curve: Motion.move,
-                  child: Icon(Icons.chevron_right, size: 16, color: muted),
+                  child: Icon(AppIcons.chevron_right, size: 16, color: muted),
                 ),
                 const SizedBox(width: Space.xs),
                 Text(title, style: theme.textTheme.labelMedium?.copyWith(color: muted)),
@@ -734,7 +732,7 @@ class _GroupOrderBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (path.isNotEmpty) ...[
-              Icon(Icons.folder_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+              Icon(AppIcons.folder_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: Space.xs),
             ],
             Flexible(
@@ -833,7 +831,7 @@ class _VaultTile extends StatefulWidget {
     required this.title,
     required this.subtitle,
     this.detail = '',
-    this.icon = Icons.dns_outlined,
+    this.icon,
     this.pinned = false,
     required this.list,
     required this.selected,
@@ -850,7 +848,7 @@ class _VaultTile extends StatefulWidget {
 
   /// Group and tags in the list row.
   final String detail;
-  final IconData icon;
+  final IconData? icon;
   final bool pinned;
 
   /// A dense row with [detail], instead of a card.
@@ -902,20 +900,40 @@ class _VaultTileState extends State<_VaultTile> {
         ),
         if (widget.pinned) ...[
           const SizedBox(width: Space.xs),
-          Icon(Icons.push_pin, size: 12, color: theme.colorScheme.primary),
+          Icon(AppIcons.push_pin, size: 12, color: theme.colorScheme.primary),
         ],
       ],
     );
     final target = PrivacyText(widget.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted);
-    final avatar = Container(
-      width: widget.list ? 24 : 32,
-      height: widget.list ? 24 : 32,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(Radii.control),
-      ),
-      child: Icon(widget.icon, size: widget.list ? 14 : 16, color: theme.colorScheme.primary),
-    );
+    final layered = StyleTokens.of(context).layered;
+    final primary = theme.colorScheme.primary;
+    final glyph = Icon(widget.icon ?? AppIcons.dns_outlined, size: widget.list ? 14 : 16, color: primary);
+    final dark = theme.brightness == Brightness.dark;
+    final surface = theme.colorScheme.surface;
+    final avatar = layered && !widget.list
+        ? RaisedSurface(
+            width: 34,
+            height: 34,
+            radius: Radii.control + 1,
+            fill: dark
+                ? [primary.withValues(alpha: .26), primary.withValues(alpha: .16)]
+                : [Color.lerp(surface, primary, .08)!, Color.lerp(surface, primary, .16)!],
+            ring: dark
+                ? [primary.withValues(alpha: .45), primary.withValues(alpha: .15)]
+                : [Colors.white.withValues(alpha: .9), primary.withValues(alpha: .28)],
+            shadows: [BoxShadow(color: primary.withValues(alpha: .16), blurRadius: 6, offset: const Offset(0, 2))],
+            alignment: Alignment.center,
+            child: glyph,
+          )
+        : Container(
+            width: widget.list ? 24 : 32,
+            height: widget.list ? 24 : 32,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(Radii.control),
+            ),
+            child: glyph,
+          );
     // Stays in the tree when hidden: an open menu would otherwise lose its selection when focus moves.
     final actions = AnimatedOpacity(
       opacity: _hovered || _focused || widget.selected ? 1 : 0,
@@ -926,11 +944,11 @@ class _VaultTileState extends State<_VaultTile> {
           IconButton(
             tooltip: l.connect,
             onPressed: widget.onConnect,
-            icon: const Icon(Icons.play_arrow_outlined, size: 16),
+            icon: Icon(AppIcons.play_arrow_outlined, size: 16),
           ),
           AppMenuButton<VoidCallback>(
             tooltip: l.more,
-            icon: const Icon(Icons.more_horiz, size: 16),
+            icon: Icon(AppIcons.more_horiz, size: 16),
             onSelected: (action) => action(),
             items: () => [
               for (final (label, run) in widget.actions())
@@ -989,8 +1007,26 @@ class _VaultTileState extends State<_VaultTile> {
             child: TweenAnimationBuilder<Color?>(
               tween: ColorTween(end: widget.selected ? theme.colorScheme.primaryContainer : theme.colorScheme.surface),
               duration: Motion.of(context, Motion.quick),
-              builder: (context, color, child) =>
-                  Card(margin: EdgeInsets.zero, color: color, clipBehavior: Clip.antiAlias, child: child),
+              builder: (context, color, child) => layered && !widget.list
+                  ? RaisedSurface(
+                      radius: Radii.card,
+                      lift: _hovered ? 1.8 : 1,
+                      fill: widget.selected ? [color!, color] : null,
+                      ring: widget.selected ? [primary.withValues(alpha: .55), primary.withValues(alpha: .35)] : null,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        borderRadius: BorderRadius.circular(Radii.card - 1),
+                        clipBehavior: Clip.antiAlias,
+                        child: child,
+                      ),
+                    )
+                  : Card(
+                      margin: EdgeInsets.zero,
+                      elevation: 0,
+                      color: color,
+                      clipBehavior: Clip.antiAlias,
+                      child: child,
+                    ),
               child: InkWell(
                 focusNode: _focus,
                 onTap: _tap,

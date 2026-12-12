@@ -102,7 +102,7 @@ class _ProxyPanelState extends ConsumerState<ProxyPanel> {
         TextField(
           controller: _search,
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(hintText: l.proxySearch, prefixIcon: const Icon(Icons.search, size: 16)),
+          decoration: InputDecoration(hintText: l.proxySearch, prefixIcon: Icon(AppIcons.search, size: 16)),
         ),
         const SizedBox(height: Space.sm),
         Expanded(
@@ -125,10 +125,10 @@ class _ProxyPanelState extends ConsumerState<ProxyPanel> {
                         children: [
                           Icon(
                             host != null
-                                ? Icons.dns_outlined
+                                ? AppIcons.dns_outlined
                                 : target.group != null
-                                ? Icons.folder_outlined
-                                : Icons.public_outlined,
+                                ? AppIcons.folder_outlined
+                                : AppIcons.public_outlined,
                             size: 18,
                             color: theme.colorScheme.primary,
                           ),
@@ -158,12 +158,12 @@ class _ProxyPanelState extends ConsumerState<ProxyPanel> {
                             IconButton(
                               tooltip: l.proxyEditHop,
                               onPressed: () => _edit((host: outer, group: null)),
-                              icon: const Icon(Icons.route_outlined, size: 16),
+                              icon: Icon(AppIcons.route_outlined, size: 16),
                             ),
                           IconButton(
                             tooltip: l.edit,
                             onPressed: () => _edit(target),
-                            icon: const Icon(Icons.edit_outlined, size: 16),
+                            icon: Icon(AppIcons.edit_outlined, size: 16),
                           ),
                         ],
                       ),

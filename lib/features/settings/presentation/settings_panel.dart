@@ -13,6 +13,7 @@ import '../../../design/dialog.dart';
 import '../../../design/form_save.dart';
 import '../../../design/privacy.dart';
 import '../../../design/select.dart';
+import '../../../design/style_preview.dart';
 import '../../../design/theme.dart';
 import '../../../design/theme_names.dart';
 import '../../../foundation/app_info.dart';
@@ -53,12 +54,12 @@ enum SettingsSectionId {
 /// A section another feature adds to the panel, such as trust records from connections; settings cannot import
 /// those features without a cycle, so the app wires them in.
 class SettingsSection {
-  const SettingsSection(this.title, this.build, {required this.id, this.icon = Icons.tune_outlined});
+  const SettingsSection(this.title, this.build, {required this.id, this.icon});
 
   final SettingsSectionId id;
   final String Function(AppLocalizations l) title;
   final WidgetBuilder build;
-  final IconData icon;
+  final IconData? icon;
 }
 
 final settingsSectionsProvider = Provider<List<SettingsSection>>((_) => const []);
@@ -134,7 +135,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               IconButton(
                 tooltip: AppLocalizations.of(context).close,
                 onPressed: _saving ? null : () => unawaited(_close()),
-                icon: const Icon(Icons.close),
+                icon: Icon(AppIcons.close),
               ),
             ],
           ),
@@ -413,7 +414,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
     final location = ref.read(dataLocationProvider);
     final quickBarShortcuts = _quickBarShortcuts(settings.get(SettingKeys.quickBar));
     final sections = [
-      _Section(SettingsSectionId.appearance, l.appearance, Icons.palette_outlined, [
+      _Section(SettingsSectionId.appearance, l.appearance, AppIcons.palette_outlined, [
         _Field.stacked(
           l.theme,
           segmented(SettingKeys.themeMode, {
@@ -423,8 +424,24 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
           }),
         ),
         _Field.stacked(
+          l.interfaceStyle,
+          _ChoiceGrid<InterfaceStyle>(
+            values: InterfaceStyle.values,
+            selected: settings.interfaceStyle,
+            label: (s) => s.label(l),
+            preview: (s) => StylePreview(s, height: 48),
+            onChanged: (s) => notifier.set(SettingKeys.interfaceStyle, s),
+          ),
+        ),
+        _Field.stacked(
           l.accent,
-          _ThemeGrid(selected: settings.accent, onChanged: (a) => notifier.set(SettingKeys.accent, a)),
+          _ChoiceGrid<Accent>(
+            values: Accent.values,
+            selected: settings.accent,
+            label: (a) => a.label(l),
+            preview: (a) => _ThemeMock(a.palette(Theme.of(context).brightness)),
+            onChanged: (a) => notifier.set(SettingKeys.accent, a),
+          ),
         ),
         _Field.stacked(
           l.language,
@@ -464,7 +481,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
             onWarning: DesktopWindow.instance.restart,
           ),
       ]),
-      _Section(SettingsSectionId.terminal, l.terminal, Icons.terminal_outlined, [
+      _Section(SettingsSectionId.terminal, l.terminal, AppIcons.terminal_outlined, [
         _Field.stacked(l.terminalBackgroundImage, const BackgroundImageControls(slot: BackgroundSlot.terminal)),
         _Field.stacked(l.terminalFont, font(SettingKeys.terminalFontFamily, fallback: AppFonts.mono, monoOnly: true)),
         _Field.stacked(l.fontSize, slider(SettingKeys.fontSize)),
@@ -542,7 +559,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
           ),
         ),
       ]),
-      _Section(SettingsSectionId.workspace, l.workspaceSection, Icons.space_dashboard_outlined, [
+      _Section(SettingsSectionId.workspace, l.workspaceSection, AppIcons.space_dashboard_outlined, [
         _Field(l.monitor, toggle(SettingKeys.showMonitor)),
         _Field(l.files, toggle(SettingKeys.showFiles)),
         _Field(
@@ -574,7 +591,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
           ),
         ),
       ]),
-      _Section(SettingsSectionId.shortcuts, l.shortcuts, Icons.keyboard_outlined, [
+      _Section(SettingsSectionId.shortcuts, l.shortcuts, AppIcons.keyboard_outlined, [
         for (final action in AppShortcutAction.values)
           _Field(
             shortcutActionLabel(l, action),
@@ -607,13 +624,13 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
                     padding: EdgeInsets.zero,
                     visualDensity: VisualDensity.standard,
                   ),
-                  icon: const Icon(Icons.restore_rounded, size: 16),
+                  icon: Icon(AppIcons.restore_rounded, size: 16),
                 ),
               ],
             ),
           ),
       ]),
-      _Section(SettingsSectionId.connection, l.connection, Icons.dns_outlined, [
+      _Section(SettingsSectionId.connection, l.connection, AppIcons.dns_outlined, [
         _Field(
           l.connectTimeout,
           seconds(SettingKeys.connectTimeout, const [10, 20, 30, 60]),
@@ -627,7 +644,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
         _Field(l.idleTtl, seconds(SettingKeys.idleTtl, const [0, 30, 60, 120, 300], zeroIsOff: true)),
         _Field(l.autoReconnect, toggle(SettingKeys.autoReconnect)),
       ]),
-      _Section(SettingsSectionId.files, l.files, Icons.folder_outlined, [
+      _Section(SettingsSectionId.files, l.files, AppIcons.folder_outlined, [
         _Field(l.hiddenFiles, toggle(SettingKeys.showHidden)),
         _Field(
           l.transferConcurrency,
@@ -639,8 +656,8 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
           ),
         ),
       ]),
-      for (final s in extra) _Section(s.id, s.title(l), s.icon, [s.build(context)]),
-      _Section(SettingsSectionId.about, l.about, Icons.info_outline, [
+      for (final s in extra) _Section(s.id, s.title(l), s.icon ?? AppIcons.tune_outlined, [s.build(context)]),
+      _Section(SettingsSectionId.about, l.about, AppIcons.info_outline, [
         Padding(
           padding: const EdgeInsets.symmetric(vertical: Space.md),
           child: Row(
@@ -651,7 +668,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
               IconButton(
                 key: const ValueKey('about-website'),
                 tooltip: l.website,
-                icon: const Icon(Icons.language, size: 18),
+                icon: Icon(AppIcons.language, size: 18),
                 onPressed: () => ref.read(starPromptOpenUrlProvider)(websiteUrl),
               ),
               IconButton(
@@ -1024,19 +1041,30 @@ class _Choice<T> extends StatelessWidget {
   );
 }
 
-/// The six themes as a 3×2 grid of previews; rows share a height so cards line up when a long name wraps.
-class _ThemeGrid extends StatelessWidget {
-  const _ThemeGrid({required this.selected, required this.onChanged});
+/// Choices as a grid of previews (three columns, two when narrow); rows share a height so cards line up when a
+/// long name wraps.
+class _ChoiceGrid<T> extends StatelessWidget {
+  const _ChoiceGrid({
+    required this.values,
+    required this.selected,
+    required this.label,
+    required this.preview,
+    required this.onChanged,
+  });
 
-  final Accent selected;
-  final ValueChanged<Accent> onChanged;
+  final List<T> values;
+  final T selected;
+  final String Function(T) label;
+  final Widget Function(T) preview;
+  final ValueChanged<T> onChanged;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final columns = constraints.maxWidth < WorkspaceSize.toolPanel ? 2 : 3;
       final cards = [
-        for (final a in Accent.values) _ThemeCard(accent: a, selected: a == selected, onTap: () => onChanged(a)),
+        for (final v in values)
+          _ChoiceCard(label: label(v), preview: preview(v), selected: v == selected, onTap: () => onChanged(v)),
       ];
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1061,25 +1089,26 @@ class _ThemeGrid extends StatelessWidget {
   );
 }
 
-class _ThemeCard extends StatefulWidget {
-  const _ThemeCard({required this.accent, required this.selected, required this.onTap});
+class _ChoiceCard extends StatefulWidget {
+  const _ChoiceCard({required this.label, required this.preview, required this.selected, required this.onTap});
 
-  final Accent accent;
+  final String label;
+  final Widget preview;
   final bool selected;
   final VoidCallback onTap;
 
   @override
-  State<_ThemeCard> createState() => _ThemeCardState();
+  State<_ChoiceCard> createState() => _ChoiceCardState();
 }
 
-class _ThemeCardState extends State<_ThemeCard> {
+class _ChoiceCardState extends State<_ChoiceCard> {
   var _hovered = false, _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final label = widget.accent.label(AppLocalizations.of(context));
+    final label = widget.label;
     final selected = widget.selected;
     return Semantics(
       label: label,
@@ -1122,7 +1151,7 @@ class _ThemeCardState extends State<_ThemeCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _ThemeMock(widget.accent.palette(theme.brightness)),
+                    widget.preview,
                     const SizedBox(height: Space.sm),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1141,7 +1170,7 @@ class _ThemeCardState extends State<_ThemeCard> {
                           child: selected
                               ? DecoratedBox(
                                   decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
-                                  child: Icon(Icons.check_rounded, size: 12, color: scheme.onPrimary),
+                                  child: Icon(AppIcons.check_rounded, size: 12, color: scheme.onPrimary),
                                 )
                               : null,
                         ),

@@ -391,37 +391,37 @@ class _FilePaneState extends ConsumerState<FilePane> {
         if (single != null) ...[
           item(
             single.browsable || b.host == null ? l.open : l.editFile,
-            single.browsable ? Icons.folder_open_outlined : Icons.edit_outlined,
+            single.browsable ? AppIcons.folder_open_outlined : AppIcons.edit_outlined,
             single.browsable || single.kind == FileKind.file && b.location == null ? () => _open(single) : null,
           ),
           if (single.kind == FileKind.file &&
               b.location == null &&
               (isCommonTextFile(single.name) || b.host != null && ref.read(editorLauncherProvider).canChoose))
-            item(l.openWith, Icons.open_in_new, () => _openWith(single)),
+            item(l.openWith, AppIcons.open_in_new, () => _openWith(single)),
         ],
         if (items.isNotEmpty) ...[
           if (others.length == 1)
-            item(l.sendToOther, Icons.swap_horiz, others.single.ready ? () => _send(items, others.single) : null)
+            item(l.sendToOther, AppIcons.swap_horiz, others.single.ready ? () => _send(items, others.single) : null)
           else if (others.isNotEmpty) ...[
             for (final to in others.where((o) => o.ready))
-              item(l.sendTo(_paneName(to)), Icons.swap_horiz, () => _send(items, to)),
-            if (!others.any((o) => o.ready)) item(l.sendToOther, Icons.swap_horiz, null),
+              item(l.sendTo(_paneName(to)), AppIcons.swap_horiz, () => _send(items, to)),
+            if (!others.any((o) => o.ready)) item(l.sendToOther, AppIcons.swap_horiz, null),
           ] else if (!b.local)
-            item(l.downloadTo, Icons.download_outlined, () => _downloadTo(items)),
-          if (single != null) item(l.rename, Icons.drive_file_rename_outline, () => _rename(single)),
+            item(l.downloadTo, AppIcons.download_outlined, () => _downloadTo(items)),
+          if (single != null) item(l.rename, AppIcons.drive_file_rename_outline, () => _rename(single)),
           if (single != null && fs != null && fs.canChmod && single.mode != null)
-            item(l.permissions, Icons.lock_outline, () => _chmod(single)),
+            item(l.permissions, AppIcons.lock_outline, () => _chmod(single)),
           item(
             l.copyPath,
-            Icons.content_copy,
+            AppIcons.content_copy,
             () => Clipboard.setData(ClipboardData(text: items.map(b.pathOf).join('\n'))),
           ),
-          item(l.delete, Icons.delete_outline, () => _delete(items)),
+          item(l.delete, AppIcons.delete_outline, () => _delete(items)),
           const AppMenuDivider(),
         ],
-        item(l.newFolder, Icons.create_new_folder_outlined, _newFolder),
-        if (!b.local) item(l.uploadFiles, Icons.upload_outlined, _uploadPicked),
-        item(l.refresh, Icons.refresh, b.refresh),
+        item(l.newFolder, AppIcons.create_new_folder_outlined, _newFolder),
+        if (!b.local) item(l.uploadFiles, AppIcons.upload_outlined, _uploadPicked),
+        item(l.refresh, AppIcons.refresh, b.refresh),
       ],
     );
     run?.call();
@@ -597,10 +597,10 @@ class _FilePaneState extends ConsumerState<FilePane> {
             children: [
               if (widget.pickHost) _HostPicker(browser: b, maxWidth: compact ? 96 : 160),
               if (!compact) ...[
-                icon(l.back, Icons.arrow_back, ready && b.canBack ? b.back : null),
-                icon(l.forward, Icons.arrow_forward, ready && b.canForward ? b.forward : null),
+                icon(l.back, AppIcons.arrow_back, ready && b.canBack ? b.back : null),
+                icon(l.forward, AppIcons.arrow_forward, ready && b.canForward ? b.forward : null),
               ],
-              icon(l.up, Icons.arrow_upward, ready ? b.up : null),
+              icon(l.up, AppIcons.arrow_upward, ready ? b.up : null),
               const SizedBox(width: Space.xs),
               Expanded(child: ready ? _path(theme) : const SizedBox.shrink()),
               const SizedBox(width: Space.xs),
@@ -615,24 +615,24 @@ class _FilePaneState extends ConsumerState<FilePane> {
                   decoration: InputDecoration(
                     isDense: true,
                     hintText: l.filter,
-                    prefixIcon: const Icon(Icons.filter_list, size: 16),
+                    prefixIcon: Icon(AppIcons.filter_list, size: 16),
                     prefixIconConstraints: const BoxConstraints(minWidth: 28),
                     contentPadding: const EdgeInsets.symmetric(vertical: Space.sm),
                   ),
                 ),
               ),
-              if (!crowded) icon(l.refresh, Icons.refresh, ready ? b.refresh : null),
+              if (!crowded) icon(l.refresh, AppIcons.refresh, ready ? b.refresh : null),
               if (_bookmarkKey case final key?) _bookmarkMenu(key, ready),
               AppMenuButton<VoidCallback>(
                 tooltip: l.more,
                 enabled: ready,
-                icon: const Icon(Icons.more_horiz, size: 16),
+                icon: Icon(AppIcons.more_horiz, size: 16),
                 onSelected: (run) => run(),
                 items: () => [
                   if (compact) ...[
-                    AppMenuItem(value: b.back, label: l.back, icon: Icons.arrow_back, enabled: b.canBack),
-                    AppMenuItem(value: b.forward, label: l.forward, icon: Icons.arrow_forward, enabled: b.canForward),
-                    if (crowded) AppMenuItem(value: b.refresh, label: l.refresh, icon: Icons.refresh),
+                    AppMenuItem(value: b.back, label: l.back, icon: AppIcons.arrow_back, enabled: b.canBack),
+                    AppMenuItem(value: b.forward, label: l.forward, icon: AppIcons.arrow_forward, enabled: b.canForward),
+                    if (crowded) AppMenuItem(value: b.refresh, label: l.refresh, icon: AppIcons.refresh),
                     const AppMenuDivider(),
                   ],
                   AppMenuItem(value: _newFolder, label: l.newFolder),
@@ -667,13 +667,13 @@ class _FilePaneState extends ConsumerState<FilePane> {
     return AppMenuButton<VoidCallback>(
       tooltip: l.bookmarks,
       enabled: ready,
-      icon: Icon(marked ? Icons.bookmark : Icons.bookmark_border, size: 16),
+      icon: Icon(marked ? AppIcons.bookmark : AppIcons.bookmark_border, size: 16),
       onSelected: (run) => run(),
       items: () => [
         AppMenuItem(
           value: () => unawaited(bookmarks.toggle(key, b.path)),
           label: marked ? l.removeBookmark : l.addBookmark,
-          icon: marked ? Icons.bookmark_remove_outlined : Icons.bookmark_add_outlined,
+          icon: marked ? AppIcons.bookmark_remove_outlined : AppIcons.bookmark_add_outlined,
           enabled: marked || paths.length < Bookmarks.maxPerHost,
         ),
         if (paths.isNotEmpty || unmapped.isNotEmpty) const AppMenuDivider(),
@@ -685,7 +685,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
             },
             label: PrivacyScope.mask(context, entry.value.path),
             tooltip: l.syncLocalFolderUnavailable,
-            icon: Icons.edit_outlined,
+            icon: AppIcons.edit_outlined,
           ),
         for (final path in paths)
           AppMenuItem(
@@ -695,7 +695,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
             glyph: path == b.path
                 ? Semantics(
                     selected: true,
-                    child: Icon(Icons.check, size: 15, color: Theme.of(context).colorScheme.primary),
+                    child: Icon(AppIcons.check, size: 15, color: Theme.of(context).colorScheme.primary),
                   )
                 : null,
           ),
@@ -746,7 +746,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
               children: [
                 for (final (i, (label, path)) in crumbs.indexed) ...[
                   if (i > 0 && !(i == 1 && crumbs.first.$1 == '/'))
-                    Icon(Icons.chevron_right, size: 14, color: theme.colorScheme.onSurfaceVariant),
+                    Icon(AppIcons.chevron_right, size: 14, color: theme.colorScheme.onSurfaceVariant),
                   InkWell(
                     borderRadius: BorderRadius.circular(Radii.control),
                     // The current folder has nowhere to go; double clicking it edits the path when no space is left.
@@ -755,7 +755,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: Space.xs),
                       child: label.isEmpty
-                          ? Icon(Icons.computer, size: 16, color: theme.colorScheme.onSurfaceVariant)
+                          ? Icon(AppIcons.computer, size: 16, color: theme.colorScheme.onSurfaceVariant)
                           : b.local
                           ? PrivacyText(label, maskAll: true, style: theme.textTheme.bodySmall)
                           : Text(label, style: theme.textTheme.bodySmall),
@@ -978,7 +978,7 @@ class _Header extends StatelessWidget {
             child: Text(text, style: style, overflow: TextOverflow.ellipsis),
           ),
           if (active)
-            Icon(browser.descending ? Icons.arrow_downward : Icons.arrow_upward, size: 12, color: style?.color),
+            Icon(browser.descending ? AppIcons.arrow_downward : AppIcons.arrow_upward, size: 12, color: style?.color),
         ],
       );
       return sort == null
@@ -1039,11 +1039,11 @@ class _Row extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     final e = entry;
     final icon = switch (e.kind) {
-      FileKind.directory => Icons.folder,
-      FileKind.link when e.linkToDir => Icons.folder_open,
-      FileKind.link => Icons.link,
-      FileKind.file => Icons.description_outlined,
-      FileKind.other => Icons.insert_drive_file_outlined,
+      FileKind.directory => AppIcons.folder,
+      FileKind.link when e.linkToDir => AppIcons.folder_open,
+      FileKind.link => AppIcons.link,
+      FileKind.file => AppIcons.description_outlined,
+      FileKind.other => AppIcons.insert_drive_file_outlined,
     };
     return Material(
       color: selected ? scheme.primary.withValues(alpha: 0.14) : Colors.transparent,
@@ -1118,7 +1118,7 @@ class _DragFeedback extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(entries.length == 1 && entries.single.isDir ? Icons.folder : Icons.description_outlined, size: 16),
+            Icon(entries.length == 1 && entries.single.isDir ? AppIcons.folder : AppIcons.description_outlined, size: 16),
             const SizedBox(width: Space.sm),
             Text(entries.length == 1 ? entries.single.name : '${entries.first.name} +${entries.length - 1}'),
           ],
@@ -1144,9 +1144,9 @@ class _HostPicker extends ConsumerWidget {
     return AppMenuButton<Object?>(
       onSelected: (v) => v is FileLocation ? browser.openLocation(v) : browser.open(v as Host?, DialogPrompts(context)),
       items: () => [
-        AppMenuItem(value: null, label: l.thisComputer, icon: Icons.computer),
-        for (final p in places) AppMenuItem(value: p, label: PrivacyScope.mask(context, p.label), icon: Icons.smartphone),
-        for (final h in hosts) AppMenuItem(value: h, label: PrivacyScope.mask(context, h.title), icon: Icons.dns_outlined),
+        AppMenuItem(value: null, label: l.thisComputer, icon: AppIcons.computer),
+        for (final p in places) AppMenuItem(value: p, label: PrivacyScope.mask(context, p.label), icon: AppIcons.smartphone),
+        for (final h in hosts) AppMenuItem(value: h, label: PrivacyScope.mask(context, h.title), icon: AppIcons.dns_outlined),
       ],
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xs),
@@ -1157,10 +1157,10 @@ class _HostPicker extends ConsumerWidget {
             children: [
               Icon(
                 location != null
-                    ? Icons.smartphone
+                    ? AppIcons.smartphone
                     : current == null && browser.fs != null
-                    ? Icons.computer
-                    : Icons.dns_outlined,
+                    ? AppIcons.computer
+                    : AppIcons.dns_outlined,
                 size: 16,
               ),
               const SizedBox(width: Space.sm),
@@ -1174,7 +1174,7 @@ class _HostPicker extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
+              Icon(AppIcons.keyboard_arrow_down_rounded, size: 16),
             ],
           ),
         ),
@@ -1199,21 +1199,21 @@ class _HostList extends ConsumerWidget {
       children: [
         ListTile(
           dense: true,
-          leading: const Icon(Icons.computer),
+          leading: Icon(AppIcons.computer),
           title: Text(l.thisComputer),
           onTap: () => browser.open(null, DialogPrompts(context)),
         ),
         for (final p in ref.watch(fileLocationsProvider))
           ListTile(
             dense: true,
-            leading: const Icon(Icons.smartphone),
+            leading: Icon(AppIcons.smartphone),
             title: PrivacyText(p.label, maxLines: 1, overflow: TextOverflow.ellipsis),
             onTap: () => browser.openLocation(p),
           ),
         for (final h in hosts)
           ListTile(
             dense: true,
-            leading: const Icon(Icons.dns_outlined),
+            leading: Icon(AppIcons.dns_outlined),
             title: PrivacyText(h.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: PrivacyText(h.target, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
             onTap: () => browser.open(h, DialogPrompts(context)),

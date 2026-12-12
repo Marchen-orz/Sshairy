@@ -328,7 +328,7 @@ extension _TerminalAiPane on _TerminalPaneState {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Icon(Icons.auto_awesome_outlined, size: fontSize * .7, color: color),
+                      Icon(AppIcons.auto_awesome_outlined, size: fontSize * .7, color: color),
                       Text(
                         '$position/${alternatives.length}',
                         key: const ValueKey('terminal-ai-candidate-position'),
@@ -432,7 +432,7 @@ extension _TerminalAiPane on _TerminalPaneState {
         l.terminalAiHandoff,
         scheme.primary,
         _handoffToAiry,
-        const Icon(Icons.forum_outlined, size: 12),
+        Icon(AppIcons.forum_outlined, size: 12),
       );
       final Widget child;
       if (task == null) {
@@ -448,7 +448,7 @@ extension _TerminalAiPane on _TerminalPaneState {
               ? scheme.primary
               : scheme.onSurfaceVariant,
           _showInlineAi,
-          Icon(fix ? Icons.build_outlined : Icons.auto_awesome_outlined, size: 12),
+          Icon(fix ? AppIcons.build_outlined : AppIcons.auto_awesome_outlined, size: 12),
         );
         child = handoff ? Row(children: [toggle, airy]) : toggle;
       } else {
@@ -459,7 +459,7 @@ extension _TerminalAiPane on _TerminalPaneState {
               l.terminalAiAuto,
               task.auto ? scheme.primary : scheme.onSurfaceVariant,
               () => _session._setAiTaskAuto(!task.auto),
-              Icon(task.auto ? Icons.fast_forward : Icons.fast_forward_outlined, size: 12),
+              Icon(task.auto ? AppIcons.fast_forward : AppIcons.fast_forward_outlined, size: 12),
             ),
             if (handoff) airy,
             button(
@@ -472,7 +472,7 @@ extension _TerminalAiPane on _TerminalPaneState {
                 children: [
                   if (task.thinking)
                     const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 1.5)),
-                  const Icon(Icons.stop, size: 10),
+                  const Icon(AppIcons.stop, size: 10),
                 ],
               ),
             ),
@@ -654,7 +654,7 @@ class _InlineAiComposerState extends State<_InlineAiComposer> {
                       visualDensity: VisualDensity.compact,
                       iconSize: 16,
                       onPressed: value.text.trim().isEmpty ? null : () => widget.onHandoff!(value.text),
-                      icon: const Icon(Icons.forum_outlined),
+                      icon: Icon(AppIcons.forum_outlined),
                     ),
                   ),
           ),

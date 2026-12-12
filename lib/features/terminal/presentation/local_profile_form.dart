@@ -132,7 +132,7 @@ class _LocalProfileFormState extends ConsumerState<LocalProfileForm> {
                           suffixIcon: IconButton(
                             tooltip: l.chooseFolder,
                             onPressed: _browse,
-                            icon: const Icon(Icons.folder_open_outlined, size: 18),
+                            icon: Icon(AppIcons.folder_open_outlined, size: 18),
                           ),
                         ),
                       ),

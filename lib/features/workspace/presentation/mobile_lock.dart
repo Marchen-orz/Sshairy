@@ -105,7 +105,7 @@ class _MobileLockGateState extends ConsumerState<MobileLockGate> with WidgetsBin
                                 FilledButton.icon(
                                   style: FilledButton.styleFrom(minimumSize: const Size(180, 48)),
                                   onPressed: _authenticate,
-                                  icon: const Icon(Icons.fingerprint_rounded),
+                                  icon: Icon(AppIcons.fingerprint_rounded),
                                   label: Text(l.mobileUnlockAction),
                                 ),
                               ],

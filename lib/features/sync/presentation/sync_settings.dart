@@ -60,21 +60,21 @@ String syncSectionName(AppLocalizations l, SyncSection section) => switch (secti
 };
 
 IconData _sectionIcon(SyncSection section) => switch (section) {
-  SyncSection.keys => Icons.key_outlined,
-  SyncSection.groups => Icons.folder_outlined,
-  SyncSection.identities => Icons.badge_outlined,
-  SyncSection.hosts => Icons.dns_outlined,
-  SyncSection.defaults => Icons.tune_outlined,
-  SyncSection.snippets => Icons.code_outlined,
-  SyncSection.forwards => Icons.swap_horiz,
-  SyncSection.bookmarks => Icons.bookmark_border,
-  SyncSection.knownHosts => Icons.verified_user_outlined,
-  SyncSection.settings => Icons.settings_outlined,
-  SyncSection.ai => Icons.auto_awesome_outlined,
-  SyncSection.credentials => Icons.lock_outline,
-  SyncSection.localTerminals => Icons.terminal,
-  SyncSection.localBookmarks => Icons.bookmark_border,
-  SyncSection.translation => Icons.translate,
+  SyncSection.keys => AppIcons.key_outlined,
+  SyncSection.groups => AppIcons.folder_outlined,
+  SyncSection.identities => AppIcons.badge_outlined,
+  SyncSection.hosts => AppIcons.dns_outlined,
+  SyncSection.defaults => AppIcons.tune_outlined,
+  SyncSection.snippets => AppIcons.code_outlined,
+  SyncSection.forwards => AppIcons.swap_horiz,
+  SyncSection.bookmarks => AppIcons.bookmark_border,
+  SyncSection.knownHosts => AppIcons.verified_user_outlined,
+  SyncSection.settings => AppIcons.settings_outlined,
+  SyncSection.ai => AppIcons.auto_awesome_outlined,
+  SyncSection.credentials => AppIcons.lock_outline,
+  SyncSection.localTerminals => AppIcons.terminal,
+  SyncSection.localBookmarks => AppIcons.bookmark_border,
+  SyncSection.translation => AppIcons.translate,
 };
 
 String _time(BuildContext context, DateTime time) {
@@ -384,7 +384,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
     return await showAppDialog<bool>(
           context: context,
           builder: (context) => AppDialog(
-            icon: const Icon(Icons.gpp_maybe_outlined),
+            icon: Icon(AppIcons.gpp_maybe_outlined),
             title: Text(l.syncUnsafeTitle),
             content: Text(l.syncUnsafePrompt),
             actions: [
@@ -409,7 +409,7 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
           context: context,
           builder: (context) => AppDialog(
             width: 480,
-            icon: const Icon(Icons.gpp_maybe_outlined),
+            icon: Icon(AppIcons.gpp_maybe_outlined),
             title: Text(l.syncErrCertificate),
             content: SelectableText('SHA-256\n$grouped', style: const TextStyle(fontFamily: 'monospace')),
             actions: [

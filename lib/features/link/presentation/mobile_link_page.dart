@@ -164,7 +164,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
             children: [
               ListTile(
                 key: ValueKey('link-mirror-local-${shell.shellId}'),
-                leading: const Icon(Icons.desktop_windows_outlined),
+                leading: Icon(AppIcons.desktop_windows_outlined),
                 title: Text(l.linkOpenOnDesktopMirrored),
                 onTap: () {
                   Navigator.of(sheet).pop();
@@ -189,7 +189,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
             children: [
               ListTile(
                 key: ValueKey('link-mirror-host-${host.hostId}'),
-                leading: const Icon(Icons.desktop_windows_outlined),
+                leading: Icon(AppIcons.desktop_windows_outlined),
                 title: Text(l.linkOpenOnDesktopMirrored),
                 onTap: () {
                   Navigator.of(sheet).pop();
@@ -398,7 +398,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.card)),
                 ),
                 onPressed: connecting ? null : _scanQr,
-                icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+                icon: Icon(AppIcons.qr_code_scanner_rounded, size: 20),
                 label: Text(l.mobileScanQr),
               ),
               const SizedBox(height: Space.sm),
@@ -414,7 +414,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                       onPressed: client.discovering ? null : () => unawaited(client.discoverLan()),
                       icon: client.discovering
                           ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.radar_rounded, size: 18),
+                          : Icon(AppIcons.radar_rounded, size: 18),
                       label: Text(client.discovering ? l.linkScanning : l.linkScanLan, textAlign: TextAlign.center),
                     ),
                   ),
@@ -424,7 +424,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                       key: const ValueKey('link-paste-uri-button'),
                       style: pairingActionStyle,
                       onPressed: connecting ? null : _pasteUri,
-                      icon: const Icon(Icons.content_paste_rounded, size: 18),
+                      icon: Icon(AppIcons.content_paste_rounded, size: 18),
                       label: Text(l.linkPasteUri, textAlign: TextAlign.center),
                     ),
                   ),
@@ -444,7 +444,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
           ),
           child: Row(
             children: [
-              Icon(Icons.error_outline_rounded, size: 18, color: scheme.error),
+              Icon(AppIcons.error_outline_rounded, size: 18, color: scheme.error),
               const SizedBox(width: Space.sm),
               Expanded(
                 child: Text(
@@ -463,12 +463,12 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
             for (final d in client.discoveredDesktops)
               ListTile(
                 key: ValueKey('link-discovered-${d.deviceId}'),
-                leading: AppIconBadge(icon: Icons.desktop_windows_rounded, tone: scheme.primary),
+                leading: AppIconBadge(icon: AppIcons.desktop_windows_rounded, tone: scheme.primary),
                 title: Text(d.name, overflow: TextOverflow.ellipsis),
                 subtitle: PrivacyText('${d.address}:${d.port}', style: addressStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: _connectingDiscoveredId == d.deviceId
                     ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+                    : Icon(AppIcons.chevron_right_rounded, color: scheme.onSurfaceVariant),
                 onTap: connecting ? null : () => unawaited(_openDiscoveredDesktop(client, d)),
               ),
           ],
@@ -481,7 +481,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
           children: [
             for (final peer in client.savedDesktops)
               ListTile(
-                leading: const AppIconBadge(icon: Icons.computer_rounded),
+                leading: AppIconBadge(icon: AppIcons.computer_rounded),
                 title: Text(peer.label, overflow: TextOverflow.ellipsis),
                 subtitle: peer.lastAddress == null
                     ? null
@@ -500,12 +500,12 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                     ),
                     IconButton(
                       tooltip: l.rename,
-                      icon: Icon(Icons.drive_file_rename_outline, size: 18, color: scheme.onSurfaceVariant),
+                      icon: Icon(AppIcons.drive_file_rename_outline, size: 18, color: scheme.onSurfaceVariant),
                       onPressed: () => unawaited(_renameDesktop(client, peer)),
                     ),
                     IconButton(
                       tooltip: l.linkRevoke,
-                      icon: Icon(Icons.delete_outline_rounded, size: 18, color: scheme.onSurfaceVariant),
+                      icon: Icon(AppIcons.delete_outline_rounded, size: 18, color: scheme.onSurfaceVariant),
                       onPressed: () => unawaited(client.forgetDesktop(peer.deviceId)),
                     ),
                   ],
@@ -533,7 +533,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                     decoration: InputDecoration(
                       labelText: l.linkHostOrIp,
                       isDense: true,
-                      prefixIcon: const Icon(Icons.lan_outlined, size: 18),
+                      prefixIcon: Icon(AppIcons.lan_outlined, size: 18),
                     ),
                   ),
                 ),
@@ -558,7 +558,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
               decoration: InputDecoration(
                 labelText: l.linkPairingCode,
                 isDense: true,
-                prefixIcon: const Icon(Icons.pin_outlined, size: 18),
+                prefixIcon: Icon(AppIcons.pin_outlined, size: 18),
               ),
               onSubmitted: (_) => _pairManual(),
             ),
@@ -667,7 +667,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
               children: [
                 Row(
                   children: [
-                    AppIconBadge(icon: Icons.shield_outlined, tone: scheme.error),
+                    AppIconBadge(icon: AppIcons.shield_outlined, tone: scheme.error),
                     const SizedBox(width: Space.md),
                     Expanded(
                       child: Column(
@@ -730,9 +730,9 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                 key: ValueKey('link-local-shell-${shell.shellId}'),
                 leading: _connectingLocalShellId == shell.shellId
                     ? const _BadgeSpinner()
-                    : const AppIconBadge(icon: Icons.terminal_rounded),
+                    : AppIconBadge(icon: AppIcons.terminal_rounded),
                 title: Text(shell.name, overflow: TextOverflow.ellipsis),
-                trailing: Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+                trailing: Icon(AppIcons.chevron_right_rounded, color: scheme.onSurfaceVariant),
                 onTap: () {
                   client.openProxiedLocalInWorkspace(shell);
                   widget.onOpenedTerminal?.call();
@@ -745,7 +745,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
       ],
       _SectionTitle(l.linkDesktopTerminals, count: client.desktopSessions.length),
       if (client.desktopSessions.isEmpty)
-        _EmptyNote(icon: Icons.terminal_rounded, text: l.linkNoDesktopTerminals)
+        _EmptyNote(icon: AppIcons.terminal_rounded, text: l.linkNoDesktopTerminals)
       else
         _Group(
           children: [
@@ -755,7 +755,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                 leading: _connectingSessionId == s.sessionId
                     ? const _BadgeSpinner()
                     : AppIconBadge(
-                        icon: s.isLocal ? Icons.terminal_rounded : Icons.dns_rounded,
+                        icon: s.isLocal ? AppIcons.terminal_rounded : AppIcons.dns_rounded,
                         tone: s.status == 'connected' ? scheme.primary : null,
                       ),
                 title: Text(s.title, overflow: TextOverflow.ellipsis),
@@ -787,7 +787,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
         TextField(
           controller: _hostSearchController,
           decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.search_rounded, size: 18),
+            prefixIcon: Icon(AppIcons.search_rounded, size: 18),
             hintText: l.searchHint,
             isDense: true,
           ),
@@ -796,7 +796,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
         const SizedBox(height: Space.sm),
       ],
       if (filteredHosts.isEmpty)
-        _EmptyNote(icon: Icons.dns_outlined, text: l.linkNoDesktopHosts)
+        _EmptyNote(icon: AppIcons.dns_outlined, text: l.linkNoDesktopHosts)
       else
         _Group(
           children: [
@@ -805,7 +805,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                 key: ValueKey('link-proxy-${h.hostId}'),
                 leading: _connectingHostId == h.hostId
                     ? const _BadgeSpinner()
-                    : const AppIconBadge(icon: Icons.dns_outlined),
+                    : AppIconBadge(icon: AppIcons.dns_outlined),
                 title: PrivacyText(
                   h.label.isEmpty ? h.targetLabel : h.label,
                   maxLines: 1,
@@ -817,7 +817,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                trailing: Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+                trailing: Icon(AppIcons.chevron_right_rounded, color: scheme.onSurfaceVariant),
                 onTap: () {
                   client.openProxiedHostInWorkspace(h);
                   widget.onOpenedTerminal?.call();
@@ -845,7 +845,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
               padding: const EdgeInsets.symmetric(horizontal: Space.md),
               child: Row(
                 children: [
-                  Icon(Icons.phone_android_rounded, size: 20, color: scheme.onSurfaceVariant),
+                  Icon(AppIcons.phone_android_rounded, size: 20, color: scheme.onSurfaceVariant),
                   const SizedBox(width: Space.md),
                   Expanded(child: Text(l.linkSharePhoneFiles)),
                   AppSwitch(value: client.sharesPhoneFiles, onChanged: (on) => unawaited(_sharePhoneFiles(client, on))),
@@ -862,7 +862,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
       final tiles = [
         _ActionTile(
           key: const ValueKey('link-sync-button'),
-          icon: Icons.sync_rounded,
+          icon: AppIcons.sync_rounded,
           label: l.linkSyncConfig,
           busy: _syncing,
           wide: wide,
@@ -870,7 +870,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
         ),
         _ActionTile(
           key: const ValueKey('link-clipboard-button'),
-          icon: Icons.content_paste_go_rounded,
+          icon: AppIcons.content_paste_go_rounded,
           label: l.mobilePushClipboard,
           wide: wide,
           onTap: _pushClipboard,
@@ -878,7 +878,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
         if (client.desktopSharesFiles && widget.onOpenFiles != null)
           _ActionTile(
             key: const ValueKey('link-files-button'),
-            icon: Icons.folder_rounded,
+            icon: AppIcons.folder_rounded,
             label: l.files,
             wide: wide,
             onTap: widget.onOpenFiles!,
@@ -894,7 +894,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
           children: [
             Row(
               children: [
-                AppIconBadge(icon: Icons.desktop_windows_rounded, size: 48, tone: scheme.primary),
+                AppIconBadge(icon: AppIcons.desktop_windows_rounded, size: 48, tone: scheme.primary),
                 const SizedBox(width: Space.md),
                 Expanded(
                   child: Column(
@@ -954,15 +954,15 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                 Reveal(
                   open: _notice != null,
                   appear: true,
-                  child: _StatusLine(icon: Icons.check_circle_outline_rounded, text: _lastNotice!),
+                  child: _StatusLine(icon: AppIcons.check_circle_outline_rounded, text: _lastNotice!),
                 ),
               if (client.passwordSyncStatus != LinkPasswordSyncStatus.idle)
                 _StatusLine(
                   key: const ValueKey('link-password-sync-status'),
                   busy: client.passwordSyncStatus == LinkPasswordSyncStatus.awaitingDesktop,
                   icon: client.passwordSyncStatus == LinkPasswordSyncStatus.imported
-                      ? Icons.key_rounded
-                      : Icons.info_outline_rounded,
+                      ? AppIcons.key_rounded
+                      : AppIcons.info_outline_rounded,
                   quiet: client.passwordSyncStatus == LinkPasswordSyncStatus.declined,
                   text: switch (client.passwordSyncStatus) {
                     LinkPasswordSyncStatus.awaitingDesktop => l.linkPasswordSyncWaiting,
@@ -980,7 +980,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
                     children: [
                       Row(
                         children: [
-                          AppIconBadge(icon: Icons.key_rounded, tone: palette.warning),
+                          AppIconBadge(icon: AppIcons.key_rounded, tone: palette.warning),
                           const SizedBox(width: Space.md),
                           Expanded(
                             child: Column(
@@ -1296,7 +1296,7 @@ class _DiscoveredPairDialogState extends State<_DiscoveredPairDialog> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       duration: Motion.overlay(context, Motion.quick),
       child: AppDialog(
-        icon: Icon(Icons.desktop_windows_outlined, color: scheme.primary),
+        icon: Icon(AppIcons.desktop_windows_outlined, color: scheme.primary),
         title: Text(widget.desktop.name, overflow: TextOverflow.ellipsis),
         content: Column(
           mainAxisSize: MainAxisSize.min,

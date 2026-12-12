@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../foundation/file_system.dart';
@@ -14,6 +13,7 @@ import '../../features/terminal/api.dart' show terminalAiSensitiveText;
 import '../../features/ai/api.dart' show localSensitiveExcludes;
 import '../mcp/controller.dart';
 import 'local_files.dart';
+import '../../design/interface_style.dart';
 
 Map<String, Object?> fileEntryDto(FileEntry e) => {
   'name': e.name,
@@ -833,13 +833,13 @@ List<PaletteEntry> filesPaletteEntries(PaletteContext c) {
       section: PaletteSection.actions,
       title: l.sftp,
       keywords: l.files,
-      icon: Icons.folder_copy_outlined,
+      icon: AppIcons.folder_copy_outlined,
       run: () => c.dispatch('workspace.focus', {'view': 'files'}),
     ),
     PaletteEntry(
       section: PaletteSection.actions,
       title: l.transfers,
-      icon: Icons.swap_vert,
+      icon: AppIcons.swap_vert,
       run: () => showTransfers(c.context),
     ),
   ];

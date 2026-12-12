@@ -104,7 +104,7 @@ class _BackgroundImageControlsState extends ConsumerState<BackgroundImageControl
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: _busy ? null : () => _run(() => controller.choose(slot)),
-                  icon: const Icon(Icons.image_outlined, size: 16),
+                  icon: Icon(AppIcons.image_outlined, size: 16),
                   label: Text(l.backgroundChooseImage),
                 ),
               ),
@@ -112,7 +112,7 @@ class _BackgroundImageControlsState extends ConsumerState<BackgroundImageControl
               IconButton(
                 tooltip: l.backgroundRestoreDefault,
                 onPressed: _busy || !selected ? null : () => _run(() => controller.reset(slot)),
-                icon: const Icon(Icons.restore, size: 18),
+                icon: Icon(AppIcons.restore, size: 18),
               ),
             ],
           ),
@@ -231,7 +231,7 @@ class _Thumbnail extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(Radii.control);
-    const missing = Icon(Icons.broken_image_outlined, size: 18);
+    final missing = Icon(AppIcons.broken_image_outlined, size: 18);
     return SizedBox(
       width: width,
       height: height,
@@ -243,12 +243,12 @@ class _Thumbnail extends StatelessWidget {
               child: ColoredBox(
                 color: scheme.surfaceContainerHighest,
                 child: file == null
-                    ? const Center(child: missing)
+                    ? Center(child: missing)
                     : Image.file(
                         file!,
                         fit: BoxFit.cover,
                         cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).ceil(),
-                        errorBuilder: (_, _, _) => const Center(child: missing),
+                        errorBuilder: (_, _, _) => Center(child: missing),
                       ),
               ),
             ),
@@ -284,7 +284,7 @@ class _Thumbnail extends StatelessWidget {
                   dimension: badge,
                   child: DecoratedBox(
                     decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
-                    child: Icon(Icons.check_rounded, size: 10, color: scheme.onPrimary),
+                    child: Icon(AppIcons.check_rounded, size: 10, color: scheme.onPrimary),
                   ),
                 ),
               ),
@@ -304,7 +304,7 @@ class _Thumbnail extends StatelessWidget {
                 backgroundColor: scheme.surface.withValues(alpha: .85),
                 foregroundColor: scheme.onSurface,
               ),
-              icon: const Icon(Icons.close_rounded),
+              icon: Icon(AppIcons.close_rounded),
             ),
           ),
         ],

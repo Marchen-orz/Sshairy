@@ -60,8 +60,11 @@ class AppFormField extends StatelessWidget {
     return context.dependOnInheritedWidgetOfExactType<_FloatingLabelScope>() == null ? base : base + Space.xs;
   }
 
-  static Color fill(BuildContext context, {bool enabled = true}) =>
-      enabled ? Theme.of(context).colorScheme.surface : BrandPalette.of(context).disabledSurface;
+  static Color fill(BuildContext context, {bool enabled = true}) {
+    if (!enabled) return BrandPalette.of(context).disabledSurface;
+    final tokens = StyleTokens.of(context);
+    return tokens.layered ? tokens.sunkenFill : Theme.of(context).colorScheme.surface;
+  }
 
   static BorderSide border(
     BuildContext context, {
@@ -71,6 +74,7 @@ class AppFormField extends StatelessWidget {
     bool hovered = false,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final tokens = StyleTokens.of(context);
     return BorderSide(
       color: !enabled
           ? scheme.outlineVariant
@@ -80,6 +84,8 @@ class AppFormField extends StatelessWidget {
           ? scheme.primary
           : hovered
           ? scheme.outline
+          : tokens.layered
+          ? tokens.sunkenRing.first
           : scheme.outlineVariant,
       width: enabled && focused ? 1.5 : 1,
     );

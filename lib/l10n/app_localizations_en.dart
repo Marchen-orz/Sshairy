@@ -588,6 +588,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeNamePink => 'Sakura Pink';
 
   @override
+  String get interfaceStyle => 'Interface style';
+
+  @override
+  String get styleNameClear => 'Clear';
+
+  @override
+  String get styleNameCumulus => 'Cumulus';
+
+  @override
+  String get styleIntroTitle => 'New interface style: Cumulus';
+
+  @override
+  String get styleIntroBody =>
+      'Soft depth and a new icon set, same colors. Switch back anytime in Settings › Appearance.';
+
+  @override
+  String get styleIntroTry => 'Try Cumulus';
+
+  @override
+  String get styleIntroKeep => 'Keep current';
+
+  @override
   String get navigationExpand => 'Expand navigation';
 
   @override

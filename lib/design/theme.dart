@@ -4,8 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'brand_palette.dart';
+import 'interface_style.dart';
 import 'motion.dart';
 export 'brand_palette.dart';
+export 'interface_style.dart';
 export 'motion.dart';
 
 /// Spacing and radius tokens from docs/UI.md §2.
@@ -160,8 +162,11 @@ ThemeData buildTheme(
   double fontSize = AppFonts.uiSize,
   String? fontFamily,
   String? monoFamily,
+  InterfaceStyle style = InterfaceStyle.clear,
 ]) {
   final palette = accent.palette(brightness);
+  final tokens = StyleTokens.build(style, palette);
+  final layered = style.layered;
   final primary = palette.controlPrimary;
   final scheme = ColorScheme(
     brightness: brightness,
@@ -217,7 +222,7 @@ ThemeData buildTheme(
     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     // Desktop feedback is the hover and pressed tint; no ripple.
     splashFactory: NoSplash.splashFactory,
-    extensions: [palette, MonoFont(monoFamily ?? AppFonts.mono)],
+    extensions: [palette, tokens, MonoFont(monoFamily ?? AppFonts.mono)],
     iconTheme: IconThemeData(size: 18, color: scheme.onSurface),
     textTheme: TextTheme(
       titleLarge: text(f + 5, FontWeight.w600),
@@ -232,24 +237,34 @@ ThemeData buildTheme(
     ),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1, thickness: 1),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: palette.fillPrimary,
-        foregroundColor: onColor(palette.fillPrimary),
-        minimumSize: controlSize,
-        padding: buttonPadding,
-        shape: controlShape,
-        textStyle: buttonText,
-        elevation: 0,
-      ).copyWith(side: focusRing),
+      style:
+          FilledButton.styleFrom(
+            backgroundColor: palette.fillPrimary,
+            foregroundColor: onColor(palette.fillPrimary),
+            minimumSize: controlSize,
+            padding: buttonPadding,
+            shape: controlShape,
+            textStyle: buttonText,
+            elevation: 0,
+          ).copyWith(
+            side: focusRing,
+            backgroundColor: layered ? _raisedButtonBackground(scheme) : null,
+            backgroundBuilder: layered ? _accentButtonBuilder(palette.fillPrimary) : null,
+          ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        minimumSize: controlSize,
-        padding: buttonPadding,
-        shape: controlShape,
-        textStyle: buttonText,
-        side: BorderSide(color: scheme.outline),
-      ),
+      style:
+          OutlinedButton.styleFrom(
+            minimumSize: controlSize,
+            padding: buttonPadding,
+            shape: controlShape,
+            textStyle: buttonText,
+            side: BorderSide(color: scheme.outline),
+          ).copyWith(
+            side: layered ? focusRing : null,
+            backgroundColor: layered ? _raisedButtonBackground(scheme) : null,
+            backgroundBuilder: layered ? _neutralButtonBuilder : null,
+          ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
@@ -278,15 +293,19 @@ ThemeData buildTheme(
       isDense: true,
       filled: true,
       fillColor: WidgetStateColor.resolveWith(
-        (states) => states.contains(WidgetState.disabled) ? palette.disabledSurface : scheme.surface,
+        (states) => states.contains(WidgetState.disabled)
+            ? palette.disabledSurface
+            : layered
+            ? tokens.sunkenFill
+            : scheme.surface,
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       hintStyle: TextStyle(color: scheme.onSurfaceVariant),
       labelStyle: WidgetStateTextStyle.resolveWith(
         (states) => TextStyle(color: states.contains(WidgetState.disabled) ? palette.textMuted : null),
       ),
-      border: border(scheme.outline),
-      enabledBorder: border(scheme.outline),
+      border: border(layered ? tokens.sunkenRing.first : scheme.outline),
+      enabledBorder: border(layered ? tokens.sunkenRing.first : scheme.outline),
       disabledBorder: border(scheme.outlineVariant.withValues(alpha: .5)),
       focusedBorder: border(scheme.primary, 1.5),
       errorBorder: border(scheme.error),
@@ -299,12 +318,13 @@ ThemeData buildTheme(
       selectionColor: scheme.primary.withValues(alpha: .25),
     ),
     cardTheme: CardThemeData(
-      elevation: 0,
+      elevation: layered ? 1.5 : 0,
+      shadowColor: tokens.shadowFar,
       margin: EdgeInsets.zero,
-      color: scheme.surface,
+      color: layered ? tokens.raisedFill.first : scheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.card),
-        side: BorderSide(color: scheme.outlineVariant),
+        side: BorderSide(color: layered ? tokens.raisedRing.last : scheme.outlineVariant),
       ),
     ),
     dialogTheme: DialogThemeData(
@@ -334,9 +354,16 @@ ThemeData buildTheme(
     ),
     chipTheme: ChipThemeData(
       shape: const StadiumBorder(),
-      side: BorderSide(color: scheme.outlineVariant),
-      backgroundColor: scheme.surface,
-      selectedColor: scheme.primary.withValues(alpha: .14),
+      // Layered: idle chips sit flat on the canvas, the chosen one rises like a segmented thumb.
+      side: layered
+          ? WidgetStateBorderSide.resolveWith(
+              (s) => BorderSide(color: s.contains(WidgetState.selected) ? tokens.raisedRing.last : Colors.transparent),
+            )
+          : BorderSide(color: scheme.outlineVariant),
+      backgroundColor: layered ? Colors.transparent : scheme.surface,
+      selectedColor: layered ? tokens.raisedFill.first : scheme.primary.withValues(alpha: .14),
+      elevation: 0,
+      shadowColor: tokens.shadowFar,
       labelStyle: text(small, FontWeight.w500).copyWith(color: scheme.onSurface),
       padding: const EdgeInsets.symmetric(horizontal: Space.xs),
       labelPadding: const EdgeInsets.symmetric(horizontal: Space.sm),
@@ -375,3 +402,23 @@ ThemeData buildTheme(
     ),
   );
 }
+
+/// Layered buttons paint their own raised body; the Material underneath stays clear except when disabled.
+WidgetStateProperty<Color?> _raisedButtonBackground(ColorScheme scheme) => WidgetStateProperty.resolveWith(
+  (s) => s.contains(WidgetState.disabled) ? scheme.onSurface.withValues(alpha: .12) : Colors.transparent,
+);
+
+ButtonLayerBuilder _accentButtonBuilder(Color color) =>
+    (context, states, child) => states.contains(WidgetState.disabled)
+    ? child!
+    : RaisedSurface.accent(
+        states.contains(WidgetState.pressed) ? Color.lerp(color, Colors.black, .08)! : color,
+        radius: Radii.control,
+        hovered: states.contains(WidgetState.hovered),
+        child: child,
+      );
+
+Widget _neutralButtonBuilder(BuildContext context, Set<WidgetState> states, Widget? child) =>
+    states.contains(WidgetState.disabled)
+    ? child!
+    : RaisedSurface(radius: Radii.control, lift: states.contains(WidgetState.hovered) ? 1.6 : 1, child: child);

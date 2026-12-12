@@ -103,11 +103,11 @@ class _AiModelPickerState extends ConsumerState<AiModelPicker> {
     final label = widget.value.isEmpty ? l.aiConfigModel : widget.value;
     final content = Row(
       children: [
-        const Icon(Icons.auto_awesome_outlined, size: 14),
+        Icon(AppIcons.auto_awesome_outlined, size: 14),
         const SizedBox(width: Space.xs),
         Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
         const SizedBox(width: Space.xs),
-        const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
+        Icon(AppIcons.keyboard_arrow_down_rounded, size: 16),
       ],
     );
     final button = widget.compact
@@ -298,7 +298,7 @@ class _ModelsState extends State<_Models> {
                     maxLength: 256,
                     decoration: InputDecoration(
                       hintText: l.aiModelSearch,
-                      prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                      prefixIcon: Icon(AppIcons.search_rounded, size: 18),
                       counterText: '',
                       isDense: true,
                     ),
@@ -313,7 +313,7 @@ class _ModelsState extends State<_Models> {
                 IconButton(
                   tooltip: l.aiModelsRefresh,
                   onPressed: available && !_loading ? _load : null,
-                  icon: const Icon(Icons.refresh_rounded, size: 17),
+                  icon: Icon(AppIcons.refresh_rounded, size: 17),
                 ),
               ],
             ),

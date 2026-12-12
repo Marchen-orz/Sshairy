@@ -132,21 +132,21 @@ class _WindowControlsState extends State<WindowControls> {
           children: [
             _WindowButton(
               label: widget.minimizeLabel,
-              icon: Icons.remove,
+              icon: AppIcons.remove,
               onPressed: () => unawaited(_window.minimize()),
             ),
             const SizedBox(width: _gap),
             _WindowButton(
               key: _maximizeKey,
               label: state.maximized ? widget.restoreLabel : widget.maximizeLabel,
-              icon: state.maximized ? Icons.filter_none : Icons.crop_square,
+              icon: state.maximized ? AppIcons.filter_none : AppIcons.crop_square,
               background: state.maximizeHovered ? scheme.onSurface.withValues(alpha: 0.08) : null,
               onPressed: () => unawaited(_window.toggleMaximize()),
             ),
             const SizedBox(width: _gap),
             _WindowButton(
               label: widget.closeLabel,
-              icon: Icons.close,
+              icon: AppIcons.close,
               destructive: true,
               onPressed: () => unawaited(_window.close()),
             ),

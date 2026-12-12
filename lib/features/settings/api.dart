@@ -9,6 +9,7 @@ export 'application/background_images.dart'
     show backgroundImagesProvider, backgroundImageStoreProvider, imageSetting, imageOpacitySetting;
 export 'presentation/background_image.dart' show BackgroundImageControls, BackgroundImageView;
 export 'presentation/star_prompt.dart' show StarPromptHost;
+export 'presentation/style_intro.dart' show StyleIntroHost;
 export 'presentation/update_check.dart' show StartupUpdatePrompt, UpdateAvailableButton, UpdateCheckControl;
 export 'adapters/github_update_files.dart' show GithubUpdateFiles;
 export 'application/updates.dart'

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../foundation/ids.dart';
@@ -10,6 +9,7 @@ import '../../features/capabilities/api.dart';
 import '../../features/hosts/api.dart';
 import '../../features/terminal/api.dart';
 import '../../features/workspace/api.dart';
+import '../../design/interface_style.dart';
 
 List<Capability> workspaceCapabilities(Ref ref) {
   Workspace workspace() => ref.read(workspaceProvider.notifier);
@@ -419,13 +419,13 @@ List<PaletteEntry> workspacePaletteEntries(PaletteContext c) {
           section: PaletteSection.sessions,
           title: t.title ?? s.title,
           subtitle: s.targetLabel,
-          icon: Icons.terminal,
+          icon: AppIcons.terminal,
           run: () => c.dispatch('workspace.focus', {'tabId': t.id.value}),
         ),
     PaletteEntry(
       section: PaletteSection.actions,
       title: l.newConnection,
-      icon: Icons.add,
+      icon: AppIcons.add,
       run: () => c.dispatch('workspace.focus'),
     ),
     for (final shell in c.ref.read(localShellsProvider))
@@ -433,39 +433,39 @@ List<PaletteEntry> workspacePaletteEntries(PaletteContext c) {
         section: PaletteSection.actions,
         title: shell.name,
         subtitle: shell.executable,
-        icon: Icons.terminal,
+        icon: AppIcons.terminal,
         run: () => c.dispatch('session.openLocal', {'executable': shell.executable}),
       ),
     if (state.activeTab != null) ...[
       PaletteEntry(
         section: PaletteSection.actions,
         title: l.splitRight,
-        icon: Icons.vertical_split_outlined,
+        icon: AppIcons.vertical_split_outlined,
         run: () => c.dispatch('workspace.split', {'axis': 'horizontal'}),
       ),
       PaletteEntry(
         section: PaletteSection.actions,
         title: l.splitDown,
-        icon: Icons.horizontal_split_outlined,
+        icon: AppIcons.horizontal_split_outlined,
         run: () => c.dispatch('workspace.split', {'axis': 'vertical'}),
       ),
       PaletteEntry(
         section: PaletteSection.actions,
         title: l.closePane,
-        icon: Icons.close,
+        icon: AppIcons.close,
         run: () => c.dispatch('session.close'),
       ),
       PaletteEntry(
         section: PaletteSection.actions,
         title: l.duplicate,
-        icon: Icons.copy_all_outlined,
+        icon: AppIcons.copy_all_outlined,
         run: () => c.dispatch('workspace.duplicateTab'),
       ),
       if (workspace.focusedSession?.canReconnect ?? false)
         PaletteEntry(
           section: PaletteSection.actions,
           title: l.retry,
-          icon: Icons.refresh,
+          icon: AppIcons.refresh,
           run: () => c.dispatch('session.reconnect'),
         ),
     ],

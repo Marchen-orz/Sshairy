@@ -100,10 +100,10 @@ class _OpenWithDialogState extends ConsumerState<OpenWithDialog> {
           children: [
             Icon(
               app.isBuiltIn
-                  ? Icons.edit_outlined
+                  ? AppIcons.edit_outlined
                   : app.isSystem
-                  ? Icons.desktop_windows_outlined
-                  : Icons.apps,
+                  ? AppIcons.desktop_windows_outlined
+                  : AppIcons.apps,
               size: 16,
               color: scheme.onSurfaceVariant,
             ),
@@ -161,7 +161,7 @@ class _OpenWithDialogState extends ConsumerState<OpenWithDialog> {
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: _choose,
-              icon: const Icon(Icons.folder_open_outlined, size: 16),
+              icon: Icon(AppIcons.folder_open_outlined, size: 16),
               label: Text(l.chooseProgram),
             ),
           ),

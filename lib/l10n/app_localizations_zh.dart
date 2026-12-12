@@ -557,6 +557,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeNamePink => '樱花粉';
 
   @override
+  String get interfaceStyle => '界面风格';
+
+  @override
+  String get styleNameClear => '晴空';
+
+  @override
+  String get styleNameCumulus => '积云';
+
+  @override
+  String get styleIntroTitle => '新的界面风格：积云';
+
+  @override
+  String get styleIntroBody => '微立体的层次与一套新图标，配色不变。随时可在 设置 › 外观 中换回。';
+
+  @override
+  String get styleIntroTry => '试试积云';
+
+  @override
+  String get styleIntroKeep => '保持现状';
+
+  @override
   String get navigationExpand => '展开导航';
 
   @override

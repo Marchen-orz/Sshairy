@@ -80,7 +80,7 @@ class _MobileApprovalBannerState extends ConsumerState<MobileApprovalBanner> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.shield_outlined, size: 16, color: scheme.onErrorContainer),
+                    Icon(AppIcons.shield_outlined, size: 16, color: scheme.onErrorContainer),
                     const SizedBox(width: Space.xs),
                     Expanded(
                       child: PrivacyRevealText(
@@ -277,7 +277,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                     ),
                     for (final entry in desktopSessions)
                       ListTile(
-                        leading: Icon(entry.isLocal ? Icons.computer_rounded : Icons.desktop_windows_outlined),
+                        leading: Icon(entry.isLocal ? AppIcons.computer_rounded : AppIcons.desktop_windows_outlined),
                         title: Text(entry.title, overflow: TextOverflow.ellipsis),
                         subtitle: Text(
                           entry.targetLabel,
@@ -293,7 +293,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                   ],
                   for (final host in hosts)
                     ListTile(
-                      leading: const Icon(Icons.dns_outlined),
+                      leading: Icon(AppIcons.dns_outlined),
                       title: Text(host.title, overflow: TextOverflow.ellipsis),
                       subtitle: Text(
                         '${host.username}@${host.address}',
@@ -386,7 +386,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
               visualDensity: VisualDensity.compact,
               tooltip: l.files,
               style: filesActive ? IconButton.styleFrom(backgroundColor: palette.primary.withValues(alpha: .14)) : null,
-              icon: Icon(Icons.folder_outlined, size: 19, color: filesActive ? palette.primary : null),
+              icon: Icon(AppIcons.folder_outlined, size: 19, color: filesActive ? palette.primary : null),
               onPressed: () {
                 if (dockFiles) {
                   ref.read(settingsProvider.notifier).set(SettingKeys.mobileTabletFilesOpen, !filesActive);
@@ -407,7 +407,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
               style: monitorActive
                   ? IconButton.styleFrom(backgroundColor: palette.primary.withValues(alpha: .14))
                   : null,
-              icon: Icon(Icons.monitor_heart_outlined, size: 19, color: monitorActive ? palette.primary : null),
+              icon: Icon(AppIcons.monitor_heart_outlined, size: 19, color: monitorActive ? palette.primary : null),
               onPressed: () {
                 if (dockMonitor) {
                   setState(() => _monitorOpen = !_monitorOpen);
@@ -485,7 +485,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                 if (target != null && target.kind == LinkTerminalKind.proxy)
                   ListTile(
                     key: const ValueKey('mobile-session-desktop-mirror'),
-                    leading: const Icon(Icons.desktop_windows_outlined),
+                    leading: Icon(AppIcons.desktop_windows_outlined),
                     title: Text(l.linkOpenOnDesktopMirrored),
                     onTap: () {
                       Navigator.of(actions).pop();
@@ -494,16 +494,16 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                     },
                   ),
                 ListTile(
-                  leading: const Icon(Icons.close),
+                  leading: Icon(AppIcons.close),
                   title: Text(l.close),
                   onTap: () {
                     Navigator.of(actions).pop();
                     _closeFromSheet(sheet, () => _workspace.closeTab(tab.id), popParent: popParent);
                   },
                 ),
-                closing(TabCloseScope.left, popParent ? l.closeAbove : l.closeTabsLeft, Icons.vertical_align_top),
-                closing(TabCloseScope.right, popParent ? l.closeBelow : l.closeTabsRight, Icons.vertical_align_bottom),
-                closing(TabCloseScope.others, l.closeOtherTabs, Icons.tab_unselected),
+                closing(TabCloseScope.left, popParent ? l.closeAbove : l.closeTabsLeft, AppIcons.vertical_align_top),
+                closing(TabCloseScope.right, popParent ? l.closeBelow : l.closeTabsRight, AppIcons.vertical_align_bottom),
+                closing(TabCloseScope.others, l.closeOtherTabs, AppIcons.tab_unselected),
               ],
             ),
           );
@@ -555,7 +555,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                   return ListTile(
                     selected: selected,
                     leading: session == null
-                        ? const Icon(Icons.terminal)
+                        ? Icon(AppIcons.terminal)
                         : ListenableBuilder(listenable: session, builder: (_, _) => SessionStatusIcon(session.status)),
                     title: PrivacyText(
                       session?.title ?? tab.title ?? l.terminal,
@@ -570,7 +570,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                     ),
                     trailing: IconButton(
                       tooltip: l.close,
-                      icon: const Icon(Icons.close, size: 18),
+                      icon: Icon(AppIcons.close, size: 18),
                       onPressed: () => _closeFromSheet(context, () => _workspace.closeTab(tab.id)),
                     ),
                     onLongPress: () => _openSessionActions(context, state, tab),
@@ -594,7 +594,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
     final host = activeSession.sshHost;
     return PopupMenuButton<String>(
       key: const ValueKey('mobile-terminal-more'),
-      icon: const Icon(Icons.more_vert_rounded, size: 19),
+      icon: Icon(AppIcons.more_vert_rounded, size: 19),
       padding: EdgeInsets.zero,
       onSelected: (action) {
         switch (action) {
@@ -613,7 +613,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
             child: ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.desktop_windows_outlined, size: 18),
+              leading: Icon(AppIcons.desktop_windows_outlined, size: 18),
               title: Text(l.mobileHandoffToDesktop),
             ),
           ),
@@ -622,7 +622,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
           child: ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.refresh_rounded, size: 18),
+            leading: Icon(AppIcons.refresh_rounded, size: 18),
             title: Text(l.retry),
           ),
         ),
@@ -631,7 +631,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
           child: ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.close_rounded, size: 18, color: scheme.error),
+            leading: Icon(AppIcons.close_rounded, size: 18, color: scheme.error),
             title: Text(l.close, style: TextStyle(color: scheme.error)),
           ),
         ),
@@ -666,7 +666,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
             key: const ValueKey('mobile-terminal-back'),
             visualDensity: VisualDensity.compact,
             tooltip: l.close,
-            icon: const Icon(Icons.arrow_back_rounded, size: 20),
+            icon: Icon(AppIcons.arrow_back_rounded, size: 20),
             onPressed: () => Navigator.of(context).pop(),
           ),
           const SizedBox(width: Space.xs),
@@ -705,7 +705,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                   key: const ValueKey('tablet-terminal-add-tab'),
                   visualDensity: VisualDensity.compact,
                   tooltip: l.newConnection,
-                  icon: const Icon(Icons.add_rounded, size: 20),
+                  icon: Icon(AppIcons.add_rounded, size: 20),
                   onPressed: _openQuickConnectSheet,
                 ),
               ],
@@ -716,7 +716,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
             visualDensity: VisualDensity.compact,
             tooltip: l.mobileAskAiry,
             style: airyOpen ? IconButton.styleFrom(backgroundColor: palette.primary.withValues(alpha: .14)) : null,
-            icon: Icon(Icons.auto_awesome_rounded, size: 19, color: palette.primary),
+            icon: Icon(AppIcons.auto_awesome_rounded, size: 19, color: palette.primary),
             onPressed: () => setState(() => _rightPanel = airyOpen ? null : _TabletSidePanel.airy),
           ),
           IconButton(
@@ -724,7 +724,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
             visualDensity: VisualDensity.compact,
             tooltip: l.snippets,
             style: snippetsOpen ? IconButton.styleFrom(backgroundColor: palette.primary.withValues(alpha: .14)) : null,
-            icon: Icon(Icons.code_rounded, size: 19, color: snippetsOpen ? palette.primary : null),
+            icon: Icon(AppIcons.code_rounded, size: 19, color: snippetsOpen ? palette.primary : null),
             onPressed: () => setState(() => _rightPanel = snippetsOpen ? null : _TabletSidePanel.snippets),
           ),
           _terminalTools(activeSession, link, dockMonitor: true, dockFiles: true),
@@ -759,7 +759,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
           key: const ValueKey('mobile-terminal-back'),
           visualDensity: VisualDensity.compact,
           tooltip: l.close,
-          icon: const Icon(Icons.arrow_back_rounded, size: 20),
+          icon: Icon(AppIcons.arrow_back_rounded, size: 20),
           onPressed: () => Navigator.of(context).pop(),
         ),
         if (compactPill)
@@ -833,7 +833,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                     ],
-                    Icon(Icons.expand_more_rounded, size: 16, color: scheme.onSurfaceVariant),
+                    Icon(AppIcons.expand_more_rounded, size: 16, color: scheme.onSurfaceVariant),
                   ],
                 ),
               ),
@@ -843,7 +843,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
           key: const ValueKey('mobile-terminal-airy'),
           visualDensity: VisualDensity.compact,
           tooltip: l.mobileAskAiry,
-          icon: Icon(Icons.auto_awesome_rounded, size: 19, color: palette.primary),
+          icon: Icon(AppIcons.auto_awesome_rounded, size: 19, color: palette.primary),
           onPressed: _openAirySheet,
         ),
         _terminalTools(activeSession, link),
@@ -851,7 +851,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
         if (compactPill)
           IconButton(
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.keyboard_arrow_up_rounded, size: 18),
+            icon: Icon(AppIcons.keyboard_arrow_up_rounded, size: 18),
             onPressed: () => setState(() => _landscapeBarExpanded = false),
           ),
       ],
@@ -995,7 +995,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(width: 2),
-                                    const Icon(Icons.expand_more_rounded, size: 16),
+                                    Icon(AppIcons.expand_more_rounded, size: 16),
                                   ],
                                 ),
                               ),
@@ -1054,7 +1054,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                   AppMenuButton<FilesDock>(
                     key: const ValueKey('tablet-files-dock-menu'),
                     tooltip: l.dockPosition,
-                    icon: const Icon(Icons.space_dashboard_outlined, size: 16),
+                    icon: Icon(AppIcons.space_dashboard_outlined, size: 16),
                     minWidth: 0,
                     items: () => [
                       for (final (side, shape, label) in [
@@ -1070,7 +1070,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                     key: const ValueKey('tablet-files-expand'),
                     tooltip: l.mobileFilesExpand,
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.open_in_full_rounded, size: 16),
+                    icon: Icon(AppIcons.open_in_full_rounded, size: 16),
                     onPressed: () => _openFilesPage(
                       activeSession,
                       host: filesLocation == null ? host : null,
@@ -1080,7 +1080,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                   IconButton(
                     tooltip: l.closePane,
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close, size: 16),
+                    icon: Icon(AppIcons.close, size: 16),
                     onPressed: () => setFilesOpen(false),
                   ),
                 ],
@@ -1136,7 +1136,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
                                   IconButton(
                                     tooltip: l.close,
                                     visualDensity: VisualDensity.compact,
-                                    icon: const Icon(Icons.close_rounded, size: 18),
+                                    icon: Icon(AppIcons.close_rounded, size: 18),
                                     onPressed: closeRightPanel,
                                   ),
                                 ],
@@ -1286,7 +1286,7 @@ class _TabletTabChip extends StatelessWidget {
                               iconSize: 14,
                               color: scheme.onSurfaceVariant,
                               onPressed: onClose,
-                              icon: const Icon(Icons.close_rounded),
+                              icon: Icon(AppIcons.close_rounded),
                             ),
                           ),
                         ],

@@ -148,7 +148,7 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
                       cursor: SystemMouseCursors.grab,
                       child: Padding(
                         padding: const EdgeInsets.only(right: Space.xs),
-                        child: Icon(Icons.drag_indicator, size: 16, color: scheme.onSurfaceVariant),
+                        child: Icon(AppIcons.drag_indicator, size: 16, color: scheme.onSurfaceVariant),
                       ),
                     ),
                   ),
@@ -186,7 +186,7 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
                     visualDensity: _compact,
                     onPressed: () => _togglePin(snippet, bar),
                     icon: Icon(
-                      pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                      pinned ? AppIcons.push_pin : AppIcons.push_pin_outlined,
                       size: 16,
                       color: pinned
                           ? scheme.primary
@@ -199,13 +199,13 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
                   tooltip: l.edit,
                   visualDensity: _compact,
                   onPressed: () => _edit(snippet),
-                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  icon: Icon(AppIcons.edit_outlined, size: 16),
                 ),
                 IconButton(
                   tooltip: l.delete,
                   visualDensity: _compact,
                   onPressed: () => _delete(snippet),
-                  icon: const Icon(Icons.delete_outline, size: 16),
+                  icon: Icon(AppIcons.delete_outline, size: 16),
                 ),
               ],
             ),
@@ -286,11 +286,11 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
               child: TextField(
                 autofocus: true,
                 onChanged: (s) => setState(() => _query = s),
-                decoration: InputDecoration(hintText: l.snippets, prefixIcon: const Icon(Icons.search, size: 16)),
+                decoration: InputDecoration(hintText: l.snippets, prefixIcon: Icon(AppIcons.search, size: 16)),
               ),
             ),
-            IconButton(tooltip: l.newSnippet, onPressed: () => _edit(), icon: const Icon(Icons.add)),
-            IconButton(tooltip: l.closePane, onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+            IconButton(tooltip: l.newSnippet, onPressed: () => _edit(), icon: Icon(AppIcons.add)),
+            IconButton(tooltip: l.closePane, onPressed: () => Navigator.pop(context), icon: Icon(AppIcons.close)),
           ],
         ),
         const SizedBox(height: Space.md),
@@ -472,7 +472,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
             tooltip: l.quickBarClearShortcut,
             visualDensity: _compact,
             onPressed: _saving ? null : () => _stopCapture(null, true),
-            icon: const Icon(Icons.backspace_outlined, size: 14),
+            icon: Icon(AppIcons.backspace_outlined, size: 14),
           ),
         Flexible(
           child: Focus(
@@ -492,7 +492,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.pill)),
               ),
               onPressed: _saving ? null : (_capturing ? _captureFocus.requestFocus : _startCapture),
-              icon: const Icon(Icons.keyboard_alt_outlined, size: 15),
+              icon: Icon(AppIcons.keyboard_alt_outlined, size: 15),
               label: Text(
                 _capturing ? l.quickBarPressShortcut : label ?? l.quickBarSetShortcut,
                 maxLines: 1,
@@ -585,7 +585,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
                               onPressed: _saving ? null : _toggleRecording,
                               color: _recording ? error : null,
                               icon: Icon(
-                                _recording ? Icons.stop_circle_outlined : Icons.radio_button_checked,
+                                _recording ? AppIcons.stop_circle_outlined : AppIcons.radio_button_checked,
                                 size: 18,
                               ),
                             ),

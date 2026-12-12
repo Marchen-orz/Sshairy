@@ -143,7 +143,7 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
     );
     return AppDialog(
       width: 560,
-      icon: const Icon(Icons.input_rounded),
+      icon: Icon(AppIcons.input_rounded),
       title: Text(l.importHosts),
       content: FileDropZone(
         enabled: !_busy,
@@ -185,7 +185,7 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
       children: [
         OutlinedButton.icon(
           onPressed: _busy ? null : () => _open(_import.fromFile),
-          icon: const Icon(Icons.file_open_outlined, size: 16),
+          icon: Icon(AppIcons.file_open_outlined, size: 16),
           label: Text(l.importFromFile),
         ),
         const SizedBox(height: Space.md),
@@ -245,7 +245,7 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
                       _source = null;
                       _error = null;
                     }),
-              icon: const Icon(Icons.arrow_back, size: 16),
+              icon: Icon(AppIcons.arrow_back, size: 16),
             ),
             Text(_names[source]!),
           ],
@@ -265,7 +265,7 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
         const SizedBox(height: Space.md),
         OutlinedButton.icon(
           onPressed: _busy ? null : () => _open(() => _import.choose(source)),
-          icon: Icon(_folders.contains(source) ? Icons.folder_open_outlined : Icons.file_open_outlined, size: 16),
+          icon: Icon(_folders.contains(source) ? AppIcons.folder_open_outlined : AppIcons.file_open_outlined, size: 16),
           label: Text(_folders.contains(source) ? l.importChooseFolder : l.importChooseFile),
         ),
       ],
@@ -289,7 +289,7 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
                     _source = null;
                     _error = null;
                   }),
-            icon: const Icon(Icons.arrow_back, size: 16),
+            icon: Icon(AppIcons.arrow_back, size: 16),
           ),
           const SizedBox(width: Space.xs),
           Expanded(
@@ -305,8 +305,8 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
             width: 200,
             value: preview.group,
             options: [
-              AppOption('', l.importNoGroup, icon: Icons.folder_off_outlined),
-              for (final g in groups) AppOption(g, g, icon: Icons.folder_outlined),
+              AppOption('', l.importNoGroup, icon: AppIcons.folder_off_outlined),
+              for (final g in groups) AppOption(g, g, icon: AppIcons.folder_outlined),
             ],
             onChanged: _busy ? null : (g) => _show(_import.regroup(preview, g)),
           ),
@@ -324,7 +324,7 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
             ),
             IconButton(
               tooltip: l.importChooseAgain,
-              icon: const Icon(Icons.folder_open_outlined, size: 16),
+              icon: Icon(AppIcons.folder_open_outlined, size: 16),
               onPressed: _busy ? null : () => _open(() => _import.choose(preview.format)),
             ),
           ],
@@ -524,7 +524,7 @@ class _DraftRow extends StatelessWidget {
                         Flexible(child: Text(source.alias, maxLines: 1, overflow: TextOverflow.ellipsis)),
                         if (source.group.isNotEmpty) ...[
                           const SizedBox(width: Space.sm),
-                          Icon(Icons.folder_outlined, size: 12, color: theme.colorScheme.onSurfaceVariant),
+                          Icon(AppIcons.folder_outlined, size: 12, color: theme.colorScheme.onSurfaceVariant),
                           const SizedBox(width: 2),
                           Flexible(
                             child: Text(source.group, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),

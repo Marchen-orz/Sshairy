@@ -299,9 +299,9 @@ class _TextEditorState extends State<_TextEditor> {
                   child: Text(l.matchCount(_active + 1, _matches.length), softWrap: false),
                 ),
               ),
-            _tool(l.previous, Icons.keyboard_arrow_up, _active < 0 ? null : () => _moveMatch(-1)),
-            _tool(l.next, Icons.keyboard_arrow_down, _active < 0 ? null : () => _moveMatch(1)),
-            _tool(l.editCloseFind, Icons.close, _escape),
+            _tool(l.previous, AppIcons.keyboard_arrow_up, _active < 0 ? null : () => _moveMatch(-1)),
+            _tool(l.next, AppIcons.keyboard_arrow_down, _active < 0 ? null : () => _moveMatch(1)),
+            _tool(l.editCloseFind, AppIcons.close, _escape),
           ],
         ),
         if (_showReplace)
@@ -319,8 +319,8 @@ class _TextEditorState extends State<_TextEditor> {
                   onSubmitted: (_) => _replace(all: false),
                 ),
               ),
-              _tool(l.replace, Icons.find_replace, _saving || _active < 0 ? null : () => _replace(all: false)),
-              _tool(l.editReplaceAll, Icons.done_all, _saving || _active < 0 ? null : () => _replace(all: true)),
+              _tool(l.replace, AppIcons.find_replace, _saving || _active < 0 ? null : () => _replace(all: false)),
+              _tool(l.editReplaceAll, AppIcons.done_all, _saving || _active < 0 ? null : () => _replace(all: true)),
             ],
           ),
       ],
@@ -412,7 +412,7 @@ class _TextEditorState extends State<_TextEditor> {
               builder: (context, _) => Row(
                 children: [
                   if (_dirty) ...[
-                    Icon(Icons.circle, size: Space.sm, color: scheme.primary),
+                    Icon(AppIcons.circle, size: Space.sm, color: scheme.primary),
                     const SizedBox(width: Space.sm),
                   ],
                   Flexible(
@@ -425,12 +425,12 @@ class _TextEditorState extends State<_TextEditor> {
               ),
             ),
             actions: [
-              _tool(l.find, Icons.search, _openFind),
-              _tool(l.editReplaceWith, Icons.find_replace, () => _openFind(replace: true)),
-              if (_canFormat) _tool(l.editFormatJson, Icons.format_align_left, _saving ? null : _format),
+              _tool(l.find, AppIcons.search, _openFind),
+              _tool(l.editReplaceWith, AppIcons.find_replace, () => _openFind(replace: true)),
+              if (_canFormat) _tool(l.editFormatJson, AppIcons.format_align_left, _saving ? null : _format),
               ListenableBuilder(
                 listenable: _text,
-                builder: (context, _) => _tool(l.save, Icons.save_outlined, _canSave ? _save : null),
+                builder: (context, _) => _tool(l.save, AppIcons.save_outlined, _canSave ? _save : null),
               ),
             ],
           ),

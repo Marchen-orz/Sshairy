@@ -380,7 +380,7 @@ class _LinkSettingsState extends ConsumerState<LinkSettings> {
               Row(
                 children: [
                   Expanded(child: Text(l.linkTitle, style: theme.textTheme.titleMedium)),
-                  IconButton(tooltip: l.close, onPressed: () => unawaited(_close()), icon: const Icon(Icons.close)),
+                  IconButton(tooltip: l.close, onPressed: () => unawaited(_close()), icon: Icon(AppIcons.close)),
                 ],
               ),
               const SizedBox(height: Space.sm),
@@ -402,7 +402,7 @@ class _LinkSettingsState extends ConsumerState<LinkSettings> {
                                 child: Row(
                                   children: [
                                     AppIconBadge(
-                                      icon: Icons.phonelink_rounded,
+                                      icon: AppIcons.phonelink_rounded,
                                       size: 44,
                                       tone: enabled ? scheme.primary : null,
                                     ),
@@ -507,7 +507,7 @@ class _LinkSettingsState extends ConsumerState<LinkSettings> {
                             Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: .6)),
                             _SwitchRow(
                               switchKey: const ValueKey('link-discovery-switch'),
-                              icon: Icons.wifi_tethering_rounded,
+                              icon: AppIcons.wifi_tethering_rounded,
                               title: l.linkDiscovery,
                               value: discovery,
                               onChanged: (v) => unawaited(_saveBool(SettingKeys.linkDiscovery, v)),
@@ -541,14 +541,14 @@ class _LinkSettingsState extends ConsumerState<LinkSettings> {
                               TextButton.icon(
                                 key: const ValueKey('link-pair-button'),
                                 onPressed: host.cancelPairing,
-                                icon: const Icon(Icons.close, size: 16),
+                                icon: Icon(AppIcons.close, size: 16),
                                 label: Text(l.linkCancelPairing),
                               )
                             else
                               FilledButton.icon(
                                 key: const ValueKey('link-pair-button'),
                                 onPressed: host.running ? () => unawaited(host.startPairing()) : null,
-                                icon: const Icon(Icons.qr_code_2_rounded, size: 16),
+                                icon: Icon(AppIcons.qr_code_2_rounded, size: 16),
                                 label: Text(l.linkPairDevice),
                               ),
                           ],
@@ -576,7 +576,7 @@ class _LinkSettingsState extends ConsumerState<LinkSettings> {
                           padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xl),
                           child: Column(
                             children: [
-                              const AppIconBadge(icon: Icons.devices_other_rounded, size: 44),
+                              AppIconBadge(icon: AppIcons.devices_other_rounded, size: 44),
                               const SizedBox(height: Space.md),
                               Text(l.linkNoPeers, style: muted, textAlign: TextAlign.center),
                             ],
@@ -606,7 +606,7 @@ class _LinkSettingsState extends ConsumerState<LinkSettings> {
                   child: Row(
                     children: [
                       Icon(
-                        _noticeError ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+                        _noticeError ? AppIcons.error_outline_rounded : AppIcons.check_circle_outline_rounded,
                         size: 14,
                         color: _noticeError ? scheme.error : scheme.primary,
                       ),
@@ -752,7 +752,7 @@ class _AddressChipState extends State<_AddressChip> {
                         style: mono(context, theme.textTheme.bodySmall),
                       ),
                       const SizedBox(width: 6),
-                      Icon(Icons.copy_rounded, size: 12, color: scheme.onSurfaceVariant),
+                      Icon(AppIcons.copy_rounded, size: 12, color: scheme.onSurfaceVariant),
                     ],
                   ),
                 ),
@@ -841,7 +841,7 @@ class _PairingCard extends StatelessWidget {
                   key: const ValueKey('link-copy-uri'),
                   style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: Space.sm)),
                   onPressed: onCopy,
-                  icon: const Icon(Icons.link_rounded, size: 16),
+                  icon: Icon(AppIcons.link_rounded, size: 16),
                   label: Text(l.linkCopyUri),
                 ),
               ],
@@ -958,12 +958,12 @@ class _PeerCard extends StatelessWidget {
     final success = BrandPalette.of(context).success;
     final p = peer.permissions;
     final permissions = <(IconData, String, bool, LinkPeerPermissions Function(bool))>[
-      (Icons.screen_share_outlined, l.linkPermMirror, p.allowMirror, (v) => p.copyWith(allowMirror: v)),
-      (Icons.hub_outlined, l.linkPermProxy, p.allowProxy, (v) => p.copyWith(allowProxy: v)),
-      (Icons.folder_outlined, l.files, p.allowFiles, (v) => p.copyWith(allowFiles: v)),
-      (Icons.sync_rounded, l.linkPermSync, p.allowSync, (v) => p.copyWith(allowSync: v)),
-      (Icons.verified_user_outlined, l.linkPermApproval, p.allowApproval, (v) => p.copyWith(allowApproval: v)),
-      (Icons.auto_awesome_rounded, l.linkPermAgent, p.allowAgent, (v) => p.copyWith(allowAgent: v)),
+      (AppIcons.screen_share_outlined, l.linkPermMirror, p.allowMirror, (v) => p.copyWith(allowMirror: v)),
+      (AppIcons.hub_outlined, l.linkPermProxy, p.allowProxy, (v) => p.copyWith(allowProxy: v)),
+      (AppIcons.folder_outlined, l.files, p.allowFiles, (v) => p.copyWith(allowFiles: v)),
+      (AppIcons.sync_rounded, l.linkPermSync, p.allowSync, (v) => p.copyWith(allowSync: v)),
+      (AppIcons.verified_user_outlined, l.linkPermApproval, p.allowApproval, (v) => p.copyWith(allowApproval: v)),
+      (AppIcons.auto_awesome_rounded, l.linkPermAgent, p.allowAgent, (v) => p.copyWith(allowAgent: v)),
     ];
     return _Card(
       padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.sm, Space.md),
@@ -972,7 +972,7 @@ class _PeerCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              AppIconBadge(icon: Icons.smartphone_rounded, tone: online ? scheme.primary : null),
+              AppIconBadge(icon: AppIcons.smartphone_rounded, tone: online ? scheme.primary : null),
               const SizedBox(width: Space.md),
               Expanded(
                 child: Column(
@@ -987,25 +987,25 @@ class _PeerCard extends StatelessWidget {
               AppMenuButton<_PeerAction>(
                 tooltip: l.more,
                 items: () => [
-                  AppMenuItem(value: _PeerAction.rename, label: l.rename, icon: Icons.drive_file_rename_outline),
+                  AppMenuItem(value: _PeerAction.rename, label: l.rename, icon: AppIcons.drive_file_rename_outline),
                   if (online)
                     AppMenuItem(
                       value: _PeerAction.pushCredentials,
                       label: l.linkPushCredentials,
-                      icon: Icons.key_outlined,
+                      icon: AppIcons.key_outlined,
                     ),
                   if (onOfferUpdate != null)
                     AppMenuItem(
                       value: _PeerAction.offerUpdate,
                       label: l.linkOfferUpdate,
-                      icon: Icons.system_update_outlined,
+                      icon: AppIcons.system_update_outlined,
                     ),
-                  if (online) AppMenuItem(value: _PeerAction.disconnect, label: l.linkDisconnect, icon: Icons.link_off),
+                  if (online) AppMenuItem(value: _PeerAction.disconnect, label: l.linkDisconnect, icon: AppIcons.link_off),
                   if (online || onOfferUpdate != null) const AppMenuDivider(),
                   AppMenuItem(
                     value: _PeerAction.revoke,
                     label: l.linkRevoke,
-                    icon: Icons.delete_outline,
+                    icon: AppIcons.delete_outline,
                     destructive: true,
                   ),
                 ],

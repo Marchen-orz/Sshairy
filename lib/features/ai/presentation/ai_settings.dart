@@ -409,7 +409,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
             child: TextButton.icon(
               key: ValueKey('ai-config-$feature-advanced'),
               onPressed: () => onExpanded(!expanded),
-              icon: Icon(expanded ? Icons.expand_less_rounded : Icons.chevron_right_rounded, size: 18),
+              icon: Icon(expanded ? AppIcons.expand_less_rounded : AppIcons.chevron_right_rounded, size: 18),
               label: Text(l.aiConfigFeatureAdvanced),
             ),
           ),

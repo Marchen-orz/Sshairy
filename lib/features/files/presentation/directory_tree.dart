@@ -188,13 +188,13 @@ class _DirectoryTreeState extends State<DirectoryTree> {
                             radius: 12,
                             onTap: () => _toggle(path),
                             child: Icon(
-                              open ? Icons.expand_more : Icons.chevron_right,
+                              open ? AppIcons.expand_more : AppIcons.chevron_right,
                               size: 16,
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
                   ),
-                  Icon(open ? Icons.folder_open : Icons.folder, size: 16, color: scheme.primary),
+                  Icon(open ? AppIcons.folder_open : AppIcons.folder, size: 16, color: scheme.primary),
                   const SizedBox(width: Space.xs),
                   Expanded(
                     child: Text(

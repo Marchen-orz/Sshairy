@@ -65,19 +65,24 @@ class MonitorCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(Radii.card);
-    Widget card = Ink(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: radius,
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .6)),
-      ),
-      child: Padding(padding: const EdgeInsets.all(Space.sm), child: child),
-    );
+    final layered = StyleTokens.of(context).layered;
+    Widget card = layered
+        ? Padding(padding: const EdgeInsets.all(Space.sm), child: child)
+        : Ink(
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              borderRadius: radius,
+              border: Border.all(color: scheme.outlineVariant.withValues(alpha: .6)),
+            ),
+            child: Padding(padding: const EdgeInsets.all(Space.sm), child: child),
+          );
     if (onTap != null) card = InkWell(borderRadius: radius, onTap: onTap, child: card);
     if (tooltip != null) card = Tooltip(message: tooltip, child: card);
+    Widget body = Material(type: MaterialType.transparency, borderRadius: radius, child: card);
+    if (layered) body = RaisedSurface(radius: Radii.card, child: body);
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.sm),
-      child: Material(type: MaterialType.transparency, child: card),
+      child: body,
     );
   }
 }
@@ -161,6 +166,7 @@ class MonitorBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final layered = StyleTokens.of(context).layered;
     final f = fraction.clamp(0.0, 1.0);
     return ClipRRect(
       borderRadius: BorderRadius.circular(height),
@@ -169,14 +175,24 @@ class MonitorBar extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ColoredBox(color: scheme.surfaceContainerHighest),
+            if (layered) SunkenSurface(radius: height / 2) else ColoredBox(color: scheme.surfaceContainerHighest),
             FractionallySizedBox(
               alignment: Alignment.centerLeft,
               widthFactor: f,
               child: AnimatedContainer(
                 duration: Motion.of(context, Motion.normal),
                 decoration: BoxDecoration(
-                  color: fillColor(context, f, color),
+                  color: layered ? null : fillColor(context, f, color),
+                  gradient: layered
+                      ? LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color.lerp(fillColor(context, f, color), Colors.white, .25)!,
+                            fillColor(context, f, color),
+                          ],
+                        )
+                      : null,
                   borderRadius: BorderRadius.circular(height),
                 ),
               ),

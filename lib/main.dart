@@ -102,7 +102,7 @@ class SshairyApp extends ConsumerStatefulWidget {
 }
 
 class _SshairyAppState extends ConsumerState<SshairyApp> {
-  (Accent, double, String?, String?)? _themeInputs;
+  (Accent, double, String?, String?, InterfaceStyle)? _themeInputs;
   late ThemeData _theme, _darkTheme;
   Renderer? _mirroredRenderer;
 
@@ -119,11 +119,21 @@ class _SshairyAppState extends ConsumerState<SshairyApp> {
         // The runner then uses the default renderer; the setting itself is saved.
       }
     }
-    final inputs = (settings.accent, settings.uiFontSize, settings.uiFontFamily, settings.terminalFontFamily);
+    final inputs = (
+      settings.accent,
+      settings.uiFontSize,
+      settings.uiFontFamily,
+      settings.terminalFontFamily,
+      settings.interfaceStyle,
+    );
     if (_themeInputs != inputs) {
+      final restyled = _themeInputs != null && _themeInputs!.$5 != inputs.$5;
       _themeInputs = inputs;
-      _theme = buildTheme(Brightness.light, inputs.$1, inputs.$2, inputs.$3, inputs.$4);
-      _darkTheme = buildTheme(Brightness.dark, inputs.$1, inputs.$2, inputs.$3, inputs.$4);
+      _theme = buildTheme(Brightness.light, inputs.$1, inputs.$2, inputs.$3, inputs.$4, inputs.$5);
+      _darkTheme = buildTheme(Brightness.dark, inputs.$1, inputs.$2, inputs.$3, inputs.$4, inputs.$5);
+      AppIcons.style = inputs.$5;
+      // Icons under subtrees that never read the theme must still swap glyphs.
+      if (restyled) WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAllElements());
     }
     return MaterialApp(
       title: 'Sshairy',
@@ -166,11 +176,14 @@ class _SshairyAppState extends ConsumerState<SshairyApp> {
                 enabled: Platform.environment['FLUTTER_TEST'] != 'true',
                 child: StarPromptHost(
                   enabled: Platform.environment['FLUTTER_TEST'] != 'true',
-                  child: LinkHostLifecycle(
-                    window: widget.window,
-                    child: McpPrompts(
-                      child: AgentHostApprovalPrompts(
-                        child: FloatingWindowHost(child: WorkspacePage(openPalette: showCommandPalette)),
+                  child: StyleIntroHost(
+                    enabled: Platform.environment['FLUTTER_TEST'] != 'true',
+                    child: LinkHostLifecycle(
+                      window: widget.window,
+                      child: McpPrompts(
+                        child: AgentHostApprovalPrompts(
+                          child: FloatingWindowHost(child: WorkspacePage(openPalette: showCommandPalette)),
+                        ),
                       ),
                     ),
                   ),

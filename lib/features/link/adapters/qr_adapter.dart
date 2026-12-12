@@ -88,7 +88,7 @@ class _LinkQrScannerPageState extends State<LinkQrScannerPage> {
               await _controller.toggleTorch();
               if (mounted) setState(() => _torch = !_torch);
             },
-            icon: Icon(_torch ? Icons.flash_on : Icons.flash_off),
+            icon: Icon(_torch ? AppIcons.flash_on : AppIcons.flash_off),
           ),
         ],
       ),

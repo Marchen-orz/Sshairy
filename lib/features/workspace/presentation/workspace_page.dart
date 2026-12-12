@@ -191,7 +191,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                           onTap: () => Navigator.pop(context, shell),
                           child: Row(
                             children: [
-                              const Icon(Icons.terminal, size: 16),
+                              Icon(AppIcons.terminal, size: 16),
                               const SizedBox(width: Space.sm),
                               Expanded(child: Text(shell.name, overflow: TextOverflow.ellipsis)),
                             ],
@@ -319,13 +319,13 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
       context: context,
       anchor: anchorAt(p),
       items: [
-        AppMenuItem(value: () => _rename(tab, name), label: l.rename, icon: Icons.edit_outlined),
-        AppMenuItem(value: () => _workspace.duplicate(tab.id), label: l.duplicate, icon: Icons.copy_all_outlined),
+        AppMenuItem(value: () => _rename(tab, name), label: l.rename, icon: AppIcons.edit_outlined),
+        AppMenuItem(value: () => _workspace.duplicate(tab.id), label: l.duplicate, icon: AppIcons.copy_all_outlined),
         const AppMenuDivider(),
-        AppMenuItem(value: () => _workspace.closeTab(tab.id), label: l.close, icon: Icons.close),
-        closing(TabCloseScope.left, l.closeTabsLeft, Icons.keyboard_double_arrow_left),
-        closing(TabCloseScope.right, l.closeTabsRight, Icons.keyboard_double_arrow_right),
-        closing(TabCloseScope.others, l.closeOtherTabs, Icons.tab_unselected),
+        AppMenuItem(value: () => _workspace.closeTab(tab.id), label: l.close, icon: AppIcons.close),
+        closing(TabCloseScope.left, l.closeTabsLeft, AppIcons.keyboard_double_arrow_left),
+        closing(TabCloseScope.right, l.closeTabsRight, AppIcons.keyboard_double_arrow_right),
+        closing(TabCloseScope.others, l.closeOtherTabs, AppIcons.tab_unselected),
       ],
     );
     run?.call();
@@ -352,7 +352,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     final upload = await showAppMenu<bool>(
       context: context,
       anchor: anchorAt(at),
-      items: [AppMenuItem(value: true, label: l.uploadTo(dir), icon: Icons.upload_outlined)],
+      items: [AppMenuItem(value: true, label: l.uploadTo(dir), icon: AppIcons.upload_outlined)],
     );
     if (upload != true || !mounted) return;
     try {
@@ -442,7 +442,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     return [
       AppMenuButton<FilesDock>(
         tooltip: l.dockPosition,
-        icon: const Icon(Icons.space_dashboard_outlined, size: 16),
+        icon: Icon(AppIcons.space_dashboard_outlined, size: 16),
         minWidth: 0,
         items: () => [
           for (final (side, shape, label) in [
@@ -454,7 +454,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
         ],
         onSelected: (v) => ref.read(settingsProvider.notifier).set(SettingKeys.filesDock, v),
       ),
-      IconButton(tooltip: l.closePane, onPressed: () => _setSideFiles(false), icon: const Icon(Icons.close, size: 16)),
+      IconButton(tooltip: l.closePane, onPressed: () => _setSideFiles(false), icon: Icon(AppIcons.close, size: 16)),
     ];
   }
 
@@ -588,16 +588,16 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                           actions: [
                             PaneAction(
                               l.splitRight,
-                              Icons.vertical_split_outlined,
+                              AppIcons.vertical_split_outlined,
                               () => _splitAt(tab, leaf, SplitAxis.horizontal),
                             ),
                             PaneAction(
                               l.splitDown,
-                              Icons.horizontal_split_outlined,
+                              AppIcons.horizontal_split_outlined,
                               () => _splitAt(tab, leaf, SplitAxis.vertical),
                             ),
-                            PaneAction(l.duplicate, Icons.copy_all_outlined, () => _workspace.duplicate(tab.id)),
-                            PaneAction(l.closePane, Icons.close, () => _workspace.closePane(tab.id, leaf.pane)),
+                            PaneAction(l.duplicate, AppIcons.copy_all_outlined, () => _workspace.duplicate(tab.id)),
+                            PaneAction(l.closePane, AppIcons.close, () => _workspace.closePane(tab.id, leaf.pane)),
                           ],
                         ),
                       ),
@@ -747,7 +747,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                         builder: (button) => IconButton(
                           tooltip: l.newConnection,
                           onPressed: () => _quickConnect(button),
-                          icon: const Icon(Icons.add, size: 18),
+                          icon: Icon(AppIcons.add, size: 18),
                         ),
                       ),
                     ],
@@ -764,7 +764,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                 if (activeMonitored)
                   _BarToggle(
                     tooltip: l.monitor,
-                    icon: Icons.monitor_heart_outlined,
+                    icon: AppIcons.monitor_heart_outlined,
                     selected: monitorShown,
                     onPressed: () => wide
                         ? settingsNotifier.set(SettingKeys.showMonitor, !showMonitor)
@@ -773,24 +773,32 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                 if (activeSession != null)
                   _BarToggle(
                     tooltip: l.files,
-                    icon: Icons.folder_outlined,
+                    icon: AppIcons.folder_outlined,
                     selected: showFiles,
                     onPressed: () => _setSideFiles(!showFiles),
                   ),
                 AppMenuButton<SplitAxis>(
                   tooltip: l.split,
-                  icon: const Icon(Icons.vertical_split_outlined, size: 18),
+                  icon: Icon(AppIcons.vertical_split_outlined, size: 18),
                   onSelected: _workspace.split,
                   items: () => [
-                    AppMenuItem(value: SplitAxis.horizontal, label: l.splitRight, icon: Icons.vertical_split_outlined),
-                    AppMenuItem(value: SplitAxis.vertical, label: l.splitDown, icon: Icons.horizontal_split_outlined),
+                    AppMenuItem(
+                      value: SplitAxis.horizontal,
+                      label: l.splitRight,
+                      icon: AppIcons.vertical_split_outlined,
+                    ),
+                    AppMenuItem(
+                      value: SplitAxis.vertical,
+                      label: l.splitDown,
+                      icon: AppIcons.horizontal_split_outlined,
+                    ),
                   ],
                 ),
               ],
               _BarToggle(
                 key: const ValueKey('privacy-mode-toggle'),
                 tooltip: settings.privacyMode ? l.privacyModeDisable : l.privacyModeEnable,
-                icon: settings.privacyMode ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                icon: settings.privacyMode ? AppIcons.visibility_off_outlined : AppIcons.visibility_outlined,
                 selected: settings.privacyMode,
                 onPressed: _togglePrivacyMode,
               ),
@@ -971,25 +979,25 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
         onToggle: () => _setNavigation(expanded: !navigationExpanded),
         groups: [
           [
-            RailItem(icon: Icons.dns_outlined, label: l.hosts, selected: vault, onTap: _workspace.showVault),
-            RailItem(icon: Icons.folder_copy_outlined, label: l.sftp, selected: files, onTap: _workspace.showFiles),
+            RailItem(icon: AppIcons.dns_outlined, label: l.hosts, selected: vault, onTap: _workspace.showVault),
+            RailItem(icon: AppIcons.folder_copy_outlined, label: l.sftp, selected: files, onTap: _workspace.showFiles),
           ],
           [
             RailItem(
-              icon: Icons.auto_awesome_outlined,
+              icon: AppIcons.auto_awesome_outlined,
               label: l.aiAgentRail,
               selected: _agentOpen,
               onTap: _toggleAgent,
             ),
-            RailItem(icon: Icons.key_outlined, label: l.keys, onTap: _openKeys),
-            RailItem(icon: Icons.lan_outlined, label: l.proxy, onTap: _openProxies),
-            RailItem(icon: Icons.route_outlined, label: l.portForwarding, onTap: _openForwarding),
-            RailItem(icon: Icons.code, label: l.snippets, onTap: _openSnippets),
-            RailItem(icon: Icons.verified_user_outlined, label: l.hostKeys, onTap: _openTrust),
-            RailItem(icon: Icons.receipt_long_outlined, label: l.logs, onTap: _openLogs),
+            RailItem(icon: AppIcons.key_outlined, label: l.keys, onTap: _openKeys),
+            RailItem(icon: AppIcons.lan_outlined, label: l.proxy, onTap: _openProxies),
+            RailItem(icon: AppIcons.route_outlined, label: l.portForwarding, onTap: _openForwarding),
+            RailItem(icon: AppIcons.code, label: l.snippets, onTap: _openSnippets),
+            RailItem(icon: AppIcons.verified_user_outlined, label: l.hostKeys, onTap: _openTrust),
+            RailItem(icon: AppIcons.receipt_long_outlined, label: l.logs, onTap: _openLogs),
             if (isDesktopPlatform)
               RailItem(
-                icon: Icons.phonelink_outlined,
+                icon: AppIcons.phonelink_outlined,
                 label: l.linkTitle,
                 tooltip: linkConnected ? '${l.linkTitle} · ${l.linkOnline}' : null,
                 statusColor: linkConnected ? scheme.primary : null,
@@ -999,8 +1007,8 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
           ],
         ],
         bottom: [
-          RailItem(icon: Icons.search, label: l.commandPalette, onTap: _openPalette),
-          RailItem(icon: Icons.settings_outlined, label: l.settings, onTap: _openSettings),
+          RailItem(icon: AppIcons.search, label: l.commandPalette, onTap: _openPalette),
+          RailItem(icon: AppIcons.settings_outlined, label: l.settings, onTap: _openSettings),
         ],
       );
     }
@@ -1078,11 +1086,11 @@ class SessionStatusIcon extends StatelessWidget {
           border: Border.all(color: scheme.primary, width: 2),
         ),
         alignment: Alignment.center,
-        child: Icon(Icons.circle, size: 4, color: scheme.primary),
+        child: Icon(AppIcons.circle, size: 4, color: scheme.primary),
       ),
-      SessionStatus.connected => Icon(Icons.circle, size: 8, color: scheme.primary),
-      SessionStatus.idle => Icon(Icons.circle_outlined, size: 8, color: scheme.onSurfaceVariant),
-      SessionStatus.failed || SessionStatus.disconnected => Icon(Icons.link_off, size: 13, color: scheme.error),
+      SessionStatus.connected => Icon(AppIcons.circle, size: 8, color: scheme.primary),
+      SessionStatus.idle => Icon(AppIcons.circle_outlined, size: 8, color: scheme.onSurfaceVariant),
+      SessionStatus.failed || SessionStatus.disconnected => Icon(AppIcons.link_off, size: 13, color: scheme.error),
     };
   }
 }
@@ -1168,7 +1176,7 @@ class _PaneHeader extends StatelessWidget {
                     onPressed: onClose,
                     constraints: const BoxConstraints.tightFor(width: 22, height: 22),
                     style: IconButton.styleFrom(minimumSize: const Size(22, 22), padding: EdgeInsets.zero),
-                    icon: const Icon(Icons.close, size: 13),
+                    icon: Icon(AppIcons.close, size: 13),
                   ),
                 ],
               );
@@ -1245,72 +1253,87 @@ class _TabState extends ConsumerState<_Tab> {
     final scheme = Theme.of(context).colorScheme;
     final selected = widget.selected;
     final count = widget.tab.layout.leaves.length;
+    final raised = selected && StyleTokens.of(context).layered;
+    Widget raise(Widget child) => raised ? RaisedSurface(radius: Radii.control, child: child) : child;
     return Padding(
       padding: const EdgeInsets.only(right: Space.xs),
       child: Center(
         child: MouseRegion(
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
-          child: AnimatedContainer(
-            duration: Motion.of(context, Motion.quick),
-            decoration: BoxDecoration(
-              color: selected
-                  ? scheme.surface
-                  : _hovered
-                  ? scheme.onSurface.withValues(alpha: .05)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(Radii.control),
-              border: Border.all(color: selected ? scheme.outlineVariant : Colors.transparent),
-              boxShadow: selected
-                  ? [BoxShadow(color: scheme.shadow.withValues(alpha: .06), blurRadius: 4, offset: const Offset(0, 1))]
-                  : null,
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(Radii.control),
-                onTap: _tap,
-                onSecondaryTapUp: _secondaryTap,
-                // Sized to the title within the limits; a short title leaves its room before the close button, which
-                // keeps to the right edge.
-                child: IntrinsicWidth(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: WorkspaceSize.tabMin, maxWidth: WorkspaceSize.tabMax),
-                    child: SizedBox(
-                      height: WorkspaceSize.tabHeight,
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: Space.sm, right: Space.xs),
-                        child: Row(
-                          children: [
-                            SizedBox.square(
-                              dimension: 14,
-                              child: Center(
-                                child: SessionStatusIcon(_focused!.status, unread: _sessions.any((s) => s.unread)),
+          child: raise(
+            AnimatedContainer(
+              duration: Motion.of(context, Motion.quick),
+              decoration: raised
+                  ? const BoxDecoration()
+                  : BoxDecoration(
+                      color: selected
+                          ? scheme.surface
+                          : _hovered
+                          ? scheme.onSurface.withValues(alpha: .05)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(Radii.control),
+                      border: Border.all(color: selected ? scheme.outlineVariant : Colors.transparent),
+                      boxShadow: selected
+                          ? [
+                              BoxShadow(
+                                color: scheme.shadow.withValues(alpha: .06),
+                                blurRadius: 4,
+                                offset: const Offset(0, 1),
                               ),
-                            ),
-                            const SizedBox(width: Space.sm),
-                            Expanded(
-                              child: PrivacyText(
-                                count > 1 ? '$_name · $count' : _name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: selected ? scheme.onSurface : scheme.onSurfaceVariant),
+                            ]
+                          : null,
+                    ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(Radii.control),
+                  onTap: _tap,
+                  onSecondaryTapUp: _secondaryTap,
+                  // Sized to the title within the limits; a short title leaves its room before the close button, which
+                  // keeps to the right edge.
+                  child: IntrinsicWidth(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: WorkspaceSize.tabMin, maxWidth: WorkspaceSize.tabMax),
+                      child: SizedBox(
+                        height: WorkspaceSize.tabHeight,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: Space.sm, right: Space.xs),
+                          child: Row(
+                            children: [
+                              SizedBox.square(
+                                dimension: 14,
+                                child: Center(
+                                  child: SessionStatusIcon(_focused!.status, unread: _sessions.any((s) => s.unread)),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: Space.xs),
-                            // The close button shows on the current tab and on hover, so idle tabs read cleanly.
-                            AnimatedOpacity(
-                              opacity: selected || _hovered ? 1 : 0,
-                              duration: Motion.of(context, Motion.quick),
-                              child: IconButton(
-                                tooltip: AppLocalizations.of(context).close,
-                                onPressed: widget.onClose,
-                                constraints: const BoxConstraints.tightFor(width: 20, height: 20),
-                                style: IconButton.styleFrom(minimumSize: const Size(20, 20), padding: EdgeInsets.zero),
-                                icon: const Icon(Icons.close, size: 13),
+                              const SizedBox(width: Space.sm),
+                              Expanded(
+                                child: PrivacyText(
+                                  count > 1 ? '$_name · $count' : _name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: selected ? scheme.onSurface : scheme.onSurfaceVariant),
+                                ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: Space.xs),
+                              // The close button shows on the current tab and on hover, so idle tabs read cleanly.
+                              AnimatedOpacity(
+                                opacity: selected || _hovered ? 1 : 0,
+                                duration: Motion.of(context, Motion.quick),
+                                child: IconButton(
+                                  tooltip: AppLocalizations.of(context).close,
+                                  onPressed: widget.onClose,
+                                  constraints: const BoxConstraints.tightFor(width: 20, height: 20),
+                                  style: IconButton.styleFrom(
+                                    minimumSize: const Size(20, 20),
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  icon: Icon(AppIcons.close, size: 13),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

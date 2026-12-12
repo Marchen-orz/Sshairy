@@ -102,7 +102,7 @@ class _CommandPaletteState extends ConsumerState<_CommandPalette> {
                         autofocus: true,
                         decoration: InputDecoration(
                           hintText: l.paletteHint,
-                          prefixIcon: const Icon(Icons.search, size: 18),
+                          prefixIcon: Icon(AppIcons.search, size: 18),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,

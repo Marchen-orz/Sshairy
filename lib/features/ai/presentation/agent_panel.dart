@@ -356,7 +356,7 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                       padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.sm, Space.sm),
                       child: Row(
                         children: [
-                          Icon(Icons.auto_awesome_outlined, size: 18, color: theme.colorScheme.primary),
+                          Icon(AppIcons.auto_awesome_outlined, size: 18, color: theme.colorScheme.primary),
                           const SizedBox(width: Space.xs),
                           Text(l.aiAgentTitle, style: theme.textTheme.titleSmall),
                           const SizedBox(width: Space.sm),
@@ -385,7 +385,7 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                                 _flowsExpanded = !_flowsExpanded;
                                 if (_flowsExpanded) _historyExpanded = false;
                               }),
-                              icon: const Icon(Icons.playlist_play_rounded, size: 18),
+                              icon: Icon(AppIcons.playlist_play_rounded, size: 18),
                             ),
                           ),
                           Semantics(
@@ -397,7 +397,7 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                                 _historyExpanded = !_historyExpanded;
                                 if (_historyExpanded) _flowsExpanded = false;
                               }),
-                              icon: const Icon(Icons.history_rounded, size: 17),
+                              icon: Icon(AppIcons.history_rounded, size: 17),
                             ),
                           ),
                           IconButton(
@@ -410,18 +410,18 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                                       _resetConversationUi();
                                     }
                                   },
-                            icon: const Icon(Icons.add_comment_outlined, size: 17),
+                            icon: Icon(AppIcons.add_comment_outlined, size: 17),
                           ),
                           IconButton(
                             tooltip: l.settings,
                             onPressed: () => showSettingsDialog(context, section: SettingsSectionId.ai),
-                            icon: const Icon(Icons.tune_outlined, size: 17),
+                            icon: Icon(AppIcons.tune_outlined, size: 17),
                           ),
                           if (widget.onClose != null)
                             IconButton(
                               tooltip: l.close,
                               onPressed: widget.onClose,
-                              icon: const Icon(Icons.close, size: 17),
+                              icon: Icon(AppIcons.close, size: 17),
                             ),
                         ],
                       ),
@@ -491,7 +491,7 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.info_outline_rounded, size: 16, color: theme.colorScheme.error),
+                            Icon(AppIcons.info_outline_rounded, size: 16, color: theme.colorScheme.error),
                             const SizedBox(width: Space.sm),
                             Expanded(
                               child: Text(
@@ -687,7 +687,7 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                                           tooltip: l.stop,
                                           onPressed: runtime.stop,
                                           style: actionStyle,
-                                          icon: const Icon(Icons.stop_rounded, size: 16),
+                                          icon: const Icon(AppIcons.stop_rounded, size: 16),
                                         )
                                       : IconButton.filled(
                                           key: const ValueKey('ai-agent-send'),
@@ -702,7 +702,7 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                                           style: actionStyle.merge(
                                             IconButton.styleFrom(foregroundColor: theme.colorScheme.onPrimary),
                                           ),
-                                          icon: const Icon(Icons.arrow_upward_rounded, size: 16),
+                                          icon: Icon(AppIcons.arrow_upward_rounded, size: 16),
                                         );
                                   return Row(
                                     children: [
@@ -711,7 +711,7 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                                         tooltip: l.aiAgentAttach,
                                         onPressed: !enabled || runtime.busy || _pickingAttachment ? null : _attach,
                                         style: actionStyle,
-                                        icon: const Icon(Icons.attach_file_rounded, size: 17),
+                                        icon: Icon(AppIcons.attach_file_rounded, size: 17),
                                       ),
                                       Expanded(child: model),
                                       const SizedBox(width: Space.xs),
@@ -805,7 +805,7 @@ class _RemoteAgentPanelState extends State<RemoteAgentPanel> {
                 padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.sm),
                 child: Row(
                   children: [
-                    Icon(Icons.auto_awesome_outlined, size: 18, color: theme.colorScheme.primary),
+                    Icon(AppIcons.auto_awesome_outlined, size: 18, color: theme.colorScheme.primary),
                     const SizedBox(width: Space.xs),
                     Text(l.aiAgentTitle, style: theme.textTheme.titleSmall),
                     const SizedBox(width: Space.sm),
@@ -847,7 +847,7 @@ class _RemoteAgentPanelState extends State<RemoteAgentPanel> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.info_outline_rounded, size: 16, color: theme.colorScheme.error),
+                      Icon(AppIcons.info_outline_rounded, size: 16, color: theme.colorScheme.error),
                       const SizedBox(width: Space.sm),
                       Expanded(
                         child: Text(
@@ -892,7 +892,7 @@ class _RemoteAgentPanelState extends State<RemoteAgentPanel> {
                               tooltip: l.stop,
                               onPressed: widget.onStop,
                               style: actionStyle,
-                              icon: const Icon(Icons.stop_rounded, size: 16),
+                              icon: const Icon(AppIcons.stop_rounded, size: 16),
                             )
                           : IconButton.filled(
                               tooltip: l.aiAgentSendShortcut,
@@ -900,7 +900,7 @@ class _RemoteAgentPanelState extends State<RemoteAgentPanel> {
                               style: actionStyle.merge(
                                 IconButton.styleFrom(foregroundColor: theme.colorScheme.onPrimary),
                               ),
-                              icon: const Icon(Icons.arrow_upward_rounded, size: 16),
+                              icon: Icon(AppIcons.arrow_upward_rounded, size: 16),
                             ),
                     ),
                   ],
@@ -969,13 +969,13 @@ class _History extends StatelessWidget {
                           key: ValueKey('ai-conversation-export-${record.id}'),
                           tooltip: l.aiAgentHistoryExport,
                           onPressed: record.entries.isEmpty ? null : () => onExport(record.id),
-                          icon: const Icon(Icons.file_download_outlined, size: 17),
+                          icon: Icon(AppIcons.file_download_outlined, size: 17),
                         ),
                         IconButton(
                           key: ValueKey('ai-conversation-delete-${record.id}'),
                           tooltip: l.aiAgentHistoryDelete,
                           onPressed: enabled ? () => onChoice(record.id, true) : null,
-                          icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                          icon: Icon(AppIcons.delete_outline_rounded, size: 17),
                         ),
                       ],
                     );
@@ -1022,13 +1022,13 @@ class _Flows extends StatelessWidget {
                           key: ValueKey('ai-flow-run-${flow.id}'),
                           tooltip: l.aiFlowRun,
                           onPressed: canRun ? () => onRun(flow) : null,
-                          icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                          icon: Icon(AppIcons.play_arrow_rounded, size: 18),
                         ),
                         IconButton(
                           key: ValueKey('ai-flow-delete-${flow.id}'),
                           tooltip: l.aiFlowDelete,
                           onPressed: () => onDelete(flow),
-                          icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                          icon: Icon(AppIcons.delete_outline_rounded, size: 17),
                         ),
                       ],
                     );
@@ -1103,9 +1103,9 @@ class _ReasoningOptions extends ConsumerWidget {
       children: [
         Tooltip(
           message: l.aiReasoningEffort,
-          child: const Padding(
+          child: Padding(
             padding: EdgeInsets.symmetric(horizontal: Space.sm),
-            child: Icon(Icons.psychology_outlined, size: 16),
+            child: Icon(AppIcons.psychology_outlined, size: 16),
           ),
         ),
         Expanded(
@@ -1138,10 +1138,10 @@ class _ReasoningOptions extends ConsumerWidget {
 }
 
 IconData _permissionIcon(AgentPermissionMode mode) => switch (mode) {
-  AgentPermissionMode.auto => Icons.bolt_outlined,
-  AgentPermissionMode.review => Icons.auto_awesome_outlined,
-  AgentPermissionMode.confirm => Icons.verified_user_outlined,
-  AgentPermissionMode.observe => Icons.visibility_outlined,
+  AgentPermissionMode.auto => AppIcons.bolt_outlined,
+  AgentPermissionMode.review => AppIcons.auto_awesome_outlined,
+  AgentPermissionMode.confirm => AppIcons.verified_user_outlined,
+  AgentPermissionMode.observe => AppIcons.visibility_outlined,
 };
 
 String _permissionLabel(AppLocalizations l, AgentPermissionMode mode) => switch (mode) {
@@ -1223,7 +1223,7 @@ class _PermissionPicker extends StatelessWidget {
                                     const SizedBox(width: Space.sm),
                                     SizedBox(
                                       width: 16,
-                                      child: option == mode ? const Icon(Icons.check_rounded, size: 16) : null,
+                                      child: option == mode ? Icon(AppIcons.check_rounded, size: 16) : null,
                                     ),
                                   ],
                                 ),
@@ -1251,7 +1251,7 @@ class _PermissionPicker extends StatelessWidget {
               Icon(_permissionIcon(mode), size: 16),
               if (!compact) ...[const SizedBox(width: Space.xs), Text(_permissionLabel(l, mode))],
               const SizedBox(width: Space.xs),
-              const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
+              Icon(AppIcons.keyboard_arrow_down_rounded, size: 16),
             ],
           ),
         ),
@@ -1348,7 +1348,7 @@ class _LocalGrantList extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(grant.directory ? Icons.folder_outlined : Icons.insert_drive_file_outlined, size: 14),
+                  Icon(grant.directory ? AppIcons.folder_outlined : AppIcons.insert_drive_file_outlined, size: 14),
                   const SizedBox(width: Space.xs),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 180),
@@ -1364,7 +1364,7 @@ class _LocalGrantList extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                     tooltip: l.aiAgentLocalGrantRevoke,
                     onPressed: () => onRevoke(grant),
-                    icon: const Icon(Icons.close_rounded, size: 13),
+                    icon: Icon(AppIcons.close_rounded, size: 13),
                   ),
                 ],
               ),
@@ -1390,7 +1390,7 @@ class _AttachmentList extends StatelessWidget {
             ? Image.memory(
                 base64Decode(attachment.content),
                 fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
+                errorBuilder: (_, _, _) => Icon(AppIcons.broken_image_outlined),
               )
             : SelectableText(attachment.content),
       ),
@@ -1429,15 +1429,15 @@ class _AttachmentList extends StatelessWidget {
                             width: 24,
                             height: 24,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, size: 17),
+                            errorBuilder: (_, _, _) => Icon(AppIcons.broken_image_outlined, size: 17),
                           )
                         else
                           Icon(
                             attachment.isDirectory
-                                ? Icons.folder_outlined
+                                ? AppIcons.folder_outlined
                                 : attachment.isReference
-                                ? Icons.file_present_outlined
-                                : Icons.description_outlined,
+                                ? AppIcons.file_present_outlined
+                                : AppIcons.description_outlined,
                             size: 17,
                           ),
                         const SizedBox(width: Space.xs),
@@ -1465,7 +1465,7 @@ class _AttachmentList extends StatelessWidget {
                     key: ValueKey('ai-attachment-remove-${attachment.id}'),
                     tooltip: l.remove,
                     onPressed: () => onRemove!(attachment),
-                    icon: const Icon(Icons.close_rounded, size: 14),
+                    icon: Icon(AppIcons.close_rounded, size: 14),
                   ),
               ],
             ),
@@ -1619,14 +1619,14 @@ class _ConversationState extends State<_Conversation> {
           key: ValueKey('ai-agent-copy-$index'),
           tooltip: l.copy,
           onPressed: message.text.isEmpty ? null : () => _copy(message.text),
-          icon: const Icon(Icons.copy_outlined, size: 14),
+          icon: Icon(AppIcons.copy_outlined, size: 14),
         ),
         if (latest && widget.onSaveFlow != null)
           IconButton(
             key: const ValueKey('ai-agent-save-flow'),
             tooltip: l.aiFlowSave,
             onPressed: widget.onSaveFlow,
-            icon: const Icon(Icons.playlist_add_rounded, size: 17),
+            icon: Icon(AppIcons.playlist_add_rounded, size: 17),
           ),
         if (latest) ...[
           Tooltip(
@@ -1635,7 +1635,7 @@ class _ConversationState extends State<_Conversation> {
               key: const ValueKey('ai-agent-regenerate'),
               tooltip: l.aiAgentRegenerate,
               onPressed: widget.canRegenerate ? widget.onRegenerate : null,
-              icon: const Icon(Icons.refresh_rounded, size: 16),
+              icon: Icon(AppIcons.refresh_rounded, size: 16),
             ),
           ),
           Tooltip(
@@ -1644,7 +1644,7 @@ class _ConversationState extends State<_Conversation> {
               key: const ValueKey('ai-agent-withdraw'),
               tooltip: l.aiAgentWithdraw,
               onPressed: widget.canWithdraw ? widget.onWithdraw : null,
-              icon: const Icon(Icons.undo_rounded, size: 16),
+              icon: Icon(AppIcons.undo_rounded, size: 16),
             ),
           ),
         ],
@@ -1841,7 +1841,7 @@ class _ConversationState extends State<_Conversation> {
                         key: const ValueKey('ai-agent-withdraw'),
                         tooltip: AppLocalizations.of(context).aiAgentWithdrawHint,
                         onPressed: widget.onWithdraw,
-                        icon: const Icon(Icons.undo_rounded, size: 16),
+                        icon: Icon(AppIcons.undo_rounded, size: 16),
                       ),
                   ],
                 ),
@@ -1946,7 +1946,7 @@ class _ReasoningSummaryState extends State<_ReasoningSummary> {
                     turns: _expanded ? .5 : 0,
                     duration: Motion.of(context, Motion.normal),
                     curve: Motion.move,
-                    child: const Icon(Icons.expand_more, size: 14),
+                    child: Icon(AppIcons.expand_more, size: 14),
                   ),
                 ],
               ),
@@ -2076,7 +2076,7 @@ class _ThinkingFlowState extends State<_ThinkingFlow> {
                     turns: expanded ? .25 : 0,
                     duration: Motion.of(context, Motion.normal),
                     curve: Motion.move,
-                    child: const Icon(Icons.chevron_right_rounded, size: 17),
+                    child: Icon(AppIcons.chevron_right_rounded, size: 17),
                   ),
                   Expanded(
                     child: Column(
@@ -2101,12 +2101,12 @@ class _ThinkingFlowState extends State<_ThinkingFlow> {
                   const SizedBox(width: Space.sm),
                   Icon(
                     unknown
-                        ? Icons.help_outline_rounded
+                        ? AppIcons.help_outline_rounded
                         : failed
-                        ? Icons.error_outline_rounded
+                        ? AppIcons.error_outline_rounded
                         : running
-                        ? Icons.more_horiz_rounded
-                        : Icons.check_circle_outline_rounded,
+                        ? AppIcons.more_horiz_rounded
+                        : AppIcons.check_circle_outline_rounded,
                     size: 16,
                     color: failed || unknown ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
                   ),
@@ -2157,23 +2157,23 @@ class _PlanCard extends StatelessWidget {
                     switch (AgentRuntime.planStepStatusOf(step, executions)) {
                       PlanStepStatus.planned => Tooltip(
                         message: l.aiPlanPlanned,
-                        child: Icon(Icons.radio_button_unchecked_rounded, size: 16, color: scheme.outline),
+                        child: Icon(AppIcons.radio_button_unchecked_rounded, size: 16, color: scheme.outline),
                       ),
                       PlanStepStatus.running => Tooltip(
                         message: l.aiAgentExecuting,
-                        child: Icon(Icons.more_horiz_rounded, size: 16, color: scheme.primary),
+                        child: Icon(AppIcons.more_horiz_rounded, size: 16, color: scheme.primary),
                       ),
                       PlanStepStatus.done => Tooltip(
                         message: l.aiAgentCompleted,
-                        child: Icon(Icons.check_circle_outline_rounded, size: 16, color: scheme.primary),
+                        child: Icon(AppIcons.check_circle_outline_rounded, size: 16, color: scheme.primary),
                       ),
                       PlanStepStatus.failed => Tooltip(
                         message: l.aiAgentFailed,
-                        child: Icon(Icons.error_outline_rounded, size: 16, color: scheme.error),
+                        child: Icon(AppIcons.error_outline_rounded, size: 16, color: scheme.error),
                       ),
                       PlanStepStatus.unknown => Tooltip(
                         message: l.aiAgentOutcomeUnknown,
-                        child: Icon(Icons.help_outline_rounded, size: 16, color: scheme.error),
+                        child: Icon(AppIcons.help_outline_rounded, size: 16, color: scheme.error),
                       ),
                     },
                     const SizedBox(width: Space.sm),
@@ -2195,19 +2195,19 @@ class _PlanCard extends StatelessWidget {
                       switch ((check.deterministic, plan.results[check.id]?.passed)) {
                         (false, _) => Tooltip(
                           message: l.aiPlanCheckManual,
-                          child: Icon(Icons.person_outline_rounded, size: 16, color: scheme.outline),
+                          child: Icon(AppIcons.person_outline_rounded, size: 16, color: scheme.outline),
                         ),
                         (true, null) => Tooltip(
                           message: l.aiPlanCheckPending,
-                          child: Icon(Icons.radio_button_unchecked_rounded, size: 16, color: scheme.outline),
+                          child: Icon(AppIcons.radio_button_unchecked_rounded, size: 16, color: scheme.outline),
                         ),
                         (true, true) => Tooltip(
                           message: l.aiPlanCheckPassed,
-                          child: Icon(Icons.verified_outlined, size: 16, color: scheme.primary),
+                          child: Icon(AppIcons.verified_outlined, size: 16, color: scheme.primary),
                         ),
                         (true, false) => Tooltip(
                           message: l.aiPlanCheckFailed,
-                          child: Icon(Icons.cancel_outlined, size: 16, color: scheme.error),
+                          child: Icon(AppIcons.cancel_outlined, size: 16, color: scheme.error),
                         ),
                       },
                       const SizedBox(width: Space.sm),
@@ -2400,7 +2400,7 @@ class _ExecutionCardState extends ConsumerState<_ExecutionCard> {
                     turns: _expanded ? .25 : 0,
                     duration: Motion.of(context, Motion.normal),
                     curve: Motion.move,
-                    child: const Icon(Icons.chevron_right_rounded, size: 17),
+                    child: Icon(AppIcons.chevron_right_rounded, size: 17),
                   ),
                 ),
                 Expanded(
@@ -2447,14 +2447,14 @@ class _ExecutionCardState extends ConsumerState<_ExecutionCard> {
                   message: _executionState(l, execution.state),
                   child: Icon(
                     unknown
-                        ? Icons.help_outline_rounded
+                        ? AppIcons.help_outline_rounded
                         : failed
-                        ? Icons.error_outline_rounded
+                        ? AppIcons.error_outline_rounded
                         : running
-                        ? Icons.more_horiz_rounded
+                        ? AppIcons.more_horiz_rounded
                         : execution.state == 'cancelled'
-                        ? Icons.stop_circle_outlined
-                        : Icons.check_circle_outline_rounded,
+                        ? AppIcons.stop_circle_outlined
+                        : AppIcons.check_circle_outline_rounded,
                     size: 16,
                     color: failed || unknown ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
                   ),
@@ -2589,7 +2589,7 @@ class _ApprovalCardState extends State<_ApprovalCard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _CardTitle(
-              icon: reading ? Icons.visibility_outlined : Icons.terminal_rounded,
+              icon: reading ? AppIcons.visibility_outlined : AppIcons.terminal_rounded,
               label: reading
                   ? l.aiAgentReadApproveTitle
                   : shell
@@ -2677,7 +2677,7 @@ class _PausedCard extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: _CardTitle(icon: Icons.pause_circle_outline_rounded, label: l.aiAgentPaused(steps)),
+              child: _CardTitle(icon: AppIcons.pause_circle_outline_rounded, label: l.aiAgentPaused(steps)),
             ),
             const SizedBox(width: Space.sm),
             FilledButton.tonal(

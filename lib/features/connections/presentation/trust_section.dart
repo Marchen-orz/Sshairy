@@ -20,7 +20,7 @@ final trustSettingsSection = SettingsSection(
   (l) => l.dataSecurity,
   (_) => const _TrustedKeys(),
   id: SettingsSectionId.security,
-  icon: Icons.verified_user_outlined,
+  icon: AppIcons.verified_user_outlined,
 );
 
 class _TrustedKeys extends ConsumerStatefulWidget {
@@ -79,7 +79,7 @@ class _TrustedKeysState extends ConsumerState<_TrustedKeys> {
               IconButton(
                 tooltip: l.importKnownHosts,
                 onPressed: _import,
-                icon: const Icon(Icons.file_upload_outlined, size: 16),
+                icon: Icon(AppIcons.file_upload_outlined, size: 16),
               ),
             ],
           ),
@@ -113,7 +113,7 @@ class _TrustedKeysState extends ConsumerState<_TrustedKeys> {
                       await trust.forget(endpoint, type);
                       if (mounted) setState(() {});
                     },
-                    icon: const Icon(Icons.delete_outline, size: 16),
+                    icon: Icon(AppIcons.delete_outline, size: 16),
                   ),
                 ],
               ),
