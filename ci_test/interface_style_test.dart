@@ -84,11 +84,12 @@ void main() {
       }
     });
 
+    final brightness = ValueVariant<Brightness>(Brightness.values.toSet());
     testWidgets('list hover and selection stay distinct without shadow or layout shift', (tester) async {
       Future<void> show(InterfaceStyle style, {bool selected = false, bool enabled = true}) async {
         await tester.pumpWidget(
           MaterialApp(
-            theme: buildTheme(Brightness.light, Accent.blue, AppFonts.uiSize, null, null, style),
+            theme: buildTheme(brightness.currentValue!, Accent.blue, AppFonts.uiSize, null, null, style),
             home: Center(
               child: PopupRow(selected: selected, onTap: enabled ? () {} : null, child: const Text('Folder')),
             ),
@@ -107,18 +108,30 @@ void main() {
       addTearDown(mouse.removePointer);
       await mouse.moveTo(bounds.center);
       await tester.pumpAndSettle();
-      expect(tester.widget<RaisedSurface>(bevel).shadows, isEmpty);
-      expect(tester.widget<RaisedSurface>(bevel).fill, isNull);
-      await show(InterfaceStyle.cumulus, selected: true);
       final hovered = tester.widget<RaisedSurface>(bevel);
-      expect(hovered.fill, isNotNull);
       expect(hovered.shadows, isEmpty);
+      final visibleTint = contains(isA<Color>().having((color) => color.a, 'alpha', greaterThan(0)));
+      expect(hovered.fill, visibleTint);
+      expect(hovered.ring, everyElement(Colors.transparent));
+      expect(tester.getRect(label), bounds);
+      await show(InterfaceStyle.cumulus, selected: true);
+      final selectedHovered = tester.widget<RaisedSurface>(bevel);
+      expect(selectedHovered.fill, visibleTint);
+      expect(selectedHovered.fill, isNot(equals(hovered.fill)));
+      expect(selectedHovered.ring, visibleTint);
+      expect(selectedHovered.shadows, isEmpty);
+      expect(tester.getRect(label), bounds);
       await mouse.moveTo(Offset.zero);
       await tester.pumpAndSettle();
       final selected = tester.widget<RaisedSurface>(bevel);
-      expect(selected.fill, isNotNull);
+      expect(selected.shadows, isEmpty);
+      expect(selected.ring, visibleTint);
+      expect(selected.fill, visibleTint);
       expect(selected.fill, isNot(equals(hovered.fill)));
+      expect(selected.fill, isNot(equals(selectedHovered.fill)));
       expect(tester.getRect(label), bounds);
+      await show(InterfaceStyle.cumulus);
+      expect(bevel, findsNothing);
       await show(InterfaceStyle.cumulus, enabled: false);
       await mouse.moveTo(bounds.center);
       await tester.pumpAndSettle();
@@ -126,7 +139,7 @@ void main() {
       await show(InterfaceStyle.clear, selected: true);
       expect(bevel, findsNothing);
       expect(tester.getRect(label), bounds);
-    });
+    }, variant: brightness);
 
     testWidgets('a raised surface is flat and bordered in Clear, bevelled with shadows in Cumulus', (tester) async {
       Future<BoxDecoration> outer(InterfaceStyle style) async {
