@@ -26,14 +26,15 @@ class ModelProfile {
     this.reasoningEffort = ReasoningEffort.modelDefault,
   }) : endpoint = normalizeEndpoint(endpoint) {
     if (!validModelId(model) ||
-        maxOutputTokens < 1 ||
-        maxOutputTokens > 65536 ||
-        contextWindow < 1024 ||
-        contextWindow > 2000000 ||
+        !validMaxOutput(maxOutputTokens) ||
+        !validContextWindow(contextWindow) ||
         maxOutputTokens >= contextWindow) {
       throw const FormatException('invalidModelProfile');
     }
   }
+
+  static bool validMaxOutput(int tokens) => tokens >= 1 && tokens <= 65536;
+  static bool validContextWindow(int tokens) => tokens >= 1024 && tokens <= 2000000;
 
   static bool validModelId(String model) =>
       model.isNotEmpty && model.length <= 256 && model == model.trim() && !_controls.hasMatch(model);

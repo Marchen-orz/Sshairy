@@ -254,11 +254,47 @@ abstract class AppLocalizations {
   /// **'Remove saved key'**
   String get aiConfigRemoveKey;
 
+  /// No description provided for @aiConfigEndpointInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid API base URL.'**
+  String get aiConfigEndpointInvalid;
+
+  /// No description provided for @aiConfigModelRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Select or enter a default model.'**
+  String get aiConfigModelRequired;
+
+  /// No description provided for @aiConfigContextInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an integer from 1,024 to 2,000,000.'**
+  String get aiConfigContextInvalid;
+
+  /// No description provided for @aiConfigOutputInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an integer from 1 to 65,536.'**
+  String get aiConfigOutputInvalid;
+
+  /// No description provided for @aiConfigOutputTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum output must be below the context window.'**
+  String get aiConfigOutputTooLarge;
+
   /// No description provided for @aiConfigInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Check the API address, model and token limits.'**
+  /// **'AI settings not saved. Check the highlighted fields.'**
   String get aiConfigInvalid;
+
+  /// No description provided for @keepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get keepEditing;
 
   /// No description provided for @aiConfigSaveFailed.
   ///

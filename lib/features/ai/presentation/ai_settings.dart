@@ -46,7 +46,8 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
   late ReasoningEffort _reasoningEffort;
   Timer? _checkTimer, _autoSaveTimer;
   var _generation = 0;
-  var _working = false,
+  var _confirmingDiscard = false,
+      _working = false,
       _autoSavePending = false,
       _checking = false,
       _hasKey = false,
@@ -91,7 +92,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
     canSave: () => !_working && !_initial.loadFailed && !_credentialBlocked && !_conflict,
     save: () async {
       _autoSaveTimer?.cancel();
-      await _save(auto: true);
+      await _save();
       return mounted && !_dirty && _error == null && !_conflict;
     },
     reset: _reset,
@@ -246,11 +247,11 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
       return;
     }
     if (immediate) {
-      unawaited(_save(auto: true));
+      unawaited(_save());
       return;
     }
     _autoSaveTimer = Timer(const Duration(milliseconds: 500), () {
-      if (mounted) unawaited(_save(auto: true));
+      if (mounted) unawaited(_save());
     });
   }
 
@@ -317,21 +318,34 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
     }
   }
 
-  Future<void> _save({bool auto = false}) async {
+  Future<void> _confirmDiscard() async {
+    if (_confirmingDiscard || (_saveController?.busy ?? false)) return;
+    _confirmingDiscard = true;
+    final l = AppLocalizations.of(context);
+    try {
+      final discard = await showAppDialog<bool>(
+        context: context,
+        builder: (context) => AppDialog(
+          title: Text(l.aiConfigTitle),
+          content: Text(l.editDiscardInput),
+          actions: [
+            TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l.keepEditing)),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l.discard)),
+          ],
+        ),
+      );
+      if (discard == true && mounted && ModalRoute.isCurrentOf(context) == true) Navigator.pop(context);
+    } finally {
+      _confirmingDiscard = false;
+    }
+  }
+
+  Future<void> _save() async {
     if (_working || _credentialBlocked || _conflict || _initial.loadFailed || !_dirty) {
       return;
     }
     final profile = _profile;
-    if (profile == null && (_enabled || !_emptyProfile)) {
-      if (!auto) {
-        _form.currentState?.validate();
-        setState(() => _error = AppLocalizations.of(context).aiConfigInvalid);
-      }
-      return;
-    }
-    if (!auto && !(_form.currentState?.validate() ?? true)) {
-      return;
-    }
+    if (profile == null && (_enabled || !_emptyProfile)) return;
     final l = AppLocalizations.of(context);
     final enabled = _enabled, remove = _removeKey, key = _key.text, identity = profile?.identity;
     final inlineEnabled = _inlineEnabled;
@@ -523,6 +537,17 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
     _saveController?.changed();
     final blocked = config.loadFailed;
     final locked = blocked || !_enabled;
+    final incomplete = (_enabled || !_emptyProfile) && _profile == null && _dirty;
+    final contextTokens = int.tryParse(_contextWindow.text) ?? 0;
+    final outputTokens = int.tryParse(_maxOutput.text) ?? 0;
+    final validContext = ModelProfile.validContextWindow(contextTokens);
+    final outputError = switch (outputTokens) {
+      _ when !incomplete => null,
+      _ when !ModelProfile.validMaxOutput(outputTokens) => l.aiConfigOutputInvalid,
+      _ when validContext && outputTokens >= contextTokens => l.aiConfigOutputTooLarge,
+      _ => null,
+    };
+    final errorStyle = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error);
     // ignore: deprecated_member_use, provider.exist is not in riverpod 3.5.0 yet
     final activeRuntime = ref.exists(agentRuntimeProvider) ? ref.watch(agentRuntimeProvider) : null;
     const gap = SizedBox(height: Space.md);
@@ -533,7 +558,10 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
       },
       child: Form(
         key: _form,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
+        canPop: !incomplete,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && incomplete) unawaited(_confirmDiscard());
+        },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -564,6 +592,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
                     },
             ),
             gap,
+            if (incomplete) ...[Text(l.aiConfigInvalid, style: errorStyle), gap],
             AppSelect<ModelProtocol>(
               value: _protocol,
               options: [
@@ -589,8 +618,10 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
                 enabled: !locked,
                 keyboardType: TextInputType.url,
                 autocorrect: false,
-                decoration: AppFormField.decoration(context),
-                validator: (_) => _emptyProfile && !_enabled || _profile != null ? null : l.aiConfigInvalid,
+                decoration: AppFormField.decoration(context).copyWith(
+                  errorText: incomplete && _draftProvider == null ? l.aiConfigEndpointInvalid : null,
+                  errorMaxLines: 2,
+                ),
                 onChanged: (_) => _changed(identity: true),
                 onFieldSubmitted: (_) => _scheduleAutoSave(immediate: true),
               ),
@@ -662,6 +693,10 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
               draftKey: _key.text.isEmpty ? null : Secret(_key.text),
               onChanged: locked || _draftProvider == null ? null : _selectModel,
             ),
+            if (incomplete && _draftProvider != null && !ModelProfile.validModelId(_model.text.trim())) ...[
+              const SizedBox(height: Space.xs),
+              Text(l.aiConfigModelRequired, style: errorStyle),
+            ],
             gap,
             AiModelPicker(
               key: const ValueKey('ai-config-review-model'),
@@ -748,8 +783,10 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
                             controller: _contextWindow,
                             enabled: !locked,
                             keyboardType: TextInputType.number,
-                            decoration: AppFormField.decoration(context),
-                            validator: (_) => _profile == null ? l.aiConfigInvalid : null,
+                            decoration: AppFormField.decoration(context).copyWith(
+                              errorText: incomplete && !validContext ? l.aiConfigContextInvalid : null,
+                              errorMaxLines: 3,
+                            ),
                             onChanged: (_) => _changed(),
                             onFieldSubmitted: (_) => _scheduleAutoSave(immediate: true),
                           ),
@@ -764,8 +801,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
                           controller: _maxOutput,
                           enabled: !locked,
                           keyboardType: TextInputType.number,
-                          decoration: AppFormField.decoration(context),
-                          validator: (_) => _emptyProfile && !_enabled || _profile != null ? null : l.aiConfigInvalid,
+                          decoration: AppFormField.decoration(context).copyWith(errorText: outputError, errorMaxLines: 3),
                           onChanged: (_) => _changed(),
                           onFieldSubmitted: (_) => _scheduleAutoSave(immediate: true),
                         ),

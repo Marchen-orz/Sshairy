@@ -103,8 +103,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiConfigRemoveKey => 'Remove saved key';
 
   @override
+  String get aiConfigEndpointInvalid => 'Enter a valid API base URL.';
+
+  @override
+  String get aiConfigModelRequired => 'Select or enter a default model.';
+
+  @override
+  String get aiConfigContextInvalid =>
+      'Enter an integer from 1,024 to 2,000,000.';
+
+  @override
+  String get aiConfigOutputInvalid => 'Enter an integer from 1 to 65,536.';
+
+  @override
+  String get aiConfigOutputTooLarge =>
+      'Maximum output must be below the context window.';
+
+  @override
   String get aiConfigInvalid =>
-      'Check the API address, model and token limits.';
+      'AI settings not saved. Check the highlighted fields.';
+
+  @override
+  String get keepEditing => 'Keep editing';
 
   @override
   String get aiConfigSaveFailed =>

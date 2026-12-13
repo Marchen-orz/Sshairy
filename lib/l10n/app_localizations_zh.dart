@@ -96,7 +96,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiConfigRemoveKey => '移除已存密钥';
 
   @override
-  String get aiConfigInvalid => '请检查 API 地址、模型和 token 上限。';
+  String get aiConfigEndpointInvalid => '请输入有效的 API 基础地址。';
+
+  @override
+  String get aiConfigModelRequired => '请选择或填写默认模型。';
+
+  @override
+  String get aiConfigContextInvalid => '请输入 1024 到 2000000 之间的整数。';
+
+  @override
+  String get aiConfigOutputInvalid => '请输入 1 到 65536 之间的整数。';
+
+  @override
+  String get aiConfigOutputTooLarge => '最大输出须小于上下文容量。';
+
+  @override
+  String get aiConfigInvalid => 'AI 配置尚未保存，请检查标注的项目。';
+
+  @override
+  String get keepEditing => '继续编辑';
 
   @override
   String get aiConfigSaveFailed => 'AI 设置未能保存；密钥修改可能已写入系统安全存储，请检查后重试。';

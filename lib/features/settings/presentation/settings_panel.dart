@@ -116,8 +116,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   bool _saving = false;
 
   Future<void> _close() async {
+    if (_saving) return;
     await widget.handle.panel.currentState?.flush();
-    if (mounted) await Navigator.maybePop(context);
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) await Navigator.maybePop(context);
   }
 
   @override
@@ -319,7 +320,10 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
   }
 
   Future<void> flush() async {
-    if (_saves.dirty && _saves.canSave) await _saves.save();
+    if (!_saves.canSave) return;
+    await _saves.save();
+    // Let PopScope pick up the cleared saving flag before the dialog tries to close.
+    if (mounted) await WidgetsBinding.instance.endOfFrame;
   }
 
   @override

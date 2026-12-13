@@ -649,11 +649,21 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                               LayoutBuilder(
                                 builder: (context, toolbar) {
                                   final model = profile == null
-                                      ? Text(
-                                          l.aiAgentConfigureAction,
-                                          style: theme.textTheme.bodySmall,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                      ? TextButton(
+                                          key: const ValueKey('ai-agent-configure'),
+                                          onPressed: () => showSettingsDialog(context, section: SettingsSectionId.ai),
+                                          style: TextButton.styleFrom(
+                                            minimumSize: const Size(0, WorkspaceSize.tabHeight),
+                                            padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+                                            alignment: Alignment.centerLeft,
+                                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                            textStyle: theme.textTheme.bodySmall,
+                                          ),
+                                          child: Text(
+                                            l.aiAgentConfigureAction,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                         )
                                       : AiModelPicker(
                                           key: const ValueKey('ai-agent-model'),
