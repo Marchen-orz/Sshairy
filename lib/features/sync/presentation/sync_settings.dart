@@ -449,6 +449,13 @@ class _SyncSettingsState extends ConsumerState<SyncSettings> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (!_editing) ...[
+            Text(
+              l.syncSetupHint,
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            gap,
+          ],
           PrivacyTextFormField(
             controller: _url,
             onlyWhenSensitive: true,

@@ -289,6 +289,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get searchHint => '搜索主机或 user@host';
 
   @override
+  String get savedHostSearch => '搜索已保存的主机';
+
+  @override
+  String get quickConnectHint => '临时连接请在主机页输入 user@host。';
+
+  @override
   String connectTo(String target) {
     return '连接 $target';
   }
@@ -3636,6 +3642,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linkNoPeers => '暂无已配对设备。';
 
   @override
+  String get linkFirstPairHint =>
+      '先在手机上安装 Sshairy。在电脑上开启互联，点击“配对新设备”，再用手机端的“扫码配对电脑”扫描二维码。';
+
+  @override
   String get linkOnline => '已连接';
 
   @override
@@ -3980,7 +3990,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncTitle => '同步';
 
   @override
-  String get syncServer => '服务器地址';
+  String get syncServer => 'WebDAV 服务地址';
+
+  @override
+  String get syncSetupHint =>
+      '可选。使用自己的 WebDAV 存储在多台设备间同步主机、片段和部分设置。只在本机使用 Airy 可以跳过。';
 
   @override
   String get syncFolder => '远程目录';

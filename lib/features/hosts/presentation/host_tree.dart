@@ -125,12 +125,30 @@ class _HostTreeState extends ConsumerState<HostTree> {
           Padding(
             padding: const EdgeInsets.all(Space.sm),
             child: TextField(
-              decoration: InputDecoration(hintText: l.searchHint, prefixIcon: Icon(AppIcons.search, size: 16)),
+              decoration: InputDecoration(hintText: l.savedHostSearch, prefixIcon: Icon(AppIcons.search, size: 16)),
               onChanged: (value) => setState(() => _query = value),
             ),
           ),
           Expanded(
-            child: hosts.isEmpty ? Center(child: Text(l.noMatches)) : ListView(children: rows('', 0)),
+            child: hosts.isEmpty
+                ? Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(Space.md),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_query.trim().isEmpty ? l.noHosts : l.noMatches),
+                          const SizedBox(height: Space.sm),
+                          Text(
+                            l.quickConnectHint,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : ListView(children: rows('', 0)),
           ),
         ],
       ),

@@ -614,6 +614,18 @@ abstract class AppLocalizations {
   /// **'Search hosts or user@host'**
   String get searchHint;
 
+  /// No description provided for @savedHostSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search saved hosts'**
+  String get savedHostSearch;
+
+  /// No description provided for @quickConnectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For a one-time connection, enter user@host on the Hosts page.'**
+  String get quickConnectHint;
+
   /// No description provided for @connectTo.
   ///
   /// In en, this message translates to:
@@ -6812,6 +6824,12 @@ abstract class AppLocalizations {
   /// **'No paired devices yet.'**
   String get linkNoPeers;
 
+  /// No description provided for @linkFirstPairHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Sshairy on your phone. Enable desktop link here and choose “Pair device”, then tap “Scan desktop QR” on your phone.'**
+  String get linkFirstPairHint;
+
   /// No description provided for @linkOnline.
   ///
   /// In en, this message translates to:
@@ -7463,8 +7481,14 @@ abstract class AppLocalizations {
   /// No description provided for @syncServer.
   ///
   /// In en, this message translates to:
-  /// **'Server URL'**
+  /// **'WebDAV server URL'**
   String get syncServer;
+
+  /// No description provided for @syncSetupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. Use your own WebDAV storage to sync hosts, snippets and selected settings across devices. Airy works without sync.'**
+  String get syncSetupHint;
 
   /// No description provided for @syncFolder.
   ///

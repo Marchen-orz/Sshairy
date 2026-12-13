@@ -578,7 +578,9 @@ class _LinkSettingsState extends ConsumerState<LinkSettings> {
                             children: [
                               AppIconBadge(icon: AppIcons.devices_other_rounded, size: 44),
                               const SizedBox(height: Space.md),
-                              Text(l.linkNoPeers, style: muted, textAlign: TextAlign.center),
+                              Text(l.linkNoPeers, textAlign: TextAlign.center),
+                              const SizedBox(height: Space.sm),
+                              Text(l.linkFirstPairHint, style: muted, textAlign: TextAlign.center),
                             ],
                           ),
                         )

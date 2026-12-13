@@ -314,6 +314,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchHint => 'Search hosts or user@host';
 
   @override
+  String get savedHostSearch => 'Search saved hosts';
+
+  @override
+  String get quickConnectHint =>
+      'For a one-time connection, enter user@host on the Hosts page.';
+
+  @override
   String connectTo(String target) {
     return 'Connect $target';
   }
@@ -3822,6 +3829,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkNoPeers => 'No paired devices yet.';
 
   @override
+  String get linkFirstPairHint =>
+      'Install Sshairy on your phone. Enable desktop link here and choose “Pair device”, then tap “Scan desktop QR” on your phone.';
+
+  @override
   String get linkOnline => 'Connected';
 
   @override
@@ -4170,7 +4181,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncTitle => 'Sync';
 
   @override
-  String get syncServer => 'Server URL';
+  String get syncServer => 'WebDAV server URL';
+
+  @override
+  String get syncSetupHint =>
+      'Optional. Use your own WebDAV storage to sync hosts, snippets and selected settings across devices. Airy works without sync.';
 
   @override
   String get syncFolder => 'Remote folder';
