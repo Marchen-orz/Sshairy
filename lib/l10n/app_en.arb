@@ -421,6 +421,8 @@
   "colSize": "Size",
   "colOwner": "Owner",
   "emptyFolder": "Empty",
+  "fileFilterNoMatches": "No items match this filter",
+  "clearFileFilter": "Clear filter",
   "deleteOne": "Delete \"{name}\"?",
   "@deleteOne": {"placeholders": {"name": {"type": "String"}}},
   "deleteTree": "Delete \"{name}\" and the {count} items in it?",

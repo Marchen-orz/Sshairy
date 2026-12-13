@@ -810,6 +810,24 @@ class _FilePaneState extends ConsumerState<FilePane> {
     );
   }
 
+  Widget _emptyListing(TextStyle? muted) {
+    if (b.loading || b.listError != null) return const SizedBox.shrink();
+    if (b.filter.isEmpty || !b.entries.any((entry) => b.showHidden || !entry.hidden)) {
+      return Center(child: Text(l.emptyFolder, style: muted));
+    }
+    return Center(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l.fileFilterNoMatches, style: muted, textAlign: TextAlign.center),
+            TextButton(onPressed: () => b.setFilter(''), child: Text(l.clearFileFilter)),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _body(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
@@ -881,7 +899,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
                   },
                   onSecondaryTapUp: (d) => _menu(d.globalPosition, null),
                   child: items.isEmpty
-                      ? Center(child: Text(l.emptyFolder, style: muted))
+                      ? _emptyListing(muted)
                       : ListView.builder(
                           controller: _scroll,
                           itemExtent: _rowHeight,

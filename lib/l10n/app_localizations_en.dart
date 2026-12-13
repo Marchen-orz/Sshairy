@@ -1315,6 +1315,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emptyFolder => 'Empty';
 
   @override
+  String get fileFilterNoMatches => 'No items match this filter';
+
+  @override
+  String get clearFileFilter => 'Clear filter';
+
+  @override
   String deleteOne(String name) {
     return 'Delete \"$name\"?';
   }

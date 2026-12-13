@@ -2432,6 +2432,18 @@ abstract class AppLocalizations {
   /// **'Empty'**
   String get emptyFolder;
 
+  /// No description provided for @fileFilterNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No items match this filter'**
+  String get fileFilterNoMatches;
+
+  /// No description provided for @clearFileFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filter'**
+  String get clearFileFilter;
+
   /// No description provided for @deleteOne.
   ///
   /// In en, this message translates to:

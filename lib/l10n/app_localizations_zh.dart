@@ -1256,6 +1256,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get emptyFolder => '空文件夹';
 
   @override
+  String get fileFilterNoMatches => '没有符合筛选条件的项目';
+
+  @override
+  String get clearFileFilter => '清除筛选';
+
+  @override
   String deleteOne(String name) {
     return '删除“$name”？';
   }

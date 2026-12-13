@@ -402,6 +402,8 @@
   "colSize": "大小",
   "colOwner": "所有者",
   "emptyFolder": "空文件夹",
+  "fileFilterNoMatches": "没有符合筛选条件的项目",
+  "clearFileFilter": "清除筛选",
   "deleteOne": "删除“{name}”？",
   "deleteTree": "删除“{name}”及其中的 {count} 项？",
   "deleteMany": "删除 {count} 项？",
