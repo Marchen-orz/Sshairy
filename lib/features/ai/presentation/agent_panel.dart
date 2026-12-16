@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -166,6 +167,36 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
   }
 
   void _goalChanged() => ref.read(agentComposerProvider.notifier).setGoal(_goal.text);
+
+  KeyEventResult _onGoalKey(KeyEvent event, VoidCallback submit) {
+    final keys = HardwareKeyboard.instance;
+    if (keys.isControlPressed || keys.isAltPressed || keys.isMetaPressed || !_goal.value.composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (defaultTargetPlatform == TargetPlatform.macOS &&
+        (event is KeyDownEvent || event is KeyRepeatEvent) &&
+        (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight)) {
+      // Dispatch the editor's action directly so movement doesn't depend on AppKit delivering a selector.
+      final editor = primaryFocus?.context;
+      if (editor == null) return KeyEventResult.ignored;
+      Actions.invoke(
+        editor,
+        ExtendSelectionByCharacterIntent(
+          forward: key == LogicalKeyboardKey.arrowRight,
+          collapseSelection: !keys.isShiftPressed,
+        ),
+      );
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent &&
+        !keys.isShiftPressed &&
+        (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter)) {
+      submit();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
 
   void _replaceGoal(String value) {
     _goal.value = TextEditingValue(
@@ -580,28 +611,15 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                                   onRevoke: (grant) => runtime.revokeLocalGrant(conversations.selectedId, grant.id),
                                 ),
                               Focus(
-                                onKeyEvent: (_, event) {
-                                  final keys = HardwareKeyboard.instance;
-                                  final enter =
-                                      event.logicalKey == LogicalKeyboardKey.enter ||
-                                      event.logicalKey == LogicalKeyboardKey.numpadEnter;
-                                  if (event is! KeyDownEvent ||
-                                      !enter ||
-                                      keys.isShiftPressed ||
-                                      keys.isControlPressed ||
-                                      keys.isAltPressed ||
-                                      keys.isMetaPressed ||
-                                      !_goal.value.composing.isCollapsed) {
-                                    return KeyEventResult.ignored;
-                                  }
+                                canRequestFocus: false,
+                                onKeyEvent: (_, event) => _onGoalKey(event, () {
                                   if (enabled &&
                                       !runtime.busy &&
                                       !conversations.loading &&
                                       (_goal.text.trim().isNotEmpty || draft.attachments.isNotEmpty)) {
                                     unawaited(_send(runtime, selectedHost));
                                   }
-                                  return KeyEventResult.handled;
-                                },
+                                }),
                                 child: Actions(
                                   actions: {PasteTextIntent: _AttachmentPasteAction(_paste)},
                                   child: TextField(

@@ -208,6 +208,8 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
         !_composerOpen &&
         !_inlineAiOpen &&
         _session.status == SessionStatus.connected) {
+      // Connection and progress notifications must not interrupt editing in Airy or another field.
+      if (primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>() != null) return;
       _focus.requestFocus();
     }
   }

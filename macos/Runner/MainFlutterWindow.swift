@@ -1,8 +1,8 @@
 import Cocoa
 import FlutterMacOS
 
-// shortcut: Flutter 3.47's macOS engine reads this Objective-C getter on its project; recheck when upgrading Flutter.
-private final class RendererProject: FlutterDartProject {
+// Flutter 3.47's macOS engine reads these Objective-C getters on its project. Recheck when upgrading Flutter.
+final class RendererProject: FlutterDartProject {
   private let impeller: Bool
 
   init(impeller: Bool) {
@@ -11,6 +11,12 @@ private final class RendererProject: FlutterDartProject {
   }
 
   @objc func enableImpeller() -> Bool { impeller }
+
+  // Flutter looks up ICU in the bundle of the project's runtime class. This subclass lives in Runner,
+  // but the character boundaries needed to paint the caret and selection come from FlutterMacOS.
+  @objc(ICUDataPath) func icuDataPath() -> String? {
+    Bundle(for: FlutterDartProject.self).path(forResource: "icudtl", ofType: "dat")
+  }
 }
 
 class MainFlutterWindow: NSWindow, NSWindowDelegate {
