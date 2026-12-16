@@ -511,25 +511,31 @@ class _ProcessDialogState extends State<ProcessDialog> {
                     },
                     child: Builder(
                       builder: (context) {
-                        final focused = Focus.of(context).hasFocus;
+                        final focus = Focus.of(context);
+                        void finishDrag() {
+                          if (_dragWidth == null) return;
+                          _dragWidth = null;
+                          focus.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+                        }
+
                         return GestureDetector(
                           key: ValueKey('process-resize-${c.name}'),
                           behavior: HitTestBehavior.opaque,
-                          onTapDown: (_) => Focus.of(context).requestFocus(),
+                          onTap: () => focus.requestFocus(),
                           onDoubleTap: () => setState(() => _widths.remove(c)),
                           onHorizontalDragStart: (_) {
-                            Focus.of(context).requestFocus();
+                            focus.requestFocus();
                             _dragWidth = width;
                           },
                           onHorizontalDragUpdate: (details) {
                             _dragWidth = clamp((_dragWidth ?? width) + details.delta.dx);
                             _resize(c, _dragWidth!, available);
                           },
-                          onHorizontalDragEnd: (_) => _dragWidth = null,
-                          onHorizontalDragCancel: () => _dragWidth = null,
+                          onHorizontalDragEnd: (_) => finishDrag(),
+                          onHorizontalDragCancel: finishDrag,
                           child: Center(
                             child: ColoredBox(
-                              color: focused ? scheme.primary : scheme.outlineVariant,
+                              color: focus.hasFocus ? scheme.primary : scheme.outlineVariant,
                               child: const SizedBox(width: WorkspaceSize.divider, height: Space.lg),
                             ),
                           ),
