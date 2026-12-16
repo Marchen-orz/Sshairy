@@ -355,6 +355,7 @@
   "copyLink": "Copy link",
   "rename": "Rename",
   "duplicate": "Duplicate",
+  "duplicateHost": "Duplicate host",
   "reconnectingIn": "Reconnecting in {n} s",
   "@reconnectingIn": {"placeholders": {"n": {"type": "int"}}},
   "stop": "Stop",

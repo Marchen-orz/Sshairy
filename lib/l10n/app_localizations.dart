@@ -2084,6 +2084,12 @@ abstract class AppLocalizations {
   /// **'Duplicate'**
   String get duplicate;
 
+  /// No description provided for @duplicateHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate host'**
+  String get duplicateHost;
+
   /// No description provided for @reconnectingIn.
   ///
   /// In en, this message translates to:

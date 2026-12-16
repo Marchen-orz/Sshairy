@@ -1059,6 +1059,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get duplicate => '复制标签';
 
   @override
+  String get duplicateHost => '复制主机';
+
+  @override
   String reconnectingIn(int n) {
     return '$n 秒后重连';
   }

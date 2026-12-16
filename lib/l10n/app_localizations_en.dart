@@ -1118,6 +1118,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get duplicate => 'Duplicate';
 
   @override
+  String get duplicateHost => 'Duplicate host';
+
+  @override
   String reconnectingIn(int n) {
     return 'Reconnecting in $n s';
   }

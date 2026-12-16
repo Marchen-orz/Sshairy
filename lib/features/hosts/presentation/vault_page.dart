@@ -335,7 +335,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
       if (targets.length == 1) ...[
         (l.edit, () => _edit(host)),
         (l.copyAddress, () => Clipboard.setData(ClipboardData(text: host.address))),
-        (l.duplicate, () => _hosts.duplicate(host, l.copyOf(host.title))),
+        (l.duplicateHost, () => _hosts.duplicate(host, l.copyOf(host.title))),
         (host.pinned ? l.unpin : l.pin, () => _hosts.setPinned(host, !host.pinned)),
       ],
       (l.moveToGroup, () => _moveHosts(targets)),

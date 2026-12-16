@@ -344,6 +344,7 @@
   "copyLink": "复制链接",
   "rename": "重命名",
   "duplicate": "复制标签",
+  "duplicateHost": "复制主机",
   "reconnectingIn": "{n} 秒后重连",
   "stop": "停止",
   "keys": "密钥",
