@@ -25,6 +25,9 @@ class HostTrustService {
   Future<void> _pending = Future.value();
   final _endpointRevisions = <String, int>{};
   var _invalidations = 0;
+  final _revokedAt = <String, int>{};
+
+  int revisionFor(String address, int port) => _revokedAt[KnownKeys.endpoint(address, port)] ?? 0;
 
   /// Counts only changes that take trust away (forgetting, replacing or removing a saved key). Adding a key for
   /// the first time cannot make a transport that was verified before it less trusted, and it happens during the
@@ -143,6 +146,7 @@ class HostTrustService {
       final after = next.entries[endpoint] ?? const <String, String>{};
       final lost = endpoint == forgotten || before.entries.any((e) => after[e.key] != e.value);
       if (lost || before.length != after.length) _endpointRevisions.update(endpoint, (n) => n + 1, ifAbsent: () => 1);
+      if (lost) _revokedAt[endpoint] = _invalidations + 1;
       invalidated |= lost;
     }
     if (invalidated) _invalidations++;

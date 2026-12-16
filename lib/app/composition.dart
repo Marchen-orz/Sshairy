@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'dart:math' show max;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -38,6 +39,20 @@ import 'capabilities/snippets.dart';
 import 'capabilities/forwarding.dart';
 import 'mcp/settings.dart';
 import '../design/interface_style.dart';
+
+Iterable<SecretRef> _routeSecrets(Host host) sync* {
+  final policy = host.policy;
+  if (policy.usesPassword) yield host.passwordRef;
+  if (policy.usesKey) {
+    if (policy.keyId case final id?) {
+      yield SecretRef.privateKey(id);
+      yield SecretRef.keyPassphrase(id);
+    } else {
+      yield host.passphraseRef;
+    }
+  }
+  if (host.jumpHostId == null && host.proxy != null) yield host.proxyRef;
+}
 
 /// The composition root: the one place that knows every feature and registers what each one offers.
 List<Override> appOverrides() => [
@@ -84,21 +99,26 @@ List<Override> appOverrides() => [
     };
   }),
   agentConversationRoutesProvider.overrideWith((ref) {
-    var bindings = <HostId, ({String signature, String session})>{};
+    var bindings = <HostId, ({String signature, String session, List<Host> route})>{};
     final localSession = newId();
     // Observe every saved snapshot so changing a route back cannot revive an old grant.
     ref.listen(hostsProvider, (_, hosts) {
-      bindings = {
-        for (final host in aiTerminalHosts(hosts))
-          host.id: (
-            signature: host.signature,
-            session: bindings[host.id]?.signature == host.signature ? bindings[host.id]!.session : newId(),
-          ),
-      };
+      final previous = bindings;
+      bindings = {};
+      for (final route in aiTerminalRoutes(hosts)) {
+        final id = route.first.id;
+        final signature = routeSignature(route);
+        final old = previous[id];
+        bindings[id] = (
+          signature: signature,
+          session: old != null && old.signature == signature ? old.session : newId(),
+          route: route,
+        );
+      }
     }, fireImmediately: true);
     return () {
-      final trustRevision = ref.read(hostTrustProvider).revision;
-      final credentialRevision = ref.read(connectionCredentialsProvider).revision;
+      final trust = ref.read(hostTrustProvider);
+      final credentials = ref.read(connectionCredentialsProvider);
       final hasLocal =
           isDesktopPlatform && !bindings.containsKey(localAgentHostId) && ref.read(localShellsProvider).isNotEmpty;
       return {
@@ -112,8 +132,9 @@ List<Override> appOverrides() => [
         for (final entry in bindings.entries)
           entry.key: conversationRouteFingerprint(
             entry.value.signature,
-            trustRevision: trustRevision,
-            credentialRevision: credentialRevision,
+            // Each store stamps changes monotonically, so any new change on the route raises its maximum.
+            trustRevision: entry.value.route.map((h) => trust.revisionFor(h.address, h.port)).reduce(max),
+            credentialRevision: entry.value.route.expand(_routeSecrets).map(credentials.revisionFor).fold(0, max),
             securitySession: entry.value.session,
           ),
       };

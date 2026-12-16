@@ -183,8 +183,18 @@ class KeysNotifier extends Notifier<List<SshKey>> {
       'schemaVersion': 1,
       'keys': [for (final k in next) k.toJson()],
     });
+    final before = {for (final k in state) k.id: k};
+    final revision = ref.read(credentialRevisionProvider);
+    for (final key in next) {
+      final old = before.remove(key.id);
+      if (old?.fingerprint != key.fingerprint || old?.encrypted != key.encrypted || old?.publicKey != key.publicKey) {
+        revision.changed(key.privateRef);
+      }
+    }
+    for (final removed in before.values) {
+      revision.changed(removed.privateRef);
+    }
     state = next;
-    ref.read(credentialRevisionProvider).changed();
   }
 }
 

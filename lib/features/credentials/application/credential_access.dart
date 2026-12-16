@@ -10,6 +10,7 @@ import '../adapters/secure_store.dart';
 /// SSH can resolve credentials and remember challenge answers, but cannot replace private keys.
 abstract interface class ConnectionCredentials {
   int get revision;
+  int revisionFor(SecretRef ref);
   Future<Secret?> read(SecretRef ref);
   Future<void> remember(SecretRef ref, Secret value);
 }
@@ -125,7 +126,7 @@ class SyncCredentials {
       try {
         await _credentials._store.write(ref, value);
       } finally {
-        _credentials._revision.changed();
+        _credentials._revision.changed(ref);
       }
     });
   }
@@ -191,7 +192,10 @@ class _AiCredentials implements AiCredentials {
 
 class CredentialRevision {
   int value = 0;
-  void changed() => value++;
+  final _changedAt = <String, int>{};
+  int revisionFor(SecretRef ref) => _changedAt[ref.storageKey] ?? 0;
+
+  void changed(SecretRef ref) => _changedAt[ref.storageKey] = ++value;
 }
 
 class _TranslationCredentials implements TranslationCredentials {
@@ -228,6 +232,9 @@ class _StoredCredentials
   int get revision => _revision.value;
 
   @override
+  int revisionFor(SecretRef ref) => _revision.revisionFor(ref);
+
+  @override
   Future<Secret?> read(SecretRef ref) => _serial(() => _store.read(ref));
 
   @override
@@ -245,7 +252,7 @@ class _StoredCredentials
         await _store.write(ref, value);
       } finally {
         // A platform write may fail after writing. Do not reuse a pool snapshot with uncertain credentials.
-        _revision.changed();
+        _revision.changed(ref);
       }
     });
   }
@@ -255,7 +262,7 @@ class _StoredCredentials
     try {
       await _store.delete(SecretRef.hostPassword(id));
     } finally {
-      _revision.changed();
+      _revision.changed(SecretRef.hostPassword(id));
     }
   });
 
@@ -324,8 +331,11 @@ class _StoredCredentials
     // A first save takes nothing away and happens in the very dial whose connection would otherwise never be
     // reused; only replacing a different value counts as a change of credential.
     final old = await _store.read(ref);
-    await _store.write(ref, value);
-    if (old != null && old.reveal() != value.reveal()) _revision.changed();
+    try {
+      await _store.write(ref, value);
+    } finally {
+      if (old != null && old.reveal() != value.reveal()) _revision.changed(ref);
+    }
   });
 
   @override
@@ -364,7 +374,7 @@ class _StoredCredentials
           } on Object {
             incomplete = true;
           } finally {
-            _revision.changed();
+            _revision.changed(ref);
           }
         }
         if (!incomplete && committing && error is JsonFileError) Error.throwWithStackTrace(error, stack);
@@ -374,7 +384,10 @@ class _StoredCredentials
   }
 
   Future<void> _delete(SecretRef ref) async {
-    await _store.delete(ref);
-    _revision.changed();
+    try {
+      await _store.delete(ref);
+    } finally {
+      _revision.changed(ref);
+    }
   }
 }
