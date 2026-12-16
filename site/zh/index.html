@@ -4,9 +4,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sshairy · 轻量原生 SSH 客户端，AI 加持</title>
-<meta name="description" content="Sshairy 是一款免费开源（MIT）的跨平台轻量原生 SSH 客户端，支持 Windows、macOS、Linux 和 Android。基于 Flutter 构建（0.62 秒启动、131 MiB 空闲内存、无 Chromium），集成终端、双栏 SFTP、端口转发、免代理监控、Airy AI（42 个工具与 MCP）及端到端加密手机互联。">
-<meta name="keywords" content="Sshairy, 轻量 SSH 客户端, AI SSH 客户端, 开源 SSH 工具, FinalShell 替代, Termius 替代, Tabby 替代, Netcatty 替代, Flutter SSH, 双栏 SFTP, MCP SSH, Claude Code SSH, Android SSH 手机互联">
+<title>Sshairy · 轻量 SSH，横跨六大平台</title>
+<meta name="description" content="Sshairy 是一款免费开源（MIT）的跨平台轻量原生 SSH 客户端，支持 Windows、macOS、Linux、Android 和 iOS，并提供实验性鸿蒙源码适配。基于 Flutter 构建（0.62 秒启动、131 MiB 空闲内存、无 Chromium），集成终端、双栏 SFTP、端口转发、免代理监控、Airy AI（42 个工具与 MCP）及端到端加密手机互联。">
+<meta name="keywords" content="Sshairy, 轻量 SSH 客户端, AI SSH 客户端, 开源 SSH 工具, FinalShell 替代, Termius 替代, Tabby 替代, Netcatty 替代, Flutter SSH, 双栏 SFTP, MCP SSH, Claude Code SSH, Android SSH 手机互联, iOS SSH, 鸿蒙 SSH">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
 <meta name="author" content="Marchen">
 <link rel="canonical" href="https://sshairy.marchen.top/zh/">
@@ -19,14 +19,14 @@
 <meta property="og:url" content="https://sshairy.marchen.top/zh/">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="en_US">
-<meta property="og:title" content="Sshairy · 轻量 SSH，AI 加持">
+<meta property="og:title" content="Sshairy · 轻量 SSH，横跨六大平台">
 <meta property="og:description" content="0.62 秒启动、131 MiB 空闲内存、单进程原生运行。终端、双栏 SFTP、端口转发、服务器监控、Airy AI 与 MCP 接入、手机扫码互联。">
 <meta property="og:image" content="https://sshairy.marchen.top/media/poster-zh.jpg">
 <meta property="og:image:width" content="1920">
 <meta property="og:image:height" content="1080">
 <meta property="og:image:alt" content="Sshairy 轻量原生 SSH 客户端中文界面与 Airy AI 概览">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Sshairy · 轻量 SSH，AI 加持">
+<meta name="twitter:title" content="Sshairy · 轻量 SSH，横跨六大平台">
 <meta name="twitter:description" content="0.62 秒启动、131 MiB 空闲内存、27 MiB 下载体积、单进程原生运行。开源跨平台 SSH 客户端，内置 Airy AI、MCP 与手机互联。">
 <meta name="twitter:image" content="https://sshairy.marchen.top/media/poster-zh.jpg">
 <meta name="twitter:image:alt" content="Sshairy 轻量原生 SSH 客户端概览">
@@ -41,7 +41,7 @@
       "name": "Sshairy",
       "url": "https://sshairy.marchen.top/zh/",
       "inLanguage": "zh-Hans",
-      "description": "Sshairy 官方网站：面向 Windows、macOS、Linux 和 Android 的免费开源轻量原生 SSH 客户端，AI 加持。"
+      "description": "Sshairy 官方网站：面向 Windows、macOS、Linux、Android 和 iOS 的轻量 SSH 客户端，另提供鸿蒙实验性源码适配。"
     },
     {
       "@type": "SoftwareApplication",
@@ -50,7 +50,7 @@
       "alternateName": ["Sshairy SSH", "Sshairy 客户端"],
       "applicationCategory": "DeveloperApplication",
       "applicationSubCategory": "SSH Client",
-      "operatingSystem": "Windows 10+, macOS, Linux, Android 8.0+",
+      "operatingSystem": "Windows 10+, macOS, Linux, Android 8.0+, iOS 15+, HarmonyOS 5.0.5+ (experimental)",
       "softwareVersion": "0.3.2",
       "url": "https://sshairy.marchen.top/zh/",
       "downloadUrl": "https://github.com/Marchen-orz/sshairy/releases/latest",
@@ -101,7 +101,7 @@
           "name": "Sshairy 是什么？",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Sshairy 是一款免费开源（MIT 许可证）的轻量原生 SSH 客户端，支持 Windows、macOS、Linux 和 Android，基于 Dart 与 Flutter 构建。单进程运行、无浏览器内核，集成 SSH/本地终端、双栏 SFTP、端口转发、免代理服务器监控、Airy AI 助手（42 个工具）、MCP 接入以及端到端加密手机互联。"
+            "text": "Sshairy 是一款免费开源（MIT 许可证）的轻量原生 SSH 客户端，支持 Windows、macOS、Linux、Android 和 iOS，另提供鸿蒙实验性源码适配。单进程运行、无浏览器内核，集成 SSH/本地终端、双栏 SFTP、端口转发、免代理服务器监控、Airy AI 助手（42 个工具）、MCP 接入以及端到端加密手机互联。"
           }
         },
         {
@@ -164,14 +164,22 @@
   <div class="air"></div>
   <div class="wrap">
     <img class="mascot" data-brand="default" src="../assets/brand/blue/default.webp" alt="">
-    <h1><span data-i="h1a">轻量 SSH</span><br><span class="k-grad" data-i="h1b">AI 加持</span></h1>
-    <p class="lede" data-i="lede">终端、SFTP、端口转发和服务器监控收进同一个现代原生窗口；Airy 直接在终端里干活，手机扫码互联，随时镜像会话、批准操作</p>
+    <h1><span data-i="h1a">轻量 SSH</span><br><span class="k-grad" data-i="h1b">横跨六大平台</span></h1>
+    <p class="lede" data-i="lede">在电脑上分屏管理服务器，用手机直连 SSH 或接手桌面会话。Airy 在终端里帮你补全命令、排查故障。</p>
+    <div class="platforms">
+      <a href="#os-win"><img src="../assets/platforms/win.svg" width="28" height="28" alt="">Windows</a>
+      <a href="#os-mac"><img src="../assets/platforms/mac.svg" width="28" height="28" alt="">macOS</a>
+      <a href="#os-linux"><img src="../assets/platforms/linux.svg" width="28" height="28" alt="">Linux</a>
+      <a href="#os-android"><img src="../assets/platforms/android.svg" width="28" height="28" alt="">Android</a>
+      <a href="#os-ios"><img src="../assets/platforms/ios.svg" width="28" height="28" alt="">iOS</a>
+      <a href="#os-ohos"><img src="../assets/platforms/ohos.svg" width="28" height="28" alt="">HarmonyOS</a>
+    </div>
     <div class="cta">
       <a class="btn big" id="dl" href="https://github.com/Marchen-orz/sshairy/releases/latest"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span id="dlLabel">下载 Windows 版</span></a>
-      <a class="btn big ghost" id="dlAndroid" href="https://github.com/Marchen-orz/sshairy/releases/latest">Android 版</a>
+      <a class="btn big ghost" href="#download" data-i="allPlatforms">全部平台</a>
       <a class="btn big ghost" data-href="" href="https://github.com/Marchen-orz/sshairy" data-i="src">查看源码</a>
     </div>
-    <p class="fine" id="fine">预览版 <a href="https://github.com/Marchen-orz/sshairy/releases/latest">0.3.2</a> · Windows、macOS、Linux 与 Android · MIT 许可证</p>
+    <p class="fine" id="fine">预览版 <a href="https://github.com/Marchen-orz/sshairy/releases/latest">0.3.2</a> · 鸿蒙实验版仅提供源码 · MIT 许可证</p>
   </div>
   <div class="wrap stats" id="stats">
     <div class="stat"><b><span data-n="0.62">0.62</span><small>秒</small></b><span>启动</span></div>
@@ -192,7 +200,7 @@
       <div class="feat"><h3>文件</h3><p>双栏 SFTP、传输队列、断点续传、冲突处理与外部编辑器</p></div>
       <div class="feat"><h3>监控</h3><p>通过 SSH 查看 CPU、内存、磁盘与进程，服务器无需安装任何东西</p></div>
       <div class="feat"><h3>工具</h3><p>本地、远程、动态端口转发；命令片段、1,453 个 Shell 补全规格，AI 建议直接接在光标后</p></div>
-      <div class="feat"><h3>手机</h3><p>Android 预览版自带触控终端、SFTP 和 Airy；与电脑互联后可镜像会话、经电脑连接主机</p></div>
+      <div class="feat"><h3>手机</h3><p>Android 和 iOS 预览版提供触控终端、SFTP 和 Airy，可镜像桌面会话或经电脑连接主机。</p></div>
     </div>
   </div>
 </section>
@@ -274,11 +282,13 @@
 <section class="band mint" id="download" data-pose="sftp-transfer">
   <div class="wrap">
     <h2 class="rv" data-i="getH">获取 Sshairy</h2>
-    <div class="os4 stg" id="osCards">
-      <article class="os main"><h3>Windows</h3><p>64 位 Windows 安装包或单文件便携版</p><a class="btn big" id="mainB" href="https://github.com/Marchen-orz/sshairy/releases/latest">下载</a></article>
-      <article class="os"><h3>macOS</h3><p>通用 DMG，支持 Apple 芯片与 Intel，早期构建</p><a class="more" href="https://github.com/Marchen-orz/sshairy/releases/latest">下载 →</a></article>
-      <article class="os"><h3>Linux</h3><p>x64 的 AppImage 与 .deb，早期构建</p><a class="more" href="https://github.com/Marchen-orz/sshairy/releases/latest">下载 →</a></article>
-      <article class="os"><h3>Android</h3><p>适用于 Android 8.0 及以上的 APK，提供 arm64-v8a、armeabi-v7a 与 x86_64，预览版</p><a class="more" href="https://github.com/Marchen-orz/sshairy/releases/latest">下载 →</a></article>
+    <div class="platform-cards stg" id="osCards">
+      <article class="os main" id="os-win"><h3>Windows</h3><p data-i="winP">64 位 Windows 安装包或单文件便携版</p><a data-i="osB" class="btn big" href="https://github.com/Marchen-orz/sshairy/releases/latest">下载</a></article>
+      <article class="os" id="os-mac"><h3>macOS</h3><p data-i="macP">通用 DMG，支持 Apple 芯片与 Intel，早期构建</p><a data-i="osB" class="more" href="https://github.com/Marchen-orz/sshairy/releases/latest">下载 →</a></article>
+      <article class="os" id="os-linux"><h3>Linux</h3><p data-i="linuxP">x64 的 AppImage 与 .deb，早期构建</p><a data-i="osB" class="more" href="https://github.com/Marchen-orz/sshairy/releases/latest">下载 →</a></article>
+      <article class="os" id="os-android"><h3>Android</h3><p data-i="androidP">适用于 Android 8.0 及以上的 APK，提供 arm64-v8a、armeabi-v7a 与 x86_64，预览版</p><a data-i="osB" class="more" href="https://github.com/Marchen-orz/sshairy/releases/latest">下载 →</a></article>
+      <article class="os" id="os-ios"><h3>iOS</h3><p data-i="iosP">iOS 15 及以上。提供未签名 IPA，安装前需自行签名。</p><a data-i="osB" class="more" href="https://github.com/Marchen-orz/sshairy/releases/latest">下载 →</a></article>
+      <article class="os" id="os-ohos"><h3>HarmonyOS</h3><p data-i="ohosP">鸿蒙实验性适配，面向 HarmonyOS 5.0.5 及以上。暂仅提供源码，待真机验证。</p><a data-i="guide" class="more" href="https://github.com/Marchen-orz/sshairy/blob/main/ohos/README.md">鸿蒙构建指南 →</a></article>
     </div>
     <div class="code rv" id="build"><button id="copy" type="button">复制</button><pre><code id="steps">git clone https://github.com/Marchen-orz/sshairy.git
 cd sshairy

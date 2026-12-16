@@ -6,12 +6,12 @@
   const TOUR = ['terminal', 'hosts', 'files', 'monitor', 'completion', 'task', 'link', 'palette', 'forwards'];
   const T = {
     en: {
-      title: 'Sshairy · Lightweight SSH. Powered by AI.',
+      title: 'Sshairy · Lightweight SSH. Six platforms.',
       nTour: 'Tour', nLink: 'Link', nCases: 'Use cases', nPerf: 'Performance', nDocs: 'Docs', nGet: 'Download',
-      h1a: 'Lightweight SSH.', h1b: 'Powered by AI.',
-      lede: 'Terminals, SFTP, tunnels and server monitoring in one modern native window. Airy works right in your terminal, and your phone links in to mirror sessions and approve actions.',
-      dl: { win: 'Download for Windows', mac: 'Download for macOS', linux: 'Download for Linux', android: 'Download for Android' }, dlAlt: 'Android', src: 'View source',
-      fine: 'Preview {v} · Windows, macOS, Linux and Android · MIT License',
+      h1a: 'Lightweight SSH.', h1b: 'Six platforms.',
+      lede: 'Connect from your phone or pick up a desktop session. Airy suggests commands and helps fix errors in your terminal.',
+      dl: { win: 'Download for Windows', mac: 'Download for macOS', linux: 'Download for Linux', android: 'Download for Android', ios: 'Download for iOS', ohos: 'HarmonyOS build guide' }, allPlatforms: 'All platforms', src: 'View source',
+      fine: 'Preview {v} · HarmonyOS · experimental source build · MIT License',
       stats: [['0.62', 's', 'to open'], ['131', 'MiB', 'at idle'], ['27', 'MiB', 'to download'], ['1', 'process', 'no browser engine']],
       tourH: 'One window for <span class="k-serif">every</span> server.',
       tabs: ['Terminals', 'Hosts', 'Files', 'Monitor', 'Completion', 'Inline tasks', 'Link', 'Palette', 'Forwarding'],
@@ -21,7 +21,7 @@
         ['files', 'Move files', 'Dual-pane SFTP, transfer queues, resumable transfers, conflict handling and external editing.'],
         ['log', 'Keep watch', 'CPU, memory, disk and processes over SSH, with nothing to install on the server.'],
         ['route', 'Reach further', 'Local, remote and dynamic port forwarding. Snippets, 1,453 shell specs and AI ghost text after the cursor.'],
-        ['phone', 'Go mobile', 'An Android preview with a touch terminal, SFTP and Airy. Link it to your desktop to mirror sessions and proxy connections.'],
+        ['phone', 'Go mobile', 'The Android and iOS previews include a touch terminal, SFTP and Airy. Mirror desktop sessions or connect through your computer.'],
       ],
       airyH: 'Meet <span class="k-grad">Airy</span>.',
       airyP: 'An AI assistant beside your terminal and inside it, with 42 tools for hosts, files, commands, sessions, layouts and settings. Bring your own Anthropic or OpenAI-compatible model.',
@@ -48,19 +48,19 @@
       tableS: 'Full comparison', cols: ['Client', 'Startup', 'Idle memory', 'Download'],
       filmH: 'Fifty-eight seconds of Sshairy.',
       getH: 'Get Sshairy.', winP: 'Installer or single-file portable app for 64-bit Windows.', sizeB: 'Download · {s}',
-      macP: 'Universal DMG for Apple silicon and Intel. Early build.', linuxP: 'AppImage and .deb for x64. Early build.', androidP: 'APK for Android 8.0 and later on arm64-v8a, armeabi-v7a or x86_64. Preview.', osB: 'Download →', getB: 'Download',
+      macP: 'Universal DMG for Apple silicon and Intel. Early build.', linuxP: 'AppImage and .deb for x64. Early build.', androidP: 'APK for Android 8.0 and later on arm64-v8a, armeabi-v7a or x86_64. Preview.', iosP: 'Unsigned IPA for iOS 15 or later. Sign it before installation.', ohosP: 'Experimental source build for HarmonyOS 5.0.5 or later. Device testing is pending.', guide: 'HarmonyOS build guide →', osB: 'Download →', getB: 'Download',
       copy: 'Copy', copied: 'Copied', or: '# or macos, linux',
       docsH: 'Docs.', read: 'Read', soon: 'Coming soon',
       docs: [['Getting started', 'Install, add your first host and open a session.'], ['Build from source', 'Toolchain, commands and Windows packaging.'], ['Use cases', 'Five interactive walkthroughs of Airy and Device Link.'], ['Guides', 'Airy, permissions, themes and shortcuts.']],
       foot: 'Lightweight SSH. Powered by AI.', scheme: 'Dark mode', rel: 'Releases', issues: 'Issues', privacy: 'Privacy', buddy: 'Next theme',
     },
     zh: {
-      title: 'Sshairy · 轻量 SSH，AI 加持',
+      title: 'Sshairy · 轻量 SSH，横跨六大平台',
       nTour: '导览', nLink: '互联', nCases: '使用案例', nPerf: '性能', nDocs: '文档', nGet: '下载',
-      h1a: '轻量 SSH', h1b: 'AI 加持',
-      lede: '终端、SFTP、端口转发和服务器监控收进同一个现代原生窗口；Airy 直接在终端里干活，手机扫码互联，随时镜像会话、批准操作',
-      dl: { win: '下载 Windows 版', mac: '下载 macOS 版', linux: '下载 Linux 版', android: '下载 Android 版' }, dlAlt: 'Android 版', src: '查看源码',
-      fine: '预览版 {v} · Windows、macOS、Linux 与 Android · MIT 许可证',
+      h1a: '轻量 SSH', h1b: '横跨六大平台',
+      lede: '在电脑上分屏管理服务器，用手机直连 SSH 或接手桌面会话。Airy 在终端里帮你补全命令、排查故障。',
+      dl: { win: '下载 Windows 版', mac: '下载 macOS 版', linux: '下载 Linux 版', android: '下载 Android 版', ios: '下载 iOS 版', ohos: '鸿蒙构建指南' }, allPlatforms: '全部平台', src: '查看源码',
+      fine: '预览版 {v} · 鸿蒙实验版仅提供源码 · MIT 许可证',
       stats: [['0.62', '秒', '启动'], ['131', 'MiB', '空闲内存'], ['27', 'MiB', '下载体积'], ['1', '个进程', '无需浏览器内核']],
       tourH: '所有服务器，一个窗口',
       tabs: ['终端', '主机', '文件', '监控', '补全', '行内任务', '互联', '命令面板', '端口转发'],
@@ -70,7 +70,7 @@
         ['files', '文件', '双栏 SFTP、传输队列、断点续传、冲突处理与外部编辑器'],
         ['log', '监控', '通过 SSH 查看 CPU、内存、磁盘与进程，服务器无需安装任何东西'],
         ['route', '工具', '本地、远程、动态端口转发；命令片段、1,453 个 Shell 补全规格，AI 建议直接接在光标后'],
-        ['phone', '手机', 'Android 预览版自带触控终端、SFTP 和 Airy；与电脑互联后可镜像会话、经电脑连接主机'],
+        ['phone', '手机', 'Android 和 iOS 预览版提供触控终端、SFTP 和 Airy，可镜像桌面会话或经电脑连接主机。'],
       ],
       airyH: '认识 <span class="k-grad">Airy</span>',
       airyP: 'Airy 在终端旁边，也在终端里，配备 42 个工具，可管理主机、文件、命令、会话、布局与设置；接入你自己的 Anthropic 或 OpenAI 兼容模型',
@@ -97,7 +97,7 @@
       tableS: '完整对比', cols: ['客户端', '启动', '空闲内存', '下载体积'],
       filmH: '58 秒，看完 Sshairy',
       getH: '获取 Sshairy', winP: '64 位 Windows 安装包或单文件便携版', sizeB: '下载 · {s}',
-      macP: '通用 DMG，支持 Apple 芯片与 Intel，早期构建', linuxP: 'x64 的 AppImage 与 .deb，早期构建', androidP: '适用于 Android 8.0 及以上的 APK，提供 arm64-v8a、armeabi-v7a 与 x86_64，预览版', osB: '下载 →', getB: '下载',
+      macP: '通用 DMG，支持 Apple 芯片与 Intel，早期构建', linuxP: 'x64 的 AppImage 与 .deb，早期构建', androidP: '适用于 Android 8.0 及以上的 APK，提供 arm64-v8a、armeabi-v7a 与 x86_64，预览版', iosP: 'iOS 15 及以上。提供未签名 IPA，安装前需自行签名。', ohosP: '鸿蒙实验性适配，面向 HarmonyOS 5.0.5 及以上。暂仅提供源码，待真机验证。', guide: '鸿蒙构建指南 →', osB: '下载 →', getB: '下载',
       copy: '复制', copied: '已复制', or: '# 或 macos、linux',
       docsH: '文档', read: '阅读', soon: '即将补充',
       docs: [['快速开始', '安装、添加第一台主机、打开会话'], ['从源码构建', '工具链、命令与 Windows 打包'], ['使用案例', 'Airy 与手机互联的五个交互演示'], ['使用指南', 'Airy、权限、主题与快捷键']],
@@ -119,13 +119,25 @@
   let lang = root.dataset.lang || store('lang') || (navigator.language.startsWith('zh') ? 'zh' : 'en');
   let theme = THEMES.includes(store('theme')) ? store('theme') : 'blue';
   const platform = navigator.userAgentData?.platform || navigator.platform || '';
-  const os = /android/i.test(navigator.userAgent) ? 'android' : /mac/i.test(platform) ? 'mac' : /linux|x11/i.test(platform) ? 'linux' : 'win';
+  const device = platform + ' ' + navigator.userAgent;
+  const os = /harmonyos|openharmony|\bohos\b/i.test(device) ? 'ohos'
+    : /iphone|ipad|ipod/i.test(device) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios'
+    : /android/i.test(device) ? 'android' : /mac/i.test(platform) ? 'mac' : /linux|x11/i.test(platform) ? 'linux' : 'win';
+  const guide = link('blob/main/ohos/README.md');
+  const cards = $('#osCards');
+  const primary = $('#os-' + os);
+  cards.prepend(primary);
+  $$('.os', cards).forEach((card, index) => {
+    card.style.setProperty('--i', index);
+    card.classList.toggle('main', card === primary);
+    $('a', card).className = card === primary ? 'btn big' : 'more';
+  });
   // The head script already set data-scheme from the stored choice or the system.
   const night = matchMedia('(prefers-color-scheme: dark)');
   let scheme = root.dataset.scheme === 'dark' ? 'dark' : 'light';
   // The newest release names the version, the arm64 APK and each platform's main package size in bytes.
   // Until GitHub answers, or when it cannot, the page uses the cached or built-in values.
-  const PACKAGES = { win: '-windows-x64-setup.exe', mac: '-macos-universal.dmg', linux: '-linux-x64.AppImage', android: '-android-arm64-v8a.apk' };
+  const PACKAGES = { win: '-windows-x64-setup.exe', mac: '-macos-universal.dmg', linux: '-linux-x64.AppImage', android: '-android-arm64-v8a.apk', ios: '-ios-unsigned.ipa' };
   let release = { version: '0.3.2', apk: '', sizes: { win: 23855510, mac: 57541986, linux: 24611320, android: 46951941 }, at: 0 };
   try { Object.assign(release, JSON.parse(store('release'))); } catch {}
   let tour = 0, mode = 1, dark = scheme === 'dark', toured = false, chatSeen = false, timers = [];
@@ -216,10 +228,10 @@
   function showRelease() {
     const t = T[lang], latest = link('releases/latest');
     $('#fine').innerHTML = t.fine.replace('{v}', `<a href="${latest}">${release.version}</a>`);
-    $('#dl').href = os === 'android' && release.apk || latest;
-    $('#dlAndroid').href = release.apk || latest;
+    $('#dl').href = os === 'ohos' ? guide : os === 'android' && release.apk || latest;
+    $('#os-android a').href = release.apk || latest;
     const size = release.sizes[os];
-    $('#mainB').textContent = size ? t.sizeB.replace('{s}', `${Math.round(size / 1048576)} MiB`) : t.getB;
+    if (os !== 'ohos') $('a', primary).textContent = size ? t.sizeB.replace('{s}', `${Math.round(size / 1048576)} MiB`) : t.getB;
   }
 
   function render() {
@@ -229,8 +241,6 @@
     $$('[data-i]').forEach((el) => (el.innerHTML = t[el.dataset.i]));
     $('#lang').textContent = lang === 'zh' ? 'EN' : '中文';
     $('#dlLabel').textContent = t.dl[os];
-    $('#dlAndroid').innerHTML = `${SshairyMock.icon('phone', 20)}<span>${t.dlAlt}</span>`;
-    $('#dlAndroid').hidden = os === 'android';
     $$('img[data-brand^="wordmark"]').forEach((img) => (img.dataset.brand = scheme === 'dark' ? 'wordmark-dark' : 'wordmark'));
     $('#chat').dataset.mode = scheme;
     $('#phones').innerHTML = [{ screen: 'link', approval: 1 }, { screen: 'term', draft: '' }].map((o) => `<div>${SshairyMock.part('phone', lang, { ...o, mode: scheme })}</div>`).join('');
@@ -264,13 +274,6 @@
       const local = to.endsWith('.html');
       return `<a class="doc" style="--i:${i}" href="${local ? to : link(to)}"><b>${title}</b><span>${text}</span><em>${local ? t.watch : t.read} →</em></a>`;
     }).join('');
-    // The visitor's platform leads the download cards.
-    const latest = link('releases/latest');
-    $('#osCards').innerHTML = [['win', 'Windows', t.winP], ['mac', 'macOS', t.macP], ['linux', 'Linux', t.linuxP], ['android', 'Android', t.androidP]]
-      .sort((a, b) => (b[0] === os) - (a[0] === os))
-      .map(([key, name, text], i) => key === os
-        ? `<article class="os main" style="--i:${i}"><h3>${name}</h3><p>${text}</p><a class="btn big" id="mainB" href="${latest}"></a></article>`
-        : `<article class="os" style="--i:${i}"><h3>${name}</h3><p>${text}</p><a class="more" href="${latest}">${t.osB}</a></article>`).join('');
     showRelease();
     $('#steps').innerHTML = `git clone ${REPO}.git\ncd sshairy\nflutter pub get\nflutter run -d windows  <span class="c">${t.or}</span>`;
     $('#copy').textContent = t.copy;

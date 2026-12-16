@@ -1,6 +1,6 @@
 # Sshairy
 
-> Lightweight SSH. Powered by AI. A native, open-source (MIT) SSH client for Windows, macOS, Linux and Android, built with Dart and Flutter — no Chromium, no WebView, single native process.
+> Lightweight SSH. Powered by AI. A native, open-source (MIT) SSH client for Windows, macOS, Linux, Android and iOS, with experimental HarmonyOS source support, built with Dart and Flutter — no Chromium, no WebView, single native process.
 
 Sshairy combines tabbed & split SSH terminals, dual-pane SFTP, local/remote/dynamic port forwarding, agentless SSH server monitoring, built-in AI assistant (**Airy** with 42 tools + inline terminal tasks + ghost-text completion + one-click command fixes), **MCP / Skill** integration for external AI coding agents, and **Device Link** (end-to-end encrypted desktop-to-phone mirroring, proxy connections, file transfer, config sync and remote approvals).
 
@@ -16,7 +16,7 @@ Sshairy combines tabbed & split SSH terminals, dual-pane SFTP, local/remote/dyna
 
 - **Name**: Sshairy (SSH + Airy)
 - **Category**: Lightweight native cross-platform SSH client, SFTP client, AI terminal, MCP server for SSH
-- **Platforms**: Windows x64 (installer & portable EXE), macOS Universal (Apple silicon & Intel DMG/ZIP, early build), Linux x64 (AppImage & .deb, early build), Android 8.0+ (`arm64-v8a`, `armeabi-v7a`, `x86_64` APK preview); iOS pending
+- **Platforms**: Windows x64 (installer & portable EXE), macOS Universal (Apple silicon & Intel DMG/ZIP, early build), Linux x64 (AppImage & .deb, early build), Android 8.0+ (`arm64-v8a`, `armeabi-v7a`, `x86_64` APK preview); iOS 15+ (unsigned IPA), HarmonyOS 5.0.5+ (experimental source only)
 - **Tech Stack**: Dart & Flutter (native AOT, single process, no Electron, no Chromium, no WebView)
 - **License**: MIT License, free and open-source
 - **Measured Performance (Windows baseline vs. 9 popular SSH clients)**:

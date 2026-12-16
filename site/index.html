@@ -5,9 +5,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sshairy · Lightweight Native SSH Client Powered by AI</title>
-<meta name="description" content="Sshairy is a free, open-source (MIT) lightweight native SSH client for Windows, macOS, Linux and Android. Built with Flutter (0.62 s startup, 131 MiB idle, no Chromium) with terminals, dual-pane SFTP, tunnels, server monitoring, Airy AI (42 tools + MCP) and encrypted phone link.">
-<meta name="keywords" content="Sshairy, lightweight SSH client, AI SSH client, Flutter SSH client, open source SSH client, SFTP client, MCP SSH server, Claude Code SSH, FinalShell alternative, Termius alternative, Tabby alternative, Netcatty alternative, Android SSH client">
+<title>Sshairy · Lightweight SSH. Six platforms.</title>
+<meta name="description" content="Sshairy is a free, open-source (MIT) lightweight native SSH client for Windows, macOS, Linux, Android and iOS, with experimental HarmonyOS source support. Built with Flutter (0.62 s startup, 131 MiB idle, no Chromium) with terminals, dual-pane SFTP, tunnels, server monitoring, Airy AI (42 tools + MCP) and encrypted phone link.">
+<meta name="keywords" content="Sshairy, lightweight SSH client, AI SSH client, Flutter SSH client, open source SSH client, SFTP client, MCP SSH server, Claude Code SSH, FinalShell alternative, Termius alternative, Tabby alternative, Netcatty alternative, Android SSH client, iOS SSH client, HarmonyOS SSH">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
 <meta name="author" content="Marchen">
 <link rel="canonical" href="https://sshairy.marchen.top/">
@@ -20,14 +20,14 @@
 <meta property="og:url" content="https://sshairy.marchen.top/">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
-<meta property="og:title" content="Sshairy · Lightweight SSH. Powered by AI.">
+<meta property="og:title" content="Sshairy · Lightweight SSH. Six platforms.">
 <meta property="og:description" content="Native SSH terminals, dual-pane SFTP, port forwarding, agentless monitoring, Airy AI with 42 tools &amp; MCP, and encrypted phone link in one 131 MiB process.">
 <meta property="og:image" content="https://sshairy.marchen.top/media/poster-en.jpg">
 <meta property="og:image:width" content="1920">
 <meta property="og:image:height" content="1080">
 <meta property="og:image:alt" content="Sshairy lightweight native SSH client interface with Airy AI and performance overview">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Sshairy · Lightweight SSH. Powered by AI.">
+<meta name="twitter:title" content="Sshairy · Lightweight SSH. Six platforms.">
 <meta name="twitter:description" content="0.62 s startup, 131 MiB idle, 27 MiB download, 1 native process. SSH terminals, SFTP, monitoring, Airy AI, MCP and encrypted phone link.">
 <meta name="twitter:image" content="https://sshairy.marchen.top/media/poster-en.jpg">
 <meta name="twitter:image:alt" content="Sshairy lightweight native SSH client overview">
@@ -42,7 +42,7 @@
       "name": "Sshairy",
       "url": "https://sshairy.marchen.top/",
       "inLanguage": ["en", "zh-Hans"],
-      "description": "Official website of Sshairy, a lightweight open-source native SSH client powered by AI for Windows, macOS, Linux and Android."
+      "description": "Official website of Sshairy, a lightweight open-source native SSH client powered by AI for Windows, macOS, Linux, Android and iOS, with experimental HarmonyOS source support."
     },
     {
       "@type": "SoftwareApplication",
@@ -51,7 +51,7 @@
       "alternateName": ["Sshairy SSH", "Sshairy Client"],
       "applicationCategory": "DeveloperApplication",
       "applicationSubCategory": "SSH Client",
-      "operatingSystem": "Windows 10+, macOS, Linux, Android 8.0+",
+      "operatingSystem": "Windows 10+, macOS, Linux, Android 8.0+, iOS 15+, HarmonyOS 5.0.5+ (experimental)",
       "softwareVersion": "0.3.2",
       "url": "https://sshairy.marchen.top/",
       "downloadUrl": "https://github.com/Marchen-orz/sshairy/releases/latest",
@@ -102,7 +102,7 @@
           "name": "What is Sshairy?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Sshairy is a free, MIT open-source lightweight SSH client for Windows, macOS, Linux and Android built with Dart and Flutter. It runs as one native process without Chromium or WebView and unifies SSH terminals, dual-pane SFTP, port forwarding, agentless server monitoring, Airy AI (42 tools), MCP server support and encrypted desktop-to-phone Device Link."
+            "text": "Sshairy is a free, MIT open-source lightweight SSH client for Windows, macOS, Linux, Android and iOS, with experimental HarmonyOS source support. It runs as one native process without Chromium or WebView and unifies SSH terminals, dual-pane SFTP, port forwarding, agentless server monitoring, Airy AI (42 tools), MCP server support and encrypted desktop-to-phone Device Link."
           }
         },
         {
@@ -165,14 +165,22 @@
   <div class="air"></div>
   <div class="wrap">
     <img class="mascot" data-brand="default" src="assets/brand/blue/default.webp" alt="">
-    <h1><span data-i="h1a">Lightweight SSH.</span><br><span class="k-grad" data-i="h1b">Powered by AI.</span></h1>
-    <p class="lede" data-i="lede">Terminals, SFTP, tunnels and server monitoring in one modern native window. Airy works right in your terminal, and your phone links in to mirror sessions and approve actions.</p>
+    <h1><span data-i="h1a">Lightweight SSH.</span><br><span class="k-grad" data-i="h1b">Six platforms.</span></h1>
+    <p class="lede" data-i="lede">Connect from your phone or pick up a desktop session. Airy suggests commands and helps fix errors in your terminal.</p>
+    <div class="platforms">
+      <a href="#os-win"><img src="assets/platforms/win.svg" width="28" height="28" alt="">Windows</a>
+      <a href="#os-mac"><img src="assets/platforms/mac.svg" width="28" height="28" alt="">macOS</a>
+      <a href="#os-linux"><img src="assets/platforms/linux.svg" width="28" height="28" alt="">Linux</a>
+      <a href="#os-android"><img src="assets/platforms/android.svg" width="28" height="28" alt="">Android</a>
+      <a href="#os-ios"><img src="assets/platforms/ios.svg" width="28" height="28" alt="">iOS</a>
+      <a href="#os-ohos"><img src="assets/platforms/ohos.svg" width="28" height="28" alt="">HarmonyOS</a>
+    </div>
     <div class="cta">
       <a class="btn big" id="dl" href="https://github.com/Marchen-orz/sshairy/releases/latest"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span id="dlLabel">Download for Windows</span></a>
-      <a class="btn big ghost" id="dlAndroid" href="https://github.com/Marchen-orz/sshairy/releases/latest">Android</a>
+      <a class="btn big ghost" href="#download" data-i="allPlatforms">All platforms</a>
       <a class="btn big ghost" data-href="" href="https://github.com/Marchen-orz/sshairy" data-i="src">View source</a>
     </div>
-    <p class="fine" id="fine">Preview <a href="https://github.com/Marchen-orz/sshairy/releases/latest">0.3.2</a> · Windows, macOS, Linux and Android · MIT License</p>
+    <p class="fine" id="fine">Preview <a href="https://github.com/Marchen-orz/sshairy/releases/latest">0.3.2</a> · HarmonyOS · experimental source build · MIT License</p>
   </div>
   <div class="wrap stats" id="stats">
     <div class="stat"><b><span data-n="0.62">0.62</span><small>s</small></b><span>to open</span></div>
@@ -193,7 +201,7 @@
       <div class="feat"><h3>Move files</h3><p>Dual-pane SFTP, transfer queues, resumable transfers, conflict handling and external editing.</p></div>
       <div class="feat"><h3>Keep watch</h3><p>CPU, memory, disk and processes over SSH, with nothing to install on the server.</p></div>
       <div class="feat"><h3>Reach further</h3><p>Local, remote and dynamic port forwarding. Snippets, 1,453 shell specs and AI ghost text after the cursor.</p></div>
-      <div class="feat"><h3>Go mobile</h3><p>An Android preview with a touch terminal, SFTP and Airy. Link it to your desktop to mirror sessions and proxy connections.</p></div>
+      <div class="feat"><h3>Go mobile</h3><p>The Android and iOS previews include a touch terminal, SFTP and Airy. Mirror desktop sessions or connect through your computer.</p></div>
     </div>
   </div>
 </section>
@@ -275,11 +283,13 @@
 <section class="band mint" id="download" data-pose="sftp-transfer">
   <div class="wrap">
     <h2 class="rv" data-i="getH">Get Sshairy.</h2>
-    <div class="os4 stg" id="osCards">
-      <article class="os main"><h3>Windows</h3><p>Installer or single-file portable app for 64-bit Windows.</p><a class="btn big" id="mainB" href="https://github.com/Marchen-orz/sshairy/releases/latest">Download</a></article>
-      <article class="os"><h3>macOS</h3><p>Universal DMG for Apple silicon and Intel. Early build.</p><a class="more" href="https://github.com/Marchen-orz/sshairy/releases/latest">Download →</a></article>
-      <article class="os"><h3>Linux</h3><p>AppImage and .deb for x64. Early build.</p><a class="more" href="https://github.com/Marchen-orz/sshairy/releases/latest">Download →</a></article>
-      <article class="os"><h3>Android</h3><p>APK for Android 8.0 and later on arm64-v8a, armeabi-v7a or x86_64. Preview.</p><a class="more" href="https://github.com/Marchen-orz/sshairy/releases/latest">Download →</a></article>
+    <div class="platform-cards stg" id="osCards">
+      <article class="os main" id="os-win"><h3>Windows</h3><p data-i="winP">Installer or single-file portable app for 64-bit Windows.</p><a data-i="osB" class="btn big" href="https://github.com/Marchen-orz/sshairy/releases/latest">Download</a></article>
+      <article class="os" id="os-mac"><h3>macOS</h3><p data-i="macP">Universal DMG for Apple silicon and Intel. Early build.</p><a data-i="osB" class="more" href="https://github.com/Marchen-orz/sshairy/releases/latest">Download →</a></article>
+      <article class="os" id="os-linux"><h3>Linux</h3><p data-i="linuxP">AppImage and .deb for x64. Early build.</p><a data-i="osB" class="more" href="https://github.com/Marchen-orz/sshairy/releases/latest">Download →</a></article>
+      <article class="os" id="os-android"><h3>Android</h3><p data-i="androidP">APK for Android 8.0 and later on arm64-v8a, armeabi-v7a or x86_64. Preview.</p><a data-i="osB" class="more" href="https://github.com/Marchen-orz/sshairy/releases/latest">Download →</a></article>
+      <article class="os" id="os-ios"><h3>iOS</h3><p data-i="iosP">Unsigned IPA for iOS 15 or later. Sign it before installation.</p><a data-i="osB" class="more" href="https://github.com/Marchen-orz/sshairy/releases/latest">Download →</a></article>
+      <article class="os" id="os-ohos"><h3>HarmonyOS</h3><p data-i="ohosP">Experimental source build for HarmonyOS 5.0.5 or later. Device testing is pending.</p><a data-i="guide" class="more" href="https://github.com/Marchen-orz/sshairy/blob/main/ohos/README.md">HarmonyOS build guide →</a></article>
     </div>
     <div class="code rv" id="build"><button id="copy" type="button">Copy</button><pre><code id="steps">git clone https://github.com/Marchen-orz/sshairy.git
 cd sshairy
