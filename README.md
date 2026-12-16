@@ -171,7 +171,7 @@ Package a Windows release (the installer needs [Inno Setup 6](https://jrsoftware
 ./tool/package_windows.ps1
 ```
 
-On macOS or Linux, `./tool/package_unix.sh` builds the DMG/ZIP or the AppImage/deb.
+On macOS or Linux, `bash tool/package_unix.sh` builds the DMG/ZIP or the AppImage/deb.
 
 ## License
 

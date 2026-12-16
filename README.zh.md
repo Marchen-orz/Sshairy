@@ -182,7 +182,7 @@ flutter run -d windows
 ./tool/package_windows.ps1
 ```
 
-在 macOS 或 Linux 上运行 `./tool/package_unix.sh`，即可生成 DMG/ZIP 或 AppImage/deb 安装包
+在 macOS 或 Linux 上运行 `bash tool/package_unix.sh`，即可生成 DMG/ZIP 或 AppImage/deb 安装包
 
 ## 许可证
 
