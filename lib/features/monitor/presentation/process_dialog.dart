@@ -14,15 +14,17 @@ import '../domain/stats.dart';
 import 'monitor_widgets.dart';
 
 /// Every process of the host, refreshed with the panel (docs/MODULES.md §8): htop's view, driven by the mouse.
-Future<void> showProcessDialog(BuildContext context, ServerMonitor monitor) => showAppDialog<void>(
+Future<void> showProcessDialog(BuildContext context, ServerMonitor monitor, {Gpu? gpu}) => showAppDialog<void>(
   context: context,
-  builder: (_) => ProcessDialog(monitor: monitor),
+  builder: (_) => ProcessDialog(monitor: monitor, gpu: gpu),
 );
 
-enum _Column { pid, user, cpu, memory, resident, state, threads, elapsed, command }
+enum _Column { pid, user, vram, cpu, memory, resident, state, threads, elapsed, command }
 
 class ProcessDialog extends StatefulWidget {
-  const ProcessDialog({super.key, required this.monitor});
+  const ProcessDialog({super.key, required this.monitor, this.gpu});
+
+  final Gpu? gpu;
 
   final ServerMonitor monitor;
 
@@ -37,7 +39,8 @@ class _ProcessDialogState extends State<ProcessDialog> {
   final _horizontal = ScrollController();
   final _widths = <_Column, double>{};
   final _focus = FocusNode();
-  var _sort = _Column.cpu;
+  late var _sort = widget.gpu == null ? _Column.cpu : _Column.vram;
+  Map<int, int?> _vram = const {};
   var _descending = true;
   var _paused = false;
   int? _selected;
@@ -65,6 +68,7 @@ class _ProcessDialogState extends State<ProcessDialog> {
   static const _defaultWidths = {
     _Column.pid: 64.0,
     _Column.user: 96.0,
+    _Column.vram: 88.0,
     _Column.cpu: 60.0,
     _Column.memory: 60.0,
     _Column.resident: 72.0,
@@ -77,6 +81,7 @@ class _ProcessDialogState extends State<ProcessDialog> {
   static const _minimumWidths = {
     _Column.pid: 56.0,
     _Column.user: 64.0,
+    _Column.vram: 64.0,
     _Column.cpu: 56.0,
     _Column.memory: 56.0,
     _Column.resident: 64.0,
@@ -88,6 +93,7 @@ class _ProcessDialogState extends State<ProcessDialog> {
 
   static const _numeric = {
     _Column.pid,
+    _Column.vram,
     _Column.cpu,
     _Column.memory,
     _Column.resident,
@@ -98,6 +104,7 @@ class _ProcessDialogState extends State<ProcessDialog> {
   String _label(AppLocalizations l, _Column c) => switch (c) {
     _Column.pid => 'PID',
     _Column.user => l.processUser,
+    _Column.vram => l.gpuMemory,
     _Column.cpu => '${l.cpu}%',
     _Column.memory => '${l.memory}%',
     _Column.resident => l.processResident,
@@ -110,6 +117,7 @@ class _ProcessDialogState extends State<ProcessDialog> {
   int _compare(ProcessInfo a, ProcessInfo b) {
     final c = switch (_sort) {
       _Column.pid => a.pid.compareTo(b.pid),
+      _Column.vram => (_vram[a.pid] ?? -1).compareTo(_vram[b.pid] ?? -1),
       _Column.user => (a.owner?.user ?? '').compareTo(b.owner?.user ?? ''),
       _Column.cpu => (a.cpu ?? -1).compareTo(b.cpu ?? -1),
       _Column.memory || _Column.resident => a.residentBytes.compareTo(b.residentBytes),
@@ -133,15 +141,20 @@ class _ProcessDialogState extends State<ProcessDialog> {
   });
 
   List<ProcessInfo> _rows(StatsSnapshot? snap) {
+    if (widget.gpu case final card?) {
+      final current = snap?.sample.gpus.where((g) => g.id == card.id).firstOrNull;
+      _vram = {for (final p in current?.processes ?? const <GpuProcess>[]) p.pid: p.memoryBytes};
+    }
     final query = _search.text.trim().toLowerCase();
     return [
       for (final p in snap?.processes ?? const <ProcessInfo>[])
-        if (query.isEmpty ||
-            '${p.pid}' == query ||
-            p.command.toLowerCase().contains(query) ||
-            p.name.toLowerCase().contains(query) ||
-            (p.owner?.user.toLowerCase().contains(query) ?? false))
-          p,
+        if (widget.gpu == null || _vram.containsKey(p.pid))
+          if (query.isEmpty ||
+              '${p.pid}' == query ||
+              p.command.toLowerCase().contains(query) ||
+              p.name.toLowerCase().contains(query) ||
+              (p.owner?.user.toLowerCase().contains(query) ?? false))
+            p,
     ]..sort(_compare);
   }
 
@@ -237,7 +250,12 @@ class _ProcessDialogState extends State<ProcessDialog> {
     return AppDialog(
       width: min(1100, size.width - 2 * Space.xl),
       icon: Icon(AppIcons.view_list_outlined),
-      title: Text(widget.monitor.name),
+      title: Text(
+        [
+          widget.monitor.name,
+          if (widget.gpu case final g?) [if (g.index != null) '#${g.index}', g.name].join(' '),
+        ].join(' · '),
+      ),
       content: SizedBox(
         height: max(320, size.height * .72),
         child: ListenableBuilder(
@@ -268,9 +286,10 @@ class _ProcessDialogState extends State<ProcessDialog> {
       final available = max(0.0, constraints.maxWidth - gutter);
       final widths = {
         for (final c in _Column.values)
-          c: (_widths[c] ?? _defaultWidths[c]!)
-              .clamp(_minimumWidths[c]!, max(_minimumWidths[c]!, available))
-              .toDouble(),
+          if (c != _Column.vram || widget.gpu != null)
+            c: (_widths[c] ?? _defaultWidths[c]!)
+                .clamp(_minimumWidths[c]!, max(_minimumWidths[c]!, available))
+                .toDouble(),
       };
       final fixed = widths.entries
           .where((entry) => entry.key != _Column.command)
@@ -471,7 +490,7 @@ class _ProcessDialogState extends State<ProcessDialog> {
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
       ),
-      child: Row(children: [for (final c in _Column.values) cell(c)]),
+      child: Row(children: [for (final c in widths.keys) cell(c)]),
     );
   }
 
@@ -508,7 +527,8 @@ class _ProcessDialogState extends State<ProcessDialog> {
         child: Row(
           children: [
             cell(_Column.pid, '${p.pid}', color: scheme.onSurfaceVariant),
-            cell(_Column.user, p.owner?.user ?? ''),
+            cell(_Column.user, p.owner?.user ?? '–'),
+            if (widget.gpu != null) cell(_Column.vram, _vram[p.pid] == null ? '–' : formatShortBytes(_vram[p.pid]!)),
             cell(_Column.cpu, formatCpu(p.cpu), color: hot ? scheme.error : null),
             cell(_Column.memory, (p.memory * 100).toStringAsFixed(1)),
             cell(_Column.resident, formatShortBytes(p.residentBytes)),

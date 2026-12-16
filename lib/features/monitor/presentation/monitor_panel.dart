@@ -276,7 +276,8 @@ class _Content extends ConsumerWidget {
           else if (s.gpus.isEmpty)
             const _Loading()
           else
-            for (final g in s.gpus) _GpuCard(gpu: g, history: monitor.gpuUtilization[g.id] ?? const []),
+            for (final g in s.gpus)
+              _GpuCard(monitor: monitor, gpu: g, history: monitor.gpuUtilization[g.id] ?? const []),
       ],
     );
   }
@@ -665,7 +666,9 @@ class _Rate extends StatelessWidget {
 
 /// One card per graphics card, laid out like the drivers' own panels.
 class _GpuCard extends StatelessWidget {
-  const _GpuCard({required this.gpu, required this.history});
+  const _GpuCard({required this.monitor, required this.gpu, required this.history});
+
+  final ServerMonitor monitor;
 
   final Gpu gpu;
   final List<double> history;
@@ -751,21 +754,31 @@ class _GpuCard extends StatelessWidget {
             for (final p in gpu.processes)
               Tooltip(
                 message: [p.user, p.command ?? p.name].nonNulls.join(' · '),
-                child: SizedBox(
-                  height: 18,
-                  child: Row(
-                    children: [
-                      SizedBox(width: 48, child: Text('${p.pid}', style: muted)),
-                      Expanded(
-                        child: Text(
-                          p.name,
-                          style: theme.textTheme.bodySmall,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                child: InkWell(
+                  onTap: () => showProcessDialog(context, monitor, gpu: gpu),
+                  borderRadius: BorderRadius.circular(Radii.control),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(p.name, style: figures, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(
+                                '${p.pid} · ${p.user ?? '–'}',
+                                style: muted,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      if (p.memoryBytes case final m?) Text(formatShortBytes(m), style: figures),
-                    ],
+                        const SizedBox(width: Space.sm),
+                        Text(p.memoryBytes == null ? '–' : formatShortBytes(p.memoryBytes!), style: figures),
+                      ],
+                    ),
                   ),
                 ),
               ),
