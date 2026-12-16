@@ -29,4 +29,6 @@ Without DevEco Studio, skip the native pub get and HAP steps after preparation. 
 
 手机和平板共用移动工作区。SFTP 与设备互联只能访问应用文档目录，配置另存。凭据由 Asset Store Kit 管理，超出系统限制时保存失败。互联可用配对码，暂未接入扫码、系统文件选择器、生物识别和后台保活。
 
-This target has no published HAP. Native compilation, signing, SSH, SFTP, Device Link and secret persistence still need device verification. Pair by code. QR scanning, system file pickers, biometric lock and background keep-alive are unavailable.
+[GitHub Actions](https://github.com/Marchen-orz/Sshairy/actions/workflows/ohos.yml) 已验证 ARM64 Release 原生打包。成功运行后可在 Artifacts 下载未签名 HAP 和 SHA256SUMS，保留 7 天。安装前需要自行签名，尚未完成真机验证。
+
+The HarmonyOS HAP workflow builds an unsigned ARM64 release, checks the archive, native libraries, ArkTS bytecode and Flutter assets, and retains the HAP and SHA256SUMS for seven days. No signed HAP is published. Signing, SSH, SFTP, Device Link and secret persistence still need device verification. Pair by code. QR scanning, system file pickers, biometric lock and background keep-alive are unavailable.
