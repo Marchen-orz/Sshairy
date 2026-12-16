@@ -396,7 +396,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
               const Center(child: BrandIllustration(pose: BrandPose.security, size: 112)),
               const SizedBox(height: Space.md),
             ],
-            if (isMobilePlatform) ...[
+            if (isAndroidPlatform || isIosPlatform) ...[
               FilledButton.icon(
                 key: const ValueKey('link-scan-qr-button'),
                 style: FilledButton.styleFrom(

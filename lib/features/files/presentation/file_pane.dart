@@ -18,6 +18,7 @@ import '../../../foundation/file_system.dart';
 import '../../../foundation/open_external.dart';
 import '../../../foundation/result.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../platform/device_form_factor.dart';
 import '../../../platform/file_drag_out.dart';
 import '../../../platform/file_drop.dart';
 import '../../connections/api.dart';
@@ -921,11 +922,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
                               if (!b.selected.contains(e.name)) b.select(e.name);
                             }
 
-                            final touch = switch (theme.platform) {
-                              TargetPlatform.android || TargetPlatform.iOS => true,
-                              _ => false,
-                            };
-                            if (touch) {
+                            if (isMobilePlatform) {
                               return LongPressDraggable<FileDrag>(
                                 data: FileDrag(b, targets),
                                 dragAnchorStrategy: pointerDragAnchorStrategy,
