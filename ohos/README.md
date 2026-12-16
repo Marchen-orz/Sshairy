@@ -14,7 +14,7 @@ python -X utf8 tool/prepare_ohos.py $f
 Set-Location build/ohos-workspace
 & $f pub get
 & $f test --no-pub ohos/form_factor_test.dart
-& $f build hap --debug
+& $f build hap --release --no-codesign --target-platform ohos-arm64
 ```
 
 在 DevEco Studio 打开生成目录下的 ohos 工程，配置本地签名后运行。每次修改源码后从仓库根目录重新准备工作区，生成目录内的改动可能被覆盖。不要提交证书或签名配置。

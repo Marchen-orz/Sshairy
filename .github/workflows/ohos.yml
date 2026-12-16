@@ -1,0 +1,75 @@
+name: HarmonyOS HAP
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ohos.yml'
+      - 'ohos/**'
+      - 'tool/prepare_ohos.py'
+      - 'lib/**'
+      - 'assets/**'
+      - 'pubspec.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ohos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      FLUTTER_OHOS_STORAGE_BASE_URL: https://repo.huaweicloud.com/flutter-ohos
+      FLUTTER_REF: 61dd07a40bf7eaadbc296753584f4e2524bbaf9d
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch community Flutter 3.47.9 with its version tag
+        run: |
+          sdk="$RUNNER_TEMP/flutter-ohos"
+          git init -q "$sdk"
+          git -C "$sdk" fetch --depth=110 https://gitcode.com/openharmony-sig/flutter_flutter.git \
+            "$FLUTTER_REF" tag 3.47.9+ohos-0.0.1-canary
+          git -C "$sdk" checkout -q --detach "$FLUTTER_REF"
+          git -C "$sdk" describe --tags
+          echo "$sdk/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: ErBWs/setup-ohos@4dbb63025116eb6165ceac58a4bf47cbdc5ac721 # v2
+        with:
+          version: '6.1.1.280'
+          cache: true
+      - name: Prepare isolated Flutter dependencies
+        run: python3 tool/prepare_ohos.py "$(command -v flutter)"
+      - name: Test mobile layouts and build unsigned ARM64 release
+        working-directory: build/ohos-workspace
+        run: |
+          flutter pub get
+          flutter test --no-pub ohos/form_factor_test.dart
+          flutter build hap --no-pub --release --no-codesign --target-platform ohos-arm64
+      - name: Verify HAP contents and checksum
+        working-directory: build/ohos-workspace/ohos/entry/build/default/outputs/default
+        run: |
+          hap=entry-default-unsigned.hap
+          unzip -tq "$hap"
+          unzip -Z1 "$hap" > entries.txt
+          for entry in module.json ets/modules.abc libs/arm64-v8a/libapp.so libs/arm64-v8a/libflutter.so resources/rawfile/flutter_assets/AssetManifest.bin; do
+            grep -Fx "$entry" entries.txt || { echo "::error::Missing $entry"; exit 1; }
+          done
+          sha256sum "$hap" | tee SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sshairy-ohos-arm64-unsigned
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            build/ohos-workspace/ohos/entry/build/default/outputs/default/entry-default-unsigned.hap
+            build/ohos-workspace/ohos/entry/build/default/outputs/default/SHA256SUMS
