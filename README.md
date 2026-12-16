@@ -1,23 +1,22 @@
 <div align="center">
 
-<img src="media/cover.png" alt="Sshairy. Lightweight SSH. Powered by AI. 0.62 s to open, 131 MiB at idle, 27 MiB to download, one process." width="100%">
+<img src="media/cover.png" alt="Sshairy · Windows / macOS / Linux / Android / iOS / HarmonyOS (experimental)" width="100%">
 
 [Website](https://sshairy.marchen.top/) · [Use cases](#use-cases) · [Features](#features) · [Airy](#airy) · [Device Link](#device-link) · [Themes](#themes) · [Performance](#performance) · [Why](#why) · [Get Sshairy](#get-sshairy) · [中文](README.zh.md)
 
-![Preview](https://img.shields.io/badge/preview-0.3.2-2E6EF7?style=flat-square&labelColor=1F3A5F)
-![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-2E6EF7?style=flat-square&labelColor=1F3A5F)
+![Preview](https://img.shields.io/badge/preview-0.4.4-2E6EF7?style=flat-square&labelColor=1F3A5F)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS%20%7C%20HarmonyOS%20%28experimental%29-2E6EF7?style=flat-square&labelColor=1F3A5F)
 [![Flutter](https://img.shields.io/badge/Flutter-native-5AB6FF?style=flat-square&labelColor=1F3A5F)](https://flutter.dev)
 ![AI](https://img.shields.io/badge/AI-Airy-3CC9A7?style=flat-square&labelColor=1F3A5F)
 [![LINUX DO](https://img.shields.io/badge/community-LINUX%20DO-F5A623?style=flat-square&labelColor=1F3A5F)](https://linux.do)
 
 </div>
 
-**Sshairy** is a lightweight SSH client for **Windows, macOS, Linux and Android**, built with Dart and Flutter. On the desktop, terminals, SFTP, tunnels and server monitoring share one native window with tabs, splits and panels. On Android, a touch terminal connects on its own, or links to your computer to mirror its sessions.
+**Sshairy** is a cross-platform SSH client for **Windows, macOS, Linux, Android and iOS**, with **experimental HarmonyOS support from source**. Manage multiple servers in split panes on your desktop. On your phone, connect directly or mirror a running desktop session with Device Link.
 
 - **AI in the terminal.** Ask at the prompt and Airy works through it in ✦ lines, filling in each command for you to run. A failed command gets a fix icon, and completions arrive as ghost text after the cursor.
 - **Your phone, linked in.** Mirror desktop sessions, connect through the desktop, move files and approve Airy's actions from your phone.
 - **One toolset, any client.** Airy's 42 tools also serve Claude Code, Codex and other MCP clients once you allow them.
-- **Light by design.** 0.62 s to open, 131 MiB at idle, a 27 MiB download and one native process, with no Chromium, no WebView and no browser runtime.
 
 <img src="media/preview.gif" alt="A short tour of Sshairy: fast startup, one window for every server, ghost-text completion, an inline AI task, Airy approvals, Device Link, themes and measured performance." width="100%">
 
@@ -56,7 +55,7 @@ Away from your desk, your phone mirrors the desktop terminal. When Airy asks to 
 <tr><td><b>Keep watch</b></td><td>CPU, memory, disk and process monitoring over SSH, with nothing to install on the server.</td></tr>
 <tr><td><b>Reach further</b></td><td>Local, remote and dynamic port forwarding. Saved snippets, 1,453 shell completion specs and AI ghost text.</td></tr>
 <tr><td><b>Stay in control</b></td><td>Modern native interface with fluid tabs, splits and panels. Host-key verification, OS-backed credential storage, English and Chinese interfaces, customizable shortcuts.</td></tr>
-<tr><td><b>Go mobile</b></td><td>Android preview with a full-screen touch terminal, command drafts, dual-pane SFTP, Airy, background keep-alive and a biometric lock.</td></tr>
+<tr><td><b>Go mobile</b></td><td>Android and iOS previews include a touch terminal, command drafts, dual-pane SFTP, Airy and biometric lock. Android also supports background keep-alive.</td></tr>
 </table>
 
 ## Airy
@@ -154,7 +153,8 @@ Download builds on [GitHub Releases](https://github.com/Marchen-orz/sshairy/rele
 | macOS (Apple silicon and Intel) | Universal DMG or ZIP, early build |
 | Linux x64 | AppImage or `.deb`, early build |
 | Android 8.0+ | Preview APKs for `arm64-v8a`, `armeabi-v7a`, and `x86_64` |
-| iOS | Pending |
+| iOS 15+ | Unsigned IPA, requires signing before installation |
+| HarmonyOS 5.0.5+ (API 17) | [Experimental source build](ohos/README.md), unverified on devices. No prebuilt HAP. |
 
 Desktop packages lack distribution signing. Windows SmartScreen may warn on first launch (More info → Run anyway). On macOS, right-click the app and choose Open, or allow it in System Settings → Privacy & Security. The Android preview APK uses a development signature.
 

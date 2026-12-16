@@ -1,23 +1,22 @@
 <div align="center">
 
-<img src="media/zh/cover.png" alt="Sshairy：轻量 SSH，AI 加持，0.62 秒启动，131 MiB 空闲内存，27 MiB 下载体积，单进程运行" width="100%">
+<img src="media/zh/cover.png" alt="Sshairy · Windows / macOS / Linux / Android / iOS / HarmonyOS（实验性）" width="100%">
 
 [官网](https://sshairy.marchen.top/zh/) · [使用场景](#使用场景) · [功能](#功能) · [Airy](#airy) · [手机互联](#手机互联) · [主题](#主题) · [性能](#性能) · [初衷](#初衷) · [获取](#获取) · [English](README.md)
 
 ![预览版](https://img.shields.io/badge/preview-0.4.4-2E6EF7?style=flat-square&labelColor=1F3A5F)
-![平台](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-2E6EF7?style=flat-square&labelColor=1F3A5F)
+![平台](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS%20%7C%20HarmonyOS%20%28experimental%29-2E6EF7?style=flat-square&labelColor=1F3A5F)
 [![Flutter](https://img.shields.io/badge/Flutter-native-5AB6FF?style=flat-square&labelColor=1F3A5F)](https://flutter.dev)
 ![AI](https://img.shields.io/badge/AI-Airy-3CC9A7?style=flat-square&labelColor=1F3A5F)
 [![LINUX DO](https://img.shields.io/badge/community-LINUX%20DO-F5A623?style=flat-square&labelColor=1F3A5F)](https://linux.do)
 
 </div>
 
-**Sshairy** 是一款面向 **Windows、macOS、Linux、Android 和 iOS** 的轻量 SSH 客户端，基于 Dart 与 Flutter 构建。电脑端在同一个原生窗口中集成了终端、SFTP、端口转发与服务器监控，支持多标签页、分屏与侧边面板；手机端既可用触控终端直连 SSH，也能与电脑互联，实时镜像电脑上的会话。
+**Sshairy** 是一款跨平台 SSH 客户端，覆盖 **Windows、macOS、Linux、Android、iOS**，并提供 **HarmonyOS（鸿蒙）实验性源码适配**。在电脑上用分屏终端管理多台服务器，在手机上直接连接，或通过设备互联接手电脑上的会话。
 
 - **AI 就在终端里**：在终端提示符下直接输入需求，Airy 会以 ✦ 行分步说明并将命令填好等你回车；命令执行失败时行旁会出现修复图标，输入时补全建议会以灰字直接接在光标后
 - **手机随时接手**：镜像电脑会话、通过电脑代理连接主机、双向互传文件，Airy 的操作请求在手机上一点即可批准
 - **一套工具，多个客户端**：Airy 内置的 42 个工具经你授权后，同样可供 Claude Code、Codex 等 MCP 客户端调用
-- **极致轻量**：0.62 秒启动、空闲内存 131 MiB、下载体积 27 MiB、单原生进程运行；不依赖 Chromium，不套壳 WebView，也不附带浏览器运行时
 
 <table>
 <tr>
@@ -166,6 +165,7 @@ Sshairy 花了我不少心血，也借鉴了同类软件里做得好的地方。
 | Linux x64 | AppImage 或 `.deb`（早期构建） |
 | Android 8.0 及以上 | 提供 `arm64-v8a`、`armeabi-v7a` 和 `x86_64` 三种架构的预览版 APK |
 | iOS 15 及以上 | 未签名 `.ipa`（需自行签名或通过侧载工具安装） |
+| HarmonyOS 5.0.5+ (API 17) | [实验性源码构建](ohos/README.md)，尚未验证真机，无预编译 HAP |
 
 桌面端安装包暂未进行代码签名。Windows 首次运行时可能触发 SmartScreen 提示（点击「更多信息 → 仍要运行」即可）；macOS 可右键点击应用选择「打开」，或在「系统设置 → 隐私与安全性」中放行；Android 预览版 APK 使用开发签名，iOS 提供未签名 `.ipa`，需自行签名安装。
 
