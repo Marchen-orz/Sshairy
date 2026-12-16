@@ -26,7 +26,11 @@ def resolve():
                    cwd=work, env=dict(os.environ, FLUTTER_ROOT=str(sdk)), check=True)
 
 
-subprocess.run([flutter, "--version"], check=True)
+# A fresh SDK needs sky_engine before the first direct Dart dependency resolution.
+if not args.offline:
+    subprocess.run([flutter, "precache", "--universal", "--ohos"], check=True)
+else:
+    subprocess.run([flutter, "--version"], check=True)
 for name in ["pubspec.yaml", "pubspec.lock", "l10n.yaml", "analysis_options.yaml"]:
     shutil.copy2(root / name, work / name)
 for name in ["lib", "assets", "ohos"]:

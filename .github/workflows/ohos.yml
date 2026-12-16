@@ -30,7 +30,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/cache/restore@v4
+        id: flutter-cache
+        with:
+          path: ${{ runner.temp }}/flutter-ohos
+          key: flutter-ohos-${{ runner.os }}-${{ runner.arch }}-${{ env.FLUTTER_REF }}
       - name: Fetch community Flutter 3.47.9 with its version tag
+        if: steps.flutter-cache.outputs.cache-hit != 'true'
         run: |
           sdk="$RUNNER_TEMP/flutter-ohos"
           git init -q "$sdk"
@@ -38,7 +44,7 @@ jobs:
             "$FLUTTER_REF" tag 3.47.9+ohos-0.0.1-canary
           git -C "$sdk" checkout -q --detach "$FLUTTER_REF"
           git -C "$sdk" describe --tags
-          echo "$sdk/bin" >> "$GITHUB_PATH"
+      - run: echo "$RUNNER_TEMP/flutter-ohos/bin" >> "$GITHUB_PATH"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -49,6 +55,11 @@ jobs:
           cache: true
       - name: Prepare isolated Flutter dependencies
         run: python3 tool/prepare_ohos.py "$(command -v flutter)"
+      - uses: actions/cache/save@v4
+        if: steps.flutter-cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/flutter-ohos
+          key: ${{ steps.flutter-cache.outputs.cache-primary-key }}
       - name: Test mobile layouts and build unsigned ARM64 release
         working-directory: build/ohos-workspace
         run: |
