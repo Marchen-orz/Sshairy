@@ -1,8 +1,8 @@
 # HarmonyOS · 实验性源码构建
 
-使用 [OpenHarmony-SIG Flutter](https://gitcode.com/openharmony-sig/flutter_flutter/tree/oh-3.47.9-candidate.0) 3.47.9（Dart 3.13.7）、Python 3.10+ 和 DevEco Studio，安装 HarmonyOS API 17 SDK。按社区说明配置 HOS_SDK_HOME、JDK、Node、ohpm、hvigor 和 hdc。请保留 Git 标签，浅克隆可能使 Flutter 版本被识别为 0.0.0。
+使用 [OpenHarmony-SIG Flutter](https://gitcode.com/openharmony-sig/flutter_flutter/tree/oh-3.47.9-candidate.0) 3.47.9（Dart 3.13.7）、Python 3.10+ 和 DevEco Studio，安装 HarmonyOS API 26 SDK（最低兼容 API 17）。按社区说明配置 HOS_SDK_HOME、JDK、Node、ohpm、hvigor 和 hdc。请保留 Git 标签，浅克隆可能使 Flutter 版本被识别为 0.0.0。
 
-Use the community SDK alongside upstream Flutter. Install DevEco Studio with HarmonyOS API 17 and configure the native tools following the SDK guide. Run these PowerShell commands from the repository root. Adjust the SDK path for your machine.
+Use the community SDK alongside upstream Flutter. Install DevEco Studio with HarmonyOS API 26 and JDK 21, then configure the native tools following the SDK guide. Run these PowerShell commands from the repository root. Adjust the SDK path for your machine.
 
 ```powershell
 git clone --branch oh-3.47.9-candidate.0 --single-branch https://gitcode.com/openharmony-sig/flutter_flutter.git D:/dev/flutter-ohos
