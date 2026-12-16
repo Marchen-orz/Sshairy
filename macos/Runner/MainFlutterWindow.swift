@@ -1,7 +1,7 @@
 import Cocoa
 import FlutterMacOS
 
-// Flutter 3.47's macOS engine reads these Objective-C getters on its project. Recheck when upgrading Flutter.
+// shortcut: Flutter 3.47's macOS engine reads these Objective-C getters on its project; recheck when upgrading Flutter.
 final class RendererProject: FlutterDartProject {
   private let impeller: Bool
 
