@@ -4400,6 +4400,18 @@ abstract class AppLocalizations {
   /// **'Memory clock'**
   String get gpuMemoryClock;
 
+  /// No description provided for @allProcesses.
+  ///
+  /// In en, this message translates to:
+  /// **'All processes'**
+  String get allProcesses;
+
+  /// No description provided for @allGpus.
+  ///
+  /// In en, this message translates to:
+  /// **'All GPUs'**
+  String get allGpus;
+
   /// No description provided for @gpuMemory.
   ///
   /// In en, this message translates to:

@@ -737,6 +737,8 @@
   "gpuFan": "风扇",
   "gpuCoreClock": "核心频率",
   "gpuMemoryClock": "显存频率",
+  "allProcesses": "所有进程",
+  "allGpus": "所有显卡",
   "gpuMemory": "显存",
   "importHosts": "导入主机",
   "importFromFile": "从文件导入",

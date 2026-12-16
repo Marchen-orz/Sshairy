@@ -2322,6 +2322,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gpuMemoryClock => '显存频率';
 
   @override
+  String get allProcesses => '所有进程';
+
+  @override
+  String get allGpus => '所有显卡';
+
+  @override
   String get gpuMemory => '显存';
 
   @override

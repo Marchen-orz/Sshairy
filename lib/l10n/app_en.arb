@@ -788,6 +788,8 @@
   "gpuFan": "Fan",
   "gpuCoreClock": "Core clock",
   "gpuMemoryClock": "Memory clock",
+  "allProcesses": "All processes",
+  "allGpus": "All GPUs",
   "gpuMemory": "VRAM",
   "importHosts": "Import hosts",
   "importFromFile": "From file",

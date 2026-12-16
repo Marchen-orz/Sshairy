@@ -124,7 +124,9 @@ class ServerMonitor extends ChangeNotifier {
     }
   }
 
-  /// The graphics queries are slower than the rest, so they run only while the GPU page is shown.
+  // Process dialogs offer per-card filters even when opened from the system page.
+  bool get _queryGpu => _gpuVisible || (_processViews > 0 && (snapshot?.sample.gpuVendors.isNotEmpty ?? false));
+
   set gpuVisible(bool value) {
     if (value == _gpuVisible) return;
     _gpuVisible = value;
@@ -247,9 +249,9 @@ class ServerMonitor extends ChangeNotifier {
     _executions.add(cancel);
     try {
       if (_remote case final sample?) {
-        return await sample(processes: _processViews > 0, gpu: _gpuVisible, cancel: cancel);
+        return await sample(processes: _processViews > 0, gpu: _queryGpu, cancel: cancel);
       }
-      final actual = command ?? statsCommand(processes: _processViews > 0, gpu: _gpuVisible);
+      final actual = command ?? statsCommand(processes: _processViews > 0, gpu: _queryGpu);
       if (_local case final local?) {
         return await local.exec(actual, limit: limit, timeout: _timeout, cancel: cancel);
       }

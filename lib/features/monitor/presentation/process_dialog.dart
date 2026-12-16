@@ -39,7 +39,10 @@ class _ProcessDialogState extends State<ProcessDialog> {
   final _horizontal = ScrollController();
   final _widths = <_Column, double>{};
   final _focus = FocusNode();
-  late var _sort = widget.gpu == null ? _Column.cpu : _Column.vram;
+  static const _processes = 'processes', _allGpus = 'gpus';
+  late String _scope = widget.gpu == null ? _processes : 'gpu:${widget.gpu!.id}';
+  bool get _showVram => _scope != _processes;
+  late var _sort = _showVram ? _Column.vram : _Column.cpu;
   Map<int, int?> _vram = const {};
   var _descending = true;
   var _paused = false;
@@ -141,14 +144,21 @@ class _ProcessDialogState extends State<ProcessDialog> {
   });
 
   List<ProcessInfo> _rows(StatsSnapshot? snap) {
-    if (widget.gpu case final card?) {
-      final current = snap?.sample.gpus.where((g) => g.id == card.id).firstOrNull;
-      _vram = {for (final p in current?.processes ?? const <GpuProcess>[]) p.pid: p.memoryBytes};
+    if (_showVram) {
+      _vram = {};
+      for (final card in snap?.sample.gpus ?? const <Gpu>[]) {
+        if (_scope != _allGpus && _scope != 'gpu:${card.id}') continue;
+        for (final p in card.processes) {
+          // A partial sum would understate usage when a driver reports N/A.
+          final bytes = p.memoryBytes;
+          _vram.update(p.pid, (old) => old == null || bytes == null ? null : old + bytes, ifAbsent: () => bytes);
+        }
+      }
     }
     final query = _search.text.trim().toLowerCase();
     return [
       for (final p in snap?.processes ?? const <ProcessInfo>[])
-        if (widget.gpu == null || _vram.containsKey(p.pid))
+        if (!_showVram || _vram.containsKey(p.pid))
           if (query.isEmpty ||
               '${p.pid}' == query ||
               p.command.toLowerCase().contains(query) ||
@@ -243,42 +253,91 @@ class _ProcessDialogState extends State<ProcessDialog> {
     return KeyEventResult.ignored;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final size = MediaQuery.sizeOf(context);
-    return AppDialog(
-      width: min(1100, size.width - 2 * Space.xl),
-      icon: Icon(AppIcons.view_list_outlined),
-      title: Text(
-        [
-          widget.monitor.name,
-          if (widget.gpu case final g?) [if (g.index != null) '#${g.index}', g.name].join(' '),
-        ].join(' · '),
-      ),
-      content: SizedBox(
-        height: max(320, size.height * .72),
-        child: ListenableBuilder(
-          listenable: widget.monitor,
-          builder: (context, _) {
-            final live = widget.monitor.snapshot;
-            final snap = _paused ? (_frozen ??= live) : live;
-            final rows = _rows(snap);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+  void _selectScope(String scope) {
+    if (scope == _scope) return;
+    setState(() {
+      _scope = scope;
+      _sort = _showVram ? _Column.vram : _Column.cpu;
+      _descending = true;
+      _selected = null;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    if (_horizontal.hasClients) _horizontal.jumpTo(0);
+  }
+
+  Widget _title(AppLocalizations l, StatsSample? sample) {
+    final host = Text(widget.monitor.name, maxLines: 1, overflow: TextOverflow.ellipsis);
+    final cards = sample?.gpus ?? const <Gpu>[];
+    if (cards.isEmpty && !_showVram && (sample?.gpuVendors.isEmpty ?? true)) return host;
+    final labels = {
+      _processes: l.allProcesses,
+      _allGpus: l.allGpus,
+      for (final g in cards) 'gpu:${g.id}': [if (g.index != null) '#${g.index}', g.name].join(' '),
+    };
+    final label = labels[_scope] ?? '–';
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: host),
+        const Text(' · '),
+        Flexible(
+          flex: 2,
+          child: AppMenuButton<String>(
+            tooltip: label,
+            items: () => [
+              for (final entry in labels.entries)
+                AppMenuItem(value: entry.key, label: entry.value, checked: entry.key == _scope),
+            ],
+            onSelected: _selectScope,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                if (snap != null) _Summary(snap: snap),
-                const SizedBox(height: Space.md),
-                _toolbar(l, rows.length),
-                const SizedBox(height: Space.sm),
-                Expanded(child: _table(l, rows)),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: Theme.of(context).textTheme.titleSmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Icon(AppIcons.arrow_drop_down, size: 18),
               ],
-            );
-          },
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.monitor,
+    builder: (context, _) {
+      final l = AppLocalizations.of(context);
+      final size = MediaQuery.sizeOf(context);
+      final live = widget.monitor.snapshot;
+      final snap = _paused ? (_frozen ??= live) : live;
+      final rows = _rows(snap);
+      return AppDialog(
+        width: min(1100, size.width - 2 * Space.xl),
+        icon: Icon(AppIcons.view_list_outlined),
+        title: _title(l, snap?.sample),
+        content: SizedBox(
+          height: max(320, size.height * .72),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (snap != null) _Summary(snap: snap),
+              const SizedBox(height: Space.md),
+              _toolbar(l, rows.length),
+              const SizedBox(height: Space.sm),
+              Expanded(child: _table(l, rows)),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 
   Widget _table(AppLocalizations l, List<ProcessInfo> rows) => ScrollGutterLayout(
     builder: (context, constraints) {
@@ -286,7 +345,7 @@ class _ProcessDialogState extends State<ProcessDialog> {
       final available = max(0.0, constraints.maxWidth - gutter);
       final widths = {
         for (final c in _Column.values)
-          if (c != _Column.vram || widget.gpu != null)
+          if (c != _Column.vram || _showVram)
             c: (_widths[c] ?? _defaultWidths[c]!)
                 .clamp(_minimumWidths[c]!, max(_minimumWidths[c]!, available))
                 .toDouble(),
@@ -528,7 +587,7 @@ class _ProcessDialogState extends State<ProcessDialog> {
           children: [
             cell(_Column.pid, '${p.pid}', color: scheme.onSurfaceVariant),
             cell(_Column.user, p.owner?.user ?? '–'),
-            if (widget.gpu != null) cell(_Column.vram, _vram[p.pid] == null ? '–' : formatShortBytes(_vram[p.pid]!)),
+            if (_showVram) cell(_Column.vram, _vram[p.pid] == null ? '–' : formatShortBytes(_vram[p.pid]!)),
             cell(_Column.cpu, formatCpu(p.cpu), color: hot ? scheme.error : null),
             cell(_Column.memory, (p.memory * 100).toStringAsFixed(1)),
             cell(_Column.resident, formatShortBytes(p.residentBytes)),

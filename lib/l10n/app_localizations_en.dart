@@ -2419,6 +2419,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gpuMemoryClock => 'Memory clock';
 
   @override
+  String get allProcesses => 'All processes';
+
+  @override
+  String get allGpus => 'All GPUs';
+
+  @override
   String get gpuMemory => 'VRAM';
 
   @override
