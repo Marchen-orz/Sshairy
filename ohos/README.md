@@ -27,8 +27,8 @@ Without DevEco Studio, skip the native pub get and HAP steps after preparation. 
 
 ## 验证范围 · Scope
 
-[Releases](https://github.com/Marchen-orz/Sshairy/releases/latest) 提供 `sshairy-<version>-ohos-arm64-unsigned.hap`。安装前需使用自己的证书和匹配设备的调试 Profile 签名。也可以按上文从源码构建并通过 DevEco Studio 调试。
+v0.4.4 之后的版本随其他平台在 [Releases](https://github.com/Marchen-orz/Sshairy/releases/latest) 提供 `sshairy-<version>-ohos-arm64-unsigned.hap`。安装前需使用自己的证书和匹配设备的调试 Profile 签名。也可以按上文从源码构建并通过 DevEco Studio 调试。
 
 手机和平板共用移动工作区。凭据使用 Asset Store Kit。设备互联支持配对码和系统扫码，文件访问受系统选择器授权限制。生物识别依赖设备支持及录入状态。后台仅申请系统允许的短时延迟挂起，连接仍可能中断。检查更新会打开发布页，新包仍需签名。
 
-[GitHub Actions](https://github.com/Marchen-orz/Sshairy/actions/workflows/ohos.yml) checks the unsigned ARM64 HAP, native libraries, ArkTS bytecode and Flutter assets. Sign with your own certificate and a matching debug profile before installing. Device testing is pending for SSH, SFTP, secret storage, pairing by code or QR, file selection and biometric unlock. Background suspension can only be delayed briefly. Updates open the release page and require signing again.
+[GitHub Actions](https://github.com/Marchen-orz/Sshairy/actions/workflows/ohos.yml) includes HarmonyOS in releases after v0.4.4 and checks the unsigned ARM64 HAP, native libraries, ArkTS bytecode and Flutter assets. Sign with your own certificate and a matching debug profile before installing. Device testing is pending for SSH, SFTP, secret storage, pairing by code or QR, file selection and biometric unlock. Background suspension can only be delayed briefly. Updates open the release page and require signing again.

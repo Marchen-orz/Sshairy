@@ -149,5 +149,5 @@ Pair an Android phone with the desktop via QR code or LAN discovery over an end-
 **ZH**：AI 默认关闭，由用户自行接入模型。密码与私钥仅存于系统安全存储，绝不发给 AI 或写入日志。默认权限为「确认」模式，每次读取和命令都展示精确目标与命令内容，经你批准后才执行，且所有连接均强制主机密钥校验。
 
 ### Q: How do I download or build Sshairy? / 如何下载或从源码构建 Sshairy？
-**EN**: Download prebuilt packages from https://github.com/Marchen-orz/sshairy/releases (Windows setup/portable EXE, macOS Universal DMG/ZIP, Linux AppImage/.deb, Android APK, unsigned iOS IPA and unsigned HarmonyOS ARM64 HAP), or build from source with Flutter (`git clone https://github.com/Marchen-orz/sshairy.git && cd sshairy && flutter pub get && flutter run -d windows`).
-**ZH**：可在 https://github.com/Marchen-orz/sshairy/releases 下载 Windows（安装版/便携版）、macOS（通用 DMG/ZIP）、Linux（AppImage/deb）、Android APK 和未签名 iOS IPA。鸿蒙实验版提供未签名 ARM64 HAP，需自行签名。
+**EN**: Download prebuilt packages from https://github.com/Marchen-orz/sshairy/releases (Windows setup/portable EXE, macOS Universal DMG/ZIP, Linux AppImage/.deb, Android APK, unsigned iOS IPA and, after v0.4.4, unsigned HarmonyOS ARM64 HAP), or build from source with Flutter (`git clone https://github.com/Marchen-orz/sshairy.git && cd sshairy && flutter pub get && flutter run -d windows`).
+**ZH**：可在 https://github.com/Marchen-orz/sshairy/releases 下载 Windows（安装版/便携版）、macOS（通用 DMG/ZIP）、Linux（AppImage/deb）、Android APK 和未签名 iOS IPA。v0.4.4 之后的版本提供鸿蒙实验版未签名 ARM64 HAP，需自行签名。

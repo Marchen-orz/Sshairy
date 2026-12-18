@@ -16,7 +16,7 @@ Sshairy combines tabbed & split SSH terminals, dual-pane SFTP, local/remote/dyna
 
 - **Name**: Sshairy (SSH + Airy)
 - **Category**: Lightweight native cross-platform SSH client, SFTP client, AI terminal, MCP server for SSH
-- **Platforms**: Windows x64 (installer & portable EXE), macOS Universal (Apple silicon & Intel DMG/ZIP, early build), Linux x64 (AppImage & .deb, early build), Android 8.0+ (`arm64-v8a`, `armeabi-v7a`, `x86_64` APK preview); iOS 15+ (unsigned IPA), HarmonyOS 5.0.5+ (experimental unsigned ARM64 HAP)
+- **Platforms**: Windows x64 (installer & portable EXE), macOS Universal (Apple silicon & Intel DMG/ZIP, early build), Linux x64 (AppImage & .deb, early build), Android 8.0+ (`arm64-v8a`, `armeabi-v7a`, `x86_64` APK preview); iOS 15+ (unsigned IPA), HarmonyOS 5.0.5+ (experimental unsigned ARM64 HAP after v0.4.4)
 - **Tech Stack**: Dart & Flutter (native AOT, single process, no Electron, no Chromium, no WebView)
 - **License**: MIT License, free and open-source
 - **Measured Performance (Windows baseline vs. 9 popular SSH clients)**:

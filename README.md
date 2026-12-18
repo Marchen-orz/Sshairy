@@ -154,7 +154,7 @@ Download builds on [GitHub Releases](https://github.com/Marchen-orz/sshairy/rele
 | Linux x64 | AppImage or `.deb`, early build |
 | Android 8.0+ | Preview APKs for `arm64-v8a`, `armeabi-v7a`, and `x86_64` |
 | iOS 15+ | Unsigned IPA, requires signing before installation |
-| HarmonyOS 5.0.5+ (API 17) | [Unsigned ARM64 HAP](https://github.com/Marchen-orz/sshairy/releases/latest) · [Sign before installing](ohos/README.md). Experimental, untested on devices. |
+| HarmonyOS 5.0.5+ (API 17) | Unsigned ARM64 HAP in releases after v0.4.4 · [Sign before installing](ohos/README.md). Experimental, untested on devices. |
 
 Desktop packages lack distribution signing. Windows SmartScreen may warn on first launch (More info → Run anyway). On macOS, right-click the app and choose Open, or allow it in System Settings → Privacy & Security. The Android preview APK uses a development signature.
 

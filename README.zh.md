@@ -165,7 +165,7 @@ Sshairy 花了我不少心血，也借鉴了同类软件里做得好的地方。
 | Linux x64 | AppImage 或 `.deb`（早期构建） |
 | Android 8.0 及以上 | 提供 `arm64-v8a`、`armeabi-v7a` 和 `x86_64` 三种架构的预览版 APK |
 | iOS 15 及以上 | 未签名 `.ipa`（需自行签名或通过侧载工具安装） |
-| HarmonyOS 5.0.5+ (API 17) | [未签名 ARM64 HAP](https://github.com/Marchen-orz/sshairy/releases/latest) · [安装前需自行签名](ohos/README.md)，实验版待真机验证 |
+| HarmonyOS 5.0.5+ (API 17) | 从 v0.4.4 之后的版本起随其他平台统一发布未签名 ARM64 HAP · [安装前需自行签名](ohos/README.md)，实验版待真机验证 |
 
 桌面端安装包暂未进行代码签名。Windows 首次运行时可能触发 SmartScreen 提示（点击「更多信息 → 仍要运行」即可）；macOS 可右键点击应用选择「打开」，或在「系统设置 → 隐私与安全性」中放行；Android 预览版 APK 使用开发签名，iOS 提供未签名 `.ipa`，需自行签名安装。
 
