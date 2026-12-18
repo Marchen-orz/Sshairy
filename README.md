@@ -12,7 +12,7 @@
 
 </div>
 
-**Sshairy** is a cross-platform SSH client for **Windows, macOS, Linux, Android and iOS**, with **experimental HarmonyOS support from source**. Manage multiple servers in split panes on your desktop. On your phone, connect directly or mirror a running desktop session with Device Link.
+**Sshairy** is a cross-platform SSH client for **Windows, macOS, Linux, Android and iOS**, with **experimental HarmonyOS support**. Manage multiple servers in split panes on your desktop. On your phone, connect directly or mirror a running desktop session with Device Link.
 
 - **AI in the terminal.** Ask at the prompt and Airy works through it in ✦ lines, filling in each command for you to run. A failed command gets a fix icon, and completions arrive as ghost text after the cursor.
 - **Your phone, linked in.** Mirror desktop sessions, connect through the desktop, move files and approve Airy's actions from your phone.
@@ -154,7 +154,7 @@ Download builds on [GitHub Releases](https://github.com/Marchen-orz/sshairy/rele
 | Linux x64 | AppImage or `.deb`, early build |
 | Android 8.0+ | Preview APKs for `arm64-v8a`, `armeabi-v7a`, and `x86_64` |
 | iOS 15+ | Unsigned IPA, requires signing before installation |
-| HarmonyOS 5.0.5+ (API 17) | [Experimental source build](ohos/README.md), unverified on devices. No prebuilt HAP. |
+| HarmonyOS 5.0.5+ (API 17) | [Unsigned ARM64 HAP](https://github.com/Marchen-orz/sshairy/releases/latest) · [Sign before installing](ohos/README.md). Experimental, untested on devices. |
 
 Desktop packages lack distribution signing. Windows SmartScreen may warn on first launch (More info → Run anyway). On macOS, right-click the app and choose Open, or allow it in System Settings → Privacy & Security. The Android preview APK uses a development signature.
 

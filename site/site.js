@@ -10,8 +10,8 @@
       nTour: 'Tour', nLink: 'Link', nCases: 'Use cases', nPerf: 'Performance', nDocs: 'Docs', nGet: 'Download',
       h1a: 'Lightweight SSH.', h1b: 'Six platforms.',
       lede: 'Connect from your phone or pick up a desktop session. Airy suggests commands and helps fix errors in your terminal.',
-      dl: { win: 'Download for Windows', mac: 'Download for macOS', linux: 'Download for Linux', android: 'Download for Android', ios: 'Download for iOS', ohos: 'HarmonyOS build guide' }, allPlatforms: 'All platforms', src: 'View source',
-      fine: 'Preview {v} · HarmonyOS · experimental source build · MIT License',
+      dl: { win: 'Download for Windows', mac: 'Download for macOS', linux: 'Download for Linux', android: 'Download for Android', ios: 'Download for iOS', ohos: 'Download for HarmonyOS' }, allPlatforms: 'All platforms', src: 'View source',
+      fine: 'Preview {v} · HarmonyOS · unsigned HAP · MIT License',
       stats: [['0.62', 's', 'to open'], ['131', 'MiB', 'at idle'], ['27', 'MiB', 'to download'], ['1', 'process', 'no browser engine']],
       tourH: 'One window for <span class="k-serif">every</span> server.',
       tabs: ['Terminals', 'Hosts', 'Files', 'Monitor', 'Completion', 'Inline tasks', 'Link', 'Palette', 'Forwarding'],
@@ -48,7 +48,7 @@
       tableS: 'Full comparison', cols: ['Client', 'Startup', 'Idle memory', 'Download'],
       filmH: 'Fifty-eight seconds of Sshairy.',
       getH: 'Get Sshairy.', winP: 'Installer or single-file portable app for 64-bit Windows.', sizeB: 'Download · {s}',
-      macP: 'Universal DMG for Apple silicon and Intel. Early build.', linuxP: 'AppImage and .deb for x64. Early build.', androidP: 'APK for Android 8.0 and later on arm64-v8a, armeabi-v7a or x86_64. Preview.', iosP: 'Unsigned IPA for iOS 15 or later. Sign it before installation.', ohosP: 'Experimental source build for HarmonyOS 5.0.5 or later. Device testing is pending.', guide: 'HarmonyOS build guide →', osB: 'Download →', getB: 'Download',
+      macP: 'Universal DMG for Apple silicon and Intel. Early build.', linuxP: 'AppImage and .deb for x64. Early build.', androidP: 'APK for Android 8.0 and later on arm64-v8a, armeabi-v7a or x86_64. Preview.', iosP: 'Unsigned IPA for iOS 15 or later. Sign it before installation.', ohosP: 'Experimental ARM64 HAP for HarmonyOS 5.0.5 or later. Sign before installing. Device testing is pending.', osB: 'Download →', getB: 'Download',
       copy: 'Copy', copied: 'Copied', or: '# or macos, linux',
       docsH: 'Docs.', read: 'Read', soon: 'Coming soon',
       docs: [['Getting started', 'Install, add your first host and open a session.'], ['Build from source', 'Toolchain, commands and Windows packaging.'], ['Use cases', 'Five interactive walkthroughs of Airy and Device Link.'], ['Guides', 'Airy, permissions, themes and shortcuts.']],
@@ -59,8 +59,8 @@
       nTour: '导览', nLink: '互联', nCases: '使用案例', nPerf: '性能', nDocs: '文档', nGet: '下载',
       h1a: '轻量 SSH', h1b: '横跨六大平台',
       lede: '在电脑上分屏管理服务器，用手机直连 SSH 或接手桌面会话。Airy 在终端里帮你补全命令、排查故障。',
-      dl: { win: '下载 Windows 版', mac: '下载 macOS 版', linux: '下载 Linux 版', android: '下载 Android 版', ios: '下载 iOS 版', ohos: '鸿蒙构建指南' }, allPlatforms: '全部平台', src: '查看源码',
-      fine: '预览版 {v} · 鸿蒙实验版仅提供源码 · MIT 许可证',
+      dl: { win: '下载 Windows 版', mac: '下载 macOS 版', linux: '下载 Linux 版', android: '下载 Android 版', ios: '下载 iOS 版', ohos: '下载鸿蒙版' }, allPlatforms: '全部平台', src: '查看源码',
+      fine: '预览版 {v} · 鸿蒙实验版需自行签名 · MIT 许可证',
       stats: [['0.62', '秒', '启动'], ['131', 'MiB', '空闲内存'], ['27', 'MiB', '下载体积'], ['1', '个进程', '无需浏览器内核']],
       tourH: '所有服务器，一个窗口',
       tabs: ['终端', '主机', '文件', '监控', '补全', '行内任务', '互联', '命令面板', '端口转发'],
@@ -97,7 +97,7 @@
       tableS: '完整对比', cols: ['客户端', '启动', '空闲内存', '下载体积'],
       filmH: '58 秒，看完 Sshairy',
       getH: '获取 Sshairy', winP: '64 位 Windows 安装包或单文件便携版', sizeB: '下载 · {s}',
-      macP: '通用 DMG，支持 Apple 芯片与 Intel，早期构建', linuxP: 'x64 的 AppImage 与 .deb，早期构建', androidP: '适用于 Android 8.0 及以上的 APK，提供 arm64-v8a、armeabi-v7a 与 x86_64，预览版', iosP: 'iOS 15 及以上。提供未签名 IPA，安装前需自行签名。', ohosP: '鸿蒙实验性适配，面向 HarmonyOS 5.0.5 及以上。暂仅提供源码，待真机验证。', guide: '鸿蒙构建指南 →', osB: '下载 →', getB: '下载',
+      macP: '通用 DMG，支持 Apple 芯片与 Intel，早期构建', linuxP: 'x64 的 AppImage 与 .deb，早期构建', androidP: '适用于 Android 8.0 及以上的 APK，提供 arm64-v8a、armeabi-v7a 与 x86_64，预览版', iosP: 'iOS 15 及以上。提供未签名 IPA，安装前需自行签名。', ohosP: 'HarmonyOS 5.0.5 及以上。实验版提供未签名 ARM64 HAP，需自行签名，待真机验证。', osB: '下载 →', getB: '下载',
       copy: '复制', copied: '已复制', or: '# 或 macos、linux',
       docsH: '文档', read: '阅读', soon: '即将补充',
       docs: [['快速开始', '安装、添加第一台主机、打开会话'], ['从源码构建', '工具链、命令与 Windows 打包'], ['使用案例', 'Airy 与手机互联的五个交互演示'], ['使用指南', 'Airy、权限、主题与快捷键']],
@@ -123,7 +123,6 @@
   const os = /harmonyos|openharmony|\bohos\b/i.test(device) ? 'ohos'
     : /iphone|ipad|ipod/i.test(device) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios'
     : /android/i.test(device) ? 'android' : /mac/i.test(platform) ? 'mac' : /linux|x11/i.test(platform) ? 'linux' : 'win';
-  const guide = link('blob/main/ohos/README.md');
   const cards = $('#osCards');
   const primary = $('#os-' + os);
   cards.prepend(primary);
@@ -137,7 +136,7 @@
   let scheme = root.dataset.scheme === 'dark' ? 'dark' : 'light';
   // The newest release names the version, the arm64 APK and each platform's main package size in bytes.
   // Until GitHub answers, or when it cannot, the page uses the cached or built-in values.
-  const PACKAGES = { win: '-windows-x64-setup.exe', mac: '-macos-universal.dmg', linux: '-linux-x64.AppImage', android: '-android-arm64-v8a.apk', ios: '-ios-unsigned.ipa' };
+  const PACKAGES = { win: '-windows-x64-setup.exe', mac: '-macos-universal.dmg', linux: '-linux-x64.AppImage', android: '-android-arm64-v8a.apk', ios: '-ios-unsigned.ipa', ohos: '-ohos-arm64-unsigned.hap' };
   let release = { version: '0.3.2', apk: '', sizes: { win: 23855510, mac: 57541986, linux: 24611320, android: 46951941 }, at: 0 };
   try { Object.assign(release, JSON.parse(store('release'))); } catch {}
   let tour = 0, mode = 1, dark = scheme === 'dark', toured = false, chatSeen = false, timers = [];
@@ -228,10 +227,11 @@
   function showRelease() {
     const t = T[lang], latest = link('releases/latest');
     $('#fine').innerHTML = t.fine.replace('{v}', `<a href="${latest}">${release.version}</a>`);
-    $('#dl').href = os === 'ohos' ? guide : os === 'android' && release.apk || latest;
+    $('#dl').href = os === 'ohos' ? release.hap || latest : os === 'android' && release.apk || latest;
     $('#os-android a').href = release.apk || latest;
     const size = release.sizes[os];
-    if (os !== 'ohos') $('a', primary).textContent = size ? t.sizeB.replace('{s}', `${Math.round(size / 1048576)} MiB`) : t.getB;
+    $('#os-ohos a').href = release.hap || latest;
+    $('a', primary).textContent = size ? t.sizeB.replace('{s}', `${Math.round(size / 1048576)} MiB`) : t.getB;
   }
 
   function render() {
@@ -346,7 +346,7 @@
     .then((data) => {
       const asset = (key) => data.assets.find((item) => item.name.endsWith(PACKAGES[key]));
       const sizes = Object.fromEntries(Object.keys(PACKAGES).map((key) => [key, asset(key)?.size || 0]));
-      release = { version: data.tag_name.replace(/^v/, ''), apk: asset('android')?.browser_download_url || '', sizes, at: Date.now() };
+      release = { version: data.tag_name.replace(/^v/, ''), hap: asset('ohos')?.browser_download_url || '', apk: asset('android')?.browser_download_url || '', sizes, at: Date.now() };
       store('release', JSON.stringify(release));
       showRelease();
     }).catch(() => {});

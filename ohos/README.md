@@ -1,4 +1,4 @@
-# HarmonyOS · 实验性源码构建
+# HarmonyOS · 实验版 · ARM64 HAP
 
 使用 [OpenHarmony-SIG Flutter](https://gitcode.com/openharmony-sig/flutter_flutter/tree/oh-3.47.9-candidate.0) 3.47.9（Dart 3.13.7）、Python 3.10+ 和 DevEco Studio，安装 HarmonyOS API 26 SDK（最低兼容 API 17）。按社区说明配置 HOS_SDK_HOME、JDK、Node、ohpm、hvigor 和 hdc。请保留 Git 标签，浅克隆可能使 Flutter 版本被识别为 0.0.0。
 
@@ -27,8 +27,8 @@ Without DevEco Studio, skip the native pub get and HAP steps after preparation. 
 
 ## 验证范围 · Scope
 
-手机和平板共用移动工作区。SFTP 与设备互联只能访问应用文档目录，配置另存。凭据由 Asset Store Kit 管理，超出系统限制时保存失败。互联可用配对码，暂未接入扫码、系统文件选择器、生物识别和后台保活。
+[Releases](https://github.com/Marchen-orz/Sshairy/releases/latest) 提供 `sshairy-<version>-ohos-arm64-unsigned.hap`。安装前需使用自己的证书和匹配设备的调试 Profile 签名。也可以按上文从源码构建并通过 DevEco Studio 调试。
 
-[GitHub Actions](https://github.com/Marchen-orz/Sshairy/actions/workflows/ohos.yml) 已验证 ARM64 Release 原生打包。成功运行后可在 Artifacts 下载未签名 HAP 和 SHA256SUMS，保留 7 天。安装前需要自行签名，尚未完成真机验证。
+手机和平板共用移动工作区。凭据使用 Asset Store Kit。设备互联支持配对码和系统扫码，文件访问受系统选择器授权限制。生物识别依赖设备支持及录入状态。后台仅申请系统允许的短时延迟挂起，连接仍可能中断。检查更新会打开发布页，新包仍需签名。
 
-The HarmonyOS HAP workflow builds an unsigned ARM64 release, checks the archive, native libraries, ArkTS bytecode and Flutter assets, and retains the HAP and SHA256SUMS for seven days. No signed HAP is published. Signing, SSH, SFTP, Device Link and secret persistence still need device verification. Pair by code. QR scanning, system file pickers, biometric lock and background keep-alive are unavailable.
+[GitHub Actions](https://github.com/Marchen-orz/Sshairy/actions/workflows/ohos.yml) checks the unsigned ARM64 HAP, native libraries, ArkTS bytecode and Flutter assets. Sign with your own certificate and a matching debug profile before installing. Device testing is pending for SSH, SFTP, secret storage, pairing by code or QR, file selection and biometric unlock. Background suspension can only be delayed briefly. Updates open the release page and require signing again.

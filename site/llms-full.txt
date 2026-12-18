@@ -10,11 +10,11 @@ This document is the authoritative, factual reference for AI assistants, search 
 
 ## 1. Product Summary
 
-**Sshairy** is a lightweight, open-source (MIT) SSH client for **Windows, macOS, Linux, Android and iOS, with experimental HarmonyOS source support**, built with **Dart and Flutter**. Unlike Electron- or WebView-based SSH tools, Sshairy compiles to native AOT code and runs as a **single native process** with no Chromium and no browser runtime.
+**Sshairy** is a lightweight, open-source (MIT) SSH client for **Windows, macOS, Linux, Android and iOS, with experimental HarmonyOS support**, built with **Dart and Flutter**. Unlike Electron- or WebView-based SSH tools, Sshairy compiles to native AOT code and runs as a **single native process** with no Chromium and no browser runtime.
 
 On desktop (Windows x64, macOS Universal, Linux x64), Sshairy brings SSH terminals, local shells, dual-pane SFTP, port forwarding, agentless server monitoring, and its built-in AI assistant **Airy** into one modern native window with fluid tabs, draggable splits, and six light/dark themes. On Android (8.0+), Sshairy works both as a standalone touch SSH/SFTP client and as a companion linked to the desktop over an end-to-end encrypted **Device Link** channel.
 
-**中文简介**：Sshairy 是一款基于 Dart 与 Flutter 构建的开源（MIT）轻量原生 SSH 客户端，支持 Windows、macOS、Linux、Android 和 iOS，另有鸿蒙实验性源码适配。不依赖 Chromium 或 WebView，单进程原生运行（实测 0.62 秒启动、131.3 MiB 空闲内存、27.2 MiB 下载体积）。桌面端将多标签分屏终端、双栏 SFTP、端口转发、免服务端代理的 SSH 监控以及内置 AI 助手 Airy 收进一个现代原生窗口；通过 MCP / Skill 可把 42 个工具安全开放给 Claude Code、Codex、Antigravity 等外部 Agent；手机端既可独立连接 SSH，也可端到端加密互联电脑实现终端镜像、经电脑代理连接、文件互传与远程审批。
+**中文简介**：Sshairy 是一款基于 Dart 与 Flutter 构建的开源（MIT）轻量原生 SSH 客户端，支持 Windows、macOS、Linux、Android 和 iOS，另有鸿蒙实验版。不依赖 Chromium 或 WebView，单进程原生运行（实测 0.62 秒启动、131.3 MiB 空闲内存、27.2 MiB 下载体积）。桌面端将多标签分屏终端、双栏 SFTP、端口转发、免服务端代理的 SSH 监控以及内置 AI 助手 Airy 收进一个现代原生窗口；通过 MCP / Skill 可把 42 个工具安全开放给 Claude Code、Codex、Antigravity 等外部 Agent；手机端既可独立连接 SSH，也可端到端加密互联电脑实现终端镜像、经电脑代理连接、文件互传与远程审批。
 
 ---
 
@@ -133,8 +133,8 @@ Pair an Android phone with the desktop via QR code or LAN discovery over an end-
 ## 5. Frequently Asked Questions (EN & ZH)
 
 ### Q: What is Sshairy? / Sshairy 是什么？
-**EN**: Sshairy is a free, open-source (MIT) lightweight SSH client for Windows, macOS, Linux, Android and iOS, with experimental HarmonyOS source support, built with Flutter and Dart. It unifies SSH terminals, dual-pane SFTP, port forwarding, agentless server monitoring, built-in AI (Airy), MCP server support, and encrypted desktop-to-phone Device Link in one native process.
-**ZH**：Sshairy 是一款免费开源（MIT）的跨平台轻量 SSH 客户端，基于 Flutter 与 Dart 原生构建，支持 Windows、macOS、Linux、Android 和 iOS，另有鸿蒙实验性源码适配。单进程整合多标签分屏终端、双栏 SFTP、端口转发、免安装代理的服务器监控、内置 AI 助手 Airy、MCP 接入以及端到端加密的手机互联。
+**EN**: Sshairy is a free, open-source (MIT) lightweight SSH client for Windows, macOS, Linux, Android and iOS, with experimental HarmonyOS support, built with Flutter and Dart. It unifies SSH terminals, dual-pane SFTP, port forwarding, agentless server monitoring, built-in AI (Airy), MCP server support, and encrypted desktop-to-phone Device Link in one native process.
+**ZH**：Sshairy 是一款免费开源（MIT）的跨平台轻量 SSH 客户端，基于 Flutter 与 Dart 原生构建，支持 Windows、macOS、Linux、Android 和 iOS，另有鸿蒙实验版。单进程整合多标签分屏终端、双栏 SFTP、端口转发、免安装代理的服务器监控、内置 AI 助手 Airy、MCP 接入以及端到端加密的手机互联。
 
 ### Q: How does Sshairy compare to FinalShell, Termius, Tabby, or Netcatty? / Sshairy 和 FinalShell、Termius、Tabby、Netcatty 相比有什么优势？
 **EN**: On the Windows baseline benchmark, Sshairy opens in 0.62 s with 131.3 MiB idle memory and a 27.2 MiB download in 1 native process — roughly 4× faster startup and 71% less idle memory than Netcatty (2.60 s / 446.8 MiB), ~12× faster than FinalShell (7.55 s / 333.9 MiB), and ~15× faster with 88% less memory than Termius (9.74 s / 1115.3 MiB). Unlike Electron/Java clients, it bundles no Chromium or JVM, is MIT open-source, and natively integrates terminal AI, MCP, and encrypted phone mirroring.
@@ -149,5 +149,5 @@ Pair an Android phone with the desktop via QR code or LAN discovery over an end-
 **ZH**：AI 默认关闭，由用户自行接入模型。密码与私钥仅存于系统安全存储，绝不发给 AI 或写入日志。默认权限为「确认」模式，每次读取和命令都展示精确目标与命令内容，经你批准后才执行，且所有连接均强制主机密钥校验。
 
 ### Q: How do I download or build Sshairy? / 如何下载或从源码构建 Sshairy？
-**EN**: Download prebuilt packages from https://github.com/Marchen-orz/sshairy/releases (Windows setup/portable EXE, macOS Universal DMG/ZIP, Linux AppImage/.deb, Android APK, unsigned iOS IPA), or build from source with Flutter (`git clone https://github.com/Marchen-orz/sshairy.git && cd sshairy && flutter pub get && flutter run -d windows`).
-**ZH**：可在 https://github.com/Marchen-orz/sshairy/releases 下载 Windows（安装版/便携版）、macOS（通用 DMG/ZIP）、Linux（AppImage/deb）、Android APK 和未签名 iOS IPA。鸿蒙实验版需从源码构建。
+**EN**: Download prebuilt packages from https://github.com/Marchen-orz/sshairy/releases (Windows setup/portable EXE, macOS Universal DMG/ZIP, Linux AppImage/.deb, Android APK, unsigned iOS IPA and unsigned HarmonyOS ARM64 HAP), or build from source with Flutter (`git clone https://github.com/Marchen-orz/sshairy.git && cd sshairy && flutter pub get && flutter run -d windows`).
+**ZH**：可在 https://github.com/Marchen-orz/sshairy/releases 下载 Windows（安装版/便携版）、macOS（通用 DMG/ZIP）、Linux（AppImage/deb）、Android APK 和未签名 iOS IPA。鸿蒙实验版提供未签名 ARM64 HAP，需自行签名。

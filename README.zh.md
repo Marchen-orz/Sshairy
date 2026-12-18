@@ -12,7 +12,7 @@
 
 </div>
 
-**Sshairy** 是一款跨平台 SSH 客户端，覆盖 **Windows、macOS、Linux、Android、iOS**，并提供 **HarmonyOS（鸿蒙）实验性源码适配**。在电脑上用分屏终端管理多台服务器，在手机上直接连接，或通过设备互联接手电脑上的会话。
+**Sshairy** 是一款跨平台 SSH 客户端，覆盖 **Windows、macOS、Linux、Android、iOS**，并提供 **HarmonyOS（鸿蒙）实验版**。在电脑上用分屏终端管理多台服务器，在手机上直接连接，或通过设备互联接手电脑上的会话。
 
 - **AI 就在终端里**：在终端提示符下直接输入需求，Airy 会以 ✦ 行分步说明并将命令填好等你回车；命令执行失败时行旁会出现修复图标，输入时补全建议会以灰字直接接在光标后
 - **手机随时接手**：镜像电脑会话、通过电脑代理连接主机、双向互传文件，Airy 的操作请求在手机上一点即可批准
@@ -165,7 +165,7 @@ Sshairy 花了我不少心血，也借鉴了同类软件里做得好的地方。
 | Linux x64 | AppImage 或 `.deb`（早期构建） |
 | Android 8.0 及以上 | 提供 `arm64-v8a`、`armeabi-v7a` 和 `x86_64` 三种架构的预览版 APK |
 | iOS 15 及以上 | 未签名 `.ipa`（需自行签名或通过侧载工具安装） |
-| HarmonyOS 5.0.5+ (API 17) | [实验性源码构建](ohos/README.md)，尚未验证真机，无预编译 HAP |
+| HarmonyOS 5.0.5+ (API 17) | [未签名 ARM64 HAP](https://github.com/Marchen-orz/sshairy/releases/latest) · [安装前需自行签名](ohos/README.md)，实验版待真机验证 |
 
 桌面端安装包暂未进行代码签名。Windows 首次运行时可能触发 SmartScreen 提示（点击「更多信息 → 仍要运行」即可）；macOS 可右键点击应用选择「打开」，或在「系统设置 → 隐私与安全性」中放行；Android 预览版 APK 使用开发签名，iOS 提供未签名 `.ipa`，需自行签名安装。
 
