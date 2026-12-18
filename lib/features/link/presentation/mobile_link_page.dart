@@ -281,12 +281,14 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
 
   Future<void> _scanQr() async {
     final l = AppLocalizations.of(context);
-    final raw = await Navigator.of(context).push<String>(
-      appPageRoute<String>(
-        context,
-        builder: (_) => LinkQrScannerPage(title: l.mobileScanQr, hint: l.mobileScanQrHint),
-      ),
-    );
+    final raw = isHarmonyPlatform
+        ? await MobilePlatform.scanQr()
+        : await Navigator.of(context).push<String>(
+            appPageRoute<String>(
+              context,
+              builder: (_) => LinkQrScannerPage(title: l.mobileScanQr, hint: l.mobileScanQrHint),
+            ),
+          );
     if (raw == null || raw.isEmpty || !mounted) return;
     final parsed = LinkPairingInfo.parseUri(raw);
     if (parsed != null) {
@@ -396,7 +398,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
               const Center(child: BrandIllustration(pose: BrandPose.security, size: 112)),
               const SizedBox(height: Space.md),
             ],
-            if (isAndroidPlatform || isIosPlatform) ...[
+            if (isMobilePlatform) ...[
               FilledButton.icon(
                 key: const ValueKey('link-scan-qr-button'),
                 style: FilledButton.styleFrom(

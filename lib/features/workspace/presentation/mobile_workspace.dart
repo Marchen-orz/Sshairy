@@ -159,7 +159,7 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> with WidgetsB
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final totalActive = state.tabs.length + (linkClient.connected ? 1 : 0);
-      if (!isHarmonyPlatform) _syncKeepAlive(context, totalActive, keepAliveEnabled);
+      _syncKeepAlive(context, totalActive, keepAliveEnabled);
     });
 
     final hasAppBg = ref.watch(settingsProvider.select((s) => s.get(imageSetting(BackgroundSlot.app)) != null));
@@ -1743,29 +1743,27 @@ class _MobileMeTab extends ConsumerWidget {
             value: settings.privacyMode,
             onChanged: (v) => unawaited(writer.set(SettingKeys.privacyMode, v)),
           ),
-          if (!isHarmonyPlatform)
-            _MobileSwitchRow(
-              title: l.mobileKeepAlive,
-              value: keepAlive,
-              onChanged: (v) async {
-                if (v) await MobilePlatform.requestNotificationPermission();
-                await writer.set(SettingKeys.mobileKeepAlive, v);
-              },
-            ),
-          if (!isHarmonyPlatform)
-            _MobileSwitchRow(
-              title: l.mobileBiometricLock,
-              value: biometricLock,
-              onChanged: (v) async {
-                if (v && isMobilePlatform) {
-                  final can = await MobilePlatform.canAuthenticateBiometric();
-                  if (!can) return;
-                  final ok = await MobilePlatform.authenticateBiometric(title: l.mobileUnlockPrompt);
-                  if (!ok) return;
-                }
-                await writer.set(SettingKeys.mobileBiometricLock, v);
-              },
-            ),
+          _MobileSwitchRow(
+            title: l.mobileKeepAlive,
+            value: keepAlive,
+            onChanged: (v) async {
+              if (v && !isHarmonyPlatform) await MobilePlatform.requestNotificationPermission();
+              await writer.set(SettingKeys.mobileKeepAlive, v);
+            },
+          ),
+          _MobileSwitchRow(
+            title: l.mobileBiometricLock,
+            value: biometricLock,
+            onChanged: (v) async {
+              if (v && isMobilePlatform) {
+                final can = await MobilePlatform.canAuthenticateBiometric();
+                if (!can) return;
+                final ok = await MobilePlatform.authenticateBiometric(title: l.mobileUnlockPrompt);
+                if (!ok) return;
+              }
+              await writer.set(SettingKeys.mobileBiometricLock, v);
+            },
+          ),
         ]),
         const SizedBox(height: Space.md),
         group([

@@ -4,11 +4,52 @@ import MethodCall from '@ohos/flutter_ohos/src/main/ets/plugin/common/MethodCall
 import { asset } from '@kit.AssetStoreKit';
 import { util } from '@kit.ArkTS';
 import { BusinessError } from '@kit.BasicServicesKit';
-import { fileIo } from '@kit.CoreFileKit';
+import { fileIo, fileUri, picker } from '@kit.CoreFileKit';
+import { scanBarcode, scanCore } from '@kit.ScanKit';
+import { userAuth } from '@kit.UserAuthenticationKit';
+import { cryptoFramework } from '@kit.CryptoArchitectureKit';
+import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
 import { window } from '@kit.ArkUI';
 import { GeneratedPluginRegistrant } from '../plugins/GeneratedPluginRegistrant';
 
 export default class EntryAbility extends FlutterAbility {
+  private keepAliveReason: string = '';
+  private suspendId: number = -1;
+
+  private releaseDelay(): void {
+    if (this.suspendId < 0) return;
+    const id = this.suspendId;
+    this.suspendId = -1;
+    try {
+      backgroundTaskManager.cancelSuspendDelay(id);
+    } catch {
+      // The system may already have revoked the delay.
+    }
+  }
+
+  onBackground(): void {
+    super.onBackground();
+    if (!this.keepAliveReason || this.suspendId >= 0) return;
+    try {
+      const delay = backgroundTaskManager.requestSuspendDelay(this.keepAliveReason, () => {
+        if (this.suspendId === delay.requestId) this.releaseDelay();
+      });
+      this.suspendId = delay.requestId;
+    } catch {
+      // Quota exhausted. The normal reconnect path runs on resume.
+    }
+  }
+
+  onForeground(): void {
+    super.onForeground();
+    this.releaseDelay();
+  }
+
+  onDestroy(): void {
+    this.releaseDelay();
+    super.onDestroy();
+  }
+
   configureFlutterEngine(engine: FlutterEngine): void {
     super.configureFlutterEngine(engine);
     GeneratedPluginRegistrant.registerWith(engine);
@@ -39,6 +80,11 @@ export default class EntryAbility extends FlutterAbility {
         }
       }
     });
+    new MethodChannel(executor, 'plugins.flutter.io/file_selector').setMethodCallHandler({
+      onMethodCall: (call: MethodCall, result: MethodResult): void => {
+        this.pickDocument(call, result);
+      }
+    });
     new MethodChannel(executor, 'dev.sshairy.sshairy/assets').setMethodCallHandler({
       onMethodCall: (call: MethodCall, result: MethodResult): void => {
         this.handleAsset(call, result);
@@ -51,9 +97,85 @@ export default class EntryAbility extends FlutterAbility {
     });
   }
 
+  private async pickDocument(call: MethodCall, result: MethodResult): Promise<void> {
+    try {
+      const dialog = new picker.DocumentViewPicker(this.context);
+      if (call.method === 'getSavePath') {
+        const options = new picker.DocumentSaveOptions();
+        const name = call.argument('suggestedName') as string;
+        if (name) options.newFileNames = [name];
+        const saved = await dialog.save(options);
+        result.success(saved.length ? new fileUri.FileUri(saved[0]).path : null);
+        return;
+      }
+      const folder = call.method === 'getDirectoryPath' || call.method === 'getDirectoryPaths';
+      if (!folder && call.method !== 'openFile') {
+        result.notImplemented();
+        return;
+      }
+      const select = new picker.DocumentSelectOptions();
+      const multiple = folder ? call.method === 'getDirectoryPaths' : call.argument('multiple') === true;
+      select.maxSelectNumber = multiple ? 100 : 1;
+      if (folder) select.selectMode = picker.DocumentSelectMode.FOLDER;
+      const selected = await dialog.select(select);
+      const paths = selected.map((uri: string) => new fileUri.FileUri(uri).path);
+      result.success(paths.length === 0 ? null : (folder && !multiple ? paths[0] : paths));
+    } catch {
+      // A cancelled picker must never fall back to an unselected path.
+      result.success(null);
+    }
+  }
+
+  private biometricTypes(): userAuth.UserAuthType[] {
+    const types: userAuth.UserAuthType[] = [];
+    for (const type of [userAuth.UserAuthType.FINGERPRINT, userAuth.UserAuthType.FACE]) {
+      try {
+        userAuth.getAvailableStatus(type, userAuth.AuthTrustLevel.ATL1);
+        types.push(type);
+      } catch {
+        // Missing sensor or no enrollment.
+      }
+    }
+    return types;
+  }
+
+  private async authenticate(title: string): Promise<boolean> {
+    const types = this.biometricTypes();
+    if (types.length === 0) return false;
+    const random = await cryptoFramework.createRandom().generateRandom(16);
+    const auth = userAuth.getUserAuthInstance({
+      challenge: random.data, authType: types, authTrustLevel: userAuth.AuthTrustLevel.ATL1
+    }, { title: title });
+    return new Promise<boolean>((resolve) => {
+      auth.on('result', {
+        onResult: (response: userAuth.UserAuthResult): void => {
+          resolve(response.result === userAuth.UserAuthResultCode.SUCCESS);
+          auth.off('result');
+        }
+      });
+      auth.start();
+    });
+  }
+
   private async handleMobile(call: MethodCall, result: MethodResult): Promise<void> {
     try {
-      if (call.method === 'setKeepScreenOn') {
+      if (call.method === 'scanQr') {
+        const scan = await scanBarcode.startScanForResult(this.context, {
+          scanTypes: [scanCore.ScanType.QR_CODE], enableMultiMode: false, enableAlbum: true
+        });
+        result.success(scan.originalValue);
+      } else if (call.method === 'canAuthenticateBiometric') {
+        result.success(this.biometricTypes().length > 0);
+      } else if (call.method === 'authenticateBiometric') {
+        result.success(await this.authenticate(call.argument('title') as string));
+      } else if (call.method === 'startKeepAlive') {
+        this.keepAliveReason = call.argument('subtitle') as string;
+        result.success(true);
+      } else if (call.method === 'stopKeepAlive') {
+        this.keepAliveReason = '';
+        this.releaseDelay();
+        result.success(null);
+      } else if (call.method === 'setKeepScreenOn') {
         const main = await window.getLastWindow(this.context);
         await main.setWindowKeepScreenOn(call.argument('on') as boolean);
         result.success(null);

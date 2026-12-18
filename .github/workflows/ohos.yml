@@ -1,6 +1,7 @@
 name: HarmonyOS HAP
 
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [main]
@@ -65,7 +66,9 @@ jobs:
         run: |
           flutter pub get
           flutter test --no-pub ohos/form_factor_test.dart
-          flutter build hap --no-pub --release --no-codesign --target-platform ohos-arm64
+          version=$(awk '/^version:/ {print $2}' pubspec.yaml)
+          code=$(awk -F. '{print $1 * 1000000 + $2 * 1000 + $3}' <<< "$version")
+          flutter build hap --build-number "$code" --no-pub --release --no-codesign --target-platform ohos-arm64
       - name: Verify HAP contents and checksum
         working-directory: build/ohos-workspace/ohos/entry/build/default/outputs/default
         run: |
@@ -75,12 +78,15 @@ jobs:
           for entry in module.json ets/modules.abc libs/arm64-v8a/libapp.so libs/arm64-v8a/libflutter.so resources/rawfile/flutter_assets/AssetManifest.bin; do
             grep -Fx "$entry" entries.txt || { echo "::error::Missing $entry"; exit 1; }
           done
-          sha256sum "$hap" | tee SHA256SUMS
+          version=$(awk '/^version:/ {print $2}' "$GITHUB_WORKSPACE/pubspec.yaml")
+          cp "$hap" "$GITHUB_WORKSPACE/sshairy-$version-ohos-arm64-unsigned.hap"
+          cd "$GITHUB_WORKSPACE"
+          sha256sum sshairy-*-ohos-arm64-unsigned.hap | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: sshairy-ohos-arm64-unsigned
           if-no-files-found: error
           retention-days: 7
           path: |
-            build/ohos-workspace/ohos/entry/build/default/outputs/default/entry-default-unsigned.hap
-            build/ohos-workspace/ohos/entry/build/default/outputs/default/SHA256SUMS
+            sshairy-*-ohos-arm64-unsigned.hap
+            SHA256SUMS

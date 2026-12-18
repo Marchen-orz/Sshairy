@@ -524,8 +524,8 @@ class _ReleaseNotesDialogState extends ConsumerState<_ReleaseNotesDialog> {
     final status = shown.status;
     final asset = delivery?.assetFor(latest.assets);
     final android = delivery?.operatingSystem == 'android';
-    // iOS installs go through the user's own signing, so the release page is the update path.
-    final browserOnly = delivery?.operatingSystem == 'ios';
+    // Unsigned IPA and HAP packages require the user's own signing.
+    final browserOnly = delivery?.operatingSystem == 'ios' || delivery?.operatingSystem == 'ohos';
     final relay = android ? ref.watch(updateRequestProvider) : null;
     final downloading =
         status == UpdateDownloadStatus.downloading ||

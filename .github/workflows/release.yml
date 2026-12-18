@@ -363,9 +363,13 @@ jobs:
           path: dist/*.ipa
           if-no-files-found: error
 
+  ohos:
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/ohos.yml
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [prepare, windows, windows-arm64, macos, linux, android, ios]
+    needs: [prepare, windows, windows-arm64, macos, linux, android, ios, ohos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -378,7 +382,9 @@ jobs:
       - name: Checksums
         run: |
           cd dist
-          sha256sum * > SHA256SUMS
+          test -s "sshairy-${{ needs.prepare.outputs.version }}-ohos-arm64-unsigned.hap"
+          sha256sum --check SHA256SUMS
+          sha256sum -- sshairy-* > SHA256SUMS
           cat SHA256SUMS
       - name: Create draft release
         env:

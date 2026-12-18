@@ -9,6 +9,17 @@ enum MobileUpdateInstallResult { opened, permission, failed }
 abstract final class MobilePlatform {
   static const _channel = MethodChannel('dev.sshairy.sshairy/mobile_platform');
 
+  static Future<String?> scanQr() async {
+    if (!isHarmonyPlatform) return null;
+    try {
+      return await _channel.invokeMethod<String>('scanQr');
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   static Future<List<String>> updateAbis() async {
     if (!isAndroidPlatform) return const [];
     try {
