@@ -1,18 +1,34 @@
-# Sshairy 0.4.4
+# Sshairy 0.5.0
 
 <!-- zh -->
-修复 macOS 上 Airy 光标显示错位和终端方向键导航问题。手机端可切换界面风格，侧边面板可拖动收起。
+新增鸿蒙实验版，Sshairy 覆盖六个平台。AI 支持配置多家供应商，各项功能可以分别选用不同的模型。
 
-## macOS
+## HarmonyOS（实验）
 
-- Airy 输入框的光标和选区高亮恢复正常，不再停在行尾。终端连接或刷新状态时不再抢走正在编辑的输入框焦点（#19）。
-- 在 shell 提示符下，`⌥←` / `⌥→` 按词移动，`⌘←` / `⌘→` 跳到行首或行尾，不再插入 `;3D` 之类的字符。逐词采纳灰字补全改为 `⌃⌘→`（#18）。
+- 新增 HarmonyOS 5.0.5 及以上（API 17）移动端，与 Android、iOS 共用触控工作区和主机信任流程。
+- 接入系统扫码配对、文件选择、指纹或人脸解锁，切到后台时可申请一次限时延迟挂起。
+- 发布页提供未签名 ARM64 HAP，需用自己的证书签名后安装。尚未完成真机验证。
 
-## 外观
+## AI 供应商
 
-- 手机端「我的」页可实时切换晴空、积云和凝露，导航、卡片、底部弹窗和终端按键栏都随风格调整。
-- 侧边面板拖过一半即可收起，拖回来会重新展开。凝露标签页加了阴影，积云、凝露和手机端的输入框统一为凹入样式。
-- 隐私遮罩改为磨砂效果，完全盖住底下的字符。手机端切换隐私模式更流畅。
+- 可添加、编辑和删除多家供应商，每家单独保存地址、协议、API Key 和模型参数。提供 OpenAI、Anthropic、DeepSeek、Ollama 预设，原有配置自动迁移。
+- 默认 Airy、审批、行内任务和 AI 补全可以分别选用不同供应商的模型。
+- 模型选择器左栏为供应商，右栏为可搜索的模型列表，窄窗口下供应商移到顶部。可按供应商收藏常用模型并置顶。
+- 删除供应商时，使用它的功能会自动切换到剩余的默认模型。删除最后一家后，相关 AI 功能自动关闭。
+- 对话中途切换到其他供应商时，旧对话仍可阅读，新消息在新会话中继续，未发送的草稿会保留。
+- 对话底栏左侧为附件和模型，右侧为上下文、审批等级和发送。模型名称过长时从开头省略。
+
+## 系统监控
+
+- GPU 监控显示占用每张显卡的用户、进程和显存。
+- 进程窗口可在全部进程、全部显卡和单张显卡之间切换，跨卡进程按 PID 合计显存。
+
+## 修复
+
+- 非最大化窗口下，窗口边缘和分栏调宽不再遮挡滚动条。
+- 新增主机或修改密码、密钥时，不再撤销其他主机的 MCP 授权。
+- 调整进程表格列宽后，分隔线不再持续高亮。
+- 主机菜单的「复制标签」更正为「复制主机」。
 
 ## 下载
 
@@ -21,23 +37,40 @@
 - Linux x64 提供 AppImage 和 deb
 - Android 8.0 及以上可选择 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` APK，沿用预览版签名，可直接覆盖安装
 - iOS 提供未签名 IPA，需要自行签名后安装
+- HarmonyOS 提供未签名 ARM64 HAP，需要自行签名后安装
 
-[查看自 v0.4.3 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.4.3...v0.4.4)
+[查看自 v0.4.4 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.4.4...v0.5.0)
 <!-- /zh -->
 
 <!-- en -->
-Fixes the Airy caret and terminal arrow-key navigation on macOS. Switch interface styles on your phone and drag side panels closed.
+Adds an experimental HarmonyOS build, bringing Sshairy to six platforms. Configure several AI providers and pick a different model for each feature.
 
-## macOS
+## HarmonyOS (experimental)
 
-- The Airy caret and selection highlight follow the text again instead of staying at the end of the line. Terminal connection and status updates no longer take focus from the field you are editing (#19).
-- At a shell prompt, `⌥←` / `⌥→` move by word and `⌘←` / `⌘→` jump to the start or end of the line instead of inserting text such as `;3D`. Accepting one word of a suggestion moves to `⌃⌘→` (#18).
+- New mobile app for HarmonyOS 5.0.5 and later (API 17), sharing the touch workspace and host trust flow with Android and iOS.
+- Pair by scanning a QR code with the system scanner, pick files with the system picker, unlock with fingerprint or face, and request a short background grace period before suspension.
+- Releases include an unsigned ARM64 HAP that you sign with your own certificate before installing. Not yet tested on devices.
 
-## Appearance
+## AI providers
 
-- Switch between Clear, Cumulus and Dew live from the Me tab on your phone. Navigation, cards, bottom sheets and the terminal key bar follow the style.
-- Drag a side panel past halfway to close it, or back to reopen it. Dew tabs gain shadows, and text fields share the same inset look in Cumulus, Dew and on mobile.
-- The privacy mask is now frosted and fully hides the characters underneath. Toggling privacy mode on mobile is smoother.
+- Add, edit and remove several providers, each with its own endpoint, protocol, API key and model settings. Presets cover OpenAI, Anthropic, DeepSeek and Ollama, and existing settings migrate automatically.
+- Default Airy, approvals, inline tasks and AI completion can each use a model from a different provider.
+- The model picker lists providers on the left and searchable models on the right, with providers moving to the top in narrow windows. Star models to pin them within their provider.
+- Removing a provider switches the features that used it to a remaining default model. Removing the last one turns the related AI features off.
+- Switching providers mid-conversation keeps the old conversation readable and continues in a new session, keeping any unsent draft.
+- The chat toolbar puts attachments and the model on the left, and context, approval level and send on the right. Long model names are truncated from the start.
+
+## Monitoring
+
+- GPU monitoring shows the users, processes and VRAM on each card.
+- The process view switches between all processes, all GPUs and a single card, summing VRAM per PID across cards.
+
+## Fixes
+
+- Window resize edges and pane dividers no longer cover scrollbars when the window is not maximized.
+- Adding a host or changing a password or key no longer revokes MCP authorization for other hosts.
+- Process table dividers no longer stay highlighted after resizing a column.
+- The host menu now says Duplicate host instead of the tab wording.
 
 ## Downloads
 
@@ -46,6 +79,7 @@ Fixes the Airy caret and terminal arrow-key navigation on macOS. Switch interfac
 - Linux x64 has an AppImage and a deb
 - Android 8.0 and later has separate `arm64-v8a`, `armeabi-v7a`, and `x86_64` APKs signed with the existing preview certificate, so they install over earlier versions
 - iOS has an unsigned IPA that you sign yourself before installing
+- HarmonyOS has an unsigned ARM64 HAP that you sign yourself before installing
 
-[View all commits since v0.4.3](https://github.com/Marchen-orz/sshairy/compare/v0.4.3...v0.4.4)
+[View all commits since v0.4.4](https://github.com/Marchen-orz/sshairy/compare/v0.4.4...v0.5.0)
 <!-- /en -->

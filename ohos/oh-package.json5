@@ -1,7 +1,7 @@
 {
   "modelVersion": "5.1.0",
   "name": "sshairy",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "description": "Sshairy SSH client",
   "main": "",
   "author": "",
