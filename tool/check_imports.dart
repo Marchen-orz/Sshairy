@@ -24,6 +24,7 @@ const adapters = {
   'xterm2': ['lib/features/terminal/adapters/'],
   'flutter_pty': ['lib/features/terminal/adapters/'],
   'flutter_svg': [
+    'lib/features/ai/adapters/supplier_icon.dart',
     'lib/features/hosts/adapters/import_source_icon.dart',
     'lib/app/mcp/adapters/client_icon.dart',
     'lib/features/settings/adapters/github_mark.dart',

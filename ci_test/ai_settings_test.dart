@@ -114,6 +114,8 @@ void main() {
     );
     final scope = await _open(tester, profile: saved);
     final l = AppLocalizations.of(tester.element(find.byType(AiSettings)));
+    await tester.tap(find.byKey(const ValueKey('ai-supplier-edit-0')));
+    await tester.pumpAndSettle();
     await tester.enterText(endpoint, 'bad url');
     await tester.pumpAndSettle();
     expect(find.text(l.aiConfigEndpointInvalid), findsOneWidget);
@@ -137,6 +139,8 @@ void main() {
     await tester.enterText(context, '8192');
     await tester.pumpAndSettle();
     expect(find.text(l.aiConfigInvalid), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('ai-supplier-cancel')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip(l.close).first);
     await tester.pumpAndSettle();
     expect(find.byType(SettingsPanel), findsNothing);

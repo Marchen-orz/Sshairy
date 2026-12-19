@@ -59,7 +59,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiSupplierDeleteKey => '同时删除系统安全存储中此供应商当前的 API Key。';
 
   @override
-  String get aiSupplierInUse => '此供应商仍在使用，请先为相关用途选择其他供应商。';
+  String aiSupplierRedirect(Object target) {
+    return '使用此供应商的功能将切换到 $target。';
+  }
+
+  @override
+  String get aiSupplierDisable => '这是最后一家供应商，删除后将关闭 AI、行内任务、补全和预测。';
+
+  @override
+  String get aiSupplierCleanupFailed => '供应商已删除，未能完全清除已保存的密钥或模型偏好。';
+
+  @override
+  String get aiFavoriteSaveFailed => '模型收藏未能保存。';
+
+  @override
+  String get aiSupplierEdit => '编辑供应商';
+
+  @override
+  String get aiModelFavorite => '收藏模型';
+
+  @override
+  String get aiModelUnfavorite => '取消收藏';
 
   @override
   String get aiSupplierDuplicate => '已有相同协议和地址的供应商。';

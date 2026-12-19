@@ -32,6 +32,21 @@ class AiProviders {
 
   int indexOf(ModelProfile profile) => items.indexWhere((s) => s.profile.destination == profile.destination);
 
+  AiProviders? without(int index) {
+    final remaining = [...items]..removeAt(index);
+    if (remaining.isEmpty) return null;
+    int shift(int i) => i > index ? i - 1 : i;
+    final fallback = agent == index ? 0 : shift(agent);
+    int redirect(int i) => i == index ? fallback : shift(i);
+    return AiProviders(
+      remaining,
+      agent: fallback,
+      inline: redirect(inline),
+      completion: redirect(completion),
+      review: redirect(review),
+    );
+  }
+
   String label(int index) {
     final item = items[index];
     if (!items.asMap().entries.any((e) => e.key != index && e.value.label == item.label)) return item.label;

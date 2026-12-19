@@ -184,6 +184,27 @@ class BackgroundGallerySetting extends SettingDef<List<String>> {
   };
 }
 
+class FavoriteModelsSetting extends SettingDef<Map<String, List<String>>> {
+  const FavoriteModelsSetting() : super('aiFavoriteModels', const {}, agentExposed: false);
+
+  @override
+  bool accepts(Object? raw) =>
+      raw is Map<String, dynamic> &&
+      raw.entries.every((entry) {
+        final models = entry.value;
+        return entry.key.length <= 4096 &&
+            models is List &&
+            models.every((model) => model is String && model.isNotEmpty && model.length <= 256);
+      });
+
+  @override
+  Map<String, List<String>> decode(Object? raw) =>
+      Map.unmodifiable((raw as Map<String, dynamic>).map((k, v) => MapEntry(k, List<String>.unmodifiable(v as List))));
+
+  @override
+  Map<String, Object?> get schema => {'type': 'object'};
+}
+
 /// A saved model or destination name; null means no explicit choice.
 class OptionalStringSetting extends SettingDef<String?> {
   const OptionalStringSetting(String key, {this.maxLength = 256, super.agentExposed}) : super(key, null);
@@ -527,6 +548,7 @@ abstract final class SettingKeys {
   static const transferConcurrency = IntSetting('transferConcurrency', 3, 1, 8);
 
   /// The last Agent model chosen in the panel; kept only for the same protocol and endpoint.
+  static const aiFavoriteModels = FavoriteModelsSetting();
   static const agentModel = OptionalStringSetting('agentModel', maxLength: 256, agentExposed: false);
   static const agentModelEndpoint = OptionalStringSetting('agentModelEndpoint', maxLength: 4096, agentExposed: false);
 
@@ -641,6 +663,7 @@ abstract final class SettingKeys {
     transferConcurrency,
     agentModel,
     agentModelEndpoint,
+    aiFavoriteModels,
     shortcuts,
     quickBar,
   ];

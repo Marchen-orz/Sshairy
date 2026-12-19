@@ -182,11 +182,47 @@ abstract class AppLocalizations {
   /// **'This also removes the current API key for this provider from secure storage.'**
   String get aiSupplierDeleteKey;
 
-  /// No description provided for @aiSupplierInUse.
+  /// No description provided for @aiSupplierRedirect.
   ///
   /// In en, this message translates to:
-  /// **'This provider is in use. Choose another provider for the affected roles first.'**
-  String get aiSupplierInUse;
+  /// **'Affected features will switch to {target}.'**
+  String aiSupplierRedirect(Object target);
+
+  /// No description provided for @aiSupplierDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing the last provider turns off AI, inline tasks, completions and predictions.'**
+  String get aiSupplierDisable;
+
+  /// No description provided for @aiSupplierCleanupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider removed. Could not fully clear its saved key or model preferences.'**
+  String get aiSupplierCleanupFailed;
+
+  /// No description provided for @aiFavoriteSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save favorites.'**
+  String get aiFavoriteSaveFailed;
+
+  /// No description provided for @aiSupplierEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit provider'**
+  String get aiSupplierEdit;
+
+  /// No description provided for @aiModelFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite model'**
+  String get aiModelFavorite;
+
+  /// No description provided for @aiModelUnfavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favorites'**
+  String get aiModelUnfavorite;
 
   /// No description provided for @aiSupplierDuplicate.
   ///

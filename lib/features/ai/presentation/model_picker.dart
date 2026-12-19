@@ -11,7 +11,9 @@ import '../../../design/theme.dart';
 import '../../../foundation/cancellation.dart';
 import '../../../foundation/secret.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../settings/api.dart';
 import '../application/model_catalog.dart';
+import 'supplier_mark.dart';
 import '../domain/model.dart';
 import '../domain/ai_providers.dart';
 
@@ -139,6 +141,9 @@ class _AiModelPickerState extends ConsumerState<AiModelPicker> {
             load: load,
             value: current == initial ? value : '',
             fallback: directory?.items[current].profile.model,
+            destination:
+                directory?.items[current].profile.destination ??
+                (protocol == null || credentialIdentity == null ? null : '${protocol.name} $endpoint'),
             cancel: cancel,
           );
           return PopupSurface(
@@ -185,10 +190,18 @@ class _AiModelPickerState extends ConsumerState<AiModelPicker> {
                                             onTap: () => choose(i),
                                             child: Tooltip(
                                               message: directory.label(i),
-                                              child: Text(
-                                                directory.label(i),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
+                                              child: Row(
+                                                children: [
+                                                  SupplierMark(directory.items[i].profile.endpoint),
+                                                  const SizedBox(width: Space.sm),
+                                                  Expanded(
+                                                    child: Text(
+                                                      directory.label(i),
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                           ),
@@ -261,10 +274,11 @@ class _AiModelPickerState extends ConsumerState<AiModelPicker> {
       ),
       onPressed: enabled ? _show : null,
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(AppIcons.auto_awesome_outlined, size: 14),
           const SizedBox(width: Space.xs),
-          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          Flexible(child: _CompactLabel(label)),
           const SizedBox(width: Space.xs),
           Icon(AppIcons.keyboard_arrow_down_rounded, size: 16),
         ],
@@ -272,7 +286,7 @@ class _AiModelPickerState extends ConsumerState<AiModelPicker> {
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (widget.label != null) ...[
           Text(widget.label!, style: Theme.of(context).textTheme.bodySmall),
@@ -284,19 +298,91 @@ class _AiModelPickerState extends ConsumerState<AiModelPicker> {
   }
 }
 
-class _Models extends StatefulWidget {
-  const _Models({super.key, required this.load, required this.value, required this.cancel, this.fallback});
+/// Keep the model suffix and supplier visible without changing text direction.
+class _CompactLabel extends StatelessWidget {
+  const _CompactLabel(this.label);
+  final String label;
 
-  final String? fallback;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final style = DefaultTextStyle.of(context).style;
+      final painter = TextPainter(
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      );
+      bool fits(String text) {
+        painter.text = TextSpan(text: text, style: style);
+        painter.layout();
+        return painter.width <= constraints.maxWidth;
+      }
+
+      try {
+        if (fits(label)) return Text(label, maxLines: 1);
+        final chars = label.characters.toList();
+        int low = 0, high = chars.length;
+        while (low < high) {
+          final mid = (low + high) ~/ 2;
+          if (fits('…${chars.skip(mid).join()}')) {
+            high = mid;
+          } else {
+            low = mid + 1;
+          }
+        }
+        return Text('…${chars.skip(low).join()}', maxLines: 1, softWrap: false, semanticsLabel: label);
+      } finally {
+        painter.dispose();
+      }
+    },
+  );
+}
+
+class _Models extends ConsumerStatefulWidget {
+  const _Models({
+    super.key,
+    required this.load,
+    required this.value,
+    required this.cancel,
+    this.fallback,
+    this.destination,
+  });
+
+  final String? fallback, destination;
   final Future<List<String>> Function(CancellationToken) load;
   final String value;
   final CancellationToken cancel;
 
   @override
-  State<_Models> createState() => _ModelsState();
+  ConsumerState<_Models> createState() => _ModelsState();
 }
 
-class _ModelsState extends State<_Models> {
+class _ModelsState extends ConsumerState<_Models> {
+  bool _writing = false, _writeFailed = false;
+
+  Future<void> _favorite(String model) async {
+    if (_writing) return;
+    final dest = widget.destination!;
+    final all = {...ref.read(settingsProvider).get(SettingKeys.aiFavoriteModels)};
+    final models = [...?all[dest]];
+    if (!models.remove(model)) models.insert(0, model);
+    if (models.isEmpty) {
+      all.remove(dest);
+    } else {
+      all[dest] = models;
+    }
+    setState(() {
+      _writing = true;
+      _writeFailed = false;
+    });
+    try {
+      await ref.read(settingsProvider.notifier).set(SettingKeys.aiFavoriteModels, all);
+    } on Object {
+      _writeFailed = true;
+    } finally {
+      if (mounted) setState(() => _writing = false);
+    }
+  }
+
   final _search = TextEditingController();
   CancellationToken? _request;
   var _models = <String>[];
@@ -372,6 +458,15 @@ class _ModelsState extends State<_Models> {
     if (fallback != null && !matches.contains(fallback) && fallback.toLowerCase().contains(query.toLowerCase())) {
       matches.add(fallback);
     }
+    final favorites = widget.destination == null
+        ? const <String>[]
+        : ref.watch(settingsProvider.select((s) => s.get(SettingKeys.aiFavoriteModels)[widget.destination])) ??
+              const <String>[];
+    final pinned = favorites
+        .where((m) => ModelProfile.validModelId(m) && m.toLowerCase().contains(query.toLowerCase()))
+        .toSet();
+    matches.removeWhere(pinned.contains);
+    matches.insertAll(0, pinned);
     final custom = ModelProfile.validModelId(query) && !matches.contains(query);
     final available = !widget.cancel.isCancelled;
     return Column(
@@ -410,6 +505,7 @@ class _ModelsState extends State<_Models> {
         ),
         const SizedBox(height: Space.sm),
         if (_loading) const LinearProgressIndicator(),
+        if (_writeFailed) Text(l.aiFavoriteSaveFailed),
         if (_failure case final failure?)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: Space.sm),
@@ -426,13 +522,30 @@ class _ModelsState extends State<_Models> {
                 key: ValueKey('ai-model-option-$model'),
                 selected: model == widget.value,
                 onTap: available ? () => Navigator.pop(context, model) : null,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Space.sm),
-                  child: Text(
-                    index < matches.length ? model : l.aiModelCustom(model),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                        child: Text(
+                          index < matches.length ? model : l.aiModelCustom(model),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    if (widget.destination != null)
+                      IconButton(
+                        key: ValueKey('ai-model-favorite-$model'),
+                        tooltip: pinned.contains(model) ? l.aiModelUnfavorite : l.aiModelFavorite,
+                        icon: Icon(AppIcons.star_rounded, size: 16),
+                        color: pinned.contains(model)
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: .72),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: available && !_writing ? () => _favorite(model) : null,
+                      ),
+                  ],
                 ),
               );
             },

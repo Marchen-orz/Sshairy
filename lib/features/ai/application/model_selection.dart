@@ -53,6 +53,23 @@ class SelectedAgentModel extends Notifier<String?> {
     }).ignore();
   }
 
+  Future<void> forgetSupplier(String destination) async {
+    final settings = ref.read(settingsProvider);
+    final patch = <String, Object?>{};
+    if ((_chosenDestination ?? settings.get(SettingKeys.agentModelEndpoint)) == destination) {
+      _chosenDestination = _chosen = null;
+      _service = ref.read(aiConfigurationProvider).profile;
+      state = null;
+      patch[SettingKeys.agentModel.key] = null;
+      patch[SettingKeys.agentModelEndpoint.key] = null;
+    }
+    final favorites = settings.get(SettingKeys.aiFavoriteModels);
+    if (favorites.containsKey(destination)) {
+      patch[SettingKeys.aiFavoriteModels.key] = {...favorites}..remove(destination);
+    }
+    if (patch.isNotEmpty) await ref.read(settingsProvider.notifier).patch(patch);
+  }
+
   static String destinationOf(ModelProfile profile) => profile.destination;
 }
 

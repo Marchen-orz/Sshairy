@@ -125,6 +125,49 @@ void main() {
     expect(scope.read(effectiveAgentProfileProvider)!.identity, a.identity);
   });
 
+  test('removal remaps only affected roles and turns off dependent features when empty', () async {
+    final scope = open();
+    final c = scope.read(aiConfigurationProvider.notifier);
+    final third = ModelProfile(protocol: ModelProtocol.openai, endpoint: 'https://third.invalid', model: 'third');
+    final providers = AiProviders(
+      [AiSupplier(a), AiSupplier(b), AiSupplier(third)],
+      agent: 1,
+      inline: 2,
+      completion: 1,
+      review: 1,
+    );
+    await c.save(
+      enabled: true,
+      profile: b,
+      providers: providers,
+      inlineModel: 'keep',
+      completionModel: 'quick',
+      reviewModel: 'judge',
+      inlineEnabled: true,
+      completionEnabled: true,
+      predictionEnabled: true,
+    );
+    AiConfiguration config() => scope.read(aiConfigurationProvider);
+    Future<void> remove(int i) => c.removeSupplier(i, expectedRevision: config().revision);
+    await remove(1);
+    expect(config().profile!.identity, a.identity);
+    expect(config().profileForInline!.identity, third.withModel('keep').identity);
+    expect(config().profileForCompletion!.identity, a.identity);
+    expect(config().profileForReview!.identity, a.identity);
+    await remove(0);
+    expect(config().profile!.identity, third.identity);
+    expect(config().profileForInline!.model, 'keep');
+    expect(config().profileForCompletion!.model, 'third');
+    expect(config().profileForReview!.model, 'third');
+    await remove(0);
+    expect(
+      config().enabled || config().inlineEnabled || config().completionEnabled || config().predictionEnabled,
+      isFalse,
+    );
+    expect(config().directory, isNull);
+    expect(config().reviewModel, isNull);
+  });
+
   test('sync preserves both suppliers, including their credentials only when requested', () async {
     final secrets = _Store();
     final scope = ProviderContainer(
@@ -159,6 +202,81 @@ void main() {
     expect(() => AiProviders.decode({...directory.toJson(), 'apiKey': 'invalid'}, a), throwsFormatException);
   });
 
+  Future<void> drain(WidgetTester tester, Future<void> saved) async {
+    var done = false;
+    saved.then((_) => done = true);
+    for (var i = 0; !done && i < 200; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(done, isTrue);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('compact picker truncates from the front and saves favorites per service', (tester) async {
+    final scope = open();
+    final value = 'a-very-long-model-name-with-many-letters';
+    String? selected;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: scope,
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 220,
+                child: AiModelPicker(
+                  compact: true,
+                  directory: directory,
+                  protocol: a.protocol,
+                  endpoint: a.endpoint,
+                  credentialIdentity: a.identity,
+                  value: value,
+                  onChanged: (v) => selected = v,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byTooltip('$value · Alpha'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is Text && (w.data ?? '').startsWith('…') && w.data!.endsWith('Alpha')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byType(TextButton));
+    await tester.pumpAndSettle();
+    Future<void> click(String id) async {
+      await tester.tap(find.byKey(ValueKey('ai-$id')));
+      await tester.pumpAndSettle();
+    }
+
+    await click('model-favorite-a.invalid');
+    await drain(tester, scope.read(settingsProvider.notifier).saved);
+    await tester.pumpAndSettle();
+    expect(selected, isNull);
+    expect(open().read(settingsProvider).get(SettingKeys.aiFavoriteModels), {
+      a.destination: ['a.invalid'],
+    });
+    final row = find.byKey(const ValueKey('ai-model-option-a.invalid'));
+    expect(
+      tester.getTopLeft(row).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('ai-model-option-shared'))).dy),
+    );
+    await click('supplier-option-1');
+    expect(row, findsNothing);
+    await click('supplier-option-0');
+    await click('model-favorite-a.invalid');
+    await drain(tester, scope.read(settingsProvider.notifier).saved);
+    await tester.pumpAndSettle();
+    expect(scope.read(settingsProvider).get(SettingKeys.aiFavoriteModels), isEmpty);
+    await click('model-option-shared');
+  });
+
   testWidgets('compact picker switches providers in a narrow window without changing the choice on browse', (
     tester,
   ) async {
@@ -189,6 +307,9 @@ void main() {
         ),
       ),
     );
+    final arrow = tester.getRect(find.byIcon(AppIcons.keyboard_arrow_down_rounded));
+    final text = tester.getRect(find.text('shared · Alpha'));
+    expect(arrow.left - text.right, closeTo(Space.xs, 0.1));
     await tester.tap(find.byType(TextButton));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ai-model-supplier')));
@@ -218,15 +339,8 @@ void main() {
     }
 
     Future<void> flush() async {
-      var done = false;
       await tester.pump(const Duration(milliseconds: 600));
-      controller.saved.then((_) => done = true);
-      for (var i = 0; !done && i < 200; i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
-        await tester.pump(const Duration(milliseconds: 20));
-      }
-      expect(done, isTrue);
-      await tester.pumpAndSettle();
+      await drain(tester, controller.saved);
     }
 
     await tester.pumpWidget(
@@ -243,9 +357,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(catalog.calls, isEmpty);
     await click('supplier-add');
+    await click('preset-anthropic');
+    expect(tester.widget<TextFormField>(field('supplier-name')).controller!.text, 'Anthropic');
+    await tester.enterText(field('config-key'), 'draft');
+    await click('preset-ollama');
+    expect(tester.widget<TextField>(field('config-key')).controller!.text, isEmpty);
+    expect(catalog.calls, isEmpty);
     await tester.enterText(field('supplier-name'), 'Discard me');
     await click('supplier-cancel');
-    expect(tester.widget<TextFormField>(field('supplier-name')).controller!.text, isEmpty);
+    expect(field('supplier-name'), findsNothing);
     expect(config().directory!.items, hasLength(1));
     await click('supplier-add');
     await tester.enterText(field('supplier-name'), 'Beta');
@@ -264,11 +384,11 @@ void main() {
     expect(config().profile!.identity, a.identity);
     final second = config().providers!.items.last.profile;
     expect(keys.values[second.identity]!.reveal(), 'synthetic-second');
-    await click('supplier-edit');
+    await click('supplier-edit-1');
     await tester.enterText(field('supplier-name'), 'Beta renamed');
+    await click('supplier-save');
     await flush();
     expect(config().providers!.items.last.name, 'Beta renamed');
-    await click('supplier-edit');
     expect(file.readAsStringSync(), isNot(contains('synthetic-')));
     await click('config-inline-model');
     expect(catalog.calls.last, (a.endpoint, a.identity, false));
@@ -279,9 +399,9 @@ void main() {
     await click('model-option-shared');
     await flush();
     expect(config().profileForInline!.identity, second.identity);
-    await click('supplier-delete');
-    expect(find.textContaining('in use'), findsOneWidget);
-    await tester.tap(find.text('Close'));
+    await click('supplier-delete-1');
+    expect(find.textContaining('switch to a.invalid · shared'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await click('config-inline-model');
     await click('supplier-option-0');
@@ -299,17 +419,38 @@ void main() {
     await click('model-option-shared');
     await flush();
     expect(config().profile!.identity, a.identity);
-    await click('supplier-select');
-    await tester.tap(find.text('Beta renamed').last);
-    await tester.pumpAndSettle();
-    await click('supplier-delete');
+    await click('config-inline-model');
+    await click('supplier-option-1');
+    await click('model-option-b.invalid');
+    await flush();
+    await drain(
+      tester,
+      scope.read(settingsProvider.notifier).set(SettingKeys.aiFavoriteModels, {
+        a.destination: ['shared'],
+        second.destination: ['b.invalid'],
+      }),
+    );
+    scope.read(selectedAgentModelProvider.notifier).select('b.invalid', service: second);
+    await drain(tester, scope.read(settingsProvider.notifier).saved);
+    await click('supplier-delete-1');
     await tester.tap(find.text('Delete'));
     await flush();
     expect(config().directory!.items, hasLength(1));
+    await drain(tester, scope.read(settingsProvider.notifier).saved);
+    await tester.pumpAndSettle();
+    expect(scope.read(effectiveAgentProfileProvider)!.identity, a.identity);
+    expect(scope.read(settingsProvider).get(SettingKeys.agentModelEndpoint), isNull);
+    expect(scope.read(settingsProvider).get(SettingKeys.aiFavoriteModels), {
+      a.destination: ['shared'],
+    });
     expect(keys.values.keys, [a.identity]);
-    await click('supplier-delete');
+    expect(config().profileForInline!.identity, a.identity);
+    expect(config().reviewModel, isNull);
+    await click('supplier-delete-0');
     await tester.tap(find.text('Delete'));
     await flush();
+    await drain(tester, scope.read(settingsProvider.notifier).saved);
+    expect(scope.read(settingsProvider).get(SettingKeys.aiFavoriteModels), isEmpty);
     expect(config().enabled, isFalse);
     expect(config().directory, isNull);
     expect(keys.values, isEmpty);

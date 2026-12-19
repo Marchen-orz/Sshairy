@@ -63,8 +63,29 @@ class AppLocalizationsEn extends AppLocalizations {
       'This also removes the current API key for this provider from secure storage.';
 
   @override
-  String get aiSupplierInUse =>
-      'This provider is in use. Choose another provider for the affected roles first.';
+  String aiSupplierRedirect(Object target) {
+    return 'Affected features will switch to $target.';
+  }
+
+  @override
+  String get aiSupplierDisable =>
+      'Removing the last provider turns off AI, inline tasks, completions and predictions.';
+
+  @override
+  String get aiSupplierCleanupFailed =>
+      'Provider removed. Could not fully clear its saved key or model preferences.';
+
+  @override
+  String get aiFavoriteSaveFailed => 'Could not save favorites.';
+
+  @override
+  String get aiSupplierEdit => 'Edit provider';
+
+  @override
+  String get aiModelFavorite => 'Favorite model';
+
+  @override
+  String get aiModelUnfavorite => 'Remove from favorites';
 
   @override
   String get aiSupplierDuplicate =>

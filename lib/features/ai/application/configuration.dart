@@ -105,6 +105,24 @@ class AiConfigurationController extends Notifier<AiConfiguration> {
 
   Future<void> get saved => _lastSave.then((_) => _store.saved);
 
+  Future<void> removeSupplier(int index, {required int expectedRevision}) {
+    final old = state.directory!;
+    final next = old.without(index);
+    final fallback = next?.profile.model;
+    return save(
+      expectedRevision: expectedRevision,
+      enabled: next != null && state.enabled,
+      providers: next,
+      profile: next?.profile,
+      inlineEnabled: next != null && state.inlineEnabled,
+      completionEnabled: next != null && state.completionEnabled,
+      predictionEnabled: next != null && state.predictionEnabled,
+      inlineModel: old.inline == index ? fallback : state.inlineModel,
+      completionModel: old.completion == index ? fallback : state.completionModel,
+      reviewModel: state.reviewModel != null && old.review == index ? fallback : state.reviewModel,
+    );
+  }
+
   Future<void> save({
     required bool enabled,
     required ModelProfile? profile,
