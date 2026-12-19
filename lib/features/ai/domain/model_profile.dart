@@ -57,6 +57,8 @@ class ModelProfile {
     reasoningEffort: reasoningEffort ?? this.reasoningEffort,
   );
 
+  String get destination => '${protocol.name} $endpoint';
+
   /// Credentials and active continuation are tied to this exact destination.
   String get identity => jsonEncode([protocol.name, endpoint, model]);
 

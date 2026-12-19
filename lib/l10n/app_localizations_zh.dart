@@ -44,6 +44,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiAgentAttachmentUnreadable => '无法读取所选文件。';
 
   @override
+  String get aiSupplier => '供应商';
+
+  @override
+  String get aiSupplierName => '供应商名称';
+
+  @override
+  String get aiSupplierAdd => '添加供应商';
+
+  @override
+  String get aiSupplierDelete => '删除供应商';
+
+  @override
+  String get aiSupplierDeleteKey => '同时删除系统安全存储中此供应商当前的 API Key。';
+
+  @override
+  String get aiSupplierInUse => '此供应商仍在使用，请先为相关用途选择其他供应商。';
+
+  @override
+  String get aiSupplierDuplicate => '已有相同协议和地址的供应商。';
+
+  @override
+  String get aiSupplierFollow => '跟随当前 Airy 模型';
+
+  @override
   String get aiConfigEnabled => '启用 AI';
 
   @override

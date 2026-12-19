@@ -21,8 +21,11 @@ import '../application/configuration.dart';
 import '../application/model_credentials.dart';
 import '../application/model_selection.dart';
 import '../application/providers.dart';
+import '../domain/ai_providers.dart';
 import '../domain/model_profile.dart';
 import 'model_picker.dart';
+
+enum _ModelRole { agent, inline, completion, review }
 
 class AiSettings extends ConsumerStatefulWidget {
   const AiSettings({super.key});
@@ -34,7 +37,35 @@ class AiSettings extends ConsumerStatefulWidget {
 class _AiSettingsState extends ConsumerState<AiSettings> {
   final _endpoint = TextEditingController(), _model = TextEditingController(), _key = TextEditingController();
   final _contextWindow = TextEditingController(), _maxOutput = TextEditingController();
-  final _rules = TextEditingController();
+  final _rules = TextEditingController(), _name = TextEditingController();
+  int _edit = 0, _agent = 0, _inline = 0, _completion = 0, _review = 0;
+  bool _adding = false, _expanded = false;
+
+  List<AiSupplier> get _items => _initial.directory?.items ?? const [];
+  AiSupplier? get _edited => _edit < _items.length ? _items[_edit] : null;
+  bool get _duplicate {
+    final draft = _draftProvider;
+    return draft != null && _items.indexed.any((e) => e.$1 != _edit && e.$2.profile.destination == draft);
+  }
+
+  AiProviders? _directory(ModelProfile? profile) {
+    if (profile == null) return null;
+    final items = [..._items];
+    final supplier = AiSupplier(profile, _name.text.trim());
+    if (_edit == items.length) {
+      items.add(supplier);
+    } else {
+      items[_edit] = supplier;
+    }
+    return AiProviders(
+      items,
+      agent: _agent,
+      inline: _inline,
+      completion: _completion,
+      review: _reviewModel.isEmpty ? _agent : _review,
+    );
+  }
+
   final _form = GlobalKey<FormState>();
   late AiConfiguration _initial;
   late bool _enabled, _inlineEnabled, _completionEnabled, _predictionEnabled;
@@ -141,7 +172,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
 
   String? get _draftProvider {
     try {
-      return jsonEncode([_protocol.name, ModelProfile.normalizeEndpoint(_endpoint.text.trim())]);
+      return '${_protocol.name} ${ModelProfile.normalizeEndpoint(_endpoint.text.trim())}';
     } on FormatException {
       return null;
     }
@@ -149,19 +180,29 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
 
   String? get _catalogCredential => _removeKey ? null : _identity;
 
-  void _selectModel(String value, {bool inline = false, bool completion = false, bool review = false}) {
+  void _selectModel(_ModelRole role, int index, String value) {
+    if (_conflict || _adding) return;
+    if (role == _ModelRole.agent && _edit != index) {
+      if (_dirty || _working) return;
+      _switchSupplier(index);
+    }
     setState(() {
-      if (inline) {
-        _inlineModel = value;
-      } else if (completion) {
-        _completionModel = value;
-      } else if (review) {
-        _reviewModel = value;
-      } else {
-        _model.text = value;
-        if (_inlineModel.isEmpty) _inlineModel = value;
-        if (_completionModel.isEmpty) _completionModel = value;
-        _identity ??= _draftIdentity;
+      switch (role) {
+        case _ModelRole.inline:
+          _inline = index;
+          _inlineModel = value;
+        case _ModelRole.completion:
+          _completion = index;
+          _completionModel = value;
+        case _ModelRole.review:
+          _review = index;
+          _reviewModel = value;
+        case _ModelRole.agent:
+          _agent = index;
+          _model.text = value;
+          if (_inlineModel.isEmpty) _inlineModel = value;
+          if (_completionModel.isEmpty) _completionModel = value;
+          _identity ??= _draftIdentity;
       }
       _error = null;
     });
@@ -170,8 +211,18 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
 
   bool get _emptyProfile => _endpoint.text.trim().isEmpty && _model.text.trim().isEmpty;
   // The key is optional: a pending or failed presence check must not block unrelated AI settings.
-  bool get _credentialBlocked => (_checking || _keyError) && (_key.text.isNotEmpty || _removeKey);
+  bool get _credentialBlocked =>
+      (_checking || _keyError) &&
+      (_key.text.isNotEmpty ||
+          _removeKey ||
+          (_identity != null && _identity != _draftIdentity && _providerIdentity == _draftProvider));
   bool get _dirty =>
+      _adding ||
+      _name.text.trim() != (_edited?.name ?? '') ||
+      _agent != (_initial.providers?.agent ?? 0) ||
+      _inline != (_initial.providers?.inline ?? 0) ||
+      _completion != (_initial.providers?.completion ?? 0) ||
+      (_reviewModel.isNotEmpty && _review != (_initial.providers?.review ?? 0)) ||
       _enabled != _initial.enabled ||
       _inlineEnabled != _initial.inlineEnabled ||
       _completionEnabled != _initial.completionEnabled ||
@@ -182,7 +233,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
       _completionModel != (_initial.completionModel ?? _initial.profile?.model ?? '') ||
       _reviewModel != (_initial.reviewModel ?? '') ||
       _rules.text.trim() != (_initial.rules ?? '') ||
-      jsonEncode(_profile?.toJson()) != jsonEncode(_initial.profile?.toJson()) ||
+      jsonEncode(_profile?.toJson()) != jsonEncode(_edited?.profile.toJson()) ||
       _key.text.isNotEmpty ||
       _removeKey ||
       (!_emptyProfile && _profile == null);
@@ -195,8 +246,6 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
   }
 
   void _load(AiConfiguration config) {
-    _checkTimer?.cancel();
-    _generation++;
     _initial = config;
     _enabled = config.enabled;
     _inlineEnabled = config.inlineEnabled;
@@ -208,23 +257,102 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
     _completionExcludedHosts
       ..clear()
       ..addAll(config.completionExcludedHosts);
-    _protocol = config.profile?.protocol ?? ModelProtocol.openai;
-    _reasoningEffort = config.profile?.reasoningEffort ?? ReasoningEffort.modelDefault;
-    _endpoint.text = config.profile?.endpoint ?? '';
-    _model.text = config.profile?.model ?? '';
+    _agent = config.providers?.agent ?? 0;
+    _inline = config.providers?.inline ?? 0;
+    _completion = config.providers?.completion ?? 0;
+    _review = config.providers?.review ?? 0;
     _inlineModel = config.inlineModel ?? config.profile?.model ?? '';
     _completionModel = config.completionModel ?? config.profile?.model ?? '';
     _reviewModel = config.reviewModel ?? '';
     _rules.text = config.rules ?? '';
-    _contextWindow.text = '${config.profile?.contextWindow ?? 1000000}';
+    _conflict = false;
+    _expanded = false;
+    _editSupplier(_agent);
+  }
+
+  void _editSupplier(int index, {bool adding = false}) {
+    _checkTimer?.cancel();
+    _autoSaveTimer?.cancel();
+    _generation++;
+    _adding = adding;
+    _edit = index;
+    final profile = _edited?.profile;
+    _name.text = _edited?.name ?? '';
+    _protocol = profile?.protocol ?? ModelProtocol.openai;
+    _reasoningEffort = profile?.reasoningEffort ?? ReasoningEffort.modelDefault;
+    _endpoint.text = profile?.endpoint ?? '';
+    _model.text = profile?.model ?? '';
+    _contextWindow.text = '${profile?.contextWindow ?? 1000000}';
     _customContext = !{1000000, 256000}.contains(int.tryParse(_contextWindow.text));
-    _maxOutput.text = '${config.profile?.maxOutputTokens ?? 4096}';
+    _maxOutput.text = '${profile?.maxOutputTokens ?? 4096}';
     _key.clear();
     _identity = _draftIdentity;
     _providerIdentity = _draftProvider;
     _checking = _identity != null;
-    _hasKey = _keyError = _removeKey = _conflict = false;
+    _hasKey = _keyError = _removeKey = false;
     _error = null;
+  }
+
+  void _switchSupplier(int index, {bool adding = false}) {
+    setState(() => _editSupplier(index, adding: adding));
+    _checkKey();
+  }
+
+  Future<void> _deleteSupplier() async {
+    final l = AppLocalizations.of(context);
+    final old = _initial.directory!;
+    final index = _edit;
+    final revision = _initial.revision;
+    final inUse =
+        old.items.length > 1 &&
+        {old.agent, old.inline, old.completion, if (_reviewModel.isNotEmpty) old.review}.contains(index);
+    final confirmed = await showAppDialog<bool>(
+      context: context,
+      builder: (context) => AppDialog(
+        title: Text(old.label(index)),
+        content: Text(inUse ? l.aiSupplierInUse : l.aiSupplierDeleteKey),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(inUse ? l.close : l.cancel)),
+          if (!inUse) FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.delete)),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || _initial.revision != revision || _dirty || _working || _conflict) return;
+    final items = [...old.items]..removeAt(index);
+    int shift(int i) => i > index ? i - 1 : i;
+    final next = items.isEmpty
+        ? null
+        : AiProviders(
+            items,
+            agent: shift(old.agent),
+            inline: shift(old.inline),
+            completion: shift(old.completion),
+            review: shift(_reviewModel.isEmpty ? old.agent : old.review),
+          );
+    setState(() => _working = true);
+    final credentials = _credentials;
+    try {
+      await ref
+          .read(aiConfigurationProvider.notifier)
+          .save(
+            enabled: next != null && _enabled,
+            profile: next?.profile,
+            providers: next,
+            inlineModel: _initial.inlineModel,
+            completionModel: _initial.completionModel,
+            reviewModel: _initial.reviewModel,
+            expectedRevision: revision,
+          );
+      if (mounted) setState(() => _load(ref.read(aiConfigurationProvider)));
+      await credentials.clear(old.items[index].profile.identity);
+    } on Object {
+      if (mounted) setState(() => _error = l.aiConfigSaveFailed);
+    } finally {
+      if (mounted) {
+        setState(() => _working = false);
+        _checkKey();
+      }
+    }
   }
 
   @override
@@ -233,7 +361,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
     _checkTimer?.cancel();
     _autoSaveTimer?.cancel();
     _generation++;
-    for (final controller in [_endpoint, _model, _key, _contextWindow, _maxOutput, _rules]) {
+    for (final controller in [_endpoint, _model, _key, _contextWindow, _maxOutput, _rules, _name]) {
       controller.dispose();
     }
     super.dispose();
@@ -241,7 +369,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
 
   void _scheduleAutoSave({bool immediate = false}) {
     _autoSaveTimer?.cancel();
-    if (!mounted || _initial.loadFailed || _conflict) return;
+    if (!mounted || _initial.loadFailed || _conflict || _adding) return;
     if (_working) {
       _autoSavePending = true;
       return;
@@ -301,8 +429,8 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
   }
 
   void _reset() {
-    setState(() => _load(ref.read(aiConfigurationProvider)));
     _form.currentState?.reset();
+    setState(() => _load(ref.read(aiConfigurationProvider)));
     _checkKey();
   }
 
@@ -345,7 +473,13 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
       return;
     }
     final profile = _profile;
-    if (profile == null && (_enabled || !_emptyProfile)) return;
+    if (_duplicate ||
+        !AiProviders.validName(_name.text.trim()) ||
+        (profile == null && (_enabled || !_emptyProfile || _adding))) {
+      return;
+    }
+    final directory = _directory(profile);
+    final destination = _draftProvider;
     final l = AppLocalizations.of(context);
     final enabled = _enabled, remove = _removeKey, key = _key.text, identity = profile?.identity;
     final inlineEnabled = _inlineEnabled;
@@ -399,7 +533,8 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
       }
       await notifier.save(
         enabled: enabled,
-        profile: profile,
+        profile: directory?.profile,
+        providers: directory,
         expectedRevision: revision,
         inlineEnabled: inlineEnabled,
         completionEnabled: completionEnabled,
@@ -415,8 +550,12 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
       final saved = ref.read(aiConfigurationProvider);
       setState(() {
         _initial = saved;
-        _identity = identity ?? _draftIdentity;
-        _providerIdentity = _draftProvider;
+        if (_adding) _expanded = false;
+        _adding = false;
+        if (_draftProvider == destination) {
+          _identity = identity ?? _draftIdentity;
+          _providerIdentity = destination;
+        }
       });
     } on Object {
       if (!mounted) return;
@@ -434,6 +573,81 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
         }
       }
     }
+  }
+
+  Widget _supplierBar(AppLocalizations l, bool locked) {
+    final directory = _initial.directory;
+    final editable = !locked && !_working && !_conflict && !_dirty;
+    return Row(
+      children: [
+        Expanded(
+          child: directory == null || _adding
+              ? Text(_adding ? l.aiSupplierAdd : l.aiSupplier, style: Theme.of(context).textTheme.titleSmall)
+              : AppSelect<int>(
+                  key: const ValueKey('ai-supplier-select'),
+                  value: _edit,
+                  options: [for (var i = 0; i < directory.items.length; i++) AppOption(i, directory.label(i))],
+                  onChanged: editable
+                      ? (index) {
+                          _expanded = true;
+                          _switchSupplier(index);
+                        }
+                      : null,
+                ),
+        ),
+        if (_adding)
+          TextButton(
+            key: const ValueKey('ai-supplier-cancel'),
+            onPressed: _working ? null : _reset,
+            child: Text(l.cancel),
+          )
+        else if (directory != null) ...[
+          if (directory.items.length > 1)
+            IconButton(
+              key: const ValueKey('ai-supplier-edit'),
+              tooltip: _expanded ? l.close : l.edit,
+              onPressed: editable ? () => setState(() => _expanded = !_expanded) : null,
+              icon: Icon(_expanded ? AppIcons.expand_less_rounded : AppIcons.edit_outlined),
+            ),
+          IconButton(
+            key: const ValueKey('ai-supplier-add'),
+            tooltip: l.aiSupplierAdd,
+            onPressed: editable && _items.length < AiProviders.limit
+                ? () => _switchSupplier(_items.length, adding: true)
+                : null,
+            icon: Icon(AppIcons.add),
+          ),
+          IconButton(
+            key: const ValueKey('ai-supplier-delete'),
+            tooltip: l.aiSupplierDelete,
+            onPressed: editable ? _deleteSupplier : null,
+            icon: Icon(AppIcons.delete_outline),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _rolePicker(_ModelRole role, String label, int index, String value, bool locked) {
+    final editing = _edit == index;
+    final saved = editing ? null : _items[index].profile;
+    final multi = _items.length > 1;
+    void pick(int next, String model) => _selectModel(role, next, model);
+
+    return AiModelPicker(
+      key: ValueKey(role == _ModelRole.agent ? 'ai-config-model' : 'ai-config-${role.name}-model'),
+      value: value,
+      label: label,
+      protocol: saved?.protocol ?? _protocol,
+      endpoint: saved?.endpoint ?? _profile?.endpoint ?? _endpoint.text.trim(),
+      credentialIdentity: saved?.identity ?? _catalogCredential,
+      draftKey: editing && _key.text.isNotEmpty ? Secret(_key.text) : null,
+      directory: multi ? _initial.providers : null,
+      onPicked: pick,
+      onChanged: locked || _adding || _duplicate || _draftProvider == null || (multi && (_dirty || _working))
+          ? null
+          : (model) => pick(index, model),
+    );
   }
 
   Widget _hostFilter({
@@ -528,16 +742,21 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
     ref.listen(aiConfigurationProvider, _configurationChanged);
     final config = ref.watch(aiConfigurationProvider);
     final effective = ref.watch(effectiveAgentProfileProvider);
-    final reviewDefault =
-        effective != null && _draftProvider == jsonEncode([effective.protocol.name, effective.endpoint])
-        ? effective.model
-        : _model.text;
+    final agentModel = _agent == _edit ? _model.text : _items[_agent].profile.model;
+    final effectiveIndex = effective == null ? -1 : _initial.directory?.indexOf(effective) ?? -1;
+    final follow = _reviewModel.isEmpty && effectiveIndex >= 0;
+    final reviewIndex = _reviewModel.isNotEmpty
+        ? _review
+        : follow
+        ? effectiveIndex
+        : _agent;
+    final reviewDefault = follow ? effective!.model : agentModel;
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     _saveController?.changed();
     final blocked = config.loadFailed;
-    final locked = blocked || !_enabled;
-    final incomplete = (_enabled || !_emptyProfile) && _profile == null && _dirty;
+    final locked = blocked || !_enabled || _conflict || (_adding && _working);
+    final incomplete = _duplicate || ((_enabled || !_emptyProfile) && _profile == null && _dirty);
     final contextTokens = int.tryParse(_contextWindow.text) ?? 0;
     final outputTokens = int.tryParse(_maxOutput.text) ?? 0;
     final validContext = ModelProfile.validContextWindow(contextTokens);
@@ -558,9 +777,9 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
       },
       child: Form(
         key: _form,
-        canPop: !incomplete,
+        canPop: !incomplete && !_adding,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop && incomplete) unawaited(_confirmDiscard());
+          if (!didPop && (incomplete || _adding)) unawaited(_confirmDiscard());
         },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -584,7 +803,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
             AppToggleRow(
               title: l.aiConfigEnabled,
               value: _enabled,
-              onChanged: blocked
+              onChanged: blocked || _adding
                   ? null
                   : (v) {
                       setState(() => _enabled = v);
@@ -592,398 +811,432 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
                     },
             ),
             gap,
-            if (incomplete) ...[Text(l.aiConfigInvalid, style: errorStyle), gap],
-            AppSelect<ModelProtocol>(
-              value: _protocol,
-              options: [
-                AppOption(ModelProtocol.anthropic, l.aiConfigAnthropic),
-                AppOption(ModelProtocol.openai, l.aiConfigOpenAi),
-                AppOption(ModelProtocol.responses, l.aiConfigResponses),
-              ],
-              onChanged: locked
-                  ? null
-                  : (v) {
-                      _protocol = v;
-                      _changed(identity: true, immediate: true);
-                    },
-            ),
-            gap,
-            AppFormField(
-              label: l.aiConfigEndpoint,
-              helperText: l.aiConfigEndpointHint,
-              child: PrivacyTextFormField(
-                key: const ValueKey('ai-config-endpoint'),
-                controller: _endpoint,
-                onlyWhenSensitive: true,
-                enabled: !locked,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                decoration: AppFormField.decoration(context).copyWith(
-                  errorText: incomplete && _draftProvider == null ? l.aiConfigEndpointInvalid : null,
-                  errorMaxLines: 2,
-                ),
-                onChanged: (_) => _changed(identity: true),
-                onFieldSubmitted: (_) => _scheduleAutoSave(immediate: true),
-              ),
-            ),
-            gap,
-            AppFormField(
-              label: l.aiConfigApiKeyOptional,
-              child: TextField(
-                key: const ValueKey('ai-config-key'),
-                controller: _key,
-                enabled: !locked && !_checking && !_keyError && _draftProvider != null,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: AppFormField.decoration(context),
-                onChanged: (_) {
-                  setState(() {
-                    _removeKey = false;
-                    _error = null;
-                  });
-                  _scheduleAutoSave();
-                },
-                onSubmitted: (_) => _scheduleAutoSave(immediate: true),
-              ),
-            ),
-            const SizedBox(height: Space.xs),
-            Text(
-              _checking
-                  ? l.aiConfigKeyLoading
-                  : _keyError
-                  ? l.aiConfigKeyLoadFailed
-                  : _removeKey
-                  ? l.aiConfigKeyRemoved
-                  : _hasKey
-                  ? l.aiConfigKeySaved
-                  : l.aiConfigKeyMissing,
-              style: theme.textTheme.bodySmall?.copyWith(color: _keyError ? theme.colorScheme.error : null),
-            ),
-            if (_keyError)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(onPressed: locked ? null : _checkKey, child: Text(l.retryAction)),
-              ),
-            if (_hasKey && !_removeKey)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: locked
-                      ? null
-                      : () {
-                          setState(() {
-                            _removeKey = true;
-                            _key.clear();
-                            _error = null;
-                          });
-                          _scheduleAutoSave(immediate: true);
-                        },
-                  child: Text(l.aiConfigRemoveKey),
-                ),
-              ),
-            gap,
-            AiModelPicker(
-              key: const ValueKey('ai-config-model'),
-              value: _model.text,
-              label: l.aiConfigAgentModel,
-              protocol: _protocol,
-              endpoint: _endpoint.text.trim(),
-              credentialIdentity: _catalogCredential,
-              draftKey: _key.text.isEmpty ? null : Secret(_key.text),
-              onChanged: locked || _draftProvider == null ? null : _selectModel,
-            ),
-            if (incomplete && _draftProvider != null && !ModelProfile.validModelId(_model.text.trim())) ...[
+            if (incomplete && !_adding) ...[Text(l.aiConfigInvalid, style: errorStyle), gap],
+            if (!_adding && _items.isNotEmpty) ...[
+              Text(l.aiSupplier, style: theme.textTheme.bodySmall),
               const SizedBox(height: Space.xs),
-              Text(l.aiConfigModelRequired, style: errorStyle),
             ],
+            _supplierBar(l, locked),
             gap,
-            AiModelPicker(
-              key: const ValueKey('ai-config-review-model'),
-              value: _reviewModel.isEmpty ? reviewDefault : _reviewModel,
-              label: l.aiConfigReviewModel,
-              protocol: _protocol,
-              endpoint: _endpoint.text.trim(),
-              credentialIdentity: _catalogCredential,
-              draftKey: _key.text.isEmpty ? null : Secret(_key.text),
-              onChanged: locked || _draftProvider == null ? null : (value) => _selectModel(value, review: true),
-            ),
-            gap,
-            AppFormField(
-              label: l.aiReasoningEffort,
-              child: ListenableBuilder(
-                listenable: Listenable.merge([activeRuntime]),
-                builder: (context, _) => AppSelect<ReasoningEffort>(
-                  key: const ValueKey('ai-config-reasoning'),
-                  value: _reasoningEffort,
-                  options: [
-                    AppOption(ReasoningEffort.modelDefault, l.aiReasoningDefault),
-                    AppOption(ReasoningEffort.off, l.aiReasoningOff),
-                    AppOption(ReasoningEffort.low, l.aiReasoningLow),
-                    AppOption(ReasoningEffort.medium, l.aiReasoningMedium),
-                    AppOption(ReasoningEffort.high, l.aiReasoningHigh),
-                  ],
-                  onChanged: locked || (activeRuntime?.busy ?? false)
-                      ? null
-                      : (value) {
-                          setState(() => _reasoningEffort = value);
-                          _scheduleAutoSave(immediate: true);
-                        },
+            if (_adding || _items.length < 2 || _expanded || incomplete || _keyError) ...[
+              AppFormField(
+                label: l.aiSupplierName,
+                child: TextFormField(
+                  key: const ValueKey('ai-supplier-name'),
+                  controller: _name,
+                  enabled: !locked,
+                  maxLength: 80,
+                  decoration: AppFormField.decoration(context)
+                      .copyWith(counterText: '', hintText: Uri.tryParse(_endpoint.text.trim())?.host),
+                  onChanged: (_) => _changed(),
                 ),
               ),
-            ),
-            gap,
-            Text(l.aiConfigAdvanced, style: theme.textTheme.titleSmall),
-            const SizedBox(height: Space.sm),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = ((constraints.maxWidth + Space.md) / (210 + Space.md)).floor().clamp(
-                  1,
-                  _customContext ? 3 : 2,
-                );
-                final width = (constraints.maxWidth - Space.md * (columns - 1)) / columns;
-                return Wrap(
-                  spacing: Space.md,
-                  runSpacing: Space.md,
-                  children: [
-                    SizedBox(
-                      width: width,
-                      child: AppFormField(
-                        label: l.aiConfigContextWindow,
-                        child: AppSelect<int>(
-                          key: const ValueKey('ai-config-context-preset'),
-                          value: _customContext ? -1 : int.parse(_contextWindow.text),
-                          options: [
-                            const AppOption(1000000, '1M'),
-                            const AppOption(256000, '256K'),
-                            AppOption(-1, l.aiConfigContextCustom),
-                          ],
-                          onChanged: locked
-                              ? null
-                              : (value) {
-                                  setState(() {
-                                    _customContext = value == -1;
-                                    if (!_customContext) {
-                                      _contextWindow.text = '$value';
-                                    }
-                                    _error = null;
-                                  });
-                                  if (!_customContext) _scheduleAutoSave(immediate: true);
-                                },
-                        ),
-                      ),
-                    ),
-                    if (_customContext)
+              gap,
+              AppSelect<ModelProtocol>(
+                value: _protocol,
+                options: [
+                  AppOption(ModelProtocol.anthropic, l.aiConfigAnthropic),
+                  AppOption(ModelProtocol.openai, l.aiConfigOpenAi),
+                  AppOption(ModelProtocol.responses, l.aiConfigResponses),
+                ],
+                onChanged: locked
+                    ? null
+                    : (v) {
+                        _protocol = v;
+                        _changed(identity: true, immediate: true);
+                      },
+              ),
+              gap,
+              AppFormField(
+                label: l.aiConfigEndpoint,
+                helperText: l.aiConfigEndpointHint,
+                child: PrivacyTextFormField(
+                  key: const ValueKey('ai-config-endpoint'),
+                  controller: _endpoint,
+                  onlyWhenSensitive: true,
+                  enabled: !locked,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  decoration: AppFormField.decoration(context).copyWith(
+                    errorText: _duplicate
+                        ? l.aiSupplierDuplicate
+                        : incomplete && _draftProvider == null && (!_adding || _endpoint.text.isNotEmpty)
+                        ? l.aiConfigEndpointInvalid
+                        : null,
+                    errorMaxLines: 2,
+                  ),
+                  onChanged: (_) => _changed(identity: true),
+                  onFieldSubmitted: (_) => _scheduleAutoSave(immediate: true),
+                ),
+              ),
+              gap,
+              AppFormField(
+                label: l.aiConfigApiKeyOptional,
+                child: TextField(
+                  key: const ValueKey('ai-config-key'),
+                  controller: _key,
+                  enabled: !locked && !_checking && !_keyError && !_duplicate && _draftProvider != null,
+                  obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: AppFormField.decoration(context),
+                  onChanged: (_) {
+                    setState(() {
+                      _removeKey = false;
+                      _error = null;
+                    });
+                    _scheduleAutoSave();
+                  },
+                  onSubmitted: (_) => _scheduleAutoSave(immediate: true),
+                ),
+              ),
+              const SizedBox(height: Space.xs),
+              Text(
+                _checking
+                    ? l.aiConfigKeyLoading
+                    : _keyError
+                    ? l.aiConfigKeyLoadFailed
+                    : _removeKey
+                    ? l.aiConfigKeyRemoved
+                    : _hasKey
+                    ? l.aiConfigKeySaved
+                    : l.aiConfigKeyMissing,
+                style: theme.textTheme.bodySmall?.copyWith(color: _keyError ? theme.colorScheme.error : null),
+              ),
+              if (_keyError)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(onPressed: locked ? null : _checkKey, child: Text(l.retryAction)),
+                ),
+              if (_hasKey && !_removeKey)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: locked
+                        ? null
+                        : () {
+                            setState(() {
+                              _removeKey = true;
+                              _key.clear();
+                              _error = null;
+                            });
+                            _scheduleAutoSave(immediate: true);
+                          },
+                    child: Text(l.aiConfigRemoveKey),
+                  ),
+                ),
+              gap,
+              AppFormField(
+                label: l.aiReasoningEffort,
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([activeRuntime]),
+                  builder: (context, _) => AppSelect<ReasoningEffort>(
+                    key: const ValueKey('ai-config-reasoning'),
+                    value: _reasoningEffort,
+                    options: [
+                      AppOption(ReasoningEffort.modelDefault, l.aiReasoningDefault),
+                      AppOption(ReasoningEffort.off, l.aiReasoningOff),
+                      AppOption(ReasoningEffort.low, l.aiReasoningLow),
+                      AppOption(ReasoningEffort.medium, l.aiReasoningMedium),
+                      AppOption(ReasoningEffort.high, l.aiReasoningHigh),
+                    ],
+                    onChanged: locked || (activeRuntime?.busy ?? false)
+                        ? null
+                        : (value) {
+                            setState(() => _reasoningEffort = value);
+                            _scheduleAutoSave(immediate: true);
+                          },
+                  ),
+                ),
+              ),
+              gap,
+              Text(l.aiConfigAdvanced, style: theme.textTheme.titleSmall),
+              const SizedBox(height: Space.sm),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = ((constraints.maxWidth + Space.md) / (210 + Space.md)).floor().clamp(
+                    1,
+                    _customContext ? 3 : 2,
+                  );
+                  final width = (constraints.maxWidth - Space.md * (columns - 1)) / columns;
+                  return Wrap(
+                    spacing: Space.md,
+                    runSpacing: Space.md,
+                    children: [
                       SizedBox(
                         width: width,
                         child: AppFormField(
                           label: l.aiConfigContextWindow,
+                          child: AppSelect<int>(
+                            key: const ValueKey('ai-config-context-preset'),
+                            value: _customContext ? -1 : int.parse(_contextWindow.text),
+                            options: [
+                              const AppOption(1000000, '1M'),
+                              const AppOption(256000, '256K'),
+                              AppOption(-1, l.aiConfigContextCustom),
+                            ],
+                            onChanged: locked
+                                ? null
+                                : (value) {
+                                    setState(() {
+                                      _customContext = value == -1;
+                                      if (!_customContext) {
+                                        _contextWindow.text = '$value';
+                                      }
+                                      _error = null;
+                                    });
+                                    if (!_customContext) _scheduleAutoSave(immediate: true);
+                                  },
+                          ),
+                        ),
+                      ),
+                      if (_customContext)
+                        SizedBox(
+                          width: width,
+                          child: AppFormField(
+                            label: l.aiConfigContextWindow,
+                            child: TextFormField(
+                              key: const ValueKey('ai-config-context-custom'),
+                              controller: _contextWindow,
+                              enabled: !locked,
+                              keyboardType: TextInputType.number,
+                              decoration: AppFormField.decoration(context).copyWith(
+                                errorText: incomplete && !validContext ? l.aiConfigContextInvalid : null,
+                                errorMaxLines: 3,
+                              ),
+                              onChanged: (_) => _changed(),
+                              onFieldSubmitted: (_) => _scheduleAutoSave(immediate: true),
+                            ),
+                          ),
+                        ),
+                      SizedBox(
+                        width: width,
+                        child: AppFormField(
+                          label: l.aiConfigMaxOutput,
                           child: TextFormField(
-                            key: const ValueKey('ai-config-context-custom'),
-                            controller: _contextWindow,
+                            key: const ValueKey('ai-config-max-output'),
+                            controller: _maxOutput,
                             enabled: !locked,
                             keyboardType: TextInputType.number,
-                            decoration: AppFormField.decoration(context).copyWith(
-                              errorText: incomplete && !validContext ? l.aiConfigContextInvalid : null,
-                              errorMaxLines: 3,
-                            ),
+                            decoration: AppFormField.decoration(context)
+                                .copyWith(errorText: outputError, errorMaxLines: 3),
                             onChanged: (_) => _changed(),
                             onFieldSubmitted: (_) => _scheduleAutoSave(immediate: true),
                           ),
                         ),
                       ),
-                    SizedBox(
-                      width: width,
-                      child: AppFormField(
-                        label: l.aiConfigMaxOutput,
-                        child: TextFormField(
-                          key: const ValueKey('ai-config-max-output'),
-                          controller: _maxOutput,
-                          enabled: !locked,
-                          keyboardType: TextInputType.number,
-                          decoration: AppFormField.decoration(context).copyWith(errorText: outputError, errorMaxLines: 3),
-                          onChanged: (_) => _changed(),
-                          onFieldSubmitted: (_) => _scheduleAutoSave(immediate: true),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-            gap,
-            AppToggleRow(
-              key: const ValueKey('ai-config-stream-output'),
-              title: l.aiStreamOutput,
-              value: ref.watch(settingsProvider).get(SettingKeys.aiStreamOutput),
-              onChanged: locked ? null : (v) => ref.read(settingsProvider.notifier).set(SettingKeys.aiStreamOutput, v),
-            ),
-            const SizedBox(height: Space.xs),
-            Text(
-              l.aiStreamOutputHint,
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-            gap,
-            AppToggleRow(
-              key: const ValueKey('ai-config-skip-approvals'),
-              title: l.aiSkipApprovals,
-              value: ref.watch(settingsProvider).get(SettingKeys.aiSkipApprovals),
-              onChanged: _savingApprovals ? null : _setSkipApprovals,
-            ),
-            if (_approvalsSaveFailed) Text(l.errSave, style: TextStyle(color: theme.colorScheme.error)),
-            gap,
-            AppToggleRow(
-              key: const ValueKey('ai-config-secret-filter'),
-              title: l.aiSecretFilter,
-              value: ref.watch(settingsProvider).get(SettingKeys.aiSecretFilter),
-              onChanged: blocked ? null : (v) => ref.read(settingsProvider.notifier).set(SettingKeys.aiSecretFilter, v),
-            ),
-            const SizedBox(height: Space.xs),
-            Text(
-              l.aiSecretFilterHint,
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-            gap,
-            const Divider(),
-            gap,
-            AppToggleRow(
-              key: const ValueKey('ai-config-inline'),
-              title: l.aiConfigInline,
-              value: _inlineEnabled,
-              onChanged: locked || _profile == null
-                  ? null
-                  : (v) {
-                      setState(() => _inlineEnabled = v);
-                      _scheduleAutoSave(immediate: true);
-                    },
-            ),
-            const SizedBox(height: Space.xs),
-            Text(
-              l.aiConfigInlineHint,
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-            gap,
-            AiModelPicker(
-              key: const ValueKey('ai-config-inline-model'),
-              value: _inlineModel,
-              label: l.aiConfigInlineModel,
-              protocol: _protocol,
-              endpoint: _endpoint.text.trim(),
-              credentialIdentity: _catalogCredential,
-              draftKey: _key.text.isEmpty ? null : Secret(_key.text),
-              onChanged: locked || _draftProvider == null ? null : (value) => _selectModel(value, inline: true),
-            ),
-            if (_inlineEnabled) ...[
-              AppToggleRow(
-                title: l.aiInlineCompatibility,
-                value: ref.watch(settingsProvider).get(SettingKeys.aiInlineCompatibility),
-                onChanged: locked
+                    ],
+                  );
+                },
+              ),
+              gap,
+            ],
+            if (_adding) ...[
+              AiModelPicker(
+                key: const ValueKey('ai-supplier-model'),
+                value: _model.text,
+                label: l.aiConfigModel,
+                protocol: _protocol,
+                endpoint: _endpoint.text.trim(),
+                draftKey: _key.text.isEmpty ? null : Secret(_key.text),
+                onChanged: locked || _duplicate || _draftProvider == null
                     ? null
-                    : (v) => ref.read(settingsProvider.notifier).set(SettingKeys.aiInlineCompatibility, v),
+                    : (model) => setState(() => _model.text = model),
               ),
-              const SizedBox(height: Space.xs),
-              _hostFilter(
-                feature: 'inline',
-                expanded: _inlineAdvanced,
-                excluded: _inlineExcludedHosts,
-                blocked: locked,
-                onExpanded: (value) => setState(() => _inlineAdvanced = value),
+              gap,
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  key: const ValueKey('ai-supplier-save'),
+                  onPressed: locked || _duplicate || _profile == null ? null : _save,
+                  child: Text(l.aiSupplierAdd),
+                ),
               ),
+            ] else ...[
+              if (_items.length > 1 && _expanded) const Divider(height: Space.xl),
+              _rolePicker(_ModelRole.agent, l.aiConfigAgentModel, _agent, agentModel, locked),
+              if (incomplete && _draftProvider != null && !ModelProfile.validModelId(_model.text.trim())) ...[
+                const SizedBox(height: Space.xs),
+                Text(l.aiConfigModelRequired, style: errorStyle),
+              ],
+              gap,
+              _rolePicker(
+                _ModelRole.review,
+                l.aiConfigReviewModel,
+                reviewIndex,
+                _reviewModel.isEmpty ? reviewDefault : _reviewModel,
+                locked,
+              ),
+              if (_reviewModel.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: locked || _working ? null : () => _selectModel(_ModelRole.review, _agent, ''),
+                    child: Text(l.aiSupplierFollow),
+                  ),
+                ),
             ],
             gap,
-            AppToggleRow(
-              key: const ValueKey('ai-config-completion'),
-              title: l.aiConfigCompletion,
-              value: _completionEnabled,
-              onChanged: locked || _profile == null
-                  ? null
-                  : (v) {
-                      setState(() => _completionEnabled = v);
-                      _scheduleAutoSave(immediate: true);
-                    },
-            ),
-            const SizedBox(height: Space.xs),
-            Text(
-              l.aiConfigCompletionHint,
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-            ValueListenableBuilder(
-              valueListenable: ref.watch(aiTerminalServiceProvider).completionStats,
-              builder: (context, stats, _) => stats.requests == 0
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(top: Space.xs),
-                      child: Text(
-                        key: const ValueKey('ai-config-completion-stats'),
-                        l.aiCompletionStats(
-                          stats.requests,
-                          stats.suggested,
-                          stats.abstained,
-                          stats.rejected,
-                          stats.accepted,
-                        ),
-                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-            ),
-            const SizedBox(height: Space.sm),
-            AiModelPicker(
-              key: const ValueKey('ai-config-completion-model'),
-              value: _completionModel,
-              label: l.aiConfigCompletionModel,
-              protocol: _protocol,
-              endpoint: _endpoint.text.trim(),
-              credentialIdentity: _catalogCredential,
-              draftKey: _key.text.isEmpty ? null : Secret(_key.text),
-              onChanged: locked || _draftProvider == null ? null : (value) => _selectModel(value, completion: true),
-            ),
-            if (_completionEnabled) ...[
-              const SizedBox(height: Space.xs),
+            if (!_adding) ...[
               AppToggleRow(
-                key: const ValueKey('ai-config-prediction'),
-                title: l.aiConfigPrediction,
-                value: _predictionEnabled,
+                key: const ValueKey('ai-config-stream-output'),
+                title: l.aiStreamOutput,
+                value: ref.watch(settingsProvider).get(SettingKeys.aiStreamOutput),
                 onChanged: locked
                     ? null
+                    : (v) => ref.read(settingsProvider.notifier).set(SettingKeys.aiStreamOutput, v),
+              ),
+              const SizedBox(height: Space.xs),
+              Text(
+                l.aiStreamOutputHint,
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              gap,
+              AppToggleRow(
+                key: const ValueKey('ai-config-skip-approvals'),
+                title: l.aiSkipApprovals,
+                value: ref.watch(settingsProvider).get(SettingKeys.aiSkipApprovals),
+                onChanged: _savingApprovals ? null : _setSkipApprovals,
+              ),
+              if (_approvalsSaveFailed) Text(l.errSave, style: TextStyle(color: theme.colorScheme.error)),
+              gap,
+              AppToggleRow(
+                key: const ValueKey('ai-config-secret-filter'),
+                title: l.aiSecretFilter,
+                value: ref.watch(settingsProvider).get(SettingKeys.aiSecretFilter),
+                onChanged: blocked
+                    ? null
+                    : (v) => ref.read(settingsProvider.notifier).set(SettingKeys.aiSecretFilter, v),
+              ),
+              const SizedBox(height: Space.xs),
+              Text(
+                l.aiSecretFilterHint,
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              gap,
+              const Divider(),
+              gap,
+              AppToggleRow(
+                key: const ValueKey('ai-config-inline'),
+                title: l.aiConfigInline,
+                value: _inlineEnabled,
+                onChanged: locked || _profile == null
+                    ? null
                     : (v) {
-                        setState(() => _predictionEnabled = v);
+                        setState(() => _inlineEnabled = v);
                         _scheduleAutoSave(immediate: true);
                       },
               ),
               const SizedBox(height: Space.xs),
               Text(
-                l.aiConfigPredictionHint,
+                l.aiConfigInlineHint,
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
-              const SizedBox(height: Space.xs),
-              _hostFilter(
-                feature: 'completion',
-                expanded: _completionAdvanced,
-                excluded: _completionExcludedHosts,
-                blocked: locked,
-                onExpanded: (value) => setState(() => _completionAdvanced = value),
-              ),
-            ],
-            gap,
-            AppFormField(
-              label: l.aiRules,
-              child: TextFormField(
-                key: const ValueKey('ai-config-rules'),
-                controller: _rules,
-                enabled: !locked,
-                minLines: 2,
-                maxLines: 6,
-                maxLength: AiConfiguration.rulesLimit,
-                decoration: AppFormField.decoration(context).copyWith(
-                  hintText: l.aiRulesHint,
-                  counterText: '',
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: Space.sm),
+              gap,
+              _rolePicker(_ModelRole.inline, l.aiConfigInlineModel, _inline, _inlineModel, locked),
+              if (_inlineEnabled) ...[
+                AppToggleRow(
+                  title: l.aiInlineCompatibility,
+                  value: ref.watch(settingsProvider).get(SettingKeys.aiInlineCompatibility),
+                  onChanged: locked
+                      ? null
+                      : (v) => ref.read(settingsProvider.notifier).set(SettingKeys.aiInlineCompatibility, v),
                 ),
-                onChanged: (_) => _scheduleAutoSave(),
+                const SizedBox(height: Space.xs),
+                _hostFilter(
+                  feature: 'inline',
+                  expanded: _inlineAdvanced,
+                  excluded: _inlineExcludedHosts,
+                  blocked: locked,
+                  onExpanded: (value) => setState(() => _inlineAdvanced = value),
+                ),
+              ],
+              gap,
+              AppToggleRow(
+                key: const ValueKey('ai-config-completion'),
+                title: l.aiConfigCompletion,
+                value: _completionEnabled,
+                onChanged: locked || _profile == null
+                    ? null
+                    : (v) {
+                        setState(() => _completionEnabled = v);
+                        _scheduleAutoSave(immediate: true);
+                      },
               ),
-            ),
-            gap,
-            _agentLimits(locked),
+              const SizedBox(height: Space.xs),
+              Text(
+                l.aiConfigCompletionHint,
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              ValueListenableBuilder(
+                valueListenable: ref.watch(aiTerminalServiceProvider).completionStats,
+                builder: (context, stats, _) => stats.requests == 0
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: Space.xs),
+                        child: Text(
+                          key: const ValueKey('ai-config-completion-stats'),
+                          l.aiCompletionStats(
+                            stats.requests,
+                            stats.suggested,
+                            stats.abstained,
+                            stats.rejected,
+                            stats.accepted,
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                      ),
+              ),
+              const SizedBox(height: Space.sm),
+              _rolePicker(_ModelRole.completion, l.aiConfigCompletionModel, _completion, _completionModel, locked),
+              if (_completionEnabled) ...[
+                const SizedBox(height: Space.xs),
+                AppToggleRow(
+                  key: const ValueKey('ai-config-prediction'),
+                  title: l.aiConfigPrediction,
+                  value: _predictionEnabled,
+                  onChanged: locked
+                      ? null
+                      : (v) {
+                          setState(() => _predictionEnabled = v);
+                          _scheduleAutoSave(immediate: true);
+                        },
+                ),
+                const SizedBox(height: Space.xs),
+                Text(
+                  l.aiConfigPredictionHint,
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: Space.xs),
+                _hostFilter(
+                  feature: 'completion',
+                  expanded: _completionAdvanced,
+                  excluded: _completionExcludedHosts,
+                  blocked: locked,
+                  onExpanded: (value) => setState(() => _completionAdvanced = value),
+                ),
+              ],
+              gap,
+              AppFormField(
+                label: l.aiRules,
+                child: TextFormField(
+                  key: const ValueKey('ai-config-rules'),
+                  controller: _rules,
+                  enabled: !locked,
+                  minLines: 2,
+                  maxLines: 6,
+                  maxLength: AiConfiguration.rulesLimit,
+                  decoration: AppFormField.decoration(context).copyWith(
+                    hintText: l.aiRulesHint,
+                    counterText: '',
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: Space.sm),
+                  ),
+                  onChanged: (_) => _scheduleAutoSave(),
+                ),
+              ),
+              gap,
+              _agentLimits(locked),
+            ],
             if (_error != null || _conflict) ...[
               const SizedBox(height: Space.sm),
               Text(_error ?? l.aiConfigConflict, style: TextStyle(color: theme.colorScheme.error)),

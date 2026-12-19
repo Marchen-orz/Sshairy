@@ -688,7 +688,13 @@ class _AgentPanelState extends ConsumerState<AgentPanel> {
                                           value: profile.model,
                                           protocol: profile.protocol,
                                           endpoint: profile.endpoint,
-                                          credentialIdentity: configuration.profile?.identity,
+                                          credentialIdentity: ref
+                                              .read(selectedAgentModelProvider.notifier)
+                                              .service
+                                              ?.identity,
+                                          directory: configuration.providers,
+                                          onPicked: (index, model) => ref.read(selectedAgentModelProvider.notifier)
+                                              .select(model, service: configuration.providers!.items[index].profile),
                                           compact: true,
                                           onChanged: runtime.busy
                                               ? null

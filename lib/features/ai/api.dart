@@ -1,3 +1,4 @@
+export 'domain/ai_providers.dart';
 export 'domain/agent.dart';
 export 'domain/agent_tool.dart';
 export 'domain/local_grant.dart';

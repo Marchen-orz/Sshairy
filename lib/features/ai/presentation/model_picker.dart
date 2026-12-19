@@ -6,12 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/form_field.dart';
 import '../../../design/popup.dart';
+import '../../../design/select.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/cancellation.dart';
 import '../../../foundation/secret.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/model_catalog.dart';
 import '../domain/model.dart';
+import '../domain/ai_providers.dart';
 
 /// Settings and the composer use the same explicit, searchable provider directory.
 class AiModelPicker extends ConsumerStatefulWidget {
@@ -22,6 +24,8 @@ class AiModelPicker extends ConsumerStatefulWidget {
     required ModelProtocol this.protocol,
     required this.endpoint,
     this.credentialIdentity,
+    this.directory,
+    this.onPicked,
     this.draftKey,
     this.compact = false,
     this.label,
@@ -38,6 +42,8 @@ class AiModelPicker extends ConsumerStatefulWidget {
        endpoint = '',
        protocol = null,
        credentialIdentity = null,
+       directory = null,
+       onPicked = null,
        draftKey = null,
        label = null,
        footer = null;
@@ -45,6 +51,9 @@ class AiModelPicker extends ConsumerStatefulWidget {
   final Future<List<String>> Function(CancellationToken)? loadRemote;
   final String value, endpoint;
   final ValueChanged<String>? onChanged;
+  final AiProviders? directory;
+  final void Function(int index, String model)? onPicked;
+
   final ModelProtocol? protocol;
   final String? credentialIdentity, label;
   final Secret? draftKey;
@@ -62,10 +71,19 @@ class _AiModelPickerState extends ConsumerState<AiModelPicker> {
   CancellationToken? _cancel;
   var _open = false;
 
+  int get _index =>
+      widget.directory?.items.indexWhere(
+        (s) => s.profile.protocol == widget.protocol && s.profile.endpoint == widget.endpoint,
+      ) ??
+      -1;
+
+  bool get _multiple => (widget.directory?.items.length ?? 0) > 1 && _index >= 0;
+
   @override
   void didUpdateWidget(AiModelPicker oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.protocol != widget.protocol ||
+    if (oldWidget.directory != widget.directory ||
+        oldWidget.protocol != widget.protocol ||
         oldWidget.endpoint != widget.endpoint ||
         oldWidget.credentialIdentity != widget.credentialIdentity ||
         oldWidget.draftKey?.reveal() != widget.draftKey?.reveal() ||
@@ -86,29 +104,121 @@ class _AiModelPickerState extends ConsumerState<AiModelPicker> {
     _cancel = cancel;
     final value = widget.value, protocol = widget.protocol, endpoint = widget.endpoint;
     final credentialIdentity = widget.credentialIdentity, draftKey = widget.draftKey, footer = widget.footer;
-    final load =
-        widget.loadRemote ??
-        (CancellationToken token) => ref
-            .read(aiModelCatalogProvider)
-            .list(
-              protocol: protocol!,
-              endpoint: endpoint,
-              credentialIdentity: credentialIdentity,
-              draftKey: draftKey,
-              cancel: token,
-            );
+    final directory = _multiple ? widget.directory : null;
+    final initial = _index;
+    var current = initial;
+    Future<List<String>> load(CancellationToken token) {
+      if (widget.loadRemote case final remote?) return remote(token);
+      final other = current == initial ? null : directory!.items[current].profile;
+      return ref
+          .read(aiModelCatalogProvider)
+          .list(
+            protocol: other?.protocol ?? protocol!,
+            endpoint: other?.endpoint ?? endpoint,
+            credentialIdentity: other?.identity ?? credentialIdentity,
+            draftKey: other == null ? draftKey : null,
+            cancel: token,
+          );
+    }
+
     final anchor = anchorOf(_anchor.currentContext!);
     setState(() => _open = true);
     final selected = await showAnchoredPopup<String>(
       context: context,
       anchor: anchor,
-      width: max(anchor.width, WorkspaceSize.toolPanelMin),
+      width: max(anchor.width, directory == null ? WorkspaceSize.toolPanelMin : WorkspaceSize.flyoutWide + Space.xxl),
       maxHeight: WorkspaceSize.toolPanel,
-      builder: (_) => _Models(load: load, value: value, cancel: cancel, footer: footer),
+      builder: (_) => StatefulBuilder(
+        builder: (context, update) {
+          void choose(int index) {
+            if (!cancel.isCancelled && index != current) update(() => current = index);
+          }
+
+          final models = _Models(
+            key: ValueKey(current),
+            load: load,
+            value: current == initial ? value : '',
+            fallback: directory?.items[current].profile.model,
+            cancel: cancel,
+          );
+          return PopupSurface(
+            padding: const EdgeInsets.all(Space.sm),
+            child: PopupKeys(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Flexible(
+                    child: directory == null
+                        ? models
+                        : LayoutBuilder(
+                            builder: (context, box) {
+                              if (box.maxWidth < WorkspaceSize.flyout) {
+                                return Column(
+                                  children: [
+                                    AppSelect<int>(
+                                      key: const ValueKey('ai-model-supplier'),
+                                      value: current,
+                                      options: [
+                                        for (var i = 0; i < directory.items.length; i++)
+                                          AppOption(i, directory.label(i)),
+                                      ],
+                                      onChanged: choose,
+                                    ),
+                                    const SizedBox(height: Space.sm),
+                                    Expanded(child: models),
+                                  ],
+                                );
+                              }
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  SizedBox(
+                                    width: min(WorkspaceSize.navigationExpanded, box.maxWidth * .34),
+                                    child: ListView(
+                                      primary: false,
+                                      children: [
+                                        for (var i = 0; i < directory.items.length; i++)
+                                          PopupRow(
+                                            key: ValueKey('ai-supplier-option-$i'),
+                                            selected: current == i,
+                                            onTap: () => choose(i),
+                                            child: Tooltip(
+                                              message: directory.label(i),
+                                              child: Text(
+                                                directory.label(i),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  const VerticalDivider(width: Space.md),
+                                  Expanded(child: models),
+                                ],
+                              );
+                            },
+                          ),
+                  ),
+                  if (footer != null) ...[const SizedBox(height: Space.xs), footer(context)],
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
     if (mounted) {
       setState(() => _open = false);
-      if (!cancel.isCancelled && selected != null) widget.onChanged?.call(selected);
+      if (!cancel.isCancelled && selected != null) {
+        if (directory != null && widget.onPicked != null) {
+          widget.onPicked!(current, selected);
+        } else {
+          widget.onChanged?.call(selected);
+        }
+      }
     }
     cancel.cancel();
     if (identical(_cancel, cancel)) _cancel = null;
@@ -118,14 +228,20 @@ class _AiModelPickerState extends ConsumerState<AiModelPicker> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final enabled = widget.onChanged != null && (widget.loadRemote != null || widget.endpoint.trim().isNotEmpty);
-    final label = widget.value.isEmpty ? l.aiConfigModel : widget.value;
+    final label = widget.value.isEmpty
+        ? l.aiConfigModel
+        : _multiple
+        ? widget.compact
+              ? '${widget.value} · ${widget.directory!.label(_index)}'
+              : '${widget.directory!.label(_index)} · ${widget.value}'
+        : widget.value;
     if (!widget.compact) {
       final field = Tooltip(
         message: label,
         child: AppFieldButton(
           fieldKey: _anchor,
           icon: AppIcons.auto_awesome_outlined,
-          text: widget.value.isEmpty ? null : widget.value,
+          text: widget.value.isEmpty ? null : label,
           hint: l.aiConfigModel,
           open: _open,
           onPressed: enabled ? _show : null,
@@ -169,9 +285,9 @@ class _AiModelPickerState extends ConsumerState<AiModelPicker> {
 }
 
 class _Models extends StatefulWidget {
-  const _Models({required this.load, required this.value, required this.cancel, this.footer});
+  const _Models({super.key, required this.load, required this.value, required this.cancel, this.fallback});
 
-  final WidgetBuilder? footer;
+  final String? fallback;
   final Future<List<String>> Function(CancellationToken) load;
   final String value;
   final CancellationToken cancel;
@@ -252,80 +368,79 @@ class _ModelsState extends State<_Models> {
         widget.value.toLowerCase().contains(query.toLowerCase())) {
       matches.insert(0, widget.value);
     }
+    final fallback = widget.fallback;
+    if (fallback != null && !matches.contains(fallback) && fallback.toLowerCase().contains(query.toLowerCase())) {
+      matches.add(fallback);
+    }
     final custom = ModelProfile.validModelId(query) && !matches.contains(query);
     final available = !widget.cancel.isCancelled;
-    return PopupSurface(
-      padding: const EdgeInsets.all(Space.sm),
-      child: PopupKeys(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const ValueKey('ai-model-search'),
-                    controller: _search,
-                    autofocus: true,
-                    enabled: available,
-                    maxLength: 256,
-                    decoration: InputDecoration(
-                      hintText: l.aiModelSearch,
-                      prefixIcon: Icon(AppIcons.search_rounded, size: 18),
-                      counterText: '',
-                      isDense: true,
-                    ),
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (_) {
-                      if (available && ModelProfile.validModelId(query) && _search.value.composing.isCollapsed) {
-                        Navigator.pop(context, query);
-                      }
-                    },
-                  ),
+            Expanded(
+              child: TextField(
+                key: const ValueKey('ai-model-search'),
+                controller: _search,
+                autofocus: true,
+                enabled: available,
+                maxLength: 256,
+                decoration: InputDecoration(
+                  hintText: l.aiModelSearch,
+                  prefixIcon: Icon(AppIcons.search_rounded, size: 18),
+                  counterText: '',
+                  isDense: true,
                 ),
-                IconButton(
-                  tooltip: l.aiModelsRefresh,
-                  onPressed: available && !_loading ? _load : null,
-                  icon: Icon(AppIcons.refresh_rounded, size: 17),
-                ),
-              ],
-            ),
-            const SizedBox(height: Space.sm),
-            if (_loading) const LinearProgressIndicator(),
-            if (_failure case final failure?)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: Space.sm),
-                child: Text(_reason(l, failure), style: Theme.of(context).textTheme.bodySmall),
-              ),
-            Flexible(
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: matches.length + (custom ? 1 : 0),
-                itemBuilder: (context, index) {
-                  final model = index < matches.length ? matches[index] : query;
-                  return PopupRow(
-                    key: ValueKey('ai-model-option-$model'),
-                    selected: model == widget.value,
-                    onTap: available ? () => Navigator.pop(context, model) : null,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: Space.sm),
-                      child: Text(
-                        index < matches.length ? model : l.aiModelCustom(model),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  );
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) {
+                  if (available && ModelProfile.validModelId(query) && _search.value.composing.isCollapsed) {
+                    Navigator.pop(context, query);
+                  }
                 },
               ),
             ),
-            if (!_loading && matches.isEmpty && !custom)
-              Padding(padding: const EdgeInsets.all(Space.sm), child: Text(l.aiModelsEmpty)),
-            if (widget.footer case final footer?) ...[const SizedBox(height: Space.xs), footer(context)],
+            IconButton(
+              tooltip: l.aiModelsRefresh,
+              onPressed: available && !_loading ? _load : null,
+              icon: Icon(AppIcons.refresh_rounded, size: 17),
+            ),
           ],
         ),
-      ),
+        const SizedBox(height: Space.sm),
+        if (_loading) const LinearProgressIndicator(),
+        if (_failure case final failure?)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.sm),
+            child: Text(_reason(l, failure), style: Theme.of(context).textTheme.bodySmall),
+          ),
+        Flexible(
+          child: ListView.builder(
+            primary: false,
+            shrinkWrap: true,
+            itemCount: matches.length + (custom ? 1 : 0),
+            itemBuilder: (context, index) {
+              final model = index < matches.length ? matches[index] : query;
+              return PopupRow(
+                key: ValueKey('ai-model-option-$model'),
+                selected: model == widget.value,
+                onTap: available ? () => Navigator.pop(context, model) : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                  child: Text(
+                    index < matches.length ? model : l.aiModelCustom(model),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (!_loading && matches.isEmpty && !custom)
+          Padding(padding: const EdgeInsets.all(Space.sm), child: Text(l.aiModelsEmpty)),
+      ],
     );
   }
 }

@@ -62,19 +62,17 @@ final agentBackendProvider = Provider<AgentBackend>((_) => throw StateError('Age
 final aiModelProvider = Provider<ModelProvider>((ref) {
   final provider = HttpModelProvider(
     readKey: (identity) {
-      final configured = ref.read(aiConfigurationProvider).profile;
-      var credentialIdentity = identity;
-      if (configured != null) {
-        // Model choices share a key only within the exact configured protocol and endpoint.
-        final requested = jsonDecode(identity);
-        if (requested is List &&
-            requested.length == 3 &&
-            requested[0] == configured.protocol.name &&
-            requested[1] == configured.endpoint) {
-          credentialIdentity = configured.identity;
+      final requested = jsonDecode(identity);
+      final services = ref.read(aiConfigurationProvider).directory?.items;
+      if (requested is List && requested.length == 3 && requested[2] is String && services != null) {
+        for (final service in services) {
+          final profile = service.profile;
+          if (profile.protocol.name == requested[0] && profile.endpoint == requested[1]) {
+            return ref.read(aiCredentialsProvider).read(profile.identity);
+          }
         }
       }
-      return ref.read(aiCredentialsProvider).read(credentialIdentity);
+      return ref.read(aiCredentialsProvider).read(identity);
     },
   );
   ref.onDispose(provider.close);

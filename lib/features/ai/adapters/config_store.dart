@@ -1,5 +1,6 @@
 import '../../../foundation/ids.dart';
 import '../../../foundation/json_file.dart';
+import '../domain/ai_providers.dart';
 import '../domain/model_profile.dart';
 
 /// Only nonsecret user configuration lives here. A damaged file is never an empty profile.
@@ -111,10 +112,10 @@ class AiConfigStore {
   }
 
   static void _validate(Map<String, dynamic> json) {
-    if (!json.keys.every({..._keys, 'inlineExcludedHosts', 'completionExcludedHosts'}.contains)) {
+    if (!json.keys.every({..._keys, 'providers', 'inlineExcludedHosts', 'completionExcludedHosts'}.contains)) {
       throw const FormatException('invalid AI configuration');
     }
-    _validateProfile(json);
+    AiProviders.decode(json['providers'], _validateProfile(json));
     for (final key in ['inlineExcludedHosts', 'completionExcludedHosts']) {
       if (!json.containsKey(key)) continue;
       final hosts = json[key];
@@ -127,6 +128,7 @@ class AiConfigStore {
   ({
     bool enabled,
     ModelProfile? profile,
+    AiProviders? providers,
     int revision,
     bool inlineEnabled,
     bool completionEnabled,
@@ -145,6 +147,7 @@ class AiConfigStore {
     return (
       enabled: json?['enabled'] as bool? ?? false,
       profile: profile,
+      providers: AiProviders.decode(json?['providers'], profile),
       revision: _file.revision,
       inlineEnabled: json?['inlineEnabled'] as bool? ?? true,
       completionEnabled: json?['completionEnabled'] as bool? ?? true,
@@ -166,6 +169,7 @@ class AiConfigStore {
     required bool enabled,
     required ModelProfile? profile,
     required int expectedRevision,
+    AiProviders? providers,
     bool inlineEnabled = true,
     bool completionEnabled = true,
     bool predictionEnabled = false,
@@ -179,6 +183,7 @@ class AiConfigStore {
     'schemaVersion': 2,
     'enabled': enabled,
     'profile': profile?.toJson(),
+    if (providers != null) 'providers': providers.toJson(),
     'inlineEnabled': inlineEnabled,
     'completionEnabled': completionEnabled,
     'predictionEnabled': predictionEnabled,

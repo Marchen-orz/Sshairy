@@ -47,6 +47,33 @@ class AppLocalizationsEn extends AppLocalizations {
       'The selected file could not be read.';
 
   @override
+  String get aiSupplier => 'Provider';
+
+  @override
+  String get aiSupplierName => 'Provider name';
+
+  @override
+  String get aiSupplierAdd => 'Add provider';
+
+  @override
+  String get aiSupplierDelete => 'Delete provider';
+
+  @override
+  String get aiSupplierDeleteKey =>
+      'This also removes the current API key for this provider from secure storage.';
+
+  @override
+  String get aiSupplierInUse =>
+      'This provider is in use. Choose another provider for the affected roles first.';
+
+  @override
+  String get aiSupplierDuplicate =>
+      'A provider with this protocol and address already exists.';
+
+  @override
+  String get aiSupplierFollow => 'Follow the current Airy model';
+
+  @override
   String get aiConfigEnabled => 'Enable AI';
 
   @override

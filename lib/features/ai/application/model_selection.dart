@@ -12,31 +12,48 @@ class SelectedAgentModel extends Notifier<String?> {
   String? _chosen;
   String? _chosenDestination;
 
+  ModelProfile? _service;
+  ModelProfile? get service => _service;
+
+  // A supplier switch can keep exactly the same model ID.
+  @override
+  bool updateShouldNotify(String? previous, String? next) => true;
+
   @override
   String? build() {
-    final profile = ref.watch(aiConfigurationProvider).profile;
-    if (profile == null) return null;
-    final destination = destinationOf(profile);
-    if (_chosenDestination == destination) return _chosen;
+    final config = ref.watch(aiConfigurationProvider);
+    _service = config.profile;
+    final directory = config.directory;
+    if (directory == null) return null;
     final settings = ref.read(settingsProvider);
-    final model = settings.get(SettingKeys.agentModel);
-    if (model == null || model.isEmpty) return null;
-    return settings.get(SettingKeys.agentModelEndpoint) == destination ? model : null;
+    final destination = _chosenDestination ?? settings.get(SettingKeys.agentModelEndpoint);
+    final model = _chosen ?? settings.get(SettingKeys.agentModel);
+    if (model == null || !ModelProfile.validModelId(model)) return null;
+    final match = directory.items.where((s) => s.profile.destination == destination).firstOrNull;
+    if (match == null) return null;
+    _service = match.profile;
+    return model;
   }
 
-  void select(String model) {
+  void select(String model, {ModelProfile? service}) {
+    final config = ref.read(aiConfigurationProvider);
+    final profile = service ?? _service ?? config.profile;
+    if (profile == null || !ModelProfile.validModelId(model)) return;
+    final directory = config.directory;
+    if (directory == null) return;
+    final index = directory.indexOf(profile);
+    if (index < 0) return;
+    _service = directory.items[index].profile;
     _chosen = model;
+    _chosenDestination = profile.destination;
     state = model;
-    final profile = ref.read(aiConfigurationProvider).profile;
-    if (profile == null) return;
-    _chosenDestination = destinationOf(profile);
     ref.read(settingsProvider.notifier).patch({
       SettingKeys.agentModel.key: model,
       SettingKeys.agentModelEndpoint.key: _chosenDestination!,
     }).ignore();
   }
 
-  static String destinationOf(ModelProfile profile) => '${profile.protocol.name} ${profile.endpoint}';
+  static String destinationOf(ModelProfile profile) => profile.destination;
 }
 
 /// Separates the selection guard from the runtime's dependency on the selected profile.
@@ -73,8 +90,8 @@ class SelectedAgentReasoning extends Notifier<ReasoningEffort?> {
 }
 
 final effectiveAgentProfileProvider = Provider<ModelProfile?>((ref) {
-  final profile = ref.watch(aiConfigurationProvider).profile;
   final selected = ref.watch(selectedAgentModelProvider);
+  final profile = ref.read(selectedAgentModelProvider.notifier).service;
   final reasoning = ref.watch(selectedAgentReasoningProvider);
   return profile?.withModel(selected ?? profile.model, tools: true, reasoningEffort: reasoning);
 });

@@ -152,6 +152,54 @@ abstract class AppLocalizations {
   /// **'The selected file could not be read.'**
   String get aiAgentAttachmentUnreadable;
 
+  /// No description provided for @aiSupplier.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider'**
+  String get aiSupplier;
+
+  /// No description provided for @aiSupplierName.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider name'**
+  String get aiSupplierName;
+
+  /// No description provided for @aiSupplierAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add provider'**
+  String get aiSupplierAdd;
+
+  /// No description provided for @aiSupplierDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete provider'**
+  String get aiSupplierDelete;
+
+  /// No description provided for @aiSupplierDeleteKey.
+  ///
+  /// In en, this message translates to:
+  /// **'This also removes the current API key for this provider from secure storage.'**
+  String get aiSupplierDeleteKey;
+
+  /// No description provided for @aiSupplierInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'This provider is in use. Choose another provider for the affected roles first.'**
+  String get aiSupplierInUse;
+
+  /// No description provided for @aiSupplierDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'A provider with this protocol and address already exists.'**
+  String get aiSupplierDuplicate;
+
+  /// No description provided for @aiSupplierFollow.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the current Airy model'**
+  String get aiSupplierFollow;
+
   /// No description provided for @aiConfigEnabled.
   ///
   /// In en, this message translates to:

@@ -4,6 +4,7 @@ import '../../../foundation/data_dir.dart';
 import '../../../foundation/ids.dart';
 import '../../../foundation/json_file.dart';
 import '../adapters/config_store.dart';
+import '../domain/ai_providers.dart';
 import '../domain/model_profile.dart';
 
 class AiTerminalHost {
@@ -22,6 +23,7 @@ class AiConfiguration {
   const AiConfiguration({
     this.enabled = false,
     this.profile,
+    this.providers,
     this.revision = 0,
     this.loadFailed = false,
     this.inlineEnabled = true,
@@ -41,6 +43,10 @@ class AiConfiguration {
 
   final bool enabled, loadFailed;
   final ModelProfile? profile;
+  final AiProviders? providers;
+  AiProviders? get directory => providers ?? (profile == null ? null : AiProviders([AiSupplier(profile!)]));
+  ModelProfile? _service(int? index) => index == null ? profile : providers!.items[index].profile;
+
   final int revision;
   final bool inlineEnabled, completionEnabled, predictionEnabled;
   final Set<HostId> inlineExcludedHosts, completionExcludedHosts;
@@ -48,11 +54,14 @@ class AiConfiguration {
 
   ModelProfile? get profileForReview => reviewModel == null
       ? null
-      : profile?.withModel(reviewModel!, tools: false, reasoningEffort: ReasoningEffort.modelDefault);
+      : _service(providers?.review)
+            ?.withModel(reviewModel!, tools: false, reasoningEffort: ReasoningEffort.modelDefault);
   ModelProfile? get profileForInline =>
-      profile?.withModel(inlineModel ?? profile!.model, tools: false, reasoningEffort: ReasoningEffort.off);
+      _service(providers?.inline)
+          ?.withModel(inlineModel ?? profile!.model, tools: false, reasoningEffort: ReasoningEffort.off);
   ModelProfile? get profileForCompletion =>
-      profile?.withModel(completionModel ?? profile!.model, tools: false, reasoningEffort: ReasoningEffort.off);
+      _service(providers?.completion)
+          ?.withModel(completionModel ?? profile!.model, tools: false, reasoningEffort: ReasoningEffort.off);
 }
 
 final aiConfigurationProvider = NotifierProvider<AiConfigurationController, AiConfiguration>(
@@ -74,6 +83,7 @@ class AiConfigurationController extends Notifier<AiConfiguration> {
       return AiConfiguration(
         enabled: value.enabled,
         profile: value.profile,
+        providers: value.providers,
         revision: value.revision,
         inlineEnabled: value.inlineEnabled,
         completionEnabled: value.completionEnabled,
@@ -99,6 +109,7 @@ class AiConfigurationController extends Notifier<AiConfiguration> {
     required bool enabled,
     required ModelProfile? profile,
     int? expectedRevision,
+    AiProviders? providers,
     bool? inlineEnabled,
     bool? completionEnabled,
     bool? predictionEnabled,
@@ -117,6 +128,9 @@ class AiConfigurationController extends Notifier<AiConfiguration> {
       if (_loadError case final error?) throw error;
       if (enabled && profile == null) throw ArgumentError('AI profile required');
       final checked = profile == null ? null : ModelProfile.fromJson(profile.toJson());
+      if (providers != null && providers.profile.identity != checked?.identity) {
+        throw ArgumentError('AI provider mismatch');
+      }
       final sameProvider = checked?.protocol == state.profile?.protocol && checked?.endpoint == state.profile?.endpoint;
       final selectedInline = checked == null
           ? null
@@ -124,10 +138,13 @@ class AiConfigurationController extends Notifier<AiConfiguration> {
       final selectedCompletion = checked == null
           ? null
           : completionModel ?? (sameProvider ? state.completionModel : null) ?? checked.model;
-      final selectedReview = checked == null ? null : reviewModel ?? (sameProvider ? state.reviewModel : null);
+      final selectedReview = checked == null
+          ? null
+          : reviewModel ?? (providers == null && sameProvider ? state.reviewModel : null);
       await _store.write(
         enabled: enabled,
         profile: checked,
+        providers: providers,
         expectedRevision: expectedRevision ?? state.revision,
         inlineEnabled: inlineEnabled ?? state.inlineEnabled,
         completionEnabled: completionEnabled ?? state.completionEnabled,
@@ -156,6 +173,7 @@ class AiConfigurationController extends Notifier<AiConfiguration> {
         enabled: value.enabled,
         profile: value.profile == null ? null : ModelProfile.fromJson(value.profile!.toJson()),
         expectedRevision: state.revision,
+        providers: value.providers,
         inlineEnabled: value.inlineEnabled,
         completionEnabled: value.completionEnabled,
         predictionEnabled: value.predictionEnabled,

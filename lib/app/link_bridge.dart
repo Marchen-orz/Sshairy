@@ -145,14 +145,14 @@ class AppLinkDesktopBridge implements LinkAgentControls {
 
   @override
   Future<List<String>> agentModels(CancellationToken cancel) async {
-    final profile = _ref.read(aiConfigurationProvider).profile;
+    final profile = _ref.read(effectiveAgentProfileProvider);
     if (_agent.busy || profile == null || agentBinding.isEmpty) throw StateError('agentUnavailable');
     return _ref
         .read(aiModelCatalogProvider)
         .list(
           protocol: profile.protocol,
           endpoint: profile.endpoint,
-          credentialIdentity: profile.identity,
+          credentialIdentity: _ref.read(selectedAgentModelProvider.notifier).service?.identity,
           cancel: cancel,
         );
   }
@@ -431,6 +431,7 @@ class AppLinkDesktopBridge implements LinkAgentControls {
         : <String, dynamic>{
             'enabled': ai.enabled,
             'profile': ai.profile!.toJson(),
+            if (ai.providers != null) 'providers': ai.providers!.toJson(),
             'inlineEnabled': ai.inlineEnabled,
             'completionEnabled': ai.completionEnabled,
             if (ai.inlineModel != null) 'inlineModel': ai.inlineModel,
@@ -755,6 +756,7 @@ class AppLinkMobileBridge implements LinkMobileBridge {
             .read(aiConfigurationProvider.notifier)
             .save(
               enabled: rawAi['enabled'] as bool? ?? true,
+              providers: AiProviders.decode(rawAi['providers'], profile),
               profile: profile,
               inlineEnabled: rawAi['inlineEnabled'] as bool?,
               completionEnabled: rawAi['completionEnabled'] as bool?,

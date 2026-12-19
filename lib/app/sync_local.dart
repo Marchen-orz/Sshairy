@@ -133,7 +133,7 @@ class AppSyncLocal implements SyncLocal, SyncLocalProtection {
       final refs = [
         for (final h in hosts) ...[SecretRef.hostPassword(h.id), SecretRef.hostPassphrase(h.id)],
         for (final k in keys) ...[k.privateRef, k.passphraseRef],
-        if (ai.profile case final profile?) SecretRef.ai(profile.identity),
+        for (final service in ai.directory?.items ?? const <AiSupplier>[]) SecretRef.ai(service.profile.identity),
         if (translation.provider != TranslationProvider.myMemory) SecretRef.translation(translation.credentialId),
       ];
       for (final ref in refs) {
@@ -147,6 +147,7 @@ class AppSyncLocal implements SyncLocal, SyncLocalProtection {
   static Map<String, Object?> _aiJson(AiConfiguration ai) => {
     'enabled': ai.enabled,
     'profile': _plain(ai.profile?.toJson()),
+    if (ai.providers != null) 'providers': _plain(ai.providers!.toJson()),
     'inlineEnabled': ai.inlineEnabled,
     'completionEnabled': ai.completionEnabled,
     'predictionEnabled': ai.predictionEnabled,
@@ -160,10 +161,11 @@ class AppSyncLocal implements SyncLocal, SyncLocalProtection {
 
   static AiConfiguration _aiFrom(Object? raw) {
     final json = _map(raw);
-    final profile = json['profile'];
+    final profile = json['profile'] == null ? null : ModelProfile.fromJson(_map(json['profile']));
     return AiConfiguration(
       enabled: json['enabled'] as bool,
-      profile: profile == null ? null : ModelProfile.fromJson(_map(profile)),
+      profile: profile,
+      providers: AiProviders.decode(json['providers'], profile),
       inlineEnabled: json['inlineEnabled'] as bool? ?? true,
       completionEnabled: json['completionEnabled'] as bool? ?? true,
       predictionEnabled: json['predictionEnabled'] as bool? ?? false,
@@ -336,8 +338,10 @@ class AppSyncLocal implements SyncLocal, SyncLocalProtection {
         }
       });
     }
-    String? aiOwner() =>
-        next[SyncSection.ai][singleItem] == null ? null : _aiFrom(next[SyncSection.ai][singleItem]).profile?.identity;
+    final aiItem = next[SyncSection.ai][singleItem];
+    late final aiOwners = aiItem == null
+        ? null
+        : _aiFrom(aiItem).directory?.items.map((s) => s.profile.identity).toSet();
     String? translationOwner() {
       final items = next[SyncSection.translation];
       if (!items.containsKey(SettingKeys.completionTranslationConfig.key)) return null;
@@ -353,7 +357,7 @@ class AppSyncLocal implements SyncLocal, SyncLocalProtection {
             !(switch (parts.first) {
               'host' => hosts.containsKey(parts[1]),
               'key' => next[SyncSection.keys].containsKey(parts[1]),
-              'ai' => aiOwner() == Uri.decodeComponent(parts[1]),
+              'ai' => aiOwners?.contains(Uri.decodeComponent(parts[1])) == true,
               'translation' => translationOwner() == Uri.decodeComponent(parts[1]),
               _ => false,
             })) {
