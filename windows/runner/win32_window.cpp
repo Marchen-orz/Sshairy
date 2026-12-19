@@ -273,18 +273,25 @@ LRESULT Win32Window::HitTest(POINT point) const {
   if (IsZoomed(window_handle_)) return HTCLIENT;
   RECT bounds;
   GetWindowRect(window_handle_, &bounds);
-  const int border = GetSystemMetricsForDpi(SM_CXSIZEFRAME,
-                                            GetDpiForWindow(window_handle_)) +
-                     GetSystemMetricsForDpi(SM_CXPADDEDBORDER,
-                                            GetDpiForWindow(window_handle_));
+  // Flutter paints into the frame. Keep the resize strip inside the scrollbar's
+  // 4 logical pixel inset even at 80% interface scale.
+  const UINT dpi = GetDpiForWindow(window_handle_);
+  const int border = 3 * dpi / 96;
   const bool left = point.x < bounds.left + border;
   const bool right = point.x >= bounds.right - border;
   const bool top = point.y < bounds.top + border;
   const bool bottom = point.y >= bounds.bottom - border;
-  if (top && left) return HTTOPLEFT;
-  if (top && right) return HTTOPRIGHT;
-  if (bottom && left) return HTBOTTOMLEFT;
-  if (bottom && right) return HTBOTTOMRIGHT;
+  if (!left && !right && !top && !bottom) return HTCLIENT;
+  // Keep diagonal resizing easy to grab along either edge of a corner.
+  const int corner = MulDiv(8, dpi, 96);
+  if (point.y < bounds.top + corner) {
+    if (point.x < bounds.left + corner) return HTTOPLEFT;
+    if (point.x >= bounds.right - corner) return HTTOPRIGHT;
+  }
+  if (point.y >= bounds.bottom - corner) {
+    if (point.x < bounds.left + corner) return HTBOTTOMLEFT;
+    if (point.x >= bounds.right - corner) return HTBOTTOMRIGHT;
+  }
   if (left) return HTLEFT;
   if (right) return HTRIGHT;
   if (top) return HTTOP;

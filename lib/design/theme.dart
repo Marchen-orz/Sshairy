@@ -50,7 +50,7 @@ abstract final class MobileSize {
 }
 
 abstract final class ScrollSize {
-  static const thumb = 6.0, gutter = thumb + Space.xs;
+  static const thumb = 6.0, edgeInset = Space.xs, gutter = thumb + edgeInset;
 }
 
 abstract final class CompletionSize {
@@ -421,7 +421,11 @@ ThemeData buildTheme(
       visualDensity: VisualDensity.compact,
     ),
     scrollbarTheme: ScrollbarThemeData(
-      crossAxisMargin: 0,
+      // Keep the thumb clear of both the pane divider and the native resize strip.
+      crossAxisMargin: switch (defaultTargetPlatform) {
+        TargetPlatform.windows || TargetPlatform.linux || TargetPlatform.macOS => ScrollSize.edgeInset,
+        _ => 0,
+      },
       thickness: const WidgetStatePropertyAll(ScrollSize.thumb),
       radius: const Radius.circular(3),
       thumbColor: WidgetStateProperty.resolveWith(
