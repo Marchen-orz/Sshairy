@@ -9,9 +9,10 @@ namespace {
 struct DesktopBridge {
   GtkWindow* window;
   FlMethodChannel* channel;
-  FlView* view;
+  GtkWidget* event_target;
   GdkEvent* last_button = nullptr;
   gint64 last_button_at = 0;
+  bool primary_down = false;
   bool initialized = false;
   bool edge_cursor = false;
 };
@@ -39,7 +40,9 @@ gboolean WindowStateChanged(GtkWidget*, GdkEventWindowState*, gpointer user_data
 }
 
 void FocusChanged(GObject*, GParamSpec*, gpointer user_data) {
-  NotifyState(static_cast<DesktopBridge*>(user_data));
+  auto* bridge = static_cast<DesktopBridge*>(user_data);
+  if (!gtk_window_is_active(bridge->window)) bridge->primary_down = false;
+  NotifyState(bridge);
 }
 
 gboolean CloseRequested(GtkWidget*, GdkEvent*, gpointer user_data) {
@@ -186,10 +189,21 @@ void HandleMethod(FlMethodChannel*, FlMethodCall* call, gpointer user_data) {
     gtk_window_set_keep_above(bridge->window, on);
     Respond(call);
   } else if (strcmp(method, "drag") == 0) {
-    if (bridge->last_button && bridge->last_button->button.button == 1 &&
-        g_get_monotonic_time() - bridge->last_button_at < G_USEC_PER_SEC) {
+    if (bridge->primary_down && bridge->last_button &&
+        bridge->last_button->type == GDK_BUTTON_PRESS &&
+        bridge->last_button->button.button == 1) {
       const auto& event = bridge->last_button->button;
-      gtk_window_begin_move_drag(bridge->window, event.button, static_cast<int>(event.x_root), static_cast<int>(event.y_root), event.time);
+      GdkWindow* native = gtk_widget_get_window(GTK_WIDGET(bridge->window));
+      GdkDevice* device = gdk_event_get_device(bridge->last_button);
+      bridge->primary_down = false;
+      if (native && device) {
+        gdk_window_begin_move_drag_for_device(native, device, static_cast<gint>(event.button),
+                                              static_cast<gint>(event.x_root), static_cast<gint>(event.y_root),
+                                              event.time);
+      } else {
+        gtk_window_begin_move_drag(bridge->window, static_cast<gint>(event.button),
+                                   static_cast<gint>(event.x_root), static_cast<gint>(event.y_root), event.time);
+      }
     }
     Respond(call);
   } else if (strcmp(method, "systemMenu") == 0) {
@@ -211,28 +225,70 @@ int ResizeEdge(GtkWidget* widget, double x, double y) {
   return left ? GDK_WINDOW_EDGE_WEST : right ? GDK_WINDOW_EDGE_EAST : -1;
 }
 
+void ResetEdgeCursor(DesktopBridge* bridge, GtkWidget* widget) {
+  if (!bridge->edge_cursor) return;
+  if (GdkWindow* target = widget ? gtk_widget_get_window(widget) : nullptr) {
+    gdk_window_set_cursor(target, nullptr);
+  }
+  bridge->edge_cursor = false;
+}
+
+// FlView handles pointer signals on its internal GtkEventBox and returns TRUE, stopping events from bubbling to FlView.
+GtkWidget* FindEventTarget(GtkWidget* widget) {
+  if (GTK_IS_EVENT_BOX(widget)) return widget;
+  if (!GTK_IS_CONTAINER(widget)) return nullptr;
+  GtkWidget* found = nullptr;
+  GList* children = gtk_container_get_children(GTK_CONTAINER(widget));
+  for (GList* item = children; item != nullptr && found == nullptr; item = item->next) {
+    found = FindEventTarget(GTK_WIDGET(item->data));
+  }
+  g_list_free(children);
+  return found;
+}
+
 gboolean ViewEvent(GtkWidget* widget, GdkEvent* event, gpointer user_data) {
   auto* bridge = static_cast<DesktopBridge*>(user_data);
-  if (event->type == GDK_BUTTON_PRESS || event->type == GDK_2BUTTON_PRESS) {
+  if (event->type == GDK_BUTTON_PRESS) {
     if (bridge->last_button) gdk_event_free(bridge->last_button);
     bridge->last_button = gdk_event_copy(event);
     bridge->last_button_at = g_get_monotonic_time();
+    if (event->button.button == 1) bridge->primary_down = true;
+  } else if (event->type == GDK_BUTTON_RELEASE && event->button.button == 1) {
+    bridge->primary_down = false;
+  } else if (event->type == GDK_GRAB_BROKEN) {
+    bridge->primary_down = false;
+  } else if (event->type == GDK_LEAVE_NOTIFY) {
+    ResetEdgeCursor(bridge, widget);
+    return FALSE;
   }
   GdkWindow* native = gtk_widget_get_window(GTK_WIDGET(bridge->window));
-  if (native == nullptr || (gdk_window_get_state(native) & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN))) return FALSE;
+  if (native == nullptr || (gdk_window_get_state(native) & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN))) {
+    ResetEdgeCursor(bridge, widget);
+    return FALSE;
+  }
   double x = 0, y = 0;
   if (!gdk_event_get_coords(event, &x, &y)) return FALSE;
   const int edge = ResizeEdge(widget, x, y);
   if (event->type == GDK_BUTTON_PRESS && event->button.button == 1 && edge >= 0) {
-    gtk_window_begin_resize_drag(bridge->window, static_cast<GdkWindowEdge>(edge), 1,
-                                 static_cast<int>(event->button.x_root), static_cast<int>(event->button.y_root), event->button.time);
+    bridge->primary_down = false;
+    if (GdkDevice* device = gdk_event_get_device(event)) {
+      gdk_window_begin_resize_drag_for_device(native, static_cast<GdkWindowEdge>(edge), device, 1,
+                                              static_cast<gint>(event->button.x_root),
+                                              static_cast<gint>(event->button.y_root), event->button.time);
+    } else {
+      gtk_window_begin_resize_drag(bridge->window, static_cast<GdkWindowEdge>(edge), 1,
+                                   static_cast<gint>(event->button.x_root),
+                                   static_cast<gint>(event->button.y_root), event->button.time);
+    }
     return TRUE;
   }
   if (event->type == GDK_MOTION_NOTIFY && (edge >= 0 || bridge->edge_cursor)) {
-    const char* names[] = {"nw-resize", "n-resize", "ne-resize", "w-resize", "e-resize", "sw-resize", "s-resize", "se-resize"};
-    g_autoptr(GdkCursor) cursor = edge < 0 ? nullptr : gdk_cursor_new_from_name(gtk_widget_get_display(widget), names[edge]);
-    gdk_window_set_cursor(gtk_widget_get_window(widget), cursor);
-    bridge->edge_cursor = edge >= 0;
+    if (GdkWindow* target = gtk_widget_get_window(widget)) {
+      const char* names[] = {"nw-resize", "n-resize", "ne-resize", "w-resize", "e-resize", "sw-resize", "s-resize", "se-resize"};
+      g_autoptr(GdkCursor) cursor = edge < 0 ? nullptr : gdk_cursor_new_from_name(gtk_widget_get_display(widget), names[edge]);
+      gdk_window_set_cursor(target, cursor);
+      bridge->edge_cursor = edge >= 0;
+    }
   }
   return FALSE;
 }
@@ -240,9 +296,9 @@ gboolean ViewEvent(GtkWidget* widget, GdkEvent* event, gpointer user_data) {
 void DestroyBridge(gpointer data) {
   auto* bridge = static_cast<DesktopBridge*>(data);
   g_signal_handlers_disconnect_by_data(bridge->window, bridge);
-  if (bridge->view) {
-    g_signal_handlers_disconnect_by_data(bridge->view, bridge);
-    g_object_remove_weak_pointer(G_OBJECT(bridge->view), reinterpret_cast<gpointer*>(&bridge->view));
+  if (bridge->event_target) {
+    g_signal_handlers_disconnect_by_data(bridge->event_target, bridge);
+    g_object_remove_weak_pointer(G_OBJECT(bridge->event_target), reinterpret_cast<gpointer*>(&bridge->event_target));
   }
   fl_method_channel_set_method_call_handler(bridge->channel, nullptr, nullptr, nullptr);
   g_object_unref(bridge->channel);
@@ -290,13 +346,17 @@ gboolean sshairy_renderer_preference(GApplication* application) {
 
 void sshairy_register_desktop_bridge(GtkWindow* window, FlView* view) {
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
-  auto* bridge = new DesktopBridge{window, fl_method_channel_new(fl_engine_get_binary_messenger(fl_view_get_engine(view)), "sshairy/window", FL_METHOD_CODEC(codec)), view};
-  g_object_add_weak_pointer(G_OBJECT(view), reinterpret_cast<gpointer*>(&bridge->view));
+  GtkWidget* event_target = FindEventTarget(GTK_WIDGET(view));
+  if (event_target == nullptr) event_target = GTK_WIDGET(view);
+  auto* bridge = new DesktopBridge{window, fl_method_channel_new(fl_engine_get_binary_messenger(fl_view_get_engine(view)), "sshairy/window", FL_METHOD_CODEC(codec)), event_target};
+  g_object_add_weak_pointer(G_OBJECT(event_target), reinterpret_cast<gpointer*>(&bridge->event_target));
   fl_method_channel_set_method_call_handler(bridge->channel, HandleMethod, bridge, nullptr);
   g_object_set_data_full(G_OBJECT(window), "sshairy-desktop-bridge", bridge, DestroyBridge);
   g_signal_connect(window, "delete-event", G_CALLBACK(CloseRequested), bridge);
   g_signal_connect(window, "window-state-event", G_CALLBACK(WindowStateChanged), bridge);
   g_signal_connect(window, "notify::is-active", G_CALLBACK(FocusChanged), bridge);
-  gtk_widget_add_events(GTK_WIDGET(view), GDK_BUTTON_PRESS_MASK | GDK_POINTER_MOTION_MASK);
-  g_signal_connect(view, "event", G_CALLBACK(ViewEvent), bridge);
+  gtk_widget_add_events(event_target,
+                        GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK |
+                            GDK_POINTER_MOTION_MASK | GDK_LEAVE_NOTIFY_MASK);
+  g_signal_connect(event_target, "event", G_CALLBACK(ViewEvent), bridge);
 }
