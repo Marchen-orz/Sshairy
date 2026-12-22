@@ -184,6 +184,16 @@ flutter run -d windows
 
 在 macOS 或 Linux 上运行 `bash tool/package_unix.sh`，即可生成 DMG/ZIP 或 AppImage/deb 安装包
 
+## Star History
+
+<a href="https://www.star-history.com/?repos=marchen-orz%2Fsshairy&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=marchen-orz/sshairy&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=marchen-orz/sshairy&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=marchen-orz/sshairy&type=date&legend=top-left" />
+ </picture>
+</a>
+
 ## 许可证
 
 [MIT](LICENSE)
