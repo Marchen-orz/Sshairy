@@ -26,6 +26,7 @@ Map<String, Object?> hostDto(Host h) => {
   'legacy': h.legacy,
   if (h.overrides != null) 'inherit': inheritedFields(h.overrides!),
   if (h.lastUsed != null) 'lastUsed': h.lastUsed!.toUtc().toIso8601String(),
+  if (h.expiresAt != null) 'expiresAt': h.expiresAt!.toUtc().toIso8601String(),
 };
 
 /// What the agent may see about a saved host: no address, login, proxy or key metadata.
@@ -88,6 +89,7 @@ List<Capability> hostCapabilities(Ref ref) {
       filesDirectory: existing?.filesDirectory,
       // The user's notes to the AI are theirs alone; no capability, and so no agent, can write them.
       aiNotes: existing?.aiNotes,
+      expiresAt: existing?.expiresAt,
     );
   }
 

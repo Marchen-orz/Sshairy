@@ -4782,4 +4782,75 @@ class AppLocalizationsEn extends AppLocalizations {
   String mcpLocalHost(String name) {
     return 'Local ($name)';
   }
+
+  @override
+  String get hostExpiresAt => 'Expiration time';
+
+  @override
+  String get hostExpiresNever => 'No expiration';
+
+  @override
+  String get hostExpiresHint => 'No expiration (YYYY-MM-DD HH:mm:ss)';
+
+  @override
+  String get hostExpiresInvalid => 'Enter a valid time as YYYY-MM-DD HH:mm:ss';
+
+  @override
+  String get hostExpiresPick => 'Pick expiration time';
+
+  @override
+  String get hostExpiresClear => 'Set to no expiration';
+
+  @override
+  String get hostExpiresHour => 'Hour';
+
+  @override
+  String get hostExpiresMinute => 'Minute';
+
+  @override
+  String get hostExpiresSecond => 'Second';
+
+  @override
+  String get hostExpired => 'Expired';
+
+  @override
+  String get hostExpiringSoon => 'Expiring soon';
+
+  @override
+  String hostExpiresInDays(int days) {
+    return 'Expires in ${days}d';
+  }
+
+  @override
+  String hostExpiresInHours(int hours) {
+    return 'Expires in ${hours}h';
+  }
+
+  @override
+  String hostExpiresInMinutes(int minutes) {
+    return 'Expires in ${minutes}m';
+  }
+
+  @override
+  String hostExpiresInSeconds(int seconds) {
+    return 'Expires in ${seconds}s';
+  }
+
+  @override
+  String get hostExpiryReminderTitle => 'Host expiry';
+
+  @override
+  String hostExpiryBannerExpired(int count) {
+    return '$count expired';
+  }
+
+  @override
+  String hostExpiryBannerExpiring(int count) {
+    return '$count expiring soon';
+  }
+
+  @override
+  String hostExpiryBannerBoth(int expired, int expiring) {
+    return '$expired expired, $expiring expiring soon';
+  }
 }

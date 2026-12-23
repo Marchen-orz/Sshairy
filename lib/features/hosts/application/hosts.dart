@@ -257,6 +257,7 @@ class HostsNotifier extends Notifier<List<Host>> {
       authPolicy: host.authPolicy,
       filesDirectory: host.filesDirectory,
       aiNotes: host.aiNotes,
+      expiresAt: host.expiresAt,
     );
     await save(copy);
     return copy;
@@ -519,6 +520,7 @@ class HostsNotifier extends Notifier<List<Host>> {
       authPolicy: sanitizedPolicy,
       filesDirectory: h.filesDirectory,
       aiNotes: h.aiNotes,
+      expiresAt: h.expiresAt,
     );
   }
 }

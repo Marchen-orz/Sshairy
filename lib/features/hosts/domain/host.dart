@@ -28,6 +28,7 @@ class Host {
     this.authPolicy,
     this.filesDirectory,
     this.aiNotes,
+    this.expiresAt,
   });
 
   final HostId id;
@@ -67,6 +68,9 @@ class Host {
   /// What the user tells the AI lanes about this host, such as where the app lives; sent as untrusted data.
   final String? aiNotes;
   static const aiNotesLimit = 1024;
+
+  /// Optional expiration timestamp (second precision, stored in UTC); null means no expiration.
+  final DateTime? expiresAt;
   AuthPolicy get policy =>
       authPolicy ??
       AuthPolicy(
@@ -91,6 +95,7 @@ class Host {
     String? label,
     String? Function()? groupId,
     ConnectionOverrides? Function()? overrides,
+    DateTime? Function()? expiresAt,
   }) => Host(
     id: id ?? this.id,
     label: label ?? this.label,
@@ -112,6 +117,7 @@ class Host {
     authPolicy: authPolicy,
     filesDirectory: filesDirectory,
     aiNotes: aiNotes,
+    expiresAt: expiresAt == null ? this.expiresAt : expiresAt(),
   );
 
   factory Host.fromJson(Map<String, dynamic> j) => Host(
@@ -147,6 +153,7 @@ class Host {
       final String notes when notes.trim().isNotEmpty => notes.trim(),
       _ => null,
     },
+    expiresAt: DateTime.tryParse(j['expiresAt'] as String? ?? ''),
   );
 
   Map<String, dynamic> toJson() => {
@@ -170,6 +177,7 @@ class Host {
     if (authPolicy != null) 'authPolicy': authPolicy!.toJson(),
     if (filesDirectory != null) 'filesDirectory': filesDirectory,
     if (aiNotes != null) 'aiNotes': aiNotes,
+    if (expiresAt != null) 'expiresAt': expiresAt!.toUtc().toIso8601String(),
   };
 }
 
@@ -245,4 +253,79 @@ Host? parseQuickConnect(String input) {
   if (port < 1 || port > 65535) return null;
   final address = m[2]!.startsWith('[') ? m[2]!.substring(1, m[2]!.length - 1) : m[2]!;
   return Host(id: const HostId(''), label: '', address: address, port: port, username: m[1]!);
+}
+
+/// Hosts expiring within this window are highlighted for renewal.
+const hostExpiryWarningWindow = Duration(days: 7);
+
+enum HostExpiryStatus { none, active, expiringSoon, expired }
+
+HostExpiryStatus hostExpiryStatus(
+  Host host, {
+  DateTime? now,
+  Duration warningWindow = hostExpiryWarningWindow,
+}) {
+  final expiresAt = host.expiresAt;
+  if (expiresAt == null) return HostExpiryStatus.none;
+  final current = (now ?? DateTime.now()).toUtc();
+  final target = expiresAt.toUtc();
+  if (!target.isAfter(current)) return HostExpiryStatus.expired;
+  if (target.difference(current) <= warningWindow) return HostExpiryStatus.expiringSoon;
+  return HostExpiryStatus.active;
+}
+
+/// Saved hosts that are expired or expiring within [warningWindow], ordered by earliest expiration first.
+List<Host> hostsNeedingRenewal(
+  Iterable<Host> hosts, {
+  DateTime? now,
+  Duration warningWindow = hostExpiryWarningWindow,
+}) {
+  final current = (now ?? DateTime.now()).toUtc();
+  final list = [
+    for (final host in hosts)
+      if (!host.transient &&
+          const {HostExpiryStatus.expired, HostExpiryStatus.expiringSoon}.contains(
+            hostExpiryStatus(host, now: current, warningWindow: warningWindow),
+          ))
+        host,
+  ];
+  list.sort((a, b) => a.expiresAt!.toUtc().compareTo(b.expiresAt!.toUtc()));
+  return list;
+}
+
+/// Formats a host expiration timestamp in local time to the second: `YYYY-MM-DD HH:mm:ss`.
+String formatHostExpiry(DateTime value) {
+  final local = value.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  String four(int n) => n.toString().padLeft(4, '0');
+  return '${four(local.year)}-${two(local.month)}-${two(local.day)} '
+      '${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
+}
+
+/// Parses `YYYY-MM-DD HH:mm:ss` (also accepting `T` separator, or omitting seconds/time) as local time.
+/// Returns null when invalid; callers treat blank input as "no expiration" separately.
+DateTime? parseHostExpiry(String input) {
+  final text = input.trim();
+  final m = RegExp(
+    r'^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$',
+  ).firstMatch(text);
+  if (m == null) return null;
+  final year = int.parse(m[1]!);
+  final month = int.parse(m[2]!);
+  final day = int.parse(m[3]!);
+  final hasTime = m[4] != null;
+  final hour = hasTime ? int.parse(m[4]!) : 23;
+  final minute = hasTime ? int.parse(m[5]!) : 59;
+  final second = hasTime ? (m[6] != null ? int.parse(m[6]!) : 0) : 59;
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
+  final parsed = DateTime(year, month, day, hour, minute, second);
+  if (parsed.year != year ||
+      parsed.month != month ||
+      parsed.day != day ||
+      parsed.hour != hour ||
+      parsed.minute != minute ||
+      parsed.second != second) {
+    return null;
+  }
+  return parsed;
 }

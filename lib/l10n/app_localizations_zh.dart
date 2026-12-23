@@ -4568,4 +4568,75 @@ class AppLocalizationsZh extends AppLocalizations {
   String mcpLocalHost(String name) {
     return '本机（$name）';
   }
+
+  @override
+  String get hostExpiresAt => '到期时间';
+
+  @override
+  String get hostExpiresNever => '无期限';
+
+  @override
+  String get hostExpiresHint => '无期限（YYYY-MM-DD HH:mm:ss）';
+
+  @override
+  String get hostExpiresInvalid => '请输入有效时间，格式为 YYYY-MM-DD HH:mm:ss';
+
+  @override
+  String get hostExpiresPick => '选择到期时间';
+
+  @override
+  String get hostExpiresClear => '设为无期限';
+
+  @override
+  String get hostExpiresHour => '时';
+
+  @override
+  String get hostExpiresMinute => '分';
+
+  @override
+  String get hostExpiresSecond => '秒';
+
+  @override
+  String get hostExpired => '已过期';
+
+  @override
+  String get hostExpiringSoon => '即将到期';
+
+  @override
+  String hostExpiresInDays(int days) {
+    return '$days 天后到期';
+  }
+
+  @override
+  String hostExpiresInHours(int hours) {
+    return '$hours 小时后到期';
+  }
+
+  @override
+  String hostExpiresInMinutes(int minutes) {
+    return '$minutes 分钟后到期';
+  }
+
+  @override
+  String hostExpiresInSeconds(int seconds) {
+    return '$seconds 秒后到期';
+  }
+
+  @override
+  String get hostExpiryReminderTitle => '主机到期';
+
+  @override
+  String hostExpiryBannerExpired(int count) {
+    return '$count 台已过期';
+  }
+
+  @override
+  String hostExpiryBannerExpiring(int count) {
+    return '$count 台即将到期';
+  }
+
+  @override
+  String hostExpiryBannerBoth(int expired, int expiring) {
+    return '$expired 台已过期，$expiring 台即将到期';
+  }
 }

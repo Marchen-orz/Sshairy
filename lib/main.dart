@@ -14,6 +14,7 @@ import 'app/link_bridge.dart';
 import 'app/mcp/settings.dart';
 import 'features/capabilities/api.dart';
 import 'features/ai/api.dart' show AgentHostApprovalPrompts;
+import 'features/hosts/api.dart' show HostExpiryReminderHost;
 import 'platform/data_location.dart';
 import 'platform/desktop_window.dart';
 import 'platform/device_form_factor.dart';
@@ -204,11 +205,14 @@ class _SshairyAppState extends ConsumerState<SshairyApp> {
                   enabled: Platform.environment['FLUTTER_TEST'] != 'true',
                   child: StyleIntroHost(
                     enabled: Platform.environment['FLUTTER_TEST'] != 'true',
-                    child: LinkHostLifecycle(
-                      window: widget.window,
-                      child: McpPrompts(
-                        child: AgentHostApprovalPrompts(
-                          child: FloatingWindowHost(child: WorkspacePage(openPalette: showCommandPalette)),
+                    child: HostExpiryReminderHost(
+                      enabled: Platform.environment['FLUTTER_TEST'] != 'true',
+                      child: LinkHostLifecycle(
+                        window: widget.window,
+                        child: McpPrompts(
+                          child: AgentHostApprovalPrompts(
+                            child: FloatingWindowHost(child: WorkspacePage(openPalette: showCommandPalette)),
+                          ),
                         ),
                       ),
                     ),

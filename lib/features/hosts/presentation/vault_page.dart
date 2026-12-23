@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +21,7 @@ import '../application/hosts.dart';
 import '../domain/host.dart';
 import '../domain/host_library.dart';
 import 'group_panel.dart';
+import 'host_expiry.dart';
 import 'host_form.dart';
 import 'identities_panel.dart';
 import 'import_dialog.dart';
@@ -77,6 +80,23 @@ class _VaultPageState extends ConsumerState<VaultPage> {
 
   /// The setting lands only after its write, so this keeps a second offer from opening meanwhile.
   var _offered = false;
+  Timer? _expiryTimer;
+  Duration? _expiryInterval;
+
+  void _syncExpiryTimer(List<Host> hosts) {
+    final next = widget.active ? hostExpiryRefreshInterval(hosts) : null;
+    if (next == _expiryInterval && (next == null) == (_expiryTimer == null)) return;
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
+    _expiryInterval = next;
+    if (next != null) {
+      _expiryTimer = Timer(next, () {
+        _expiryTimer = null;
+        _expiryInterval = null;
+        if (mounted) setState(() {});
+      });
+    }
+  }
 
   @override
   void initState() {
@@ -107,6 +127,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
 
   @override
   void dispose() {
+    _expiryTimer?.cancel();
     _search.dispose();
     _searchFocus.dispose();
     _groupScroll.dispose();
@@ -372,6 +393,9 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     final theme = Theme.of(context);
     final query = _search.text.trim();
     final hosts = ref.watch(hostsProvider);
+    final now = DateTime.now();
+    _syncExpiryTimer(hosts);
+    final dueHosts = hostsNeedingRenewal(hosts, now: now);
     final settings = ref.watch(settingsProvider);
     final view = settings.get(SettingKeys.hostView);
     final order = settings.get(SettingKeys.hostOrder);
@@ -410,12 +434,16 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     );
 
     Widget tile(Host h) {
+      final expiryStatus = hostExpiryStatus(h, now: now);
       return _VaultTile(
         key: ValueKey(h.id),
         title: h.title,
         subtitle: h.target,
         detail: [if (h.group.isNotEmpty) h.group, ...h.tags.map((t) => '#$t')].join('  '),
         pinned: h.pinned,
+        expiryBadge: hostExpiryBadgeText(l, h, now: now),
+        expiryTone: hostExpiryTone(context, expiryStatus),
+        expiryTooltip: h.expiresAt == null ? null : formatHostExpiry(h.expiresAt!),
         list: view == HostView.list,
         selected: _selected.contains(h.id),
         onSelect: () => _selectClick(h, matches),
@@ -517,6 +545,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
             ),
           ],
           const SizedBox(height: Space.md),
+          if (dueHosts.isNotEmpty) ...[HostExpirySummary(hosts: dueHosts, now: now), const SizedBox(height: Space.sm)],
           if (quick != null) ...[
             Align(
               alignment: Alignment.centerLeft,
@@ -833,6 +862,9 @@ class _VaultTile extends StatefulWidget {
     this.detail = '',
     this.icon,
     this.pinned = false,
+    this.expiryBadge,
+    this.expiryTone,
+    this.expiryTooltip,
     required this.list,
     required this.selected,
     required this.onSelect,
@@ -850,6 +882,8 @@ class _VaultTile extends StatefulWidget {
   final String detail;
   final IconData? icon;
   final bool pinned;
+  final String? expiryBadge, expiryTooltip;
+  final Color? expiryTone;
 
   /// A dense row with [detail], instead of a card.
   final bool list, selected;
@@ -890,19 +924,36 @@ class _VaultTileState extends State<_VaultTile> {
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final shownTitle = PrivacyScope.mask(context, widget.title);
-    final name = Row(
-      children: [
-        Flexible(
-          child: Tooltip(
-            message: shownTitle,
-            child: PrivacyText(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+    final name = LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          Flexible(
+            child: Tooltip(
+              message: shownTitle,
+              child: PrivacyText(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
           ),
-        ),
-        if (widget.pinned) ...[
-          const SizedBox(width: Space.xs),
-          Icon(AppIcons.push_pin, size: 12, color: theme.colorScheme.primary),
+          if (widget.pinned) ...[
+            const SizedBox(width: Space.xs),
+            Icon(AppIcons.push_pin, size: 12, color: theme.colorScheme.primary),
+          ],
+          if (widget.expiryBadge case final badge?) ...[
+            const SizedBox(width: Space.sm),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: (constraints.maxWidth * 0.55).clamp(0, double.infinity)),
+              child: Tooltip(
+                message: widget.expiryTooltip ?? badge,
+                child: Text(
+                  badge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(color: widget.expiryTone),
+                ),
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
     final target = PrivacyText(widget.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted);
     final tokens = StyleTokens.of(context);

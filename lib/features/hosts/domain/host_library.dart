@@ -354,6 +354,7 @@ class HostLibrary {
         overrides: own,
         filesDirectory: host.filesDirectory,
         aiNotes: host.aiNotes,
+        expiresAt: host.expiresAt,
       ),
       connection.sources,
     );

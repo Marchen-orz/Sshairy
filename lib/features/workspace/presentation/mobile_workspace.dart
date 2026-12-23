@@ -660,9 +660,27 @@ class _MobileHostsTab extends ConsumerStatefulWidget {
 class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
   final _search = TextEditingController();
   var _group = '';
+  Timer? _expiryTimer;
+  Duration? _expiryInterval;
+
+  void _syncExpiryTimer(List<Host> hosts) {
+    final next = widget.active ? hostExpiryRefreshInterval(hosts) : null;
+    if (next == _expiryInterval && (next == null) == (_expiryTimer == null)) return;
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
+    _expiryInterval = next;
+    if (next != null) {
+      _expiryTimer = Timer(next, () {
+        _expiryTimer = null;
+        _expiryInterval = null;
+        if (mounted) setState(() {});
+      });
+    }
+  }
 
   @override
   void dispose() {
+    _expiryTimer?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -831,6 +849,9 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
     final palette = BrandPalette.of(context);
     final scheme = Theme.of(context).colorScheme;
     final allHosts = ref.watch(hostsProvider).where((h) => !h.transient).toList();
+    final now = DateTime.now();
+    _syncExpiryTimer(allHosts);
+    final dueHosts = hostsNeedingRenewal(allHosts, now: now);
     final linkClient = ref.watch(linkClientControllerProvider);
 
     final groups = <String>{
@@ -945,6 +966,10 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                   return ListView(
                     padding: EdgeInsets.fromLTRB(inset, Space.md, inset, Space.xl),
                     children: [
+                      if (dueHosts.isNotEmpty) ...[
+                        HostExpirySummary(hosts: dueHosts, now: now),
+                        const SizedBox(height: Space.sm),
+                      ],
                       if (allHosts.isNotEmpty) ...[
                         Builder(
                           builder: (context) {
@@ -1191,7 +1216,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                                   if (col > 0) const SizedBox(width: Space.sm),
                                   Expanded(
                                     child: i + col < filtered.length
-                                        ? _hostCard(context, filtered[i + col])
+                                        ? _hostCard(context, filtered[i + col], now)
                                         : const SizedBox.shrink(),
                                   ),
                                 ],
@@ -1202,7 +1227,7 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
                         for (final host in filtered)
                           Padding(
                             padding: const EdgeInsets.only(bottom: Space.sm),
-                            child: _hostCard(context, host),
+                            child: _hostCard(context, host, now),
                           ),
                     ],
                   );
@@ -1215,13 +1240,16 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
     );
   }
 
-  Widget _hostCard(BuildContext context, Host host) {
+  Widget _hostCard(BuildContext context, Host host, DateTime now) {
     final l = AppLocalizations.of(context);
     final palette = BrandPalette.of(context);
     final scheme = Theme.of(context).colorScheme;
     final tokens = StyleTokens.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final radius = tokens.glass ? 20.0 : 16.0;
+    final expiryStatus = hostExpiryStatus(host, now: now);
+    final expiryTone = hostExpiryTone(context, expiryStatus);
+    final expiryBadge = hostExpiryBadgeText(l, host, now: now);
     final avatar = tokens.layered
         ? RaisedSurface(
             width: 40,
@@ -1258,21 +1286,37 @@ class _MobileHostsTabState extends ConsumerState<_MobileHostsTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: PrivacyText(
-                          host.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall,
+                  LayoutBuilder(
+                    builder: (context, constraints) => Row(
+                      children: [
+                        Flexible(
+                          child: PrivacyText(
+                            host.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
                         ),
-                      ),
-                      if (host.pinned) ...[
-                        const SizedBox(width: 4),
-                        Icon(AppIcons.push_pin_rounded, size: 13, color: palette.primary),
+                        if (host.pinned) ...[
+                          const SizedBox(width: 4),
+                          Icon(AppIcons.push_pin_rounded, size: 13, color: palette.primary),
+                        ],
+                        if (expiryBadge != null) ...[
+                          const SizedBox(width: Space.sm),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: (constraints.maxWidth * 0.5).clamp(0, double.infinity),
+                            ),
+                            child: Text(
+                              expiryBadge,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: expiryTone),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 2),
                   PrivacyText(

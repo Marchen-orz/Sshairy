@@ -8575,6 +8575,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Local ({name})'**
   String mcpLocalHost(String name);
+
+  /// No description provided for @hostExpiresAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiration time'**
+  String get hostExpiresAt;
+
+  /// No description provided for @hostExpiresNever.
+  ///
+  /// In en, this message translates to:
+  /// **'No expiration'**
+  String get hostExpiresNever;
+
+  /// No description provided for @hostExpiresHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No expiration (YYYY-MM-DD HH:mm:ss)'**
+  String get hostExpiresHint;
+
+  /// No description provided for @hostExpiresInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid time as YYYY-MM-DD HH:mm:ss'**
+  String get hostExpiresInvalid;
+
+  /// No description provided for @hostExpiresPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick expiration time'**
+  String get hostExpiresPick;
+
+  /// No description provided for @hostExpiresClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Set to no expiration'**
+  String get hostExpiresClear;
+
+  /// No description provided for @hostExpiresHour.
+  ///
+  /// In en, this message translates to:
+  /// **'Hour'**
+  String get hostExpiresHour;
+
+  /// No description provided for @hostExpiresMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'Minute'**
+  String get hostExpiresMinute;
+
+  /// No description provided for @hostExpiresSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'Second'**
+  String get hostExpiresSecond;
+
+  /// No description provided for @hostExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get hostExpired;
+
+  /// No description provided for @hostExpiringSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiring soon'**
+  String get hostExpiringSoon;
+
+  /// No description provided for @hostExpiresInDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in {days}d'**
+  String hostExpiresInDays(int days);
+
+  /// No description provided for @hostExpiresInHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in {hours}h'**
+  String hostExpiresInHours(int hours);
+
+  /// No description provided for @hostExpiresInMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in {minutes}m'**
+  String hostExpiresInMinutes(int minutes);
+
+  /// No description provided for @hostExpiresInSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in {seconds}s'**
+  String hostExpiresInSeconds(int seconds);
+
+  /// No description provided for @hostExpiryReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Host expiry'**
+  String get hostExpiryReminderTitle;
+
+  /// No description provided for @hostExpiryBannerExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} expired'**
+  String hostExpiryBannerExpired(int count);
+
+  /// No description provided for @hostExpiryBannerExpiring.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} expiring soon'**
+  String hostExpiryBannerExpiring(int count);
+
+  /// No description provided for @hostExpiryBannerBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'{expired} expired, {expiring} expiring soon'**
+  String hostExpiryBannerBoth(int expired, int expiring);
 }
 
 class _AppLocalizationsDelegate

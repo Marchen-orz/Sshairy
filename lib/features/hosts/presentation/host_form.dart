@@ -14,6 +14,7 @@ import '../domain/host.dart';
 import '../domain/host_library.dart';
 import 'connection_editor.dart';
 import 'form_parts.dart';
+import 'host_expiry.dart';
 
 class HostForm extends ConsumerStatefulWidget {
   const HostForm({super.key, this.host, this.group = '', this.localForm});
@@ -40,6 +41,7 @@ class _HostFormState extends ConsumerState<HostForm> {
   final _group = TextEditingController();
   final _groupFocus = FocusNode();
   final _tags = TextEditingController();
+  final _expiresAt = TextEditingController();
   final _filesDirectory = TextEditingController();
   final _aiNotes = TextEditingController();
   final _password = TextEditingController();
@@ -81,6 +83,7 @@ class _HostFormState extends ConsumerState<HostForm> {
     _address.text = host?.address ?? '';
     _group.text = host?.group ?? widget.group;
     _tags.text = host?.tags.join(', ') ?? '';
+    _expiresAt.text = host?.expiresAt == null ? '' : formatHostExpiry(host!.expiresAt!);
     _filesDirectory.text = host?.filesDirectory ?? '';
     _aiNotes.text = host?.aiNotes ?? '';
     _password.clear();
@@ -119,7 +122,7 @@ class _HostFormState extends ConsumerState<HostForm> {
   void dispose() {
     _passwordLoad++;
     _password.clear();
-    for (final c in [_label, _address, _group, _tags, _filesDirectory, _aiNotes, _password]) {
+    for (final c in [_label, _address, _group, _tags, _expiresAt, _filesDirectory, _aiNotes, _password]) {
       c.dispose();
     }
     _groupFocus.dispose();
@@ -159,6 +162,7 @@ class _HostFormState extends ConsumerState<HostForm> {
           overrides: _connection.currentState!.value,
           filesDirectory: _filesDirectory.text.trim().isEmpty ? null : _filesDirectory.text.trim(),
           aiNotes: _aiNotes.text.trim().isEmpty ? null : _aiNotes.text.trim(),
+          expiresAt: _expiresAt.text.trim().isEmpty ? null : parseHostExpiry(_expiresAt.text),
         ),
         expectedRevision: _revision,
       );
@@ -298,6 +302,49 @@ class _HostFormState extends ConsumerState<HostForm> {
                       TextFormField(
                         controller: _tags,
                         decoration: InputDecoration(labelText: l.tags, hintText: l.tagsHint),
+                      ),
+                      formGap,
+                      TextFormField(
+                        key: const ValueKey('host-expires-at'),
+                        controller: _expiresAt,
+                        onChanged: (_) => setState(() {}),
+                        validator: (v) {
+                          final text = (v ?? '').trim();
+                          if (text.isEmpty) return null;
+                          return parseHostExpiry(text) == null ? l.hostExpiresInvalid : null;
+                        },
+                        decoration: InputDecoration(
+                          labelText: l.hostExpiresAt,
+                          hintText: l.hostExpiresHint,
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_expiresAt.text.trim().isNotEmpty)
+                                IconButton(
+                                  key: const ValueKey('host-expires-clear'),
+                                  tooltip: l.hostExpiresClear,
+                                  onPressed: () => setState(() => _expiresAt.clear()),
+                                  icon: Icon(AppIcons.close, size: 16),
+                                ),
+                              IconButton(
+                                key: const ValueKey('host-expires-pick'),
+                                tooltip: l.hostExpiresPick,
+                                onPressed: () async {
+                                  final picked = await showHostExpiryPicker(
+                                    context,
+                                    initial: parseHostExpiry(_expiresAt.text),
+                                  );
+                                  if (picked == null || !mounted) return;
+                                  setState(() {
+                                    _expiresAt.text =
+                                        picked.value == null ? '' : formatHostExpiry(picked.value!);
+                                  });
+                                },
+                                icon: Icon(AppIcons.schedule, size: 18),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                       formGap,
                       TextFormField(
