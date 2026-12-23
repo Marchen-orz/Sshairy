@@ -25,7 +25,7 @@ import 'transfers_panel.dart';
 const _idleDelay = Duration(seconds: 30);
 
 /// A late connection request cannot put a dialog over a page the user has left.
-class _ActivePrompts implements ConnectPrompts {
+class _ActivePrompts implements ConnectPrompts, AuthRetryPrompts {
   _ActivePrompts(this.delegate, this.active);
   final ConnectPrompts delegate;
   final bool Function() active;
@@ -36,6 +36,12 @@ class _ActivePrompts implements ConnectPrompts {
 
   @override
   Future<SecretAnswer?> secret(SecretRequest request) => active() ? delegate.secret(request) : Future.value(null);
+
+  @override
+  Future<AuthRetryAnswer?> retryAuth(AuthRetryRequest request) {
+    if (active() && delegate is AuthRetryPrompts) return (delegate as AuthRetryPrompts).retryAuth(request);
+    return Future.value(null);
+  }
 }
 
 /// The SFTP page starts with two panes and can fill a 2×2 grid.

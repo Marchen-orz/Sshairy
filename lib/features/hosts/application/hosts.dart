@@ -523,4 +523,19 @@ class HostsNotifier extends Notifier<List<Host>> {
       expiresAt: h.expiresAt,
     );
   }
+
+  /// Replaces a saved host's authentication policy while keeping its resolved username and other settings.
+  Future<void> updateAuthPolicy(HostId id, AuthPolicy policy) => _apply((library) {
+    final host = library.hostById(id);
+    if (host == null) return null;
+    final current = host.overrides ?? explicitConnection(host);
+    final updated = ConnectionOverrides(
+      port: current.port,
+      authentication: OverrideValue.value(Authentication.inline(host.username, policy)),
+      jump: current.jump,
+      proxy: current.proxy,
+      legacy: current.legacy,
+    );
+    return library.withHost(host.copyWith(overrides: () => updated));
+  }, routes: false);
 }

@@ -8689,6 +8689,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{expired} expired, {expiring} expiring soon'**
   String hostExpiryBannerBoth(int expired, int expiring);
+
+  /// No description provided for @authMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication'**
+  String get authMethod;
+
+  /// No description provided for @authRetryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication failed. Re-enter credentials or switch authentication method.'**
+  String get authRetryHint;
 }
 
 class _AppLocalizationsDelegate

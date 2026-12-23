@@ -27,10 +27,50 @@ class SecretAnswer {
   final bool remember;
 }
 
+enum AuthRetryMethod { password, key, keyPassword, agent }
+
+class AuthRetryRequest {
+  const AuthRetryRequest({
+    required this.target,
+    required this.method,
+    this.keyId,
+    this.keyPath,
+    this.canRemember = false,
+  });
+
+  final String target;
+  final AuthRetryMethod method;
+  final String? keyId;
+  final String? keyPath;
+  final bool canRemember;
+}
+
+class AuthRetryAnswer {
+  const AuthRetryAnswer({
+    required this.method,
+    this.password,
+    this.keyId,
+    this.keyPath,
+    this.remember = false,
+  });
+
+  final AuthRetryMethod method;
+  final Secret? password;
+  final String? keyId;
+  final String? keyPath;
+  final bool remember;
+}
+
 /// User decisions a connection attempt waits for; returning null means the user cancelled.
 abstract interface class ConnectPrompts {
   Future<TrustChoice> hostKey(HostKeyPrompt prompt);
   Future<SecretAnswer?> secret(SecretRequest request);
+}
+
+/// Interactive prompt invoked when server authentication fails, letting the user re-enter credentials or switch
+/// authentication methods without leaving the connection flow.
+abstract interface class AuthRetryPrompts {
+  Future<AuthRetryAnswer?> retryAuth(AuthRetryRequest request);
 }
 
 /// [agent] carries the reason the system agent could not be used; an empty detail means it holds no key.

@@ -15,6 +15,12 @@ Future<Result<String>?> pickKnownHosts() async {
   return readKnownHosts(picked.path);
 }
 
+Future<String?> pickAuthKeyFile() async {
+  final ssh = Directory('${Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'] ?? ''}/.ssh');
+  final picked = await selector.openFile(initialDirectory: ssh.existsSync() ? ssh.path : null);
+  return picked?.path;
+}
+
 Future<Result<String>> readKnownHosts(String path) async {
   try {
     final file = File(path);

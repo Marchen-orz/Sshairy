@@ -4853,4 +4853,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String hostExpiryBannerBoth(int expired, int expiring) {
     return '$expired expired, $expiring expiring soon';
   }
+
+  @override
+  String get authMethod => 'Authentication';
+
+  @override
+  String get authRetryHint =>
+      'Authentication failed. Re-enter credentials or switch authentication method.';
 }

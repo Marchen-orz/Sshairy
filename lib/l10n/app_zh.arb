@@ -1474,5 +1474,7 @@
   "hostExpiryReminderTitle": "主机到期",
   "hostExpiryBannerExpired": "{count} 台已过期",
   "hostExpiryBannerExpiring": "{count} 台即将到期",
-  "hostExpiryBannerBoth": "{expired} 台已过期，{expiring} 台即将到期"
+  "hostExpiryBannerBoth": "{expired} 台已过期，{expiring} 台即将到期",
+  "authMethod": "认证方式",
+  "authRetryHint": "认证失败，请重新输入密码或切换认证方式。"
 }

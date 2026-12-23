@@ -179,19 +179,27 @@ class _SshTransport implements Transport, StreamingTransport {
 /// Dials and authenticates SSH transports for [ConnectionManager]. The host key is checked by [HostTrustService]
 /// before any credential is sent.
 class SshDialer {
-  SshDialer(this._trust, this._secrets, this._options, this._keyById, this._jump);
+  SshDialer(
+    this._trust,
+    this._secrets,
+    this._options,
+    this._keyById,
+    this._jump, {
+    this.onSaveAuthPolicy,
+  });
 
   final Future<TransportLease> Function(List<Host>, ConnectPrompts, CancellationToken) _jump;
 
   final HostTrustService _trust;
   final ConnectionCredentials _secrets;
   final SshKey? Function(String id) _keyById;
+  final Future<void> Function(Host host, AuthPolicy policy)? onSaveAuthPolicy;
 
   /// Read at each dial, so a changed setting applies to the next connection.
   final ({Duration timeout, Duration? keepAlive}) Function() _options;
 
   Future<Transport> dial(List<Host> route, ConnectPrompts prompts, CancellationToken cancel) async {
-    final guarded = AttemptPrompts(prompts, cancel);
+    final guarded = createAttemptPrompts(prompts, cancel);
     final attempt = _dial(route, guarded, prompts, cancel);
     try {
       return await Future.any([
@@ -206,6 +214,31 @@ class SshDialer {
     }
   }
 
+  static AuthRetryMethod _retryMethodOf(AuthPolicy policy) {
+    if (policy.usesKey && policy.usesPassword) return AuthRetryMethod.keyPassword;
+    if (policy.usesKey) return AuthRetryMethod.key;
+    if (policy.usesAgent) return AuthRetryMethod.agent;
+    return AuthRetryMethod.password;
+  }
+
+  static AuthPolicy _policyFromRetry(AuthPolicy base, AuthRetryAnswer answer) {
+    final usesKey = answer.method == AuthRetryMethod.key || answer.method == AuthRetryMethod.keyPassword;
+    return AuthPolicy(
+      methods: switch (answer.method) {
+        AuthRetryMethod.password => const [AuthKind.password],
+        AuthRetryMethod.key => const [AuthKind.key],
+        AuthRetryMethod.keyPassword => const [AuthKind.key, AuthKind.password],
+        AuthRetryMethod.agent => const [AuthKind.agent],
+      },
+      keyId: usesKey ? answer.keyId : null,
+      keyPath: usesKey && answer.keyId == null ? answer.keyPath : null,
+      allowInteractive: base.allowInteractive,
+      forwardAgent: base.forwardAgent,
+    );
+  }
+
+  static bool _samePolicy(AuthPolicy a, AuthPolicy b) => jsonEncode(a.toJson()) == jsonEncode(b.toJson());
+
   Future<Transport> _dial(
     List<Host> route,
     ConnectPrompts prompts,
@@ -213,155 +246,209 @@ class SshDialer {
     CancellationToken cancel,
   ) async {
     final host = route.first;
-    if (cancel.isCancelled) throw const ConnectError(ConnectFailure.cancelled);
-    final remember = <SecretRef, Secret>{};
-    // Methods are offered in dartssh2's fixed order: key, then password, then keyboard-interactive.
-    final policy = host.policy;
-    final List<SSHIdentity>? identities = policy.usesKey
-        ? await _loadKey(host, policy, prompts, remember)
-        : policy.usesAgent
-        ? await _agentKeys(policy)
-        : null;
-    final savedPassword = policy.usesPassword && !host.transient ? await _secrets.read(host.passwordRef) : null;
-    var rejected = false, cancelled = false, passwordUsed = false;
+    var policy = host.policy;
+    Secret? overridePassword;
+    var useSavedPassword = true;
+    var rememberPolicy = false;
+    Secret? rememberPassword;
+    var retried = false;
 
-    Future<String?> password() async {
-      if (!policy.usesPassword || passwordUsed) return null;
-      passwordUsed = true;
-      if (savedPassword != null) return savedPassword.use();
-      final a = await prompts.secret(
-        SecretRequest(SecretKind.password, canRemember: !host.transient, target: host.target),
-      );
-      if (a == null) {
-        cancelled = true;
-        return null;
+    while (true) {
+      if (cancel.isCancelled) throw const ConnectError(ConnectFailure.cancelled);
+      final remember = <SecretRef, Secret>{};
+      if (rememberPassword case final toRemember? when !host.transient) {
+        remember[host.passwordRef] = toRemember;
       }
-      if (a.remember) remember[host.passwordRef] = a.value;
-      return a.value.use();
-    }
 
-    final options = _options();
-    final SSHSocket socket;
-    final routeLease = _RouteLease();
-
-    try {
-      if (route.length > 1) {
-        // A shared jump dial has its own cancellation scope; one downstream waiter cannot cancel its prompts.
-        routeLease.lease = await _jump(route.sublist(1), routePrompts!, cancel);
-        routePrompts = null;
-        socket = TunnelSocket(await routeLease.lease!.connectTo(host.address, host.port));
-      } else if (host.proxy case final proxy?) {
-        socket = await connectViaProxy(
-          proxy,
-          host.address,
-          host.port,
-          timeout: options.timeout,
-          cancel: cancel,
-          password: () async {
-            final saved = host.transient ? null : await _secrets.read(host.proxyRef);
-            if (saved != null) return saved;
-            final answer = await prompts.secret(
-              SecretRequest(
-                SecretKind.proxyPassword,
-                target: '${proxy.username}@${proxy.address}:${proxy.port}',
-                canRemember: !host.transient,
-              ),
-            );
-            if (answer == null) return null;
-            if (answer.remember) remember[host.proxyRef] = answer.value;
-            return answer.value;
-          },
+      Future<bool> askRetry() async {
+        if (prompts is! AuthRetryPrompts) return false;
+        final answer = await (prompts as AuthRetryPrompts).retryAuth(
+          AuthRetryRequest(
+            target: host.target,
+            method: _retryMethodOf(policy),
+            keyId: policy.keyId,
+            keyPath: policy.keyPath,
+            canRemember: !host.transient,
+          ),
         );
-      } else {
-        socket = await SSHSocket.connect(host.address, host.port, timeout: options.timeout);
+        if (answer == null || cancel.isCancelled) throw const ConnectError(ConnectFailure.cancelled);
+        policy = _policyFromRetry(host.policy, answer);
+        overridePassword = answer.password;
+        useSavedPassword = false;
+        rememberPolicy = answer.remember && !host.transient;
+        rememberPassword = answer.remember && !host.transient ? answer.password : null;
+        retried = true;
+        return true;
       }
-    } on Object catch (e) {
-      routePrompts = null;
-      routeLease.release();
-      final via = route.length > 1
-          ? ConnectStage.jump
-          : host.proxy != null
-          ? ConnectStage.proxy
-          : null;
-      if (e is ConnectError) {
-        if (e.kind != ConnectFailure.network || e.stage != null || via == null) rethrow;
-        throw ConnectError.at(ConnectFailure.network, via, e.detail);
-      }
-      throw ConnectError.at(ConnectFailure.network, connectStageOf(e, via ?? ConnectStage.socket), '$e');
-    }
-    routePrompts = null;
-    if (cancel.isCancelled) {
-      socket.destroy();
-      routeLease.release();
-      throw const ConnectError(ConnectFailure.cancelled);
-    }
 
-    Future<List<String>?> challenge(SSHUserInfoRequest req) async {
-      final answers = <String>[];
-      for (final p in req.prompts) {
-        // Servers with password login disabled often ask for the password this way.
-        if (!p.echo && p.promptText.toLowerCase().contains('password') && !passwordUsed) {
-          final value = await password();
-          if (value != null) {
-            answers.add(value);
-            continue;
-          }
-          if (cancelled) return null;
+      // Methods are offered in dartssh2's fixed order: key, then password, then keyboard-interactive.
+      final List<SSHIdentity>? identities;
+      try {
+        identities = policy.usesKey
+            ? await _loadKey(host, policy, prompts, remember)
+            : policy.usesAgent
+            ? await _agentKeys(policy)
+            : null;
+      } on ConnectError catch (e) {
+        if (retried && (e.kind == ConnectFailure.keyFile || e.kind == ConnectFailure.agent) && await askRetry()) {
+          continue;
         }
-        final text = [req.instruction, p.promptText].where((s) => s.trim().isNotEmpty).join('\n');
+        rethrow;
+      }
+
+      final savedPassword = useSavedPassword && policy.usesPassword && !host.transient
+          ? await _secrets.read(host.passwordRef)
+          : null;
+      var rejected = false, cancelled = false, passwordUsed = false;
+
+      Future<String?> password() async {
+        if (!policy.usesPassword || passwordUsed) return null;
+        passwordUsed = true;
+        if (overridePassword case final provided?) return provided.use();
+        if (savedPassword != null) return savedPassword.use();
         final a = await prompts.secret(
-          SecretRequest(SecretKind.challenge, text: text, echo: p.echo, target: host.target),
+          SecretRequest(SecretKind.password, canRemember: !host.transient, target: host.target),
         );
         if (a == null) {
           cancelled = true;
           return null;
         }
-        answers.add(p.echo ? a.value.reveal() : a.value.use());
+        if (a.remember) remember[host.passwordRef] = a.value;
+        return a.value.use();
       }
-      return answers;
-    }
 
-    final client = SSHClient(
-      socket,
-      username: host.username,
-      algorithms: host.legacy ? _legacyAlgorithms : _algorithms,
-      identities: identities,
-      keepAliveInterval: options.keepAlive,
-      onVerifyHostKey: (type, fp) async {
-        final ok = await _trust.verify(host.address, host.port, type, utf8.decode(fp), prompts);
-        rejected = !ok;
-        return ok;
-      },
-      onPasswordRequest: password,
-      onUserInfoRequest: policy.allowInteractive ? challenge : null,
-      agentHandler: policy.forwardAgent ? ForwardedAgent(SystemAgent.locate()) : null,
-    );
-    cancel.whenCancelled.then((_) {
-      client.close();
-      socket.destroy();
-      routeLease.release();
-    }).ignore();
-    try {
-      await client.authenticated.timeout(const Duration(seconds: 120));
-      if (cancel.isCancelled) throw const ConnectError(ConnectFailure.cancelled);
-      for (final e in remember.entries) {
-        await _secrets.remember(e.key, e.value);
+      final options = _options();
+      final SSHSocket socket;
+      final routeLease = _RouteLease();
+
+      try {
+        if (route.length > 1) {
+          // A shared jump dial has its own cancellation scope; one downstream waiter cannot cancel its prompts.
+          routeLease.lease = await _jump(route.sublist(1), routePrompts!, cancel);
+          socket = TunnelSocket(await routeLease.lease!.connectTo(host.address, host.port));
+        } else if (host.proxy case final proxy?) {
+          socket = await connectViaProxy(
+            proxy,
+            host.address,
+            host.port,
+            timeout: options.timeout,
+            cancel: cancel,
+            password: () async {
+              final saved = host.transient ? null : await _secrets.read(host.proxyRef);
+              if (saved != null) return saved;
+              final answer = await prompts.secret(
+                SecretRequest(
+                  SecretKind.proxyPassword,
+                  target: '${proxy.username}@${proxy.address}:${proxy.port}',
+                  canRemember: !host.transient,
+                ),
+              );
+              if (answer == null) return null;
+              if (answer.remember) remember[host.proxyRef] = answer.value;
+              return answer.value;
+            },
+          );
+        } else {
+          socket = await SSHSocket.connect(host.address, host.port, timeout: options.timeout);
+        }
+      } on Object catch (e) {
+        routeLease.release();
+        final via = route.length > 1
+            ? ConnectStage.jump
+            : host.proxy != null
+            ? ConnectStage.proxy
+            : null;
+        if (e is ConnectError) {
+          if (e.kind != ConnectFailure.network || e.stage != null || via == null) rethrow;
+          throw ConnectError.at(ConnectFailure.network, via, e.detail);
+        }
+        throw ConnectError.at(ConnectFailure.network, connectStageOf(e, via ?? ConnectStage.socket), '$e');
       }
-      return _SshTransport(client, routeLease.release);
-    } on Object catch (e) {
-      client.close();
-      socket.destroy();
-      routeLease.release();
-      if (cancel.isCancelled) throw const ConnectError(ConnectFailure.cancelled);
-      if (rejected) throw const ConnectError(ConnectFailure.hostKeyRejected);
-      if (cancelled) throw const ConnectError(ConnectFailure.cancelled);
-      if (e is SSHAuthFailError) throw const ConnectError(ConnectFailure.auth);
-      // A handshake failure arrives as an aborted authentication; its reason says what went wrong.
-      final cause = e is SSHAuthAbortError && e.reason != null ? '$e: ${e.reason}' : '$e';
-      if (cause.contains('No matching ')) {
-        throw ConnectError(ConnectFailure.algorithms, host.legacy ? '' : host.id.value);
+      if (cancel.isCancelled) {
+        socket.destroy();
+        routeLease.release();
+        throw const ConnectError(ConnectFailure.cancelled);
       }
-      throw ConnectError.at(ConnectFailure.network, connectStageOf(e, ConnectStage.handshake), cause);
+
+      Future<List<String>?> challenge(SSHUserInfoRequest req) async {
+        final answers = <String>[];
+        for (final p in req.prompts) {
+          // Servers with password login disabled often ask for the password this way.
+          if (!p.echo && p.promptText.toLowerCase().contains('password')) {
+            if (!passwordUsed) {
+              final value = await password();
+              if (value != null) {
+                answers.add(value);
+                continue;
+              }
+              if (cancelled) return null;
+            } else if (prompts is AuthRetryPrompts) {
+              // The password just failed; skip bare challenge fallback so the auth retry dialog can offer a method
+              // switch and "Remember".
+              return null;
+            }
+          }
+          final text = [req.instruction, p.promptText].where((s) => s.trim().isNotEmpty).join('\n');
+          final a = await prompts.secret(
+            SecretRequest(SecretKind.challenge, text: text, echo: p.echo, target: host.target),
+          );
+          if (a == null) {
+            cancelled = true;
+            return null;
+          }
+          answers.add(p.echo ? a.value.reveal() : a.value.use());
+        }
+        return answers;
+      }
+
+      final client = SSHClient(
+        socket,
+        username: host.username,
+        algorithms: host.legacy ? _legacyAlgorithms : _algorithms,
+        identities: identities,
+        keepAliveInterval: options.keepAlive,
+        onVerifyHostKey: (type, fp) async {
+          final ok = await _trust.verify(host.address, host.port, type, utf8.decode(fp), prompts);
+          rejected = !ok;
+          return ok;
+        },
+        onPasswordRequest: password,
+        onUserInfoRequest: policy.allowInteractive ? challenge : null,
+        agentHandler: policy.forwardAgent ? ForwardedAgent(SystemAgent.locate()) : null,
+      );
+      cancel.whenCancelled.then((_) {
+        client.close();
+        socket.destroy();
+        routeLease.release();
+      }).ignore();
+      try {
+        await client.authenticated.timeout(const Duration(seconds: 120));
+        if (cancel.isCancelled) throw const ConnectError(ConnectFailure.cancelled);
+        for (final e in remember.entries) {
+          await _secrets.remember(e.key, e.value);
+        }
+        if (rememberPolicy && !host.transient && !_samePolicy(policy, host.policy)) {
+          await onSaveAuthPolicy?.call(host, policy);
+        }
+        return _SshTransport(client, routeLease.release);
+      } on Object catch (e) {
+        client.close();
+        socket.destroy();
+        routeLease.release();
+        if (cancel.isCancelled) throw const ConnectError(ConnectFailure.cancelled);
+        if (rejected) throw const ConnectError(ConnectFailure.hostKeyRejected);
+        if (cancelled) throw const ConnectError(ConnectFailure.cancelled);
+        if (e is SSHAuthFailError) {
+          if (await askRetry()) continue;
+          throw const ConnectError(ConnectFailure.auth);
+        }
+        // A handshake failure arrives as an aborted authentication; its reason says what went wrong.
+        final cause = e is SSHAuthAbortError && e.reason != null ? '$e: ${e.reason}' : '$e';
+        if (cause.contains('No matching ')) {
+          throw ConnectError(ConnectFailure.algorithms, host.legacy ? '' : host.id.value);
+        }
+        throw ConnectError.at(ConnectFailure.network, connectStageOf(e, ConnectStage.handshake), cause);
+      }
     }
   }
 

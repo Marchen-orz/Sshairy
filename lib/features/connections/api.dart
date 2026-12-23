@@ -6,6 +6,10 @@ export 'domain/known_hosts.dart'
     show KnownHostsCandidate, KnownHostsConflict, KnownHostsIssue, KnownHostsIssueEntry, KnownHostsPreview;
 export 'domain/prompts.dart'
     show
+        AuthRetryAnswer,
+        AuthRetryMethod,
+        AuthRetryPrompts,
+        AuthRetryRequest,
         ConnectError,
         ConnectFailure,
         ConnectStage,

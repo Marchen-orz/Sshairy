@@ -36,6 +36,7 @@ final connectionManagerProvider = Provider<ConnectionManager>((ref) {
     options,
     (id) => ref.read(keysProvider.notifier).byId(id),
     (route, prompts, cancel) => manager.acquireRoute(route, prompts, cancel: cancel),
+    onSaveAuthPolicy: (host, policy) => ref.read(hostsProvider.notifier).updateAuthPolicy(host.id, policy),
   );
   manager = ConnectionManager.routed(
     dialer.dial,

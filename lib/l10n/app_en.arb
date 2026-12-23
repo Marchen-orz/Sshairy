@@ -1677,5 +1677,7 @@
   "@hostExpiryBannerExpiring": {"placeholders": {"count": {"type": "int"}}},
   "hostExpiryBannerExpiring": "{count} expiring soon",
   "@hostExpiryBannerBoth": {"placeholders": {"expired": {"type": "int"}, "expiring": {"type": "int"}}},
-  "hostExpiryBannerBoth": "{expired} expired, {expiring} expiring soon"
+  "hostExpiryBannerBoth": "{expired} expired, {expiring} expiring soon",
+  "authMethod": "Authentication",
+  "authRetryHint": "Authentication failed. Re-enter credentials or switch authentication method."
 }

@@ -4639,4 +4639,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String hostExpiryBannerBoth(int expired, int expiring) {
     return '$expired 台已过期，$expiring 台即将到期';
   }
+
+  @override
+  String get authMethod => '认证方式';
+
+  @override
+  String get authRetryHint => '认证失败，请重新输入密码或切换认证方式。';
 }
