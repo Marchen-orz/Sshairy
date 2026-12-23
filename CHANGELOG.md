@@ -1,34 +1,22 @@
-# Sshairy 0.5.0
+# Sshairy 0.5.1
 
 <!-- zh -->
-新增鸿蒙实验版，Sshairy 覆盖六个平台。AI 支持配置多家供应商，各项功能可以分别选用不同的模型。
+可以为主机设置到期时间，临近到期时收到提醒。SSH 认证失败后，可直接重新输入密码或换一种认证方式。
 
-## HarmonyOS（实验）
+## 主机到期
 
-- 新增 HarmonyOS 5.0.5 及以上（API 17）移动端，与 Android、iOS 共用触控工作区和主机信任流程（`7f35729`）。
-- 接入系统扫码配对、文件选择、指纹或人脸解锁，切到后台时可申请一次限时延迟挂起（`a248580`）。
-- 发布页提供未签名 ARM64 HAP，需用自己的证书签名后安装。尚未完成真机验证（`d905b71`、`e69ad4c`）。
+- 主机表单新增到期时间，精确到秒，可手动输入或用日期选择器设置，默认无期限（`ffd387c`）。
+- 7 天内到期或已过期的主机，名称旁会显示剩余时间或「已过期」。列表上方汇总数量，点开可查看全部并进入编辑（`ffd387c`）。
+- 启动时如有这类主机，会自动打开到期列表（`ffd387c`）。
 
-## AI 供应商
+## SSH 连接
 
-- 可添加、编辑和删除多家供应商，每家单独保存地址、协议、API Key 和模型参数。提供 OpenAI、Anthropic、DeepSeek、Ollama 预设，原有配置自动迁移（`13f10a5`、`8f3e2a7`）。
-- 默认 Airy、审批、行内任务和 AI 补全可以分别选用不同供应商的模型（`13f10a5`）。
-- 模型选择器左栏为供应商，右栏为可搜索的模型列表，窄窗口下供应商移到顶部。可按供应商收藏常用模型并置顶（`13f10a5`、`8f3e2a7`）。
-- 删除供应商时，使用它的功能会自动切换到剩余的默认模型。删除最后一家后，相关 AI 功能自动关闭（`8f3e2a7`）。
-- 对话中途切换到其他供应商时，旧对话仍可阅读，新消息在新会话中继续，未发送的草稿会保留（`13f10a5`）。
-- 对话底栏左侧为附件和模型，右侧为上下文、审批等级和发送。模型名称过长时从开头省略（`8f3e2a7`）。
-
-## 系统监控
-
-- GPU 监控显示占用每张显卡的用户、进程和显存（`6b38287`）。
-- 进程窗口可在全部进程、全部显卡和单张显卡之间切换，跨卡进程按 PID 合计显存（`a8aedde`）。
+- 认证失败后会弹出窗口，可重新输入密码，或改用私钥、私钥加密码、SSH Agent，无需先去编辑主机（`62bed83`）。
+- 勾选「记住」后，新的密码和认证方式只在认证成功后保存（`62bed83`）。
 
 ## 修复
 
-- 非最大化窗口下，窗口边缘和分栏调宽不再遮挡滚动条（`b029bf4`）。
-- 新增主机或修改密码、密钥时，不再撤销其他主机的 MCP 授权（`c2730c1`）。
-- 调整进程表格列宽后，分隔线不再持续高亮（`3287e0b`）。
-- 主机菜单的「复制标签」更正为「复制主机」（`430b2de`）。
+- 修复 Linux 上无法正常拖动窗口的问题（`84157f0`）。
 
 ## 下载
 
@@ -39,38 +27,26 @@
 - iOS 提供未签名 IPA，需要自行签名后安装
 - HarmonyOS 提供未签名 ARM64 HAP，需要自行签名后安装
 
-[查看自 v0.4.4 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.4.4...v0.5.0)
+[查看自 v0.5.0 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.5.0...v0.5.1)
 <!-- /zh -->
 
 <!-- en -->
-Adds an experimental HarmonyOS build, bringing Sshairy to six platforms. Configure several AI providers and pick a different model for each feature.
+Set an expiry time on a host and get reminded as it approaches. When SSH authentication fails, re-enter the password or switch methods on the spot.
 
-## HarmonyOS (experimental)
+## Host expiry
 
-- New mobile app for HarmonyOS 5.0.5 and later (API 17), sharing the touch workspace and host trust flow with Android and iOS (`7f35729`).
-- Pair by scanning a QR code with the system scanner, pick files with the system picker, unlock with fingerprint or face, and request a short background grace period before suspension (`a248580`).
-- Releases include an unsigned ARM64 HAP that you sign with your own certificate before installing. Not yet tested on devices (`d905b71`, `e69ad4c`).
+- The host form has an expiry time, accurate to the second. Type it or use the date picker; hosts have no expiry by default (`ffd387c`).
+- Hosts that have expired or expire within 7 days show the time left or "Expired" next to their name. A line above the list counts them and opens the full list, where you can edit each host (`ffd387c`).
+- The expiry list opens at startup when any host needs attention (`ffd387c`).
 
-## AI providers
+## SSH connections
 
-- Add, edit and remove several providers, each with its own endpoint, protocol, API key and model settings. Presets cover OpenAI, Anthropic, DeepSeek and Ollama, and existing settings migrate automatically (`13f10a5`, `8f3e2a7`).
-- Default Airy, approvals, inline tasks and AI completion can each use a model from a different provider (`13f10a5`).
-- The model picker lists providers on the left and searchable models on the right, with providers moving to the top in narrow windows. Star models to pin them within their provider (`13f10a5`, `8f3e2a7`).
-- Removing a provider switches the features that used it to a remaining default model. Removing the last one turns the related AI features off (`8f3e2a7`).
-- Switching providers mid-conversation keeps the old conversation readable and continues in a new session, keeping any unsent draft (`13f10a5`).
-- The chat toolbar puts attachments and the model on the left, and context, approval level and send on the right. Long model names are truncated from the start (`8f3e2a7`).
-
-## Monitoring
-
-- GPU monitoring shows the users, processes and VRAM on each card (`6b38287`).
-- The process view switches between all processes, all GPUs and a single card, summing VRAM per PID across cards (`a8aedde`).
+- When authentication fails, a dialog lets you re-enter the password or switch to a private key, a key plus password, or the SSH agent, without editing the host first (`62bed83`).
+- With Remember checked, the new password and method are saved only after authentication succeeds (`62bed83`).
 
 ## Fixes
 
-- Window resize edges and pane dividers no longer cover scrollbars when the window is not maximized (`b029bf4`).
-- Adding a host or changing a password or key no longer revokes MCP authorization for other hosts (`c2730c1`).
-- Process table dividers no longer stay highlighted after resizing a column (`3287e0b`).
-- The host menu now says Duplicate host instead of the tab wording (`430b2de`).
+- Fixed window dragging on Linux (`84157f0`).
 
 ## Downloads
 
@@ -81,5 +57,5 @@ Adds an experimental HarmonyOS build, bringing Sshairy to six platforms. Configu
 - iOS has an unsigned IPA that you sign yourself before installing
 - HarmonyOS has an unsigned ARM64 HAP that you sign yourself before installing
 
-[View all commits since v0.4.4](https://github.com/Marchen-orz/sshairy/compare/v0.4.4...v0.5.0)
+[View all commits since v0.5.0](https://github.com/Marchen-orz/sshairy/compare/v0.5.0...v0.5.1)
 <!-- /en -->

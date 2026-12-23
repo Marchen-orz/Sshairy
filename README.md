@@ -4,7 +4,7 @@
 
 [Website](https://sshairy.marchen.top/) · [Use cases](#use-cases) · [Features](#features) · [Airy](#airy) · [Device Link](#device-link) · [Themes](#themes) · [Performance](#performance) · [Why](#why) · [Get Sshairy](#get-sshairy) · [中文](README.zh.md)
 
-![Preview](https://img.shields.io/badge/preview-0.5.0-2E6EF7?style=flat-square&labelColor=1F3A5F)
+![Preview](https://img.shields.io/badge/preview-0.5.1-2E6EF7?style=flat-square&labelColor=1F3A5F)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS%20%7C%20HarmonyOS%20%28experimental%29-2E6EF7?style=flat-square&labelColor=1F3A5F)
 [![Flutter](https://img.shields.io/badge/Flutter-native-5AB6FF?style=flat-square&labelColor=1F3A5F)](https://flutter.dev)
 ![AI](https://img.shields.io/badge/AI-Airy-3CC9A7?style=flat-square&labelColor=1F3A5F)
