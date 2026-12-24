@@ -387,6 +387,18 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     }
   }
 
+  void _clearSelection() => setState(() {
+    _selected.clear();
+    _anchor = null;
+  });
+
+  void _tapBlank() {
+    // A focused tile keeps its actions showing, so it has to let go of focus too.
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus?.context?.findAncestorStateOfType<_VaultTileState>() != null) focus!.unfocus();
+    if (_selected.isNotEmpty) _clearSelection();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -449,232 +461,240 @@ class _VaultPageState extends ConsumerState<VaultPage> {
         onSelect: () => _selectClick(h, matches),
         onToggle: () => _select(h.id, matches, toggle: true),
         onSelectAll: () => setState(() => _selected.addAll(visibleIds)),
-        onClear: () => setState(() {
-          _selected.clear();
-          _anchor = null;
-        }),
+        onClear: _clearSelection,
         onConnect: () => widget.onConnect(h),
         onSecondaryTap: (position) => _hostMenu(h, position),
         actions: () => _hostActions(h),
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.all(Space.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _search,
-                  focusNode: _searchFocus,
-                  autofocus: true,
-                  decoration: InputDecoration(hintText: l.searchHint, prefixIcon: Icon(AppIcons.search, size: 16)),
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => _submit(matches, locals, quick),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: _tapBlank,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _search,
+                    focusNode: _searchFocus,
+                    autofocus: true,
+                    decoration: InputDecoration(hintText: l.searchHint, prefixIcon: Icon(AppIcons.search, size: 16)),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _submit(matches, locals, quick),
+                  ),
+                ),
+                const SizedBox(width: Space.sm),
+                IconButton(
+                  tooltip: view == HostView.grid ? l.listView : l.gridView,
+                  onPressed: () => ref
+                      .read(settingsProvider.notifier)
+                      .set(SettingKeys.hostView, view == HostView.grid ? HostView.list : HostView.grid),
+                  icon: Icon(
+                    view == HostView.grid ? AppIcons.view_list_outlined : AppIcons.grid_view_outlined,
+                    size: 18,
+                  ),
+                ),
+                AppMenuButton<HostOrder>(
+                  tooltip: order == HostOrder.name ? l.sortName : l.sortRecent,
+                  icon: Icon(AppIcons.sort, size: 18),
+                  onSelected: (v) => ref.read(settingsProvider.notifier).set(SettingKeys.hostOrder, v),
+                  items: () => [
+                    AppMenuItem(value: HostOrder.name, label: l.sortName, checked: order == HostOrder.name),
+                    AppMenuItem(value: HostOrder.recent, label: l.sortRecent, checked: order == HostOrder.recent),
+                  ],
+                ),
+                IconButton(
+                  tooltip: l.newGroup,
+                  onPressed: () => showSideDrawer<void>(context, (_) => GroupPanel(parent: _group)),
+                  icon: Icon(AppIcons.create_new_folder_outlined, size: 18),
+                ),
+                IconButton(
+                  tooltip: l.importHosts,
+                  onPressed: () => showImportDialog(context),
+                  icon: Icon(AppIcons.input_rounded, size: 18),
+                ),
+                AppMenuButton<VoidCallback>(
+                  tooltip: l.more,
+                  icon: Icon(AppIcons.tune_outlined, size: 18),
+                  onSelected: (run) => run(),
+                  items: () => [
+                    if (_selected.isNotEmpty) ...[
+                      AppMenuItem(value: () => _moveHosts(_selected.toList()), label: l.moveToGroup),
+                      AppMenuItem(value: () => _delete(_selected.toList()), label: l.delete, destructive: true),
+                      const AppMenuDivider(),
+                    ],
+                    AppMenuItem(
+                      value: () => showSideDrawer<void>(context, (_) => const DefaultsPanel()),
+                      label: l.globalDefaults,
+                    ),
+                    AppMenuItem(
+                      value: () => showSideDrawer<void>(context, (_) => const IdentitiesPanel()),
+                      label: l.identities,
+                    ),
+                    AppMenuItem(value: () => showSideDrawer<void>(context, (_) => const KeysPanel()), label: l.keys),
+                  ],
+                ),
+                const SizedBox(width: Space.sm),
+                FilledButton.icon(onPressed: _edit, icon: Icon(AppIcons.add, size: 16), label: Text(l.newHost)),
+              ],
+            ),
+            if (groups.isNotEmpty) ...[
+              const SizedBox(height: Space.md),
+              SizedBox(
+                height: 32,
+                child: _GroupOrderBar(
+                  library: identical(library, _groupOrderBase) ? _groupOrderPreview ?? library : library,
+                  revision: _hosts.revision,
+                  reorderEnabled: !_groupOrderSaving,
+                  controller: _groupScroll,
+                  selected: _group,
+                  onSelected: (group) => setState(() => _group = group),
+                  onMenu: _groupMenu,
+                  onReorder: _reorderGroup,
                 ),
               ),
-              const SizedBox(width: Space.sm),
-              IconButton(
-                tooltip: view == HostView.grid ? l.listView : l.gridView,
-                onPressed: () => ref
-                    .read(settingsProvider.notifier)
-                    .set(SettingKeys.hostView, view == HostView.grid ? HostView.list : HostView.grid),
-                icon: Icon(view == HostView.grid ? AppIcons.view_list_outlined : AppIcons.grid_view_outlined, size: 18),
-              ),
-              AppMenuButton<HostOrder>(
-                tooltip: order == HostOrder.name ? l.sortName : l.sortRecent,
-                icon: Icon(AppIcons.sort, size: 18),
-                onSelected: (v) => ref.read(settingsProvider.notifier).set(SettingKeys.hostOrder, v),
-                items: () => [
-                  AppMenuItem(value: HostOrder.name, label: l.sortName, checked: order == HostOrder.name),
-                  AppMenuItem(value: HostOrder.recent, label: l.sortRecent, checked: order == HostOrder.recent),
-                ],
-              ),
-              IconButton(
-                tooltip: l.newGroup,
-                onPressed: () => showSideDrawer<void>(context, (_) => GroupPanel(parent: _group)),
-                icon: Icon(AppIcons.create_new_folder_outlined, size: 18),
-              ),
-              IconButton(
-                tooltip: l.importHosts,
-                onPressed: () => showImportDialog(context),
-                icon: Icon(AppIcons.input_rounded, size: 18),
-              ),
-              AppMenuButton<VoidCallback>(
-                tooltip: l.more,
-                icon: Icon(AppIcons.tune_outlined, size: 18),
-                onSelected: (run) => run(),
-                items: () => [
-                  if (_selected.isNotEmpty) ...[
-                    AppMenuItem(value: () => _moveHosts(_selected.toList()), label: l.moveToGroup),
-                    AppMenuItem(value: () => _delete(_selected.toList()), label: l.delete, destructive: true),
-                    const AppMenuDivider(),
-                  ],
-                  AppMenuItem(
-                    value: () => showSideDrawer<void>(context, (_) => const DefaultsPanel()),
-                    label: l.globalDefaults,
-                  ),
-                  AppMenuItem(
-                    value: () => showSideDrawer<void>(context, (_) => const IdentitiesPanel()),
-                    label: l.identities,
-                  ),
-                  AppMenuItem(value: () => showSideDrawer<void>(context, (_) => const KeysPanel()), label: l.keys),
-                ],
-              ),
-              const SizedBox(width: Space.sm),
-              FilledButton.icon(onPressed: _edit, icon: Icon(AppIcons.add, size: 16), label: Text(l.newHost)),
             ],
-          ),
-          if (groups.isNotEmpty) ...[
             const SizedBox(height: Space.md),
-            SizedBox(
-              height: 32,
-              child: _GroupOrderBar(
-                library: identical(library, _groupOrderBase) ? _groupOrderPreview ?? library : library,
-                revision: _hosts.revision,
-                reorderEnabled: !_groupOrderSaving,
-                controller: _groupScroll,
-                selected: _group,
-                onSelected: (group) => setState(() => _group = group),
-                onMenu: _groupMenu,
-                onReorder: _reorderGroup,
+            if (dueHosts.isNotEmpty) ...[
+              HostExpirySummary(hosts: dueHosts, now: now),
+              const SizedBox(height: Space.sm),
+            ],
+            if (quick != null) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () => widget.onConnect(quick),
+                  icon: Icon(AppIcons.bolt, size: 16),
+                  label: Text(l.connectTo(quick.target)),
+                ),
               ),
-            ),
-          ],
-          const SizedBox(height: Space.md),
-          if (dueHosts.isNotEmpty) ...[HostExpirySummary(hosts: dueHosts, now: now), const SizedBox(height: Space.sm)],
-          if (quick != null) ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: () => widget.onConnect(quick),
-                icon: Icon(AppIcons.bolt, size: 16),
-                label: Text(l.connectTo(quick.target)),
-              ),
-            ),
-            const SizedBox(height: Space.md),
-          ],
-          Expanded(
-            child: matches.isEmpty && locals.isEmpty
-                ? (query.isEmpty
-                      ? BrandEmptyState(
-                          active: widget.active,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(hosts.isEmpty ? l.noHosts : l.noHostsInGroup, style: theme.textTheme.titleMedium),
-                              const SizedBox(height: Space.xs),
-                              Text(
-                                l.hostEmptyHint,
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                              ),
-                            ],
-                          ),
-                        )
-                      : quick != null
-                      ? const SizedBox.shrink()
-                      : Center(child: Text(l.noMatches)))
-                : ScrollGutterLayout(
-                    builder: (context, constraints) {
-                      final list = view == HostView.list;
-                      final contentWidth = constraints.maxWidth - ScrollGutterScope.gapOf(context);
-                      // Fixed row extents give the hosts' height exactly; the watermark only fills space they leave.
-                      final columns = list ? 1 : (contentWidth / (_gridTile + Space.sm)).ceil();
-                      int rows(int count) => (count / columns).ceil();
-                      final both = locals.isNotEmpty && matches.isNotEmpty;
-                      final showSections = locals.isNotEmpty;
-                      final hostsOpen = !showSections || !_hostsCollapsed;
-                      final localsOpen = !_localsCollapsed;
-                      final hostRows = hostsOpen ? rows(matches.length) : 0;
-                      final localRows = localsOpen ? rows(locals.length) : 0;
-                      final headers = (showSections && matches.isNotEmpty ? 1 : 0) + (locals.isNotEmpty ? 1 : 0);
-                      final headerGaps =
-                          (showSections && matches.isNotEmpty && hostsOpen ? 1 : 0) +
-                          (locals.isNotEmpty && localsOpen ? 1 : 0);
-                      final used =
-                          (hostRows + localRows) * (list ? WorkspaceSize.listRow + Space.xs : _gridRow + Space.sm) +
-                          headers * _sectionHeader +
-                          headerGaps * Space.xs +
-                          (both ? Space.md : 0);
-                      Widget section(int count, Widget Function(int) item) => list
-                          ? SliverList.separated(
-                              itemCount: count,
-                              separatorBuilder: (_, _) => const SizedBox(height: Space.xs),
-                              itemBuilder: (context, i) => item(i),
-                            )
-                          : SliverGrid.builder(
-                              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: _gridTile,
-                                mainAxisExtent: _gridRow,
-                                crossAxisSpacing: Space.sm,
-                                mainAxisSpacing: Space.sm,
-                              ),
-                              itemCount: count,
-                              itemBuilder: (context, i) => item(i),
-                            );
-                      final spare =
-                          constraints.maxHeight - used >= BrandWatermark.height + Space.xl + Space.lg &&
-                          contentWidth >= BrandWatermark.width * 3;
-                      return Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (spare)
-                            Positioned(
-                              right: Space.lg,
-                              bottom: Space.lg,
-                              child: BrandWatermark(active: widget.active),
+              const SizedBox(height: Space.md),
+            ],
+            Expanded(
+              child: matches.isEmpty && locals.isEmpty
+                  ? (query.isEmpty
+                        ? BrandEmptyState(
+                            active: widget.active,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(hosts.isEmpty ? l.noHosts : l.noHostsInGroup, style: theme.textTheme.titleMedium),
+                                const SizedBox(height: Space.xs),
+                                Text(
+                                  l.hostEmptyHint,
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                                ),
+                              ],
                             ),
-                          CustomScrollView(
-                            slivers: [
-                              if (showSections && matches.isNotEmpty)
-                                SliverToBoxAdapter(
-                                  child: _VaultSectionHeader(
-                                    title: l.hosts,
-                                    count: matches.length,
-                                    collapsed: _hostsCollapsed,
-                                    onToggle: () => setState(() => _hostsCollapsed = !_hostsCollapsed),
-                                  ),
+                          )
+                        : quick != null
+                        ? const SizedBox.shrink()
+                        : Center(child: Text(l.noMatches)))
+                  : ScrollGutterLayout(
+                      builder: (context, constraints) {
+                        final list = view == HostView.list;
+                        final contentWidth = constraints.maxWidth - ScrollGutterScope.gapOf(context);
+                        // Fixed row extents give the hosts' height exactly; the watermark only fills space they leave.
+                        final columns = list ? 1 : (contentWidth / (_gridTile + Space.sm)).ceil();
+                        int rows(int count) => (count / columns).ceil();
+                        final both = locals.isNotEmpty && matches.isNotEmpty;
+                        final showSections = locals.isNotEmpty;
+                        final hostsOpen = !showSections || !_hostsCollapsed;
+                        final localsOpen = !_localsCollapsed;
+                        final hostRows = hostsOpen ? rows(matches.length) : 0;
+                        final localRows = localsOpen ? rows(locals.length) : 0;
+                        final headers = (showSections && matches.isNotEmpty ? 1 : 0) + (locals.isNotEmpty ? 1 : 0);
+                        final headerGaps =
+                            (showSections && matches.isNotEmpty && hostsOpen ? 1 : 0) +
+                            (locals.isNotEmpty && localsOpen ? 1 : 0);
+                        final used =
+                            (hostRows + localRows) * (list ? WorkspaceSize.listRow + Space.xs : _gridRow + Space.sm) +
+                            headers * _sectionHeader +
+                            headerGaps * Space.xs +
+                            (both ? Space.md : 0);
+                        Widget section(int count, Widget Function(int) item) => list
+                            ? SliverList.separated(
+                                itemCount: count,
+                                separatorBuilder: (_, _) => const SizedBox(height: Space.xs),
+                                itemBuilder: (context, i) => item(i),
+                              )
+                            : SliverGrid.builder(
+                                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                                  maxCrossAxisExtent: _gridTile,
+                                  mainAxisExtent: _gridRow,
+                                  crossAxisSpacing: Space.sm,
+                                  mainAxisSpacing: Space.sm,
                                 ),
-                              if (matches.isNotEmpty)
-                                SliverReveal(
-                                  key: const ValueKey('vault-hosts-section'),
-                                  open: hostsOpen,
-                                  sliver: SliverPadding(
-                                    padding: EdgeInsets.only(top: showSections ? Space.xs : 0),
-                                    sliver: section(matches.length, (i) => tile(matches[i])),
+                                itemCount: count,
+                                itemBuilder: (context, i) => item(i),
+                              );
+                        final spare =
+                            constraints.maxHeight - used >= BrandWatermark.height + Space.xl + Space.lg &&
+                            contentWidth >= BrandWatermark.width * 3;
+                        return Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (spare)
+                              Positioned(
+                                right: Space.lg,
+                                bottom: Space.lg,
+                                child: BrandWatermark(active: widget.active),
+                              ),
+                            CustomScrollView(
+                              slivers: [
+                                if (showSections && matches.isNotEmpty)
+                                  SliverToBoxAdapter(
+                                    child: _VaultSectionHeader(
+                                      title: l.hosts,
+                                      count: matches.length,
+                                      collapsed: _hostsCollapsed,
+                                      onToggle: () => setState(() => _hostsCollapsed = !_hostsCollapsed),
+                                    ),
                                   ),
-                                ),
-                              if (both) const SliverToBoxAdapter(child: SizedBox(height: Space.md)),
-                              if (locals.isNotEmpty)
-                                SliverToBoxAdapter(
-                                  child: _VaultSectionHeader(
-                                    title: l.localTerminals,
-                                    count: locals.length,
-                                    collapsed: _localsCollapsed,
-                                    onToggle: () => setState(() => _localsCollapsed = !_localsCollapsed),
+                                if (matches.isNotEmpty)
+                                  SliverReveal(
+                                    key: const ValueKey('vault-hosts-section'),
+                                    open: hostsOpen,
+                                    sliver: SliverPadding(
+                                      padding: EdgeInsets.only(top: showSections ? Space.xs : 0),
+                                      sliver: section(matches.length, (i) => tile(matches[i])),
+                                    ),
                                   ),
-                                ),
-                              if (locals.isNotEmpty)
-                                SliverReveal(
-                                  key: const ValueKey('vault-locals-section'),
-                                  open: localsOpen,
-                                  sliver: SliverPadding(
-                                    padding: const EdgeInsets.only(top: Space.xs),
-                                    sliver: section(locals.length, (i) => localTile(locals[i])),
+                                if (both) const SliverToBoxAdapter(child: SizedBox(height: Space.md)),
+                                if (locals.isNotEmpty)
+                                  SliverToBoxAdapter(
+                                    child: _VaultSectionHeader(
+                                      title: l.localTerminals,
+                                      count: locals.length,
+                                      collapsed: _localsCollapsed,
+                                      onToggle: () => setState(() => _localsCollapsed = !_localsCollapsed),
+                                    ),
                                   ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-          ),
-        ],
+                                if (locals.isNotEmpty)
+                                  SliverReveal(
+                                    key: const ValueKey('vault-locals-section'),
+                                    open: localsOpen,
+                                    sliver: SliverPadding(
+                                      padding: const EdgeInsets.only(top: Space.xs),
+                                      sliver: section(locals.length, (i) => localTile(locals[i])),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
