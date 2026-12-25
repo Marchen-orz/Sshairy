@@ -58,11 +58,12 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
   final _completionCursor = ValueNotifier<Rect?>(null);
   final _completionSurface = GlobalKey();
   Offset? _completionPosition;
-  // A touch held in place: xterm selects the word under it; lifting the finger then opens the terminal menu.
+  // A touch held in place: xterm selects the word under it, dragging on selects by character, and lifting the
+  // finger opens the terminal menu.
   Timer? _touchHold;
   int? _touchPointer;
   Offset? _touchStart;
-  var _touchHeld = false;
+  var _touchHeld = false, _touchDragged = false;
   Rect? _imeRect;
   var _imeRectScheduled = false;
   var _searching = false;
@@ -552,20 +553,31 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
       // A second finger is a pinch, not a hold.
       _touchHold?.cancel();
       _touchHeld = false;
+      _controller.release();
       return;
     }
     _touchPointer = event.pointer;
     _touchStart = event.position;
-    _touchHeld = false;
+    _touchHeld = _touchDragged = false;
     _touchHold = Timer(kLongPressTimeout, () {
       _touchHeld = true;
+      final render = _view.currentState?.renderTerminal;
+      if (render != null) _controller.hold(render.getCellOffset(render.globalToLocal(_touchStart!)));
       if (ref.read(settingsProvider).get(SettingKeys.mobileHaptics)) unawaited(HapticFeedback.selectionClick());
     });
   }
 
   void _onTouchMove(PointerMoveEvent event) {
-    if (event.pointer != _touchPointer || _touchHeld) return;
-    if ((event.position - _touchStart!).distance > kTouchSlop) _touchHold?.cancel();
+    if (event.pointer != _touchPointer) return;
+    // A finger never rests quite still, so the word stays selected until it clearly moves.
+    if (!_touchDragged && (event.position - _touchStart!).distance <= kTouchSlop) return;
+    _touchDragged = true;
+    if (!_touchHeld) {
+      _touchHold?.cancel();
+      return;
+    }
+    final render = _view.currentState?.renderTerminal;
+    if (render != null) _controller.extendHold(render.getCellOffset(render.globalToLocal(event.position)));
   }
 
   /// Ends the tracked touch; true when it was held long enough to open the menu.
