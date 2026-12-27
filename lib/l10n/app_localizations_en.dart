@@ -1819,6 +1819,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get snippetSend => 'Send';
 
   @override
+  String get snippetsTreeView => 'Group by tags';
+
+  @override
+  String get snippetsFlatView => 'Flat list';
+
+  @override
   String get quickBarPin => 'Pin to quick bar';
 
   @override

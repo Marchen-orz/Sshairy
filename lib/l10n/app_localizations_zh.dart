@@ -1728,6 +1728,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get snippetSend => '发送';
 
   @override
+  String get snippetsTreeView => '树状分组';
+
+  @override
+  String get snippetsFlatView => '扁平列表';
+
+  @override
   String get quickBarPin => '固定到快捷栏';
 
   @override

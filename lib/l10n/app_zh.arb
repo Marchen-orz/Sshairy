@@ -549,6 +549,8 @@
   "snippetKindText": "文本",
   "snippetKindKeys": "按键",
   "snippetSend": "发送",
+  "snippetsTreeView": "树状分组",
+  "snippetsFlatView": "扁平列表",
   "quickBarPin": "固定到快捷栏",
   "quickBarUnpin": "从快捷栏取消",
   "quickBarFull": "快捷栏最多 {count} 个",

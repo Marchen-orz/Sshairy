@@ -17,6 +17,7 @@ import '../../terminal/api.dart';
 import '../application/snippets.dart';
 import '../domain/key_sequence.dart';
 import '../domain/snippet.dart';
+import '../domain/snippet_tree.dart';
 import 'key_recording.dart';
 
 const _compact = VisualDensity(horizontal: -4, vertical: -4);
@@ -34,6 +35,11 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
   String _query = '';
   String? _busy;
   CancellationToken? _insertion;
+  bool _treeView = true;
+  final Map<String, bool> _expandedOverrides = {};
+
+  bool _isFolderExpanded(SnippetFolder folder) =>
+      _query.trim().isNotEmpty || (_expandedOverrides[folder.pathKey] ?? (folder.depth == 0));
 
   @override
   void dispose() {
@@ -117,7 +123,56 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
     _writeBar((bar) => bar.copyWith(pinned: ids));
   }
 
-  Widget _card(Snippet snippet, QuickBarConfig bar, {required bool desktop, int? dragIndex}) {
+  Widget _folderRow(SnippetFolder folder, {required bool expanded}) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final indent = (folder.depth.clamp(0, 4)) * 14.0;
+    final searching = _query.trim().isNotEmpty;
+    return Padding(
+      key: ValueKey('snippet-folder-${folder.pathKey}'),
+      padding: EdgeInsets.only(left: indent, bottom: Space.xs),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Radii.control),
+          onTap: searching ? null : () => setState(() => _expandedOverrides[folder.pathKey] = !expanded),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: 6),
+            child: Row(
+              children: [
+                Icon(
+                  expanded ? AppIcons.expand_more : AppIcons.chevron_right,
+                  size: 16,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  expanded ? AppIcons.folder_open_outlined : AppIcons.folder_outlined,
+                  size: 15,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    folder.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge,
+                  ),
+                ),
+                Text(
+                  '${folder.totalCount}',
+                  style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _card(Snippet snippet, QuickBarConfig bar, {required bool desktop, int? dragIndex, double indent = 0}) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -129,7 +184,7 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
     final buttonStyle = ButtonStyle(visualDensity: _compact);
     return Padding(
       key: ValueKey(snippet.id),
-      padding: const EdgeInsets.only(bottom: Space.xs),
+      padding: EdgeInsets.only(left: indent, bottom: Space.xs),
       child: Container(
         padding: EdgeInsets.fromLTRB(dragIndex == null ? Space.sm : Space.xs, Space.xs, Space.xs, Space.sm),
         decoration: BoxDecoration(
@@ -277,6 +332,9 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
     ];
     final rest = all.where((s) => !pinned.contains(s) && s.matches(_query)).toList();
     final reorderable = _query.isEmpty && pinned.length > 1;
+    final treeRows = _treeView && rest.isNotEmpty
+        ? flattenSnippetTree(buildSnippetTree(rest), isExpanded: _isFolderExpanded)
+        : const <SnippetTreeRow>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -288,6 +346,12 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
                 onChanged: (s) => setState(() => _query = s),
                 decoration: InputDecoration(hintText: l.snippets, prefixIcon: Icon(AppIcons.search, size: 16)),
               ),
+            ),
+            IconButton(
+              key: const ValueKey('snippets-view-toggle'),
+              tooltip: _treeView ? l.snippetsFlatView : l.snippetsTreeView,
+              onPressed: () => setState(() => _treeView = !_treeView),
+              icon: Icon(_treeView ? AppIcons.view_list_outlined : AppIcons.folder_outlined),
             ),
             IconButton(tooltip: l.newSnippet, onPressed: () => _edit(), icon: Icon(AppIcons.add)),
             IconButton(tooltip: l.closePane, onPressed: () => Navigator.pop(context), icon: Icon(AppIcons.close)),
@@ -307,10 +371,24 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
                       itemBuilder: (context, index) =>
                           _card(pinned[index], bar, desktop: desktop, dragIndex: reorderable ? index : null),
                     ),
-                    SliverList.builder(
-                      itemCount: rest.length,
-                      itemBuilder: (context, index) => _card(rest[index], bar, desktop: desktop),
-                    ),
+                    if (_treeView)
+                      SliverList.builder(
+                        itemCount: treeRows.length,
+                        itemBuilder: (context, index) => switch (treeRows[index]) {
+                          SnippetFolderRow(:final folder, :final expanded) => _folderRow(folder, expanded: expanded),
+                          SnippetItemRow(:final snippet, :final depth) => _card(
+                            snippet,
+                            bar,
+                            desktop: desktop,
+                            indent: (depth.clamp(0, 4)) * 14.0,
+                          ),
+                        },
+                      )
+                    else
+                      SliverList.builder(
+                        itemCount: rest.length,
+                        itemBuilder: (context, index) => _card(rest[index], bar, desktop: desktop),
+                      ),
                   ],
                 ),
         ),
