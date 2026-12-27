@@ -51,7 +51,8 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
 
   void _notify(String message) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
 
-  Future<void> _edit([Snippet? snippet]) => showSideDrawer<Snippet>(context, (_) => SnippetEditor(snippet));
+  Future<void> _edit([Snippet? snippet, List<String> initialTags = const []]) =>
+      showSideDrawer<Snippet>(context, (_) => SnippetEditor(snippet, initialTags: initialTags));
 
   /// Inserts or sends [snippet]; closes the panel once it reached the terminal.
   Future<void> _deliver(Snippet snippet, Future<InsertResult> Function(CancellationToken cancel) action) async {
@@ -124,6 +125,7 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
   }
 
   Widget _folderRow(SnippetFolder folder, {required bool expanded}) {
+    final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final indent = (folder.depth.clamp(0, 4)) * 14.0;
@@ -163,6 +165,14 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
                 Text(
                   '${folder.totalCount}',
                   style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+                const SizedBox(width: 2),
+                IconButton(
+                  key: ValueKey('snippet-folder-add-${folder.pathKey}'),
+                  tooltip: l.newSnippet,
+                  visualDensity: _compact,
+                  onPressed: () => _edit(null, folder.path),
+                  icon: Icon(AppIcons.add, size: 15),
                 ),
               ],
             ),
@@ -332,9 +342,10 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
     ];
     final rest = all.where((s) => !pinned.contains(s) && s.matches(_query)).toList();
     final reorderable = _query.isEmpty && pinned.length > 1;
-    final treeRows = _treeView && rest.isNotEmpty
-        ? flattenSnippetTree(buildSnippetTree(rest), isExpanded: _isFolderExpanded)
-        : const <SnippetTreeRow>[];
+    final tree = _treeView && rest.isNotEmpty ? buildSnippetTree(rest) : null;
+    final allFolders = tree == null ? const <SnippetFolder>[] : allSnippetFolders(tree);
+    final allExpanded = allFolders.isNotEmpty && allFolders.every(_isFolderExpanded);
+    final treeRows = tree == null ? const <SnippetTreeRow>[] : flattenSnippetTree(tree, isExpanded: _isFolderExpanded);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -347,6 +358,20 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
                 decoration: InputDecoration(hintText: l.snippets, prefixIcon: Icon(AppIcons.search, size: 16)),
               ),
             ),
+            if (_treeView && allFolders.isNotEmpty)
+              IconButton(
+                key: const ValueKey('snippets-expand-collapse-all'),
+                tooltip: allExpanded ? l.snippetsCollapseAll : l.snippetsExpandAll,
+                onPressed: _query.trim().isNotEmpty
+                    ? null
+                    : () => setState(() {
+                        final expand = !allExpanded;
+                        for (final folder in allFolders) {
+                          _expandedOverrides[folder.pathKey] = expand;
+                        }
+                      }),
+                icon: Icon(allExpanded ? AppIcons.expand_less_rounded : AppIcons.expand_more_rounded),
+              ),
             IconButton(
               key: const ValueKey('snippets-view-toggle'),
               tooltip: _treeView ? l.snippetsFlatView : l.snippetsTreeView,
@@ -398,8 +423,9 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
 }
 
 class SnippetEditor extends ConsumerStatefulWidget {
-  const SnippetEditor(this.snippet, {super.key});
+  const SnippetEditor(this.snippet, {super.key, this.initialTags = const []});
   final Snippet? snippet;
+  final List<String> initialTags;
   @override
   ConsumerState<SnippetEditor> createState() => _SnippetEditorState();
 }
@@ -408,7 +434,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
   late final _id = widget.snippet?.id ?? newId();
   late final _label = TextEditingController(text: widget.snippet?.label);
   late final _text = TextEditingController(text: widget.snippet?.text);
-  late final _tags = TextEditingController(text: widget.snippet?.tags.join(', '));
+  late final _tags = TextEditingController(text: (widget.snippet?.tags ?? widget.initialTags).join(', '));
   final _textFocus = FocusNode();
   final _recordFocus = FocusNode(debugLabel: 'Key sequence recorder');
   final _captureFocus = FocusNode(debugLabel: 'Snippet shortcut capture');
@@ -504,6 +530,20 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
     return KeyEventResult.handled;
   }
 
+  List<String> _parseTags(String raw) => raw.split(RegExp(r'[,，\s]+')).where((s) => s.isNotEmpty).toSet().toList();
+
+  bool _samePath(List<String> a, List<String> b) =>
+      a.length == b.length && [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((v) => v);
+
+  void _setTagPath(List<String> path) {
+    final next = path.join(', ');
+    _tags.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    setState(() {});
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     final l = AppLocalizations.of(context);
@@ -517,7 +557,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
         id: _id,
         label: _label.text.trim(),
         text: _text.text,
-        tags: _tags.text.split(RegExp(r'[,\s]+')).where((s) => s.isNotEmpty).toSet().toList(),
+        tags: _parseTags(_tags.text),
         kind: _kind,
       );
       saved.validate();
@@ -589,6 +629,8 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final error = theme.colorScheme.error;
+    final groups = collectSnippetTagPaths(ref.watch(snippetsProvider));
+    final currentTags = _parseTags(_tags.text);
     return Column(
       key: const ValueKey('snippet-editor'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -672,9 +714,37 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
                 ),
                 const SizedBox(height: Space.lg),
                 TextField(
+                  key: const ValueKey('snippet-tags-field'),
                   controller: _tags,
-                  decoration: InputDecoration(labelText: l.tags),
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: l.tags,
+                    helperText: l.snippetTagsHint,
+                    helperMaxLines: 2,
+                  ),
                 ),
+                if (groups.isNotEmpty) ...[
+                  const SizedBox(height: Space.sm),
+                  Text(
+                    l.snippetExistingGroups,
+                    style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: Space.xs),
+                  Wrap(
+                    spacing: Space.xs,
+                    runSpacing: Space.xs,
+                    children: [
+                      for (final path in groups)
+                        AppToggleChip(
+                          key: ValueKey('snippet-group-chip-${path.join('\x00')}'),
+                          label: path.join(' / '),
+                          icon: AppIcons.folder_outlined,
+                          value: _samePath(currentTags, path),
+                          onChanged: _saving ? null : (selected) => _setTagPath(selected ? path : const []),
+                        ),
+                    ],
+                  ),
+                ],
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: Space.sm),

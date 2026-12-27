@@ -4,15 +4,18 @@ import 'snippet.dart';
 class SnippetFolder {
   SnippetFolder({
     required this.name,
+    required List<String> path,
     required this.pathKey,
     required this.depth,
     required List<SnippetFolder> folders,
     required List<Snippet> snippets,
     required this.totalCount,
-  }) : folders = List.unmodifiable(folders),
+  }) : path = List.unmodifiable(path),
+       folders = List.unmodifiable(folders),
        snippets = List.unmodifiable(snippets);
 
   final String name;
+  final List<String> path;
   final String pathKey;
   final int depth;
   final List<SnippetFolder> folders;
@@ -52,9 +55,10 @@ final class SnippetItemRow extends SnippetTreeRow {
 }
 
 class _FolderBuilder {
-  _FolderBuilder({required this.name, required this.pathKey, required this.depth});
+  _FolderBuilder({required this.name, required this.path, required this.pathKey, required this.depth});
 
   final String name;
+  final List<String> path;
   final String pathKey;
   final int depth;
   final Map<String, _FolderBuilder> folders = {};
@@ -68,6 +72,7 @@ class _FolderBuilder {
     }
     return SnippetFolder(
       name: name,
+      path: path,
       pathKey: pathKey,
       depth: depth,
       folders: builtFolders,
@@ -101,9 +106,10 @@ SnippetTree buildSnippetTree(List<Snippet> snippets) {
       final segment = segments[depth];
       pathParts.add(segment);
       final pathKey = pathParts.join('\x00');
+      final path = List<String>.of(pathParts);
       current = currentMap.putIfAbsent(
         segment,
-        () => _FolderBuilder(name: segment, pathKey: pathKey, depth: depth),
+        () => _FolderBuilder(name: segment, path: path, pathKey: pathKey, depth: depth),
       );
       currentMap = current.folders;
     }
@@ -143,3 +149,24 @@ List<SnippetTreeRow> flattenSnippetTree(
   }
   return rows;
 }
+
+/// Returns every folder in [tree] in depth-first order.
+List<SnippetFolder> allSnippetFolders(SnippetTree tree) {
+  final result = <SnippetFolder>[];
+  void visit(SnippetFolder folder) {
+    result.add(folder);
+    for (final child in folder.folders) {
+      visit(child);
+    }
+  }
+
+  for (final folder in tree.folders) {
+    visit(folder);
+  }
+  return result;
+}
+
+/// Returns all existing folder tag paths derived from [snippets] in depth-first order.
+List<List<String>> collectSnippetTagPaths(List<Snippet> snippets) => [
+  for (final folder in allSnippetFolders(buildSnippetTree(snippets))) folder.path,
+];

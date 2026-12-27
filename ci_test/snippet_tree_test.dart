@@ -20,6 +20,12 @@ class _MemorySnippets extends Snippets {
 
   @override
   List<Snippet> build() => items;
+
+  @override
+  Future<void> save(Snippet snippet) async {
+    final index = state.indexWhere((s) => s.id == snippet.id);
+    state = index < 0 ? [...state, snippet] : ([...state]..[index] = snippet);
+  }
 }
 
 Widget _app(Widget child) => MaterialApp(
@@ -93,6 +99,23 @@ void main() {
     expect(prod.snippets.map((s) => s.id), ['c']);
 
     expect(tree.rootSnippets.map((s) => s.id), ['d', 'e']);
+    expect(fish.path, ['鱼']);
+    expect(careful.path, ['鱼', '谨慎']);
+    expect(prod.path, ['docker', 'compose', 'prod']);
+    expect(allSnippetFolders(tree).map((f) => f.pathKey), [
+      '鱼',
+      '鱼\x00谨慎',
+      'docker',
+      'docker\x00compose',
+      'docker\x00compose\x00prod',
+    ]);
+    expect(collectSnippetTagPaths(snippets), [
+      ['鱼'],
+      ['鱼', '谨慎'],
+      ['docker'],
+      ['docker', 'compose'],
+      ['docker', 'compose', 'prod'],
+    ]);
   });
 
   test('flattenSnippetTree respects folder expansion and places root snippets last', () {
@@ -243,6 +266,121 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('snippet-folder-鱼')), findsOneWidget);
     expect(find.text('Deep fish'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('snippets panel expands all and collapses all folders in one tap', (tester) async {
+    tester.view.physicalSize = const Size(480, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final container = _container([
+      Snippet(id: 'deep-fish', label: 'Deep fish', text: 'echo deep', tags: const ['鱼', '谨慎']),
+      Snippet(id: 'top-fish', label: 'Top fish', text: 'echo top', tags: const ['鱼']),
+      Snippet(id: 'loose', label: 'Loose', text: 'ls'),
+    ]);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: _app(const SizedBox(width: 400, height: 600, child: SnippetsPanel())),
+      ),
+    );
+
+    final expandCollapse = find.byKey(const ValueKey('snippets-expand-collapse-all'));
+    final subFolder = find.byKey(const ValueKey('snippet-folder-鱼\x00谨慎'));
+    expect(expandCollapse, findsOneWidget);
+    expect(find.text('Top fish'), findsOneWidget);
+    expect(find.text('Deep fish'), findsNothing);
+
+    await tester.tap(expandCollapse);
+    await tester.pump();
+    expect(find.text('Top fish'), findsOneWidget);
+    expect(find.text('Deep fish'), findsOneWidget);
+
+    await tester.tap(expandCollapse);
+    await tester.pump();
+    expect(subFolder, findsNothing);
+    expect(find.text('Top fish'), findsNothing);
+    expect(find.text('Deep fish'), findsNothing);
+    expect(find.text('Loose'), findsOneWidget);
+
+    await tester.tap(expandCollapse);
+    await tester.pump();
+    expect(subFolder, findsOneWidget);
+    expect(find.text('Top fish'), findsOneWidget);
+    expect(find.text('Deep fish'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('folder add button opens editor prefilled with the folder tag path', (tester) async {
+    tester.view.physicalSize = const Size(900, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final container = _container([
+      Snippet(id: 'deep-fish', label: 'Deep fish', text: 'echo deep', tags: const ['鱼', '谨慎']),
+      Snippet(id: 'top-fish', label: 'Top fish', text: 'echo top', tags: const ['鱼']),
+    ]);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: _app(const SizedBox(width: 400, height: 600, child: SnippetsPanel())),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('snippet-folder-add-鱼\x00谨慎')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('snippet-editor')), findsOneWidget);
+    final tagsField = tester.widget<TextField>(find.byKey(const ValueKey('snippet-tags-field')));
+    expect(tagsField.controller!.text, '鱼, 谨慎');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('snippet editor offers existing group chips and splits Chinese commas', (tester) async {
+    tester.view.physicalSize = const Size(480, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final container = _container([
+      Snippet(id: 'deep-fish', label: 'Deep fish', text: 'echo deep', tags: const ['鱼', '谨慎']),
+      Snippet(id: 'top-fish', label: 'Top fish', text: 'echo top', tags: const ['鱼']),
+    ]);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: _app(const SizedBox(width: 400, height: 600, child: SnippetEditor(null))),
+      ),
+    );
+
+    final fishChip = find.byKey(const ValueKey('snippet-group-chip-鱼'));
+    final deepChip = find.byKey(const ValueKey('snippet-group-chip-鱼\x00谨慎'));
+    expect(fishChip, findsOneWidget);
+    expect(deepChip, findsOneWidget);
+
+    await tester.tap(deepChip);
+    await tester.pump();
+    final tagsField = find.byKey(const ValueKey('snippet-tags-field'));
+    expect(tester.widget<TextField>(tagsField).controller!.text, '鱼, 谨慎');
+
+    await tester.enterText(find.byType(TextField).at(0), 'New deep');
+    await tester.enterText(find.byType(TextField).at(1), 'echo hi');
+    await tester.enterText(tagsField, '鱼，谨慎，脚本');
+    await tester.pump();
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final saved = container.read(snippetsProvider).last;
+    expect(saved.label, 'New deep');
+    expect(saved.tags, ['鱼', '谨慎', '脚本']);
 
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
