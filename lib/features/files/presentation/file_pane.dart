@@ -796,7 +796,12 @@ class _FilePaneState extends ConsumerState<FilePane> {
         hint: l.bookmarkAliasHint,
       ),
     );
-    if (name != null) await bookmarks.setAlias(key, path, name);
+    if (name == null) return;
+    try {
+      await bookmarks.setAlias(key, path, name);
+    } on Object catch (error) {
+      if (mounted) _report(error);
+    }
   }
 
   Widget _bookmarkMenu(String key, bool ready) {
@@ -811,11 +816,11 @@ class _FilePaneState extends ConsumerState<FilePane> {
           final maskedPath = key == Bookmarks.local
               ? PrivacyScope.mask(context, path, maskAll: true)
               : PrivacyScope.mask(context, path);
-          final hasAlias = alias != null && alias.isNotEmpty;
+          final maskedAlias = alias == null || alias.isEmpty ? null : PrivacyScope.mask(context, alias);
           return AppMenuItem<VoidCallback>(
             value: () => b.go(path),
-            label: hasAlias ? alias : maskedPath,
-            tooltip: hasAlias ? '$alias — $maskedPath' : maskedPath,
+            label: maskedAlias ?? maskedPath,
+            tooltip: maskedAlias != null ? '$maskedAlias — $maskedPath' : maskedPath,
             glyph: path == b.path
                 ? Semantics(
                     selected: true,

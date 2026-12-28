@@ -221,7 +221,7 @@ List<Override> appOverrides() => [
     ref.listen(hostsProvider, changed);
     ref.listen(keysProvider, changed);
     ref.listen(snippetsProvider, changed);
-    ref.listen(bookmarksProvider, changed);
+    ref.listen(bookmarksProvider.select(canonicalJson), changed);
     ref.listen(localProfilesProvider, changed);
     ref.listen(aiConfigurationProvider, changed);
     ref.listen(

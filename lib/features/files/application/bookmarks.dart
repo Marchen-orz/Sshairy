@@ -11,6 +11,12 @@ final bookmarksProvider = NotifierProvider<Bookmarks, Map<String, List<String>>>
 class Bookmarks extends Notifier<Map<String, List<String>>> {
   static const local = 'local';
   static const maxPerHost = 50;
+  static const maxAliasLength = 80;
+
+  static String _normalizeAlias(String? raw) {
+    final clean = (raw ?? '').replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
+    return clean.length <= maxAliasLength ? clean : clean.substring(0, maxAliasLength).trimRight();
+  }
 
   late final _file = JsonFile(
     '${ref.read(dataDirProvider)}/bookmarks.json',
@@ -28,13 +34,15 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
           throw const FormatException('invalid bookmarks');
         }
       }
-      if (json['aliases'] case final Map aliases) {
+      if (json.containsKey('aliases') && json['aliases'] != null) {
+        final aliases = json['aliases'];
+        if (aliases is! Map) throw const FormatException('invalid bookmark aliases');
         for (final MapEntry(:key, :value) in aliases.entries) {
           if (key is! String || key.isEmpty || value is! Map) {
             throw const FormatException('invalid bookmark aliases');
           }
           for (final MapEntry(key: path, value: alias) in value.entries) {
-            if (path is! String || path.isEmpty || alias is! String || alias.isEmpty) {
+            if (path is! String || path.isEmpty || alias is! String || _normalizeAlias(alias).isEmpty) {
               throw const FormatException('invalid bookmark alias');
             }
           }
@@ -69,7 +77,8 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
         if (key is String && key.isNotEmpty && value is Map) {
           final map = <String, String>{
             for (final MapEntry(key: path, value: alias) in value.entries)
-              if (path is String && path.isNotEmpty && alias is String && alias.trim().isNotEmpty) path: alias.trim(),
+              if (path is String && path.isNotEmpty && alias is String)
+                if (_normalizeAlias(alias) case final clean when clean.isNotEmpty) path: clean,
           };
           if (map.isNotEmpty) _aliases[key] = map;
         }
@@ -135,27 +144,17 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
 
   Future<void> toggle(String key, String path) {
     if (key == local) {
-      String? removedPath;
-      return _localChange(
-        (entries, mapped) {
-          final already = entries.values.where((hint) => _resolve(hint) == path).firstOrNull;
-          if (already != null) {
-            removedPath = _resolve(already);
-            entries.remove(already.id);
-            mapped.remove(already.id);
-          } else if (entries.length < maxPerHost) {
-            final hint = portableDirectory(path);
-            entries[hint.id] = hint;
-            mapped[hint.id] = path;
-          }
-        },
-        aliasChange: (aliases) {
-          if (removedPath != null) {
-            aliases[local]?.remove(removedPath);
-            if (aliases[local]?.isEmpty ?? false) aliases.remove(local);
-          }
-        },
-      );
+      return _localChange((entries, mapped) {
+        final already = entries.values.where((hint) => _resolve(hint) == path).firstOrNull;
+        if (already != null) {
+          entries.remove(already.id);
+          mapped.remove(already.id);
+        } else if (entries.length < maxPerHost) {
+          final hint = portableDirectory(path);
+          entries[hint.id] = hint;
+          mapped[hint.id] = path;
+        }
+      });
     }
     final next = _pending.then((_) async {
       final paths = [...?state[key]];
@@ -179,13 +178,14 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
     final next = _pending.then((_) async {
       final paths = state[key];
       if (paths == null || !paths.contains(path)) return;
+      final normalized = _normalizeAlias(alias);
+      if (normalized == (_aliases[key]?[path] ?? '')) return;
       final aliases = _cloneAliases();
-      final trimmed = alias?.trim() ?? '';
-      if (trimmed.isEmpty) {
+      if (normalized.isEmpty) {
         aliases[key]?.remove(path);
         if (aliases[key]?.isEmpty ?? false) aliases.remove(key);
       } else {
-        aliases.putIfAbsent(key, () => {})[path] = trimmed;
+        aliases.putIfAbsent(key, () => {})[path] = normalized;
       }
       // Emit a fresh map instance so widgets watching bookmarksProvider rebuild with the new alias.
       final refreshed = <String, List<String>>{
@@ -227,7 +227,13 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
       final entries = Map.of(_portable), mapped = Map.of(_mapped), aliases = _cloneAliases();
       change(entries, mapped);
       aliasChange?.call(aliases);
-      final items = {...state, local: _visible(entries, mapped)}..removeWhere((_, paths) => paths.isEmpty);
+      final visible = _visible(entries, mapped);
+      if (aliases[local] case final localAliases?) {
+        final kept = visible.toSet();
+        localAliases.removeWhere((p, _) => !kept.contains(p));
+        if (localAliases.isEmpty) aliases.remove(local);
+      }
+      final items = {...state, local: visible}..removeWhere((_, paths) => paths.isEmpty);
       await _write(items, entries, mapped, aliases);
     });
     _pending = next.catchError((Object _) {});
@@ -241,7 +247,22 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
     mapped.removeWhere((id, _) => !incoming.containsKey(id));
   });
 
-  Future<void> mapLocal(String id, String path) => _localChange((entries, mapped) {
-    if (entries.containsKey(id) && resolvePortableDirectory(portableDirectory(path)) != null) mapped[id] = path;
-  });
+  Future<void> mapLocal(String id, String path) {
+    String? previousPath;
+    return _localChange(
+      (entries, mapped) {
+        final hint = entries[id];
+        if (hint != null && resolvePortableDirectory(portableDirectory(path)) != null) {
+          previousPath = _resolve(hint);
+          mapped[id] = path;
+        }
+      },
+      aliasChange: (aliases) {
+        if (previousPath != null && previousPath != path) {
+          final existing = aliases[local]?.remove(previousPath);
+          if (existing != null) aliases.putIfAbsent(local, () => {})[path] = existing;
+        }
+      },
+    );
+  }
 }
