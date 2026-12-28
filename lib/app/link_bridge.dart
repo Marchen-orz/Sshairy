@@ -956,7 +956,7 @@ class _LeasedShellChannel implements LinkProxyShell {
       _lease,
       cancel,
       () => _lease.isCurrent,
-      (lookupCancel) => _directory.read(_lease, lookupCancel),
+      (lookupCancel) => _directory.read(_lease, _inner, lookupCancel),
     ),
   );
 

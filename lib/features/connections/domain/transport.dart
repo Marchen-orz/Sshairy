@@ -100,6 +100,12 @@ abstract interface class ShellChannel {
   void close();
 }
 
+/// Optional shell support, present when the server refused the shell's environment: finds its process instead.
+abstract interface class UnmarkedShell {
+  /// The login shell's process id on the server; null when it cannot be told apart from others.
+  Future<int?> processId({Duration? timeout, CancellationToken? cancel});
+}
+
 /// A byte stream carried in an SSH channel.
 abstract interface class Tunnel {
   Stream<Uint8List> get stream;

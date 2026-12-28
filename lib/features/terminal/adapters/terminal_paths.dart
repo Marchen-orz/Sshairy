@@ -5,24 +5,26 @@ import 'dart:math';
 
 import '../../../foundation/cancellation.dart';
 import '../../../foundation/file_system.dart';
-import '../../connections/api.dart' show TransportLease;
+import '../../connections/api.dart' show ShellChannel, TransportLease, UnmarkedShell;
 import '../domain/directory.dart';
 import '../domain/terminal_paths.dart';
 import '../domain/terminal_target.dart';
 
-/// Queries the working directory of one marked SSH shell over its existing lease.
+/// Queries the working directory of one SSH shell over its existing lease, by its marker or else by its process.
 class SshShellDirectory {
   final _marker = [for (var i = 0; i < 8; i++) Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0')].join();
 
   Map<String, String> get environment => {directoryVariable: _marker};
 
-  Future<String?> read(TransportLease lease, CancellationToken cancel) async {
-    final result = await lease.exec(
-      directoryQuery(_marker),
-      limit: 4096,
-      timeout: const Duration(seconds: 5),
-      cancel: cancel,
-    );
+  Future<String?> read(TransportLease lease, ShellChannel shell, CancellationToken cancel) async {
+    const timeout = Duration(seconds: 5);
+    var query = directoryQuery(_marker);
+    if (shell case final UnmarkedShell unmarked) {
+      final pid = await unmarked.processId(timeout: timeout, cancel: cancel);
+      if (pid == null || cancel.isCancelled) return null;
+      query = processDirectoryQuery(pid);
+    }
+    final result = await lease.exec(query, limit: 4096, timeout: timeout, cancel: cancel);
     return parseDirectoryQuery(utf8.decode(result.stdout, allowMalformed: true));
   }
 }

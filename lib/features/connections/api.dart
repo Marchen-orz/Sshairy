@@ -31,7 +31,8 @@ export 'domain/transport.dart'
         ShellChannel,
         Tunnel,
         RemoteListener,
-        TransportEnd;
+        TransportEnd,
+        UnmarkedShell;
 export 'presentation/dialog_prompts.dart';
 export 'presentation/error_text.dart';
 export 'presentation/trust_section.dart';

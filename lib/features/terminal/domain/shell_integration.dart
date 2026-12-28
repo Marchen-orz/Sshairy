@@ -39,17 +39,24 @@ elif [ -n "$ZSH_VERSION" ]; then
   preexec_functions+=(__sshairy_exec)
 fi''';
 
-/// Writes the script and appends one guarded line to each existing `.bashrc`/`.zshrc`; idempotent.
-final shellIntegrationInstall = _encoded('''set -e
+/// Writes the script and appends one guarded line to each existing `.bashrc`/`.zshrc`; idempotent. A server that
+/// refuses the marker (not [marked]) gets a guard on any interactive SSH login, replacing a line that never applied.
+String shellIntegrationInstall({required bool marked}) => _encoded('''set -e
+line='if [ -n "\$${marked ? directoryVariable : 'SSH_TTY'}" ] && [ -r "$_file" ]; then . "$_file"; fi $_marker'
 mkdir -p "\$HOME/.sshairy"
 cat > "$_file" <<'SSHAIRY_EOF'
 $_script
 SSHAIRY_EOF
 for rc in "\$HOME/.bashrc" "\$HOME/.zshrc"; do
   [ -f "\$rc" ] || continue
-  grep -qF '$_marker' "\$rc" && continue
+  grep -qxF "\$line" "\$rc" && continue
+  if grep -qF '$_marker' "\$rc"; then
+    { grep -vF '$_marker' "\$rc" || [ \$? -eq 1 ]; } > "\$rc.sshairy-tmp"
+    cat "\$rc.sshairy-tmp" > "\$rc"
+    rm -f "\$rc.sshairy-tmp"
+  fi
   [ -z "\$(tail -c 1 "\$rc")" ] || echo >> "\$rc"
-  echo 'if [ -n "\$$directoryVariable" ] && [ -r "$_file" ]; then . "$_file"; fi $_marker' >> "\$rc"
+  printf '%s\\n' "\$line" >> "\$rc"
 done''');
 
 /// Drops the marked lines and the script. A failed rewrite leaves the full copy in `<rc>.sshairy-tmp`.

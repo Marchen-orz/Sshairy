@@ -1293,7 +1293,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     if (_closed || lease == null || lease.lost) return false;
     try {
       final result = await lease.exec(
-        install ? shellIntegrationInstall : shellIntegrationRemove,
+        install ? shellIntegrationInstall(marked: _shell is! UnmarkedShell) : shellIntegrationRemove,
         limit: 4096,
         timeout: const Duration(seconds: 10),
       );
@@ -1305,11 +1305,11 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
 
   /// Reads the exact SSH shell's directory for a local follower or its authorized Link mirror.
   Future<String?> readSshWorkingDirectory(CancellationToken cancel) async {
-    final lease = _lease, generation = _shellGeneration, revision = _directoryRevision;
-    if (_closed || _shellEnded || lease == null || lease.lost || cancel.isCancelled) return null;
+    final lease = _lease, shell = _shell, generation = _shellGeneration, revision = _directoryRevision;
+    if (_closed || _shellEnded || lease == null || shell == null || lease.lost || cancel.isCancelled) return null;
     String? found;
     try {
-      found = await _sshDirectory.read(lease, cancel);
+      found = await _sshDirectory.read(lease, shell, cancel);
     } on Object {
       found = null;
     }

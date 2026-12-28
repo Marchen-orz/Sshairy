@@ -1,5 +1,6 @@
 /// Following the shell's working directory (docs/MODULES.md §3): the shell is opened with a random marker in its
-/// environment, and a read-only script finds the process that carries it.
+/// environment, and a read-only script finds the process that carries it. Where the server refuses the marker, the
+/// connection supplies the shell's process id instead.
 library;
 
 const directoryVariable = 'LC_SSHAIRY_SESSION';
@@ -32,6 +33,27 @@ String directoryQuery(String token) {
   if (!_token.hasMatch(token)) throw ArgumentError.value(token, 'token');
   return "sh -c '${_script.replaceFirst('VARIABLE', directoryVariable).replaceFirst('TOKEN', token)}'";
 }
+
+/// The same for a login shell known by its process: the directory of the shell in its terminal's foreground.
+String processDirectoryQuery(int pid) => '''sh -c 'cd /proc/${RangeError.checkNotNegative(pid)} 2>/dev/null || exit 0
+$_processScript\'''';
+
+/// Runs in the login shell's /proc directory. The name comes from stat, as old kernels have no comm.
+const _processScript = r'''
+s=$(cat stat 2>/dev/null) || exit 0
+p=${s%% *}
+set -- ${s##*) }
+[ "$4" = "$p" ] && [ "$5" != 0 ] || exit 0
+f=$6
+if [ "$f" != "$p" ]; then
+  s=$(cat ../$f/stat 2>/dev/null) || exit 0
+  s=${s#*(}
+  case ${s%)*} in
+    bash|zsh|fish|sh|dash|ksh|mksh|ash|tcsh|csh) ;;
+    *) exit 0;;
+  esac
+fi
+readlink ../$f/cwd''';
 
 /// The last absolute path the script printed; null when it found nothing or the directory was deleted.
 String? parseDirectoryQuery(String output) {

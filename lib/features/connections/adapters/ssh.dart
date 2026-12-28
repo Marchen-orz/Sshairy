@@ -17,6 +17,7 @@ import '../domain/prompts.dart';
 import '../domain/transport.dart';
 import 'attempt_prompts.dart';
 import 'sftp_fs.dart';
+import 'shell_processes.dart';
 import 'ssh_agent.dart';
 import 'ssh_exec.dart';
 import 'proxy.dart';
@@ -39,6 +40,27 @@ class _SshShell implements ShellChannel {
   void resize(int cols, int rows) => _session.resizeTerminal(cols, rows);
   @override
   void close() => _session.channel.destroy();
+}
+
+class _UnmarkedSshShell extends _SshShell implements UnmarkedShell {
+  _UnmarkedSshShell(super._session, this._transport) {
+    _transport._processes.opened(this);
+    done.whenComplete(() => _transport._processes.closed(this)).ignore();
+  }
+
+  final _SshTransport _transport;
+
+  @override
+  Future<int?> processId({Duration? timeout, CancellationToken? cancel}) => _transport._processes.find(this, () async {
+    final result = await _transport.exec(shellProcessQuery, limit: 1 << 16, timeout: timeout, cancel: cancel);
+    return utf8.decode(result.stdout, allowMalformed: true);
+  });
+
+  @override
+  void close() {
+    _transport._processes.closed(this);
+    super.close();
+  }
 }
 
 class _RouteLease {
@@ -77,8 +99,13 @@ class _SshTransport implements Transport, StreamingTransport {
   @override
   String? get serverVersion => _client.remoteVersion;
 
-  /// Set once the server refused an environment variable (sshd's AcceptEnv), so later shells skip the attempt.
-  var _environmentRefused = false;
+  /// Whether the server takes environment variables (sshd's AcceptEnv); null until a shell has tried.
+  bool? _environmentAccepted;
+
+  /// The attempt that is finding out. Other shells wait for it: dartssh2 leaves a refused channel half open, and
+  /// each one uses up a place in sshd's MaxSessions.
+  Future<void>? _environmentAttempt;
+  final _processes = ShellProcesses();
 
   @override
   Future<ShellChannel> openShell({
@@ -87,16 +114,31 @@ class _SshTransport implements Transport, StreamingTransport {
     Map<String, String> environment = const {},
   }) async {
     final pty = SSHPtyConfig(type: 'xterm-256color', width: cols, height: rows);
-    if (environment.isNotEmpty && !_environmentRefused) {
-      try {
-        return _SshShell(await _channel(_client.shell(pty: pty, environment: environment)));
-      } on SSHChannelRequestError catch (e) {
-        // dartssh2 closes the channel on any refused request; only a refused variable is worth a second try.
-        if (!e.message.contains('environment')) rethrow;
-        _environmentRefused = true;
+    if (environment.isNotEmpty) {
+      while (_environmentAccepted == null && _environmentAttempt != null) {
+        await _environmentAttempt;
+      }
+      if (_environmentAccepted ?? true) {
+        final attempt = _environmentAccepted == null ? Completer<void>() : null;
+        if (attempt != null) _environmentAttempt = attempt.future;
+        try {
+          final session = await _channel(_client.shell(pty: pty, environment: environment));
+          _environmentAccepted = true;
+          return _SshShell(session);
+        } on SSHChannelRequestError catch (e) {
+          // dartssh2 closes the channel on any refused request; only a refused variable is worth a second try.
+          if (!e.message.contains('environment')) rethrow;
+          _environmentAccepted = false;
+        } finally {
+          if (attempt != null) {
+            _environmentAttempt = null;
+            attempt.complete();
+          }
+        }
       }
     }
-    return _SshShell(await _channel(_client.shell(pty: pty)));
+    final session = await _channel(_client.shell(pty: pty));
+    return environment.isEmpty ? _SshShell(session) : _UnmarkedSshShell(session, this);
   }
 
   @override
