@@ -3404,6 +3404,12 @@ abstract class AppLocalizations {
   /// **'Send'**
   String get snippetSend;
 
+  /// No description provided for @snippetTemplateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Supports {vars}'**
+  String snippetTemplateHint(String vars);
+
   /// No description provided for @snippetsTreeView.
   ///
   /// In en, this message translates to:

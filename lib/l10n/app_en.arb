@@ -610,6 +610,12 @@
   "snippetKindText": "Text",
   "snippetKindKeys": "Keys",
   "snippetSend": "Send",
+  "snippetTemplateHint": "Supports {vars}",
+  "@snippetTemplateHint": {
+    "placeholders": {
+      "vars": {"type": "String"}
+    }
+  },
   "snippetsTreeView": "Group by folders",
   "snippetsFlatView": "Flat list",
   "snippetsExpandAll": "Expand all",

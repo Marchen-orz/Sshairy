@@ -1880,6 +1880,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get snippetSend => 'Send';
 
   @override
+  String snippetTemplateHint(String vars) {
+    return 'Supports $vars';
+  }
+
+  @override
   String get snippetsTreeView => 'Group by folders';
 
   @override

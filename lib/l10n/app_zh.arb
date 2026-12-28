@@ -566,6 +566,7 @@
   "snippetKindText": "文本",
   "snippetKindKeys": "按键",
   "snippetSend": "发送",
+  "snippetTemplateHint": "支持变量：{vars}",
   "snippetsTreeView": "树状分组",
   "snippetsFlatView": "扁平列表",
   "snippetsExpandAll": "全部展开",
