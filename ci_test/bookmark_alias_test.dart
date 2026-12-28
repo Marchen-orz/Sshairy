@@ -1,11 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sshairy/features/connections/api.dart';
 import 'package:sshairy/features/files/application/bookmarks.dart';
+import 'package:sshairy/features/files/application/browser.dart';
+import 'package:sshairy/features/files/application/file_systems.dart';
+import 'package:sshairy/features/files/presentation/file_pane.dart';
 import 'package:sshairy/foundation/data_dir.dart';
 import 'package:sshairy/foundation/portable_directory.dart';
+import 'package:sshairy/l10n/app_localizations.dart';
 
 void main() {
   test('bookmark aliases persist across reload, update, clear, and drop on removal', () async {
@@ -121,7 +127,7 @@ void main() {
     expect(() => container.read(bookmarksProvider), throwsA(isA<Object>()));
   });
 
-  test('toggle accepts an optional initial alias atomically for remote and local bookmarks', () async {
+  test('add saves an optional alias with the bookmark for remote and local bookmarks', () async {
     final dir = Directory.systemTemp.createTempSync('sshairy-bookmark-toggle-alias-');
     addTearDown(() => dir.deleteSync(recursive: true));
     final folder = Directory('${dir.path}/local-folder')..createSync();
@@ -130,9 +136,9 @@ void main() {
     container.read(bookmarksProvider);
     final bookmarks = container.read(bookmarksProvider.notifier);
 
-    await bookmarks.toggle('host-a', '/etc', alias: '  配置  ');
-    await bookmarks.toggle('host-a', '/tmp', alias: '   ');
-    await bookmarks.toggle(Bookmarks.local, folder.path, alias: '本地目录');
+    await bookmarks.add('host-a', '/etc', alias: '  配置  ');
+    await bookmarks.add('host-a', '/tmp', alias: '   ');
+    await bookmarks.add(Bookmarks.local, folder.path, alias: '本地目录');
     expect(container.read(bookmarksProvider)['host-a'], ['/etc', '/tmp']);
     expect(bookmarks.aliasOf('host-a', '/etc'), '配置');
     expect(bookmarks.aliasOf('host-a', '/tmp'), isNull);
@@ -147,4 +153,77 @@ void main() {
     expect(reloadedNotifier.aliasOf('host-a', '/tmp'), isNull);
     expect(reloadedNotifier.aliasOf(Bookmarks.local, folder.path), '本地目录');
   });
+
+  test('add keeps a folder bookmarked meanwhile and reports a full list', () async {
+    final dir = Directory.systemTemp.createTempSync('sshairy-bookmark-add-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final container = ProviderContainer(overrides: [dataDirProvider.overrideWithValue(dir.path)]);
+    addTearDown(container.dispose);
+    container.read(bookmarksProvider);
+    final bookmarks = container.read(bookmarksProvider.notifier);
+
+    for (final (key, path) in [('host-a', '/etc'), (Bookmarks.local, dir.path)]) {
+      await bookmarks.toggle(key, path);
+      expect(await bookmarks.add(key, path, alias: 'x'), isTrue);
+      expect(await bookmarks.add(key, path, alias: ''), isTrue);
+      expect(container.read(bookmarksProvider)[key], [path]);
+      expect(bookmarks.aliasOf(key, path), 'x', reason: 'a blank name leaves the alias alone');
+    }
+
+    await bookmarks.replaceSynced({
+      'host-a': [for (var i = 0; i < Bookmarks.maxPerHost; i++) '/d$i'],
+    });
+    expect(await bookmarks.add('host-a', '/new', alias: 'n'), isFalse);
+    expect(await bookmarks.add('host-a', '/d0', alias: 'zero'), isTrue);
+    expect(container.read(bookmarksProvider)['host-a'], hasLength(Bookmarks.maxPerHost));
+    expect(bookmarks.aliasOf('host-a', '/new'), isNull);
+  });
+
+  testWidgets('bookmarking a folder asks for an alias and never removes it', (t) async {
+    final dir = Directory.systemTemp.createTempSync('sshairy-bookmark-ui-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    Directory('${dir.path}/data').createSync();
+    final scope = ProviderContainer(overrides: [dataDirProvider.overrideWithValue('${dir.path}/data')]);
+    addTearDown(scope.dispose);
+    final b = FileBrowser(scope.read(connectionManagerProvider));
+    addTearDown(b.dispose);
+    await t.runAsync(() => b.open(null, const NoPrompts(), at: dir.path));
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: scope,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: FilePane(browser: b)),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final bookmarks = scope.read(bookmarksProvider.notifier);
+
+    Future<void> ask() async {
+      await t.tap(find.byTooltip('Bookmarks'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Bookmark this folder'));
+      await t.pumpAndSettle();
+    }
+
+    await ask();
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(scope.read(bookmarksProvider), isEmpty);
+
+    await ask();
+    // Something else bookmarks the same folder while the dialog is open.
+    await t.runAsync(() => bookmarks.toggle(Bookmarks.local, b.path));
+    await t.enterText(find.byType(TextField).last, 'work');
+    await t.tap(find.text('Save'));
+    for (var i = 0; i < 50 && bookmarks.aliasOf(Bookmarks.local, b.path) == null; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+    expect(scope.read(bookmarksProvider)[Bookmarks.local], [b.path]);
+    expect(bookmarks.aliasOf(Bookmarks.local, b.path), 'work');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

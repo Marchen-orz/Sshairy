@@ -962,7 +962,8 @@ class _FilePaneState extends ConsumerState<FilePane> {
     );
     if (name == null || !mounted) return;
     try {
-      await bookmarks.toggle(key, path, alias: name);
+      final added = await bookmarks.add(key, path, alias: name);
+      if (!added && mounted) _toast(l.errTooMany(Bookmarks.maxPerHost));
     } on Object catch (error) {
       if (mounted) _report(error);
     }

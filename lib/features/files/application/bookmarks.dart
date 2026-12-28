@@ -142,46 +142,57 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
     state = Map.unmodifiable(items);
   }
 
-  Future<void> toggle(String key, String path, {String? alias}) {
+  Future<void> toggle(String key, String path) => _change(key, path);
+
+  /// Bookmarks [path], keeping it when something else added it meanwhile; a blank [alias] changes no alias.
+  /// Returns false when [key] already holds [maxPerHost] folders.
+  Future<bool> add(String key, String path, {String? alias}) => _change(key, path, addOnly: true, alias: alias);
+
+  Future<bool> _change(String key, String path, {bool addOnly = false, String? alias}) async {
     final normalized = _normalizeAlias(alias);
+    var fits = true;
+    void name(Map<String, Map<String, String>> aliases) {
+      if (fits && normalized.isNotEmpty) aliases.putIfAbsent(key, () => {})[path] = normalized;
+    }
+
     if (key == local) {
-      var added = false;
-      return _localChange(
-        (entries, mapped) {
-          final already = entries.values.where((hint) => _resolve(hint) == path).firstOrNull;
-          if (already != null) {
-            entries.remove(already.id);
-            mapped.remove(already.id);
-          } else if (entries.length < maxPerHost) {
-            final hint = portableDirectory(path);
-            entries[hint.id] = hint;
-            mapped[hint.id] = path;
-            added = true;
-          }
-        },
-        aliasChange: (aliases) {
-          if (added && normalized.isNotEmpty) {
-            aliases.putIfAbsent(local, () => {})[path] = normalized;
-          }
-        },
-      );
+      await _localChange((entries, mapped) {
+        final already = entries.values.where((hint) => _resolve(hint) == path).firstOrNull;
+        if (already != null) {
+          if (addOnly) return;
+          entries.remove(already.id);
+          mapped.remove(already.id);
+        } else if (entries.length < maxPerHost) {
+          final hint = portableDirectory(path);
+          entries[hint.id] = hint;
+          mapped[hint.id] = path;
+        } else {
+          fits = false;
+        }
+      }, aliasChange: name);
+      return fits;
     }
     final next = _pending.then((_) async {
       final paths = [...?state[key]];
       final aliases = _cloneAliases();
-      if (paths.remove(path)) {
+      if (!paths.contains(path)) {
+        if (paths.length >= maxPerHost) {
+          fits = false;
+          return;
+        }
+        paths.add(path);
+      } else if (!addOnly) {
+        paths.remove(path);
         aliases[key]?.remove(path);
         if (aliases[key]?.isEmpty ?? false) aliases.remove(key);
-      } else {
-        if (paths.length >= maxPerHost) return;
-        paths.add(path);
-        if (normalized.isNotEmpty) aliases.putIfAbsent(key, () => {})[path] = normalized;
       }
+      name(aliases);
       final items = {...state, key: List<String>.unmodifiable(paths)}..removeWhere((_, v) => v.isEmpty);
       await _write(items, Map.of(_portable), Map.of(_mapped), aliases);
     });
     _pending = next.catchError((Object _) {});
-    return next;
+    await next;
+    return fits;
   }
 
   /// Sets or clears a display alias for an existing bookmarked [path].

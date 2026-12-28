@@ -2435,7 +2435,7 @@ abstract class AppLocalizations {
   /// No description provided for @bookmarkAliasHint.
   ///
   /// In en, this message translates to:
-  /// **'Bookmark alias (optional; leave empty to show the folder path)'**
+  /// **'Alias (optional, empty shows the path)'**
   String get bookmarkAliasHint;
 
   /// No description provided for @zmodemUnsupported.
