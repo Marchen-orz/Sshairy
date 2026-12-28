@@ -340,9 +340,30 @@ void main() {
     final tagsField = tester.widget<TextField>(find.byKey(const ValueKey('snippet-tags-field')));
     expect(tagsField.controller!.text, '鱼, 谨慎');
 
+    // Saving a new snippet inside a collapsed folder auto-expands it so the new item is visible.
+    final editorFields = find.descendant(of: find.byKey(const ValueKey('snippet-editor')), matching: find.byType(TextField));
+    await tester.enterText(editorFields.at(0), 'Added deep');
+    await tester.enterText(editorFields.at(1), 'echo added');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Added deep'), findsOneWidget);
+
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  test('buildSnippetTree trims padded and whitespace-only tags', () {
+    final tree = buildSnippetTree([
+      Snippet(id: 'a', label: 'A', text: 'echo a', tags: const ['  docker ', ' compose']),
+      Snippet(id: 'b', label: 'B', text: 'echo b', tags: const ['docker', 'compose']),
+      Snippet(id: 'c', label: 'C', text: 'echo c', tags: const ['   ', '\t']),
+    ]);
+    expect(tree.folders.length, 1);
+    expect(tree.folders.single.name, 'docker');
+    expect(tree.folders.single.folders.single.name, 'compose');
+    expect(tree.folders.single.folders.single.totalCount, 2);
+    expect(tree.rootSnippets.map((s) => s.id), ['c']);
+  });
 
   testWidgets('snippet editor offers existing group chips and splits Chinese commas', (tester) async {
     tester.view.physicalSize = const Size(480, 700);

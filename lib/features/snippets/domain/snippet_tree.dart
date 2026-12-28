@@ -91,8 +91,8 @@ SnippetTree buildSnippetTree(List<Snippet> snippets) {
 
   for (final snippet in snippets) {
     final segments = [
-      for (final tag in snippet.tags)
-        if (tag.isNotEmpty) tag,
+      for (final raw in snippet.tags)
+        if (raw.trim() case final tag when tag.isNotEmpty) tag,
     ];
     if (segments.isEmpty) {
       rootSnippets.add(snippet);

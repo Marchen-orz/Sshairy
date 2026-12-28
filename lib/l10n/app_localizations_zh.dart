@@ -1743,7 +1743,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get snippetsCollapseAll => '全部折叠';
 
   @override
-  String get snippetTagsHint => '用逗号或空格分隔多级分组，例如：鱼, 谨慎';
+  String get snippetTagsHint => '用逗号或空格分隔多级分组，例如：docker, compose';
 
   @override
   String get snippetExistingGroups => '已有分组';
