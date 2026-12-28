@@ -892,6 +892,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
                   key: const ValueKey('snippet-tags-field'),
                   controller: _tags,
                   focusNode: _groupFocus,
+                  selectAllOnFocus: false,
                   decoration: InputDecoration(
                     labelText: l.group,
                     hintText: 'docker/compose',

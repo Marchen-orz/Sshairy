@@ -526,20 +526,34 @@ void main() {
     expect(fishChip, findsOneWidget);
     expect(deepChip, findsOneWidget);
 
+    final tagsField = find.byKey(const ValueKey('snippet-tags-field'));
+
+    // With focus initially in the label field, tapping a tree row's subgroup button must move
+    // focus to the group field with the caret collapsed after '/' (not selecting all text).
+    await tester.tap(find.byKey(const ValueKey('snippet-group-sub-鱼')));
+    await tester.pumpAndSettle();
+    final afterUnfocusedSub = tester.widget<TextField>(tagsField).controller!;
+    expect(afterUnfocusedSub.text, '鱼/');
+    expect(afterUnfocusedSub.selection, const TextSelection.collapsed(offset: 2));
+
     await tester.tap(deepChip);
     await tester.pump();
-    final tagsField = find.byKey(const ValueKey('snippet-tags-field'));
     expect(tester.widget<TextField>(tagsField).controller!.text, '鱼/谨慎');
 
     // Quick sublevel button on the field appends '/' for rapid nested group entry.
     await tester.tap(find.byKey(const ValueKey('snippet-group-add-level')));
-    await tester.pump();
-    expect(tester.widget<TextField>(tagsField).controller!.text, '鱼/谨慎/');
+    await tester.pumpAndSettle();
+    final afterFieldSub = tester.widget<TextField>(tagsField).controller!;
+    expect(afterFieldSub.text, '鱼/谨慎/');
+    expect(afterFieldSub.selection, const TextSelection.collapsed(offset: 5));
 
-    // Per-row subgroup button in the existing-group tree sets '<folder>/' directly.
+    // Per-row subgroup button in the existing-group tree sets '<folder>/' directly
+    // and leaves the caret collapsed after '/' (never selecting all text on desktop focus).
     await tester.tap(find.byKey(const ValueKey('snippet-group-sub-鱼')));
-    await tester.pump();
-    expect(tester.widget<TextField>(tagsField).controller!.text, '鱼/');
+    await tester.pumpAndSettle();
+    final afterSub = tester.widget<TextField>(tagsField).controller!;
+    expect(afterSub.text, '鱼/');
+    expect(afterSub.selection, const TextSelection.collapsed(offset: 2));
 
     // Clear button resets group path.
     await tester.tap(find.byKey(const ValueKey('snippet-group-clear')));
