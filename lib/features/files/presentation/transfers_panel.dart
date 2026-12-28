@@ -252,8 +252,9 @@ class TransferRow extends ConsumerWidget {
       if (t.skipped > 0) l.skippedCount(t.skipped),
     ].join(' · ');
     final result = t.localResult;
-    // A downloaded script or program must not run from a double click here.
-    final open = result == null || opensByRunning(localFiles.style.name(result))
+    final resultName = result == null ? '' : localFiles.style.name(result);
+    // A downloaded program must not run from a double click here; text scripts only ever open for editing.
+    final open = result == null || (opensByRunning(resultName) && !isCommonTextFile(resultName))
         ? null
         : () => openLocalFile(context, ref, result);
     return Padding(

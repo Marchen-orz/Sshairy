@@ -451,6 +451,8 @@ void main() {
       file('ok.png', _onePixelPng),
       file('broken.png', utf8.encode('not an image')),
       file('gbk.txt', [0xc4, 0xe3, 0xba, 0xc3]),
+      file('run.exe', utf8.encode('MZ')),
+      file('app.js', utf8.encode('let a = 1;')),
       file('run.bat', utf8.encode('echo hi')),
     ];
     await tester.pumpWidget(
@@ -477,13 +479,24 @@ void main() {
 
     await doubleClick('broken.png');
     await doubleClick('gbk.txt');
-    await doubleClick('run.bat');
+    await doubleClick('run.exe');
     expect(launcher.launched, ['system broken.png', 'system gbk.txt']);
     expect(find.byType(SnackBar), findsNothing);
     expect(find.byKey(const ValueKey('image-preview-window')), findsNothing);
 
     await doubleClick('ok.png');
     expect(find.byKey(const ValueKey('image-preview-window')), findsOneWidget);
+    for (final (name, text) in [('app.js', 'let a = 1;'), ('run.bat', 'echo hi')]) {
+      final row = find.descendant(of: find.byType(TransfersPanel), matching: find.text(name));
+      final target = find.ancestor(of: row, matching: find.byType(GestureDetector)).first;
+      await tester.runAsync(() async {
+        tester.widget<GestureDetector>(target).onDoubleTap!();
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.widgetList<TextField>(find.byType(TextField)).map((f) => f.controller!.text), contains(text));
+    }
     expect(launcher.launched, hasLength(2));
   });
 
