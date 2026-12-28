@@ -197,6 +197,23 @@ bool opensByRunning(String fileName) {
   return key.startsWith('ext:') && _runnable.contains(key.substring(4));
 }
 
+/// Whether [name] opens in the built-in editor or image preview by default.
+bool usesBuiltInByDefault(String name) => isCommonTextFile(name) || isPreviewableImageFile(name);
+
+/// Whether [name] is a Markdown document that can toggle rendered preview in the built-in editor.
+bool isMarkdownFile(String name) {
+  final key = fileTypeKey(name);
+  return key == 'ext:md' || key == 'ext:markdown';
+}
+
+/// Whether [name] is a raster image format supported by the built-in image preview window.
+bool isPreviewableImageFile(String name) {
+  final key = fileTypeKey(name);
+  return key.startsWith('ext:') && _imageExtensions.contains(key.substring(4));
+}
+
+const _imageExtensions = {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'};
+
 /// The default program for each file type, kept as the user chose.
 class EditorApps {
   const EditorApps([this._byType = const {}]);
@@ -211,7 +228,7 @@ class EditorApps {
   OpenWithApp? forFile(String fileName) => _byType[fileTypeKey(fileName)];
 
   OpenWithApp defaultForFile(String fileName) =>
-      forFile(fileName) ?? (isCommonTextFile(fileName) ? const OpenWithApp.builtIn() : const OpenWithApp.system());
+      forFile(fileName) ?? (usesBuiltInByDefault(fileName) ? const OpenWithApp.builtIn() : const OpenWithApp.system());
 
   /// Null restores the default for this file type.
   EditorApps withDefault(String fileName, OpenWithApp? app) {
@@ -219,7 +236,8 @@ class EditorApps {
     // A type that the stored form could not hold (control characters in a remote name) is not kept.
     if (!_typeKey.hasMatch(key)) return this;
     final next = {..._byType};
-    if (app == null || app.isSystem && !isCommonTextFile(fileName) || app.isBuiltIn && isCommonTextFile(fileName)) {
+    final builtInDefault = usesBuiltInByDefault(fileName);
+    if (app == null || app.isSystem && !builtInDefault || app.isBuiltIn && builtInDefault) {
       next.remove(key);
     } else {
       next.remove(key);

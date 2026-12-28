@@ -38,6 +38,7 @@ String fileErrorCode(AppLocalizations l, String code) => switch (code) {
   'sourceChanged' => l.errSourceChanged,
   'partInvalid' => l.errPartInvalid,
   'tooLarge' => l.errTooLarge,
+  'imageTooLarge' => l.previewImageTooLarge,
   'textTooLarge' => l.editTextTooLarge,
   'notUtf8Text' => l.editNotUtf8,
   'editBusy' => l.editBusy,

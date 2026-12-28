@@ -30,12 +30,14 @@ import '../application/browser.dart';
 import '../application/drag_out.dart';
 import '../application/edits.dart';
 import '../application/file_ops.dart';
+import '../application/file_preview.dart';
 import '../application/file_systems.dart';
 import '../application/open_with.dart';
 import '../application/text_editor.dart';
 import '../application/transfers.dart';
 import '../domain/open_with.dart';
 import '../domain/transfer.dart';
+import 'file_preview.dart';
 import 'file_text.dart';
 import 'open_with_dialog.dart';
 import 'text_editor.dart';
@@ -169,6 +171,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
   final _pathField = TextEditingController();
   var _editingPath = false, _dropping = false, _nativeDragging = false;
   final _localEditors = <String>{};
+  final _previewing = <Object>{};
   var _editedPath = '';
   var _typed = '';
   Timer? _typedReset;
@@ -223,7 +226,143 @@ class _FilePaneState extends ConsumerState<FilePane> {
   Future<void> _open(FileEntry e) async {
     if (e.browsable) return b.enter(e);
     if (e.kind != FileKind.file || b.location != null) return;
-    await _openPath(e.name, b.pathOf(e), b.host);
+    final path = b.pathOf(e);
+    final host = b.host;
+    final preferred = ref.read(editorAppsProvider).defaultForFile(e.name);
+    final fs = b.fs;
+    final id = host == null ? path : (host.id, path);
+    if (isPreviewableImageFile(e.name) && preferred.isBuiltIn) {
+      if ((e.size ?? 0) > maxImagePreviewBytes) {
+        await _openPath(e.name, path, host, app: const OpenWithApp.system());
+      } else if (fs != null) {
+        await _openImagePreview(
+          e.name,
+          path,
+          fs,
+          id,
+          fallbackToSystem: () => _openPath(e.name, path, host, app: const OpenWithApp.system()),
+        );
+      }
+      return;
+    }
+    if (fs != null && isCommonTextFile(e.name) && (e.size ?? 0) > maxTextEditorBytes && preferred.isBuiltIn) {
+      await _openLargePreview(e.name, path, host, fs, id);
+      return;
+    }
+    await _openPath(e.name, path, host);
+  }
+
+  Future<void> _preview(FileEntry e) async {
+    if (e.browsable || e.kind != FileKind.file || b.location != null) return;
+    final path = b.pathOf(e);
+    final host = b.host;
+    final fs = b.fs;
+    final id = host == null ? path : (host.id, path);
+    if (isPreviewableImageFile(e.name)) {
+      if (fs != null) await _openImagePreview(e.name, path, fs, id);
+      return;
+    }
+    if ((e.size ?? 0) > maxTextEditorBytes) {
+      if (fs != null) await _openLargePreview(e.name, path, host, fs, id);
+      return;
+    }
+    if (host != null) {
+      if (revealTextEditor(id)) return;
+      final edits = ref.read(editsProvider.notifier);
+      final result = await edits.openText(host, path, (text, save, pending) async {
+        if (mounted) {
+          await showTextEditor(context, id: id, name: e.name, text: text, save: save, remote: true, pending: pending);
+        }
+      });
+      if (result case Err(:final error)) {
+        if (error.code == 'textTooLarge' && fs != null) {
+          await _openLargePreview(e.name, path, host, fs, id);
+        } else if (mounted) {
+          _toast(fileErrorCode(l, error.code));
+        }
+      }
+      return;
+    }
+    if (revealTextEditor(path) || !_localEditors.add(path)) return;
+    try {
+      final document = await TextFileDocument.open(localFiles, path);
+      if (mounted) {
+        await showTextEditor(
+          context,
+          id: path,
+          name: e.name,
+          text: document.text,
+          save: (text) async {
+            await document.save(text);
+            return null;
+          },
+        );
+      }
+    } on OpFailure catch (error) {
+      if (error.code == 'textTooLarge' && fs != null) {
+        await _openLargePreview(e.name, path, host, fs, id);
+      } else if (mounted) {
+        _report(error);
+      }
+    } on Object catch (error) {
+      if (mounted) _report(error);
+    } finally {
+      _localEditors.remove(path);
+    }
+  }
+
+  Future<void> _openImagePreview(
+    String name,
+    String path,
+    FileSystem fs,
+    Object id, {
+    Future<void> Function()? fallbackToSystem,
+  }) async {
+    if (revealImagePreview(id) || !_previewing.add(('image', id))) return;
+    try {
+      final bytes = await readImagePreviewBytes(fs, path);
+      if (mounted) await showImagePreview(context, id: id, name: name, bytes: bytes);
+    } on OpFailure catch (error) {
+      if (error.code == 'imageTooLarge' && fallbackToSystem != null) {
+        await fallbackToSystem();
+      } else if (mounted) {
+        _report(error);
+      }
+    } on Object catch (error) {
+      if (mounted) _report(error);
+    } finally {
+      _previewing.remove(('image', id));
+    }
+  }
+
+  Future<void> _openLargePreview(String name, String path, Host? host, FileSystem fs, Object id) async {
+    if (revealLargeTextPreview(id) || !_previewing.add(('text', id))) return;
+    final fileSystems = ref.read(fileSystemsProvider);
+    try {
+      final initial = await readTextPreviewSlice(fs, path);
+      if (mounted) {
+        await showLargeTextPreview(
+          context,
+          id: id,
+          name: name,
+          initial: initial,
+          loadSlice: (slice) async {
+            if (host == null) return readTextPreviewSlice(localFiles, path, slice: slice);
+            fileSystems.remember(host);
+            final handle = await fileSystems.acquire(host.id, const NoPrompts());
+            try {
+              return await readTextPreviewSlice(handle.fs, path, slice: slice);
+            } finally {
+              handle.release();
+            }
+          },
+        );
+      }
+    } on Object catch (error) {
+      if (mounted) _report(error);
+    } finally {
+      _previewing.remove(('text', id));
+    }
   }
 
   Future<void> _openWith(FileEntry e) async {
@@ -241,6 +380,20 @@ class _FilePaneState extends ConsumerState<FilePane> {
 
   Future<void> _openPath(String name, String path, Host? host, {OpenWithApp? app}) async {
     final preferred = app ?? ref.read(editorAppsProvider).defaultForFile(name);
+    if (preferred.isBuiltIn && isPreviewableImageFile(name)) {
+      final fs = b.fs;
+      final id = host == null ? path : (host.id, path);
+      if (fs != null) {
+        await _openImagePreview(
+          name,
+          path,
+          fs,
+          id,
+          fallbackToSystem: app == null ? () => _openPath(name, path, host, app: const OpenWithApp.system()) : null,
+        );
+      }
+      return;
+    }
     if (host != null) {
       final edits = ref.read(editsProvider.notifier);
       final id = (host.id, path);
@@ -487,10 +640,10 @@ class _FilePaneState extends ConsumerState<FilePane> {
             single.browsable ? AppIcons.folder_open_outlined : AppIcons.edit_outlined,
             single.browsable || single.kind == FileKind.file && b.location == null ? () => _open(single) : null,
           ),
-          if (single.kind == FileKind.file &&
-              b.location == null &&
-              (isCommonTextFile(single.name) || b.host != null && ref.read(editorLauncherProvider).canChoose))
+          if (single.kind == FileKind.file && b.location == null) ...[
+            item(l.previewFile, AppIcons.visibility_outlined, () => _preview(single)),
             item(l.openWith, AppIcons.open_in_new, () => _openWith(single)),
+          ],
         ],
         if (items.isNotEmpty) ...[
           if (others.length == 1)
@@ -570,6 +723,15 @@ class _FilePaneState extends ConsumerState<FilePane> {
     switch (event.logicalKey) {
       case LogicalKeyboardKey.enter when sel.length == 1:
         _open(sel.single);
+      case LogicalKeyboardKey.space
+          when event is KeyDownEvent &&
+              _typed.isEmpty &&
+              sel.length == 1 &&
+              sel.single.kind == FileKind.file &&
+              b.location == null &&
+              !ctrl &&
+              !keys.isAltPressed:
+        unawaited(_preview(sel.single));
       case LogicalKeyboardKey.backspace:
         b.up();
       case LogicalKeyboardKey.f2 when sel.length == 1:
@@ -590,7 +752,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
         b.clearSelection();
       default:
         final ch = event.character;
-        if (ctrl || keys.isAltPressed || ch == null || ch.trim().isEmpty || ch.codeUnitAt(0) < 32) {
+        if (ctrl || keys.isAltPressed || ch == null || (ch.trim().isEmpty && _typed.isEmpty) || ch.codeUnitAt(0) < 32) {
           return KeyEventResult.ignored;
         }
         // Typing jumps to the first name that starts with what was typed in the last moment.

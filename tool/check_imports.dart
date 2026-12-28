@@ -31,6 +31,7 @@ const adapters = {
   ],
   'flutter_markdown_plus': [
     'lib/features/ai/adapters/markdown_view.dart',
+    'lib/features/files/adapters/markdown_preview.dart',
     'lib/features/settings/adapters/release_notes_view.dart',
   ],
   'flutter_secure_storage': ['lib/features/credentials/adapters/'],

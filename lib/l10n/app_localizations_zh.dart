@@ -1518,7 +1518,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editNotUtf8 => '内置编辑器仅支持 UTF-8 文本。';
 
   @override
-  String get editTextTooLarge => '内置编辑器可打开和保存不超过 512 KiB 的文件。';
+  String get editTextTooLarge => '内置编辑器可打开和保存不超过 2 MiB 的文件。';
+
+  @override
+  String get previewFile => '预览';
+
+  @override
+  String get previewHead => '头部';
+
+  @override
+  String get previewTail => '尾部';
+
+  @override
+  String get previewImageError => '无法解码图片。';
+
+  @override
+  String get previewImageTooLarge => '超过 16 MiB 的图片不支持内置预览。';
+
+  @override
+  String get previewMarkdownTooLarge => '超过 256 KiB 的 Markdown 文件不支持渲染预览。';
+
+  @override
+  String previewLargeReadOnly(String shown, String total) {
+    return '只读预览（已加载 $shown / 共 $total）';
+  }
 
   @override
   String get editBusy => '此文件正在编辑或同步。';

@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import '../../../foundation/file_system.dart';
 import 'file_ops.dart';
 
-const maxTextEditorBytes = 512 * 1024;
+const maxTextEditorBytes = 2 * 1024 * 1024;
 const _bom = [0xef, 0xbb, 0xbf];
 
 /// A bounded UTF-8 document with the revision needed for a safe replacement.
