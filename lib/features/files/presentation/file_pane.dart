@@ -1150,14 +1150,23 @@ class _Header extends StatelessWidget {
         ],
       );
       if (sort == null) return label;
+      final end = align == TextAlign.end;
       final button = InkWell(
+        hoverColor: layered ? Colors.transparent : null,
         onTap: () => browser.setSort(sort),
         child: Align(
-          alignment: align == TextAlign.end ? Alignment.centerRight : Alignment.centerLeft,
+          alignment: end ? Alignment.centerRight : Alignment.centerLeft,
           child: label,
         ),
       );
-      return layered ? ListRowSurface(child: button) : button;
+      if (!layered) return button;
+      // The label sits on the column edge: the hover surface reaches past it and stops short of the next column.
+      return ListRowSurface(
+        inset: end
+            ? const EdgeInsets.fromLTRB(0, 1, -Space.sm, 1)
+            : const EdgeInsets.fromLTRB(-Space.sm, 1, Space.sm, 1),
+        child: button,
+      );
     }
 
     return SizedBox(

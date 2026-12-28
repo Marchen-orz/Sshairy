@@ -734,6 +734,8 @@ class _ListRowSurfaceState extends State<ListRowSurface> {
       onExit: (_) => setState(() => _hovered = false),
       child: Stack(
         fit: StackFit.passthrough,
+        // A negative inset lets the surface reach past the child.
+        clipBehavior: Clip.none,
         children: [
           if (selected || hover)
             Positioned.fill(
