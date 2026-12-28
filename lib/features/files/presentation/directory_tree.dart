@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../design/theme.dart';
 import '../../../foundation/file_system.dart';
+import '../../../l10n/app_localizations.dart';
 import '../application/browser.dart';
+import 'file_pane.dart';
+import 'file_text.dart';
 
 /// The folders of [browser]'s file system from the root, beside the list when the panel is docked below
 /// (docs/MODULES.md §4). Children are listed when a folder opens; the current path's ancestors open by themselves.
@@ -144,6 +149,19 @@ class _DirectoryTreeState extends State<DirectoryTree> {
     });
   }
 
+  Future<void> _handleDrop(FileDrag drag, String targetDir) async {
+    if (drag.from != b || !canMoveEntriesTo(b, drag.entries, targetDir)) return;
+    final failure = await b.moveTo(drag.entries, targetDir);
+    if (!mounted) return;
+    _children.remove(targetDir);
+    if (_open.contains(targetDir)) unawaited(_load(targetDir));
+    if (failure != null) {
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(SnackBar(content: Text(fileError(AppLocalizations.of(context), failure))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -171,40 +189,51 @@ class _DirectoryTreeState extends State<DirectoryTree> {
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.xs),
           // Keep selection and ink on the row's own material so the viewport clips both while scrolling.
-          child: ListRowSurface(
-            selected: current,
-            borderRadius: BorderRadius.circular(Radii.control),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(Radii.control),
-              onTap: () => current ? _toggle(path) : b.go(path),
-              child: Row(
-                children: [
-                  SizedBox(width: depth * _indent),
-                  SizedBox.square(
-                    dimension: 20,
-                    child: known != null && known.isEmpty
-                        ? null
-                        : InkResponse(
-                            radius: 12,
-                            onTap: () => _toggle(path),
-                            child: Icon(
-                              open ? AppIcons.expand_more : AppIcons.chevron_right,
-                              size: 16,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
+          child: DragTarget<FileDrag>(
+            onWillAcceptWithDetails: (d) => d.data.from == b && canMoveEntriesTo(b, d.data.entries, path),
+            onAcceptWithDetails: (d) => unawaited(_handleDrop(d.data, path)),
+            builder: (context, candidates, _) => DecoratedBox(
+              decoration: BoxDecoration(
+                color: candidates.isNotEmpty ? scheme.primary.withValues(alpha: .14) : null,
+                border: candidates.isNotEmpty ? Border.all(color: scheme.primary) : null,
+                borderRadius: BorderRadius.circular(Radii.control),
+              ),
+              child: ListRowSurface(
+                selected: current,
+                borderRadius: BorderRadius.circular(Radii.control),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(Radii.control),
+                  onTap: () => current ? _toggle(path) : b.go(path),
+                  child: Row(
+                    children: [
+                      SizedBox(width: depth * _indent),
+                      SizedBox.square(
+                        dimension: 20,
+                        child: known != null && known.isEmpty
+                            ? null
+                            : InkResponse(
+                                radius: 12,
+                                onTap: () => _toggle(path),
+                                child: Icon(
+                                  open ? AppIcons.expand_more : AppIcons.chevron_right,
+                                  size: 16,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                      ),
+                      Icon(open ? AppIcons.folder_open : AppIcons.folder, size: 16, color: scheme.primary),
+                      const SizedBox(width: Space.xs),
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(color: current ? scheme.onSurface : null),
+                        ),
+                      ),
+                    ],
                   ),
-                  Icon(open ? AppIcons.folder_open : AppIcons.folder, size: 16, color: scheme.primary),
-                  const SizedBox(width: Space.xs),
-                  Expanded(
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: current ? scheme.onSurface : null),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
