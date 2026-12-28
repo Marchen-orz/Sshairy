@@ -142,19 +142,29 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
     state = Map.unmodifiable(items);
   }
 
-  Future<void> toggle(String key, String path) {
+  Future<void> toggle(String key, String path, {String? alias}) {
+    final normalized = _normalizeAlias(alias);
     if (key == local) {
-      return _localChange((entries, mapped) {
-        final already = entries.values.where((hint) => _resolve(hint) == path).firstOrNull;
-        if (already != null) {
-          entries.remove(already.id);
-          mapped.remove(already.id);
-        } else if (entries.length < maxPerHost) {
-          final hint = portableDirectory(path);
-          entries[hint.id] = hint;
-          mapped[hint.id] = path;
-        }
-      });
+      var added = false;
+      return _localChange(
+        (entries, mapped) {
+          final already = entries.values.where((hint) => _resolve(hint) == path).firstOrNull;
+          if (already != null) {
+            entries.remove(already.id);
+            mapped.remove(already.id);
+          } else if (entries.length < maxPerHost) {
+            final hint = portableDirectory(path);
+            entries[hint.id] = hint;
+            mapped[hint.id] = path;
+            added = true;
+          }
+        },
+        aliasChange: (aliases) {
+          if (added && normalized.isNotEmpty) {
+            aliases.putIfAbsent(local, () => {})[path] = normalized;
+          }
+        },
+      );
     }
     final next = _pending.then((_) async {
       final paths = [...?state[key]];
@@ -165,6 +175,7 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
       } else {
         if (paths.length >= maxPerHost) return;
         paths.add(path);
+        if (normalized.isNotEmpty) aliases.putIfAbsent(key, () => {})[path] = normalized;
       }
       final items = {...state, key: List<String>.unmodifiable(paths)}..removeWhere((_, v) => v.isEmpty);
       await _write(items, Map.of(_portable), Map.of(_mapped), aliases);

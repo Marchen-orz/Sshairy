@@ -120,4 +120,31 @@ void main() {
     addTearDown(container.dispose);
     expect(() => container.read(bookmarksProvider), throwsA(isA<Object>()));
   });
+
+  test('toggle accepts an optional initial alias atomically for remote and local bookmarks', () async {
+    final dir = Directory.systemTemp.createTempSync('sshairy-bookmark-toggle-alias-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final folder = Directory('${dir.path}/local-folder')..createSync();
+
+    final container = ProviderContainer(overrides: [dataDirProvider.overrideWithValue(dir.path)]);
+    container.read(bookmarksProvider);
+    final bookmarks = container.read(bookmarksProvider.notifier);
+
+    await bookmarks.toggle('host-a', '/etc', alias: '  配置  ');
+    await bookmarks.toggle('host-a', '/tmp', alias: '   ');
+    await bookmarks.toggle(Bookmarks.local, folder.path, alias: '本地目录');
+    expect(container.read(bookmarksProvider)['host-a'], ['/etc', '/tmp']);
+    expect(bookmarks.aliasOf('host-a', '/etc'), '配置');
+    expect(bookmarks.aliasOf('host-a', '/tmp'), isNull);
+    expect(bookmarks.aliasOf(Bookmarks.local, folder.path), '本地目录');
+    container.dispose();
+
+    final reloaded = ProviderContainer(overrides: [dataDirProvider.overrideWithValue(dir.path)]);
+    addTearDown(reloaded.dispose);
+    reloaded.read(bookmarksProvider);
+    final reloadedNotifier = reloaded.read(bookmarksProvider.notifier);
+    expect(reloadedNotifier.aliasOf('host-a', '/etc'), '配置');
+    expect(reloadedNotifier.aliasOf('host-a', '/tmp'), isNull);
+    expect(reloadedNotifier.aliasOf(Bookmarks.local, folder.path), '本地目录');
+  });
 }
