@@ -2876,6 +2876,18 @@ abstract class AppLocalizations {
   /// **'Could not decode image.'**
   String get previewImageError;
 
+  /// No description provided for @previewImageTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Images larger than 16 MiB cannot be previewed in-app.'**
+  String get previewImageTooLarge;
+
+  /// No description provided for @previewMarkdownTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Markdown files larger than 256 KiB cannot be rendered in preview.'**
+  String get previewMarkdownTooLarge;
+
   /// No description provided for @previewLargeReadOnly.
   ///
   /// In en, this message translates to:

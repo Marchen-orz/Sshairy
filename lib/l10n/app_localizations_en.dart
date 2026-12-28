@@ -1568,6 +1568,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get previewImageError => 'Could not decode image.';
 
   @override
+  String get previewImageTooLarge => 'Images larger than 16 MiB cannot be previewed in-app.';
+
+  @override
+  String get previewMarkdownTooLarge => 'Markdown files larger than 256 KiB cannot be rendered in preview.';
+
+  @override
   String previewLargeReadOnly(String shown, String total) {
     return 'Read-only preview ($shown of $total)';
   }

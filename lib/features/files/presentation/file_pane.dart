@@ -146,18 +146,29 @@ class _FilePaneState extends ConsumerState<FilePane> {
     if (e.browsable) return b.enter(e);
     if (e.kind != FileKind.file || b.location != null) return;
     final path = b.pathOf(e);
+    final host = b.host;
     final preferred = ref.read(editorAppsProvider).defaultForFile(e.name);
     final fs = b.fs;
-    final id = b.host == null ? path : (b.host!.id, path);
-    if (fs != null && isPreviewableImageFile(e.name) && preferred.isSystem) {
-      await _openImagePreview(e.name, path, fs, id);
+    final id = host == null ? path : (host.id, path);
+    if (isPreviewableImageFile(e.name) && preferred.isBuiltIn) {
+      if ((e.size ?? 0) > maxImagePreviewBytes) {
+        await _openPath(e.name, path, host, app: const OpenWithApp.system());
+      } else if (fs != null) {
+        await _openImagePreview(
+          e.name,
+          path,
+          fs,
+          id,
+          fallbackToSystem: () => _openPath(e.name, path, host, app: const OpenWithApp.system()),
+        );
+      }
       return;
     }
     if (fs != null && isCommonTextFile(e.name) && (e.size ?? 0) > maxTextEditorBytes && preferred.isBuiltIn) {
-      await _openLargePreview(e.name, path, fs, id);
+      await _openLargePreview(e.name, path, host, fs, id);
       return;
     }
-    await _openPath(e.name, path, b.host);
+    await _openPath(e.name, path, host);
   }
 
   Future<void> _preview(FileEntry e) async {
@@ -171,7 +182,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
       return;
     }
     if ((e.size ?? 0) > maxTextEditorBytes) {
-      if (fs != null) await _openLargePreview(e.name, path, fs, id);
+      if (fs != null) await _openLargePreview(e.name, path, host, fs, id);
       return;
     }
     if (host != null) {
@@ -184,7 +195,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
       });
       if (result case Err(:final error)) {
         if (error.code == 'textTooLarge' && fs != null) {
-          await _openLargePreview(e.name, path, fs, id);
+          await _openLargePreview(e.name, path, host, fs, id);
         } else if (mounted) {
           _toast(fileErrorCode(l, error.code));
         }
@@ -208,7 +219,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
       }
     } on OpFailure catch (error) {
       if (error.code == 'textTooLarge' && fs != null) {
-        await _openLargePreview(e.name, path, fs, id);
+        await _openLargePreview(e.name, path, host, fs, id);
       } else if (mounted) {
         _report(error);
       }
@@ -219,11 +230,23 @@ class _FilePaneState extends ConsumerState<FilePane> {
     }
   }
 
-  Future<void> _openImagePreview(String name, String path, FileSystem fs, Object id) async {
+  Future<void> _openImagePreview(
+    String name,
+    String path,
+    FileSystem fs,
+    Object id, {
+    Future<void> Function()? fallbackToSystem,
+  }) async {
     if (revealImagePreview(id) || !_previewing.add(('image', id))) return;
     try {
       final bytes = await readImagePreviewBytes(fs, path);
       if (mounted) await showImagePreview(context, id: id, name: name, bytes: bytes);
+    } on OpFailure catch (error) {
+      if (error.code == 'imageTooLarge' && fallbackToSystem != null) {
+        await fallbackToSystem();
+      } else if (mounted) {
+        _report(error);
+      }
     } on Object catch (error) {
       if (mounted) _report(error);
     } finally {
@@ -231,8 +254,9 @@ class _FilePaneState extends ConsumerState<FilePane> {
     }
   }
 
-  Future<void> _openLargePreview(String name, String path, FileSystem fs, Object id) async {
+  Future<void> _openLargePreview(String name, String path, Host? host, FileSystem fs, Object id) async {
     if (revealLargeTextPreview(id) || !_previewing.add(('text', id))) return;
+    final fileSystems = ref.read(fileSystemsProvider);
     try {
       final initial = await readTextPreviewSlice(fs, path);
       if (mounted) {
@@ -241,7 +265,16 @@ class _FilePaneState extends ConsumerState<FilePane> {
           id: id,
           name: name,
           initial: initial,
-          loadSlice: (slice) => readTextPreviewSlice(b.fs ?? fs, path, slice: slice),
+          loadSlice: (slice) async {
+            if (host == null) return readTextPreviewSlice(localFiles, path, slice: slice);
+            fileSystems.remember(host);
+            final handle = await fileSystems.acquire(host.id, const NoPrompts());
+            try {
+              return await readTextPreviewSlice(handle.fs, path, slice: slice);
+            } finally {
+              handle.release();
+            }
+          },
         );
       }
     } on Object catch (error) {
@@ -266,6 +299,20 @@ class _FilePaneState extends ConsumerState<FilePane> {
 
   Future<void> _openPath(String name, String path, Host? host, {OpenWithApp? app}) async {
     final preferred = app ?? ref.read(editorAppsProvider).defaultForFile(name);
+    if (preferred.isBuiltIn && isPreviewableImageFile(name)) {
+      final fs = b.fs;
+      final id = host == null ? path : (host.id, path);
+      if (fs != null) {
+        await _openImagePreview(
+          name,
+          path,
+          fs,
+          id,
+          fallbackToSystem: app == null ? () => _openPath(name, path, host, app: const OpenWithApp.system()) : null,
+        );
+      }
+      return;
+    }
     if (host != null) {
       final edits = ref.read(editsProvider.notifier);
       final id = (host.id, path);
@@ -584,7 +631,14 @@ class _FilePaneState extends ConsumerState<FilePane> {
     switch (event.logicalKey) {
       case LogicalKeyboardKey.enter when sel.length == 1:
         _open(sel.single);
-      case LogicalKeyboardKey.space when sel.length == 1 && sel.single.kind == FileKind.file && b.location == null && !ctrl && !keys.isAltPressed:
+      case LogicalKeyboardKey.space
+          when event is KeyDownEvent &&
+              _typed.isEmpty &&
+              sel.length == 1 &&
+              sel.single.kind == FileKind.file &&
+              b.location == null &&
+              !ctrl &&
+              !keys.isAltPressed:
         unawaited(_preview(sel.single));
       case LogicalKeyboardKey.backspace:
         b.up();
@@ -606,7 +660,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
         b.clearSelection();
       default:
         final ch = event.character;
-        if (ctrl || keys.isAltPressed || ch == null || ch.trim().isEmpty || ch.codeUnitAt(0) < 32) {
+        if (ctrl || keys.isAltPressed || ch == null || (ch.trim().isEmpty && _typed.isEmpty) || ch.codeUnitAt(0) < 32) {
           return KeyEventResult.ignored;
         }
         // Typing jumps to the first name that starts with what was typed in the last moment.

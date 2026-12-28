@@ -1501,6 +1501,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get previewImageError => '无法解码图片。';
 
   @override
+  String get previewImageTooLarge => '超过 16 MiB 的图片不支持内置预览。';
+
+  @override
+  String get previewMarkdownTooLarge => '超过 256 KiB 的 Markdown 文件不支持渲染预览。';
+
+  @override
   String previewLargeReadOnly(String shown, String total) {
     return '只读预览（已加载 $shown / 共 $total）';
   }

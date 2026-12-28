@@ -476,6 +476,8 @@
   "previewHead": "头部",
   "previewTail": "尾部",
   "previewImageError": "无法解码图片。",
+  "previewImageTooLarge": "超过 16 MiB 的图片不支持内置预览。",
+  "previewMarkdownTooLarge": "超过 256 KiB 的 Markdown 文件不支持渲染预览。",
   "previewLargeReadOnly": "只读预览（已加载 {shown} / 共 {total}）",
   "editBusy": "此文件正在编辑或同步。",
   "editSyncPending": "已保存到草稿，等待上传。",

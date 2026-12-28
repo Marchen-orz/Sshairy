@@ -433,7 +433,10 @@ class _TextEditorState extends State<_TextEditor> {
                 _tool(
                   _previewMarkdown ? l.editFile : l.previewFile,
                   _previewMarkdown ? AppIcons.edit_outlined : AppIcons.visibility_outlined,
-                  () => setState(() => _previewMarkdown = !_previewMarkdown),
+                  () {
+                    setState(() => _previewMarkdown = !_previewMarkdown);
+                    if (!_previewMarkdown) _editorFocus.requestFocus();
+                  },
                   key: const ValueKey('text-editor-md-toggle'),
                 ),
               if (!_previewMarkdown) ...[
@@ -450,58 +453,68 @@ class _TextEditorState extends State<_TextEditor> {
           divider,
           if (_showFind && !_previewMarkdown) ...[_findBar(l), divider],
           Expanded(
-            child: _previewMarkdown
-                ? ListenableBuilder(
+            child: IndexedStack(
+              index: _previewMarkdown ? 1 : 0,
+              children: [
+                ExcludeFocus(
+                  excluding: _previewMarkdown,
+                  child: LayoutBuilder(
+                    builder: (context, _) => Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ColoredBox(
+                          color: scheme.surfaceContainerLow,
+                          child: _LineGutter(
+                            text: _text,
+                            scroll: _scroll,
+                            style: textStyle.copyWith(color: scheme.onSurfaceVariant),
+                            current: textStyle.copyWith(color: scheme.onSurface),
+                            lineStarts: () => _lineStarts,
+                            lineOf: _lineOf,
+                            editor: () => _editorFocus.context?.findAncestorStateOfType<EditableTextState>(),
+                          ),
+                        ),
+                        Expanded(
+                          child: CallbackShortcuts(
+                            bindings: {const SingleActivator(LogicalKeyboardKey.tab): _indent},
+                            child: TextField(
+                              controller: _text,
+                              focusNode: _editorFocus,
+                              scrollController: _scroll,
+                              autofocus: true,
+                              readOnly: _saving,
+                              expands: true,
+                              maxLines: null,
+                              textAlignVertical: TextAlignVertical.top,
+                              style: textStyle,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              // The theme's outlined field border and fill do not belong on a full-window editor.
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                filled: false,
+                                isCollapsed: true,
+                                contentPadding: EdgeInsets.fromLTRB(Space.sm, Space.xs, Space.sm, Space.xs),
+                              ),
+                              onChanged: _textChanged,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_previewMarkdown)
+                  ListenableBuilder(
                     listenable: _text,
                     builder: (context, _) => MarkdownPreview(_text.text),
                   )
-                : LayoutBuilder(
-              builder: (context, _) => Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ColoredBox(
-                    color: scheme.surfaceContainerLow,
-                    child: _LineGutter(
-                      text: _text,
-                      scroll: _scroll,
-                      style: textStyle.copyWith(color: scheme.onSurfaceVariant),
-                      current: textStyle.copyWith(color: scheme.onSurface),
-                      lineStarts: () => _lineStarts,
-                      lineOf: _lineOf,
-                      editor: () => _editorFocus.context?.findAncestorStateOfType<EditableTextState>(),
-                    ),
-                  ),
-                  Expanded(
-                    child: CallbackShortcuts(
-                      bindings: {const SingleActivator(LogicalKeyboardKey.tab): _indent},
-                      child: TextField(
-                        controller: _text,
-                        focusNode: _editorFocus,
-                        scrollController: _scroll,
-                        autofocus: true,
-                        readOnly: _saving,
-                        expands: true,
-                        maxLines: null,
-                        textAlignVertical: TextAlignVertical.top,
-                        style: textStyle,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        // The theme's outlined field border and fill do not belong on a full-window editor.
-                        decoration: const InputDecoration(
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          filled: false,
-                          isCollapsed: true,
-                          contentPadding: EdgeInsets.fromLTRB(Space.sm, Space.xs, Space.sm, Space.xs),
-                        ),
-                        onChanged: _textChanged,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                else
+                  const SizedBox.shrink(),
+              ],
             ),
           ),
           divider,

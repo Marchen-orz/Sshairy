@@ -5,6 +5,7 @@ import '../../../foundation/file_system.dart';
 import 'file_ops.dart';
 
 const maxImagePreviewBytes = 16 * 1024 * 1024;
+const maxMarkdownPreviewBytes = 256 * 1024;
 const largeTextPreviewChunkBytes = 256 * 1024;
 
 /// Which end of a large file is currently loaded into the read-only preview.
@@ -103,16 +104,61 @@ Uint8List _trimUtf8Boundaries(Uint8List bytes, {required bool trimStart, require
   return start == 0 && end == bytes.length ? bytes : Uint8List.sublistView(bytes, start, end);
 }
 
+/// Splits [source] into viewport-friendly chunks around [targetChars] without breaking fenced code blocks.
+List<String> splitMarkdownBlocks(String source, {int targetChars = 2048}) {
+  if (source.isEmpty) return const [];
+  if (source.length <= targetChars) return [source];
+
+  final lines = source.split('\n');
+  final blocks = <String>[];
+  final buffer = StringBuffer();
+  String? fence;
+
+  void flush() {
+    if (buffer.isEmpty) return;
+    blocks.add(buffer.toString());
+    buffer.clear();
+  }
+
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    final trimmed = line.trimLeft();
+    final fenceMatch = RegExp(r'^(`{3,}|~{3,})').firstMatch(trimmed);
+    if (fenceMatch != null) {
+      final marker = fenceMatch.group(1)!;
+      if (fence == null) {
+        fence = marker;
+      } else if (marker[0] == fence[0] && marker.length >= fence.length && trimmed.substring(marker.length).trim().isEmpty) {
+        fence = null;
+      }
+    }
+
+    final isHeading = fence == null && RegExp(r'^#{1,6}\s+').hasMatch(trimmed);
+    if (fence == null && buffer.length >= targetChars) {
+      if (trimmed.isEmpty) {
+        flush();
+        continue;
+      }
+      if (isHeading) flush();
+    }
+
+    if (buffer.isNotEmpty) buffer.write('\n');
+    buffer.write(line);
+  }
+  flush();
+  return blocks;
+}
+
 /// Reads an image file into memory up to [maxBytes] for in-app preview.
 Future<Uint8List> readImagePreviewBytes(FileSystem fs, String path, {int maxBytes = maxImagePreviewBytes}) async {
   final entry = await fs.stat(path);
   if (entry == null) throw const FsError(FsFailure.notFound);
   if (entry.kind != FileKind.file) throw const OpFailure('notAFile');
-  if ((entry.size ?? 0) > maxBytes) throw const OpFailure('tooLarge');
+  if ((entry.size ?? 0) > maxBytes) throw const OpFailure('imageTooLarge');
 
   final buffer = BytesBuilder(copy: false);
   await for (final chunk in fs.read(path)) {
-    if (buffer.length + chunk.length > maxBytes) throw const OpFailure('tooLarge');
+    if (buffer.length + chunk.length > maxBytes) throw const OpFailure('imageTooLarge');
     buffer.add(chunk);
   }
   return buffer.takeBytes();

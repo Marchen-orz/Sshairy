@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sshairy/design/floating_window.dart';
+import 'package:sshairy/features/files/adapters/markdown_preview.dart';
 import 'package:sshairy/features/files/application/file_ops.dart';
 import 'package:sshairy/features/files/application/file_preview.dart';
 import 'package:sshairy/features/files/domain/open_with.dart';
@@ -155,13 +156,45 @@ void main() {
     );
   });
 
+  test('EditorApps defaults previewable images to built-in and persists system overrides', () {
+    const apps = EditorApps();
+    expect(apps.defaultForFile('photo.png'), const OpenWithApp.builtIn());
+
+    final override = apps.withDefault('photo.png', const OpenWithApp.system());
+    expect(override.forFile('photo.png'), const OpenWithApp.system());
+    expect(override.defaultForFile('photo.png'), const OpenWithApp.system());
+
+    final roundTrip = EditorApps.fromJson(override.toJson().cast<String, dynamic>());
+    expect(roundTrip.defaultForFile('photo.png'), const OpenWithApp.system());
+
+    final restored = roundTrip.withDefault('photo.png', const OpenWithApp.builtIn());
+    expect(restored.isEmpty, isTrue);
+    expect(restored.defaultForFile('photo.png'), const OpenWithApp.builtIn());
+  });
+
+  test('splitMarkdownBlocks chunks long documents without splitting fenced code blocks', () {
+    final codeBody = List.filled(40, 'print("hello world line");').join('\n');
+    final source = '# Section 1\n\n${'a' * 1200}\n\n```dart\n$codeBody\n```\n\n# Section 2\n\n${'b' * 1200}';
+    final blocks = splitMarkdownBlocks(source, targetChars: 1000);
+    expect(blocks.length, greaterThanOrEqualTo(3));
+    expect(blocks.any((b) => b.contains('```dart') && b.contains('print("hello world line");\n```')), isTrue);
+    expect(blocks.any((b) => b.contains('# Section 2')), isTrue);
+  });
+
   test('readImagePreviewBytes loads within cap and rejects oversized images', () async {
     final fs = _MemoryFs({'/ok.png': _onePixelPng, '/huge.png': Uint8List(32)});
     expect(await readImagePreviewBytes(fs, '/ok.png', maxBytes: 1024), _onePixelPng);
     await expectLater(
       readImagePreviewBytes(fs, '/huge.png', maxBytes: 16),
-      throwsA(isA<OpFailure>().having((e) => e.code, 'code', 'tooLarge')),
+      throwsA(isA<OpFailure>().having((e) => e.code, 'code', 'imageTooLarge')),
     );
+  });
+
+  testWidgets('MarkdownPreview rejects oversized documents cleanly', (tester) async {
+    final big = 'a' * (maxMarkdownPreviewBytes + 1);
+    await tester.pumpWidget(_hostApp((_) => MarkdownPreview(big)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('256 KiB'), findsOneWidget);
   });
 
   testWidgets('text editor toggles rendered Markdown preview for .md files only', (tester) async {
@@ -204,10 +237,13 @@ void main() {
     final toggle = find.byKey(const ValueKey('text-editor-md-toggle'));
     expect(toggle, findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
+    final editorStateBefore = tester.state<EditableTextState>(find.byType(EditableText));
+    final scrollController = tester.widget<TextField>(find.byType(TextField)).scrollController!;
 
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
+    expect(find.byType(TextField, skipOffstage: false), findsOneWidget);
     expect(find.textContaining('Hello Markdown'), findsOneWidget);
     expect(find.textContaining('Body text'), findsOneWidget);
 
@@ -215,6 +251,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '# Hello Markdown\n\nBody text');
+    expect(identical(tester.state<EditableTextState>(find.byType(EditableText)), editorStateBefore), isTrue);
+    expect(identical(tester.widget<TextField>(find.byType(TextField)).scrollController, scrollController), isTrue);
 
     final closeLabel = AppLocalizations.of(tester.element(toggle)).close;
     await tester.tap(find.byTooltip(closeLabel));
