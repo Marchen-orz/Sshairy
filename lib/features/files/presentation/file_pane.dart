@@ -917,6 +917,20 @@ class _FilePaneState extends ConsumerState<FilePane> {
   /// Bookmarks belong to a saved host or this computer; a phone's folders have no stable owner to keep them under.
   String? get _bookmarkKey => b.local ? Bookmarks.local : b.host?.id.value;
 
+  Future<void> _addBookmark(String key, String path) async {
+    final bookmarks = ref.read(bookmarksProvider.notifier);
+    final name = await showAppDialog<String>(
+      context: context,
+      builder: (_) => TextPromptDialog(title: l.addBookmark, hint: l.bookmarkAliasHint),
+    );
+    if (name == null || !mounted) return;
+    try {
+      await bookmarks.toggle(key, path, alias: name);
+    } on Object catch (error) {
+      if (mounted) _report(error);
+    }
+  }
+
   Future<void> _editBookmarkAlias(String key, String path) async {
     final bookmarks = ref.read(bookmarksProvider.notifier);
     final name = await showAppDialog<String>(
@@ -968,7 +982,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
       onSelected: (run) => run(),
       items: () => [
         AppMenuItem(
-          value: () => unawaited(bookmarks.toggle(key, b.path)),
+          value: () => unawaited(marked ? bookmarks.toggle(key, b.path) : _addBookmark(key, b.path)),
           label: marked ? l.removeBookmark : l.addBookmark,
           icon: marked ? AppIcons.bookmark_remove_outlined : AppIcons.bookmark_add_outlined,
           enabled: marked || paths.length < Bookmarks.maxPerHost,
