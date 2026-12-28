@@ -136,8 +136,13 @@ class _HostFormState extends ConsumerState<HostForm> {
     super.dispose();
   }
 
+  /// A login by key or agent alone hides the password field, which then neither blocks saving nor is saved.
+  bool get _usesPassword => _connection.currentState?.usesPassword ?? true;
+
+  bool get _blocked => _saving || _missing || (_usesPassword && (_loadingPassword || _passwordError));
+
   Future<void> _save() async {
-    if (_saving || _missing || _loadingPassword || _passwordError || !_form.currentState!.validate()) return;
+    if (_blocked || !_form.currentState!.validate()) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _saving = true;
@@ -150,8 +155,9 @@ class _HostFormState extends ConsumerState<HostForm> {
     final credentials = ref.read(hostPasswordEditorProvider);
     final id = _id;
     final generation = _passwordLoad;
-    final remove = _removePassword;
-    final password = _passwordDirty && _password.text.isNotEmpty ? Secret(_password.text) : null;
+    final usesPassword = _usesPassword;
+    final remove = usesPassword && _removePassword;
+    final password = usesPassword && _passwordDirty && _password.text.isNotEmpty ? Secret(_password.text) : null;
     var metadataSaved = false;
     try {
       final committedRevision = await hosts.saveWithRevision(
@@ -382,6 +388,7 @@ class _HostFormState extends ConsumerState<HostForm> {
                         self: _id,
                         fresh: old == null,
                         passwordField: _passwordField(l),
+                        onLoginChanged: () => setState(() {}),
                       ),
                     ],
                   ),
@@ -390,7 +397,7 @@ class _HostFormState extends ConsumerState<HostForm> {
             ),
             FormFooter(
               onSave: _save,
-              saving: _saving || _missing || _loadingPassword || _passwordError,
+              saving: _blocked,
               error: _missing ? l.fwErrHost : _error,
             ),
           ],

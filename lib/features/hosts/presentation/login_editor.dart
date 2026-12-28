@@ -21,10 +21,11 @@ enum _AuthMode { password, key, keyPassword, agent }
 /// Username and the way to authenticate it: shared by hosts, groups, defaults and identities. Host passwords are
 /// edited separately in the host form; passphrases are asked for when needed.
 class LoginEditor extends ConsumerStatefulWidget {
-  const LoginEditor({super.key, this.initial, this.enabled = true});
+  const LoginEditor({super.key, this.initial, this.enabled = true, this.onModeChanged});
 
   final Login? initial;
   final bool enabled;
+  final VoidCallback? onModeChanged;
 
   @override
   ConsumerState<LoginEditor> createState() => LoginEditorState();
@@ -51,6 +52,8 @@ class LoginEditorState extends ConsumerState<LoginEditor> {
     _keyPath.dispose();
     super.dispose();
   }
+
+  bool get usesPassword => _mode == _AuthMode.password || _mode == _AuthMode.keyPassword;
 
   /// What the fields describe; the caller validates the form first.
   Login get value {
@@ -109,7 +112,12 @@ class LoginEditorState extends ConsumerState<LoginEditor> {
             AppOption(_AuthMode.keyPassword, l.keyThenPassword),
             AppOption(_AuthMode.agent, l.sshAgent),
           ],
-          onChanged: enabled ? (v) => setState(() => _mode = v) : null,
+          onChanged: enabled
+              ? (v) {
+                  setState(() => _mode = v);
+                  widget.onModeChanged?.call();
+                }
+              : null,
         ),
         if (_mode == _AuthMode.key || _mode == _AuthMode.keyPassword) ...[
           formGap,

@@ -63,6 +63,7 @@ class ConnectionEditor extends ConsumerStatefulWidget {
     this.fresh = false,
     this.loginOptional = false,
     this.passwordField,
+    this.onLoginChanged,
   });
 
   final ConnectionOverrides initial;
@@ -79,8 +80,11 @@ class ConnectionEditor extends ConsumerStatefulWidget {
   /// A group or the defaults may leave the login unset; a host needs one from somewhere.
   final bool loginOptional;
 
-  /// Host-owned password editing stays independent of inherited/shared login metadata.
+  /// Host-owned password editing, shown while the login in effect uses a password.
   final Widget? passwordField;
+
+  /// The login in effect may have changed, and with it [ConnectionEditorState.usesPassword].
+  final VoidCallback? onLoginChanged;
 
   @override
   ConsumerState<ConnectionEditor> createState() => ConnectionEditorState();
@@ -114,6 +118,24 @@ class ConnectionEditorState extends ConsumerState<ConnectionEditor> {
   late bool _legacy = widget.initial.legacy.value ?? _inherited.legacy;
 
   Login? _loginOf(Authentication? selected) => selected == null ? null : ref.read(hostLibraryProvider).login(selected);
+
+  /// Whether the login in effect, own, inherited or an identity's, signs in with a password.
+  bool get usesPassword {
+    if (!_loginLinked && _identityId == null) {
+      if (_login.currentState case final editor?) return editor.usesPassword;
+    }
+    final login = _loginLinked
+        ? _loginOf(_inherited.authentication)
+        : _identityId == null
+        ? _loginSeed
+        : _loginOf(Authentication.identity(_identityId!));
+    return login?.policy.usesPassword ?? true;
+  }
+
+  void _changeLogin(VoidCallback change) {
+    setState(change);
+    widget.onLoginChanged?.call();
+  }
 
   @override
   void dispose() {
@@ -195,7 +217,7 @@ class ConnectionEditorState extends ConsumerState<ConnectionEditor> {
             ],
             onChanged: _loginLinked
                 ? null
-                : (id) => setState(() {
+                : (id) => _changeLogin(() {
                     if (id == null && _identityId != null) {
                       _loginSeed = _loginOf(Authentication.identity(_identityId!));
                     }
@@ -303,7 +325,7 @@ class ConnectionEditorState extends ConsumerState<ConnectionEditor> {
           linked: _loginLinked,
           canLink: _canLinkLogin,
           source: sourceName('authentication'),
-          onChanged: (linked) => setState(() {
+          onChanged: (linked) => _changeLogin(() {
             _loginLinked = linked;
             if (!linked) _unlinkLogin();
           }),
@@ -319,12 +341,12 @@ class ConnectionEditorState extends ConsumerState<ConnectionEditor> {
                         initial: inheritedLogin,
                         enabled: false,
                       )
-                    : LoginEditor(key: _login, initial: _loginSeed),
+                    : LoginEditor(key: _login, initial: _loginSeed, onModeChanged: () => _changeLogin(() {})),
               ],
             ],
           ),
         ),
-        if (widget.passwordField != null) ...[formGap, widget.passwordField!],
+        if (widget.passwordField != null && usesPassword) ...[formGap, widget.passwordField!],
         formGap,
         route,
       ],
