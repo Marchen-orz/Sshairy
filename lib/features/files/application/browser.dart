@@ -411,11 +411,13 @@ class FileBrowser extends ChangeNotifier {
     selected = {name.trim()};
   });
 
-  Future<Object?> rename(FileEntry e, String name) => _op(() async {
+  /// Renames [e] of folder [from], whatever the pane shows by now.
+  Future<Object?> rename(FileEntry e, String name, {required String from}) => _op(() async {
     if (badName(name, style) != null) throw const OpFailure('badName');
     if (name.trim() == e.name) return;
-    await fs!.rename(pathOf(e), style.join(path, name.trim()));
-    selected = {name.trim()};
+    await fs!.rename(style.join(from, e.name), style.join(from, name.trim()));
+    if (path == from) selected = {name.trim()};
+    _changedFolder(from);
   });
 
   /// Moves [items] of folder [from] into [targetDir] using same-filesystem renames. The pane may show another
@@ -450,7 +452,8 @@ class FileBrowser extends ChangeNotifier {
     }
   });
 
-  Future<Object?> chmod(FileEntry e, int mode) => _op(() => fs!.chmod(pathOf(e), mode));
+  Future<Object?> chmod(FileEntry e, int mode, {required String from}) =>
+      _op(() => fs!.chmod(style.join(from, e.name), mode));
 
   Future<Object?> _op(Future<void> Function() run) async {
     if (!ready) return const FsError(FsFailure.lost);

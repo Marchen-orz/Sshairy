@@ -32,6 +32,7 @@ class _FakeFs implements FileSystem {
   final Set<String> existingPaths;
   final List<(String from, String to)> renames = [];
   final List<String> deletes = [];
+  final List<String> chmods = [];
 
   /// Holds every rename and delete while set.
   Completer<void>? gate;
@@ -81,7 +82,7 @@ class _FakeFs implements FileSystem {
   Future<void> rmdir(String path) => throw UnimplementedError();
 
   @override
-  Future<void> chmod(String path, int mode) => throw UnimplementedError();
+  Future<void> chmod(String path, int mode) async => chmods.add(path);
 
   @override
   Stream<Uint8List> read(String path, {int offset = 0}) => const Stream.empty();
@@ -307,6 +308,9 @@ void main() {
     fs.gate!.complete();
     expect(await deleting, isNull);
     expect(fs.deletes, ['/dest/app.js', '/dest/index.html']);
+
+    expect(await browser.chmod(app, 0x1ed, from: '/work'), isNull);
+    expect(fs.chmods, ['/work/app.js']);
   });
 
   Future<void> pump(WidgetTester tester, ProviderContainer scope, Widget child) async {
@@ -354,6 +358,25 @@ void main() {
     await tester.tap(find.text('Delete').last);
     await tester.pumpAndSettle();
     expect(fs.deletes, ['/work/index.html']);
+  });
+
+  testWidgets('rename keeps to the folder it was asked in when the pane moves on under the dialog', (tester) async {
+    final (scope, browser, fs) = setUpBrowser({
+      '/work': const [index],
+      '/live': const [index],
+    }, '/work');
+    await pump(tester, scope, FilePane(browser: browser));
+    await tester.tap(find.text('index.html'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+    await tester.pumpAndSettle();
+    await browser.go('/live');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'home.html');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(fs.renames, [('/work/index.html', '/work/home.html')]);
+    expect(browser.selected, isEmpty);
   });
 
   testWidgets('a drop on a row asks first, updates the tree, and can stop asking', (tester) async {

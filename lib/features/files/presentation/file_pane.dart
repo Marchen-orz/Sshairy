@@ -402,10 +402,10 @@ class _FilePaneState extends ConsumerState<FilePane> {
     }
   }
 
-  Future<void> _downloadTo(List<FileEntry> items) async {
+  Future<void> _downloadTo(FileDrag picked) async {
     final dir = await pickDirectory();
-    if (dir == null || items.isEmpty) return;
-    _report(queueCopy(_transfers, b, [for (final e in items) b.pathOf(e)], null, dir));
+    if (dir == null || picked.entries.isEmpty) return;
+    _report(queueCopy(_transfers, b, picked.paths, null, dir));
   }
 
   Future<void> _uploadPicked() async {
@@ -425,12 +425,12 @@ class _FilePaneState extends ConsumerState<FilePane> {
     if (name != null && name.trim().isNotEmpty) _report(await b.mkdir(name));
   }
 
-  Future<void> _rename(FileEntry e) async {
+  Future<void> _rename(FileEntry e, String dir) async {
     final name = await showAppDialog<String>(
       context: context,
       builder: (_) => TextPromptDialog(title: l.rename, initial: e.name),
     );
-    if (name != null && name.trim().isNotEmpty) _report(await b.rename(e, name));
+    if (name != null && name.trim().isNotEmpty) _report(await b.rename(e, name, from: dir));
   }
 
   Future<void> _delete(FileDrag picked) async {
@@ -463,9 +463,9 @@ class _FilePaneState extends ConsumerState<FilePane> {
     if (ok ?? false) _report(await b.delete(items, from: picked.dir));
   }
 
-  Future<void> _chmod(FileEntry e) async {
+  Future<void> _chmod(FileEntry e, String dir) async {
     final mode = await showAppDialog<int>(context: context, builder: (_) => _ModeDialog(e.name, e.mode ?? 0));
-    if (mode != null) _report(await b.chmod(e, mode));
+    if (mode != null) _report(await b.chmod(e, mode, from: dir));
   }
 
   Future<void> _menu(Offset at, FileEntry? clicked) async {
@@ -500,10 +500,10 @@ class _FilePaneState extends ConsumerState<FilePane> {
               item(l.sendTo(_paneName(to)), AppIcons.swap_horiz, () => _send(picked, to)),
             if (!others.any((o) => o.ready)) item(l.sendToOther, AppIcons.swap_horiz, null),
           ] else if (!b.local)
-            item(l.downloadTo, AppIcons.download_outlined, () => _downloadTo(items)),
-          if (single != null) item(l.rename, AppIcons.drive_file_rename_outline, () => _rename(single)),
+            item(l.downloadTo, AppIcons.download_outlined, () => _downloadTo(picked)),
+          if (single != null) item(l.rename, AppIcons.drive_file_rename_outline, () => _rename(single, picked.dir)),
           if (single != null && fs != null && fs.canChmod && single.mode != null)
-            item(l.permissions, AppIcons.lock_outline, () => _chmod(single)),
+            item(l.permissions, AppIcons.lock_outline, () => _chmod(single, picked.dir)),
           item(
             l.copyPath,
             AppIcons.content_copy,
@@ -573,7 +573,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
       case LogicalKeyboardKey.backspace:
         b.up();
       case LogicalKeyboardKey.f2 when sel.length == 1:
-        _rename(sel.single);
+        _rename(sel.single, b.path);
       case LogicalKeyboardKey.f5:
         b.refresh();
       case LogicalKeyboardKey.delete when sel.isNotEmpty:

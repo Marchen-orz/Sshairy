@@ -23,19 +23,11 @@ import '../application/file_ops.dart';
 import '../application/file_systems.dart';
 import '../application/transfers.dart';
 import '../domain/transfer.dart';
-import 'file_pane.dart' show queueCopy;
+import 'file_pane.dart' show FileDrag, dropFiles;
 import 'file_text.dart';
 import 'transfers_panel.dart' show TransferRow;
 
 const _maxInlineEditBytes = 512 * 1024;
-
-/// An entry long-pressed out of a pane.
-class _Drag {
-  const _Drag(this.from, this.entry, this.path);
-  final FileBrowser from;
-  final FileEntry entry;
-  final String path;
-}
 
 /// Two panes on a phone (docs/MOBILE.md §3.3): side by side when turned, stacked or side by side upright, and
 /// compact while upright. Each pane picks its own place; an entry dropped on the other pane is copied into its folder.
@@ -149,8 +141,8 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
     if (place is Host) unawaited(b.open(place, DialogPrompts(context)));
   }
 
-  void _copy(_Drag drag, FileBrowser to) =>
-      _report(queueCopy(ref.read(transfersProvider.notifier), drag.from, [drag.path], to, to.path));
+  Future<void> _copy(FileDrag drag, FileBrowser to) async =>
+      _report(await dropFiles(context, ref, drag, to, to.path));
 
   /// Whether a finished copy landed in the folder [b] lists.
   bool _shows(FileBrowser b, FileEnd end) =>
@@ -191,11 +183,12 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
     final picked = await pickUploadFileStreams();
     final fs = b.fs;
     if (picked.isEmpty || fs == null || !mounted) return;
+    final dir = b.path;
     await _run(() async {
       try {
         for (final file in picked) {
           if (!validCopyName(file.name, fs.style)) throw const OpFailure('badName');
-          await writeVerified(fs, fs.style.join(b.path, file.name), file.openRead(), expectedSize: file.size);
+          await writeVerified(fs, fs.style.join(dir, file.name), file.openRead(), expectedSize: file.size);
         }
         return null;
       } on FsError catch (e) {
@@ -233,9 +226,9 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
     if (name != null) await _run(() => b.mkdir(name));
   }
 
-  Future<void> _rename(FileBrowser b, FileEntry entry) async {
+  Future<void> _rename(FileBrowser b, FileEntry entry, String dir) async {
     final name = await _askName(AppLocalizations.of(context).rename, initial: entry.name);
-    if (name != null && name != entry.name) await _run(() => b.rename(entry, name));
+    if (name != null && name != entry.name) await _run(() => b.rename(entry, name, from: dir));
   }
 
   Future<void> _delete(FileBrowser b, FileEntry entry, String dir) async {
@@ -341,7 +334,7 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
                   unawaited(Clipboard.setData(ClipboardData(text: fullPath)));
                   _flash(l.linkCopied);
                 }),
-                action(AppIcons.drive_file_rename_outline, l.rename, () => unawaited(_rename(b, entry))),
+                action(AppIcons.drive_file_rename_outline, l.rename, () => unawaited(_rename(b, entry, dir))),
                 action(
                   AppIcons.delete_outline,
                   l.delete,
@@ -536,7 +529,7 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
       listenable: b,
       builder: (context, _) {
         final crumbs = b.ready && b.path.isNotEmpty ? b.style.crumbs(b.path) : const <(String, String)>[];
-        return DragTarget<_Drag>(
+        return DragTarget<FileDrag>(
           onWillAcceptWithDetails: (d) => d.data.from != b && b.ready,
           onAcceptWithDetails: (d) => _copy(d.data, b),
           builder: (context, candidates, _) => AnimatedContainer(
@@ -786,8 +779,8 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
         ),
       ),
     );
-    return LongPressDraggable<_Drag>(
-      data: _Drag(b, e, b.pathOf(e)),
+    return LongPressDraggable<FileDrag>(
+      data: FileDrag(b, [e]),
       onDragStarted: HapticFeedback.selectionClick,
       childWhenDragging: Opacity(opacity: .4, child: row),
       feedback: StyleTokens.of(context).layered

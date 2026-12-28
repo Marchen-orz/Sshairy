@@ -1737,6 +1737,11 @@ class _MobileMeTab extends ConsumerWidget {
             onChanged: (v) => unawaited(writer.set(SettingKeys.mobileKeepScreenOn, v)),
           ),
           _MobileSwitchRow(
+            title: l.confirmFileDrop,
+            value: settings.get(SettingKeys.confirmFileDrop),
+            onChanged: (v) => unawaited(writer.set(SettingKeys.confirmFileDrop, v)),
+          ),
+          _MobileSwitchRow(
             title: l.completionPopupDraggable,
             value: settings.get(SettingKeys.completionPopupDraggable),
             onChanged: (v) => unawaited(writer.set(SettingKeys.completionPopupDraggable, v)),
