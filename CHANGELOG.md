@@ -1,22 +1,41 @@
-# Sshairy 0.5.1
+# Sshairy 0.5.4
 
 <!-- zh -->
-可以为主机设置到期时间，临近到期时收到提醒。SSH 认证失败后，可直接重新输入密码或换一种认证方式。
+文件面板可以直接预览图片、Markdown 和大文件，也支持拖动移动文件。命令片段可以分组管理，目录书签可以取别名。
 
-## 主机到期
+## 文件预览与编辑
 
-- 主机表单新增到期时间，精确到秒，可手动输入或用日期选择器设置，默认无期限（`ffd387c`）。
-- 7 天内到期或已过期的主机，名称旁会显示剩余时间或「已过期」。列表上方汇总数量，点开可查看全部并进入编辑（`ffd387c`）。
-- 启动时如有这类主机，会自动打开到期列表（`ffd387c`）。
+- 在文件列表选中文件后按空格预览，再按一次关闭。支持图片、Markdown、超过 2 MiB 的文本，以及带颜色的日志（`96bb9e2`、`62f6a97`、`3130324`）。
+- Markdown 打开时先显示排版效果，点编辑进入源码（`d98bc9f`）。
+- 内置编辑器的上限从 512 KiB 提高到 2 MiB，桌面端编辑长文件时输入不再卡顿（`96bb9e2`、`62f6a97`）。
+- 在传输面板双击已下载的文件即可打开，图片和文本优先用内置窗口（`03c04b1`、`57de9e6`）。
 
-## SSH 连接
+## 文件管理
 
-- 认证失败后会弹出窗口，可重新输入密码，或改用私钥、私钥加密码、SSH Agent，无需先去编辑主机（`62bed83`）。
-- 勾选「记住」后，新的密码和认证方式只在认证成功后保存（`62bed83`）。
+- 可以把文件拖到子文件夹、路径栏或目录树中移动（`c5bd2ed`）。
+- 拖动移动或复制前会先确认，可勾选「不再显示」，也可在设置中重新打开（`2af25d1`、`b085b4e`）。
+- 拖动表头分界可调整列宽，双击恢复默认，重启后保留（`d98bc9f`）。
+- 目录书签可以设置别名，收藏目录时可直接填写（`f87a95d`、`5440cea`、`501bfad`）。
+
+## 命令片段
+
+- 片段按分组以树状显示，支持多级分组、全部展开或折叠，也可切回扁平列表（`6ef63ee`、`ffa8e12`）。
+- 可以新建子分组和解散分组，解散后其中的片段会上移一级（`3c75798`）。
+
+## 主机与手机端
+
+- 填写密钥文件的位置可以直接粘贴私钥内容，会自动识别是路径还是私钥（`217d420`、`eadbd10`）。
+- 手机端的编辑窗口改为居中显示，不再被键盘遮挡（`1215692`）。
+- 触屏上长按拖动时，终端文字按字符选择，不再按单词（`9edb31a`）。
 
 ## 修复
 
-- 修复 Linux 上无法正常拖动窗口的问题（`84157f0`）。
+- 修复部分服务器上文件面板无法跟随终端目录的问题（`8dae892`，#22）。
+- 移动、删除、重命名等操作进行中切换目录，不会再误操作其他目录的同名文件（`2af25d1`、`b085b4e`）。
+- 点击主机列表空白处可清除选中（`aecbabd`）。
+- 使用私钥登录时，不再显示多余的主机密码输入框（`3a48b96`）。
+
+感谢 [devil233-ui](https://github.com/devil233-ui) 贡献片段分组、拖动移动、文件预览和书签别名（#23、#24、#25、#26、#27）。
 
 ## 下载
 
@@ -27,26 +46,45 @@
 - iOS 提供未签名 IPA，需要自行签名后安装
 - HarmonyOS 提供未签名 ARM64 HAP，需要自行签名后安装
 
-[查看自 v0.5.0 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.5.0...v0.5.1)
+[查看自 v0.5.1 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.5.1...v0.5.4)
 <!-- /zh -->
 
 <!-- en -->
-Set an expiry time on a host and get reminded as it approaches. When SSH authentication fails, re-enter the password or switch methods on the spot.
+Preview images, Markdown and large files right in the file panel, and move files by dragging them. Snippets can be organized into groups, and folder bookmarks can have aliases.
 
-## Host expiry
+## File preview and editing
 
-- The host form has an expiry time, accurate to the second. Type it or use the date picker; hosts have no expiry by default (`ffd387c`).
-- Hosts that have expired or expire within 7 days show the time left or "Expired" next to their name. A line above the list counts them and opens the full list, where you can edit each host (`ffd387c`).
-- The expiry list opens at startup when any host needs attention (`ffd387c`).
+- Select a file and press Space to preview it, then Space again to close. Works with images, Markdown, text over 2 MiB, and colored logs (`96bb9e2`, `62f6a97`, `3130324`).
+- Markdown opens rendered. Choose Edit for the source (`d98bc9f`).
+- The built-in editor now takes files up to 2 MiB instead of 512 KiB, and typing in long files no longer lags on desktop (`96bb9e2`, `62f6a97`).
+- Double-click a finished download in the transfers panel to open it. Images and text use the built-in windows first (`03c04b1`, `57de9e6`).
 
-## SSH connections
+## File management
 
-- When authentication fails, a dialog lets you re-enter the password or switch to a private key, a key plus password, or the SSH agent, without editing the host first (`62bed83`).
-- With Remember checked, the new password and method are saved only after authentication succeeds (`62bed83`).
+- Drag files onto a subfolder, the path bar or the directory tree to move them (`c5bd2ed`).
+- Dragging to move or copy asks first. Check "Don't show again" to skip it, or turn it back on in Settings (`2af25d1`, `b085b4e`).
+- Drag a header border to resize a column, or double-click it for the default width. Widths are kept across restarts (`d98bc9f`).
+- Folder bookmarks can have an alias, which you can enter when adding the bookmark (`f87a95d`, `5440cea`, `501bfad`).
+
+## Snippets
+
+- Snippets appear in a tree of groups with multiple levels. Expand or collapse them all, or switch back to a flat list (`6ef63ee`, `ffa8e12`).
+- Create subgroups or dissolve a group, which moves its snippets up one level (`3c75798`).
+
+## Hosts and phones
+
+- Paste a private key where a key file is asked for. The field tells a key from a path by itself (`217d420`, `eadbd10`).
+- Edit windows on phones are centered and stay above the keyboard (`1215692`).
+- Touch and hold, then drag, to select terminal text by character instead of by word (`9edb31a`).
 
 ## Fixes
 
-- Fixed window dragging on Linux (`84157f0`).
+- Fixed the file panel not following the terminal directory on some servers (`8dae892`, #22).
+- Changing folders while a move, delete or rename is in progress no longer affects files with the same name elsewhere (`2af25d1`, `b085b4e`).
+- Click blank space in the host list to clear the selection (`aecbabd`).
+- The host password field is hidden when signing in with a private key (`3a48b96`).
+
+Thanks to [devil233-ui](https://github.com/devil233-ui) for snippet groups, drag to move, file previews and bookmark aliases (#23, #24, #25, #26, #27).
 
 ## Downloads
 
@@ -57,5 +95,5 @@ Set an expiry time on a host and get reminded as it approaches. When SSH authent
 - iOS has an unsigned IPA that you sign yourself before installing
 - HarmonyOS has an unsigned ARM64 HAP that you sign yourself before installing
 
-[View all commits since v0.5.0](https://github.com/Marchen-orz/sshairy/compare/v0.5.0...v0.5.1)
+[View all commits since v0.5.1](https://github.com/Marchen-orz/sshairy/compare/v0.5.1...v0.5.4)
 <!-- /en -->
