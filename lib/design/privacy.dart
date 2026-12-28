@@ -628,10 +628,14 @@ class PrivacyTextFormField extends StatefulWidget {
     this.onFieldSubmitted,
     this.onlyWhenSensitive = false,
     this.eyeButtonKey,
+    this.suffixButtons = 1,
   });
 
   final TextEditingController controller;
   final InputDecoration decoration;
+
+  /// How many buttons the decoration's suffix holds; the veil ends before them.
+  final int suffixButtons;
   final FormFieldValidator<String>? validator;
   final bool enabled;
   final bool autofocus;
@@ -745,7 +749,7 @@ class _PrivacyTextFormFieldState extends State<PrivacyTextFormField> {
     if (!active) return field;
 
     final leftInset = widget.decoration.prefixIcon != null ? 40.0 : 10.0;
-    final rightInset = (existingSuffix == null ? WorkspaceSize.control : WorkspaceSize.control * 2) + 4.0;
+    final rightInset = WorkspaceSize.control * (existingSuffix == null ? 1 : 1 + widget.suffixButtons) + 4.0;
     final desiredWidth = widget.controller.text.length * 7.2 + 6.0;
 
     return Stack(

@@ -14,6 +14,7 @@ import 'package:sshairy/features/credentials/application/credential_access.dart'
 import 'package:sshairy/features/hosts/api.dart';
 import 'package:sshairy/foundation/data_dir.dart';
 import 'package:sshairy/foundation/ids.dart';
+import 'package:sshairy/foundation/result.dart';
 import 'package:sshairy/foundation/secret.dart';
 import 'package:sshairy/l10n/app_localizations.dart';
 
@@ -113,12 +114,17 @@ void main() {
 
   testWidgets('a key pasted into the path field is imported, never kept as a path', (t) async {
     await t.runAsync(() => container.read(hostsProvider.notifier).save(host));
-    await show(t, const HostForm(host: host), clipboard: pem);
-    final path = find.widgetWithText(TextFormField, 'Private key file');
+    // The clipboard may hold something else by now: a keyboard also offers what was copied before.
+    await show(t, const HostForm(host: host), clipboard: 'something else');
+    final path = find.widgetWithText(TextFormField, 'Private key or file path');
     await t.enterText(path, pem);
     await t.pumpAndSettle();
     expect(t.widget<TextFormField>(path).controller!.text, isEmpty);
-    expect(find.text(pem.trim()), findsOneWidget);
+    final source = t
+        .widget<TextField>(find.widgetWithText(TextField, 'Private key or file path').last)
+        .controller!
+        .text;
+    expect(KeyCodec.inspect(source), KeyCodec.inspect(pem));
     await t.tap(find.text('Cancel').last);
     await t.pumpAndSettle();
     expect(container.read(keysProvider), isEmpty);
@@ -143,6 +149,36 @@ void main() {
     final key = await import(t);
     expect(find.text('${key.label} · ${key.algorithm}').hitTestable(), findsOneWidget);
     expect(focused(), isFalse);
+  });
+
+  test('line breaks lost on the way are put back', () {
+    final whole = pem.trim();
+    for (final text in [
+      whole.replaceAll('\n', ''),
+      whole.replaceAll('\n', ' '),
+      whole.replaceAll('\n', '\n    '),
+      'my key:\n$whole\nthanks',
+    ]) {
+      expect(KeyCodec.inspect(restorePrivateKey(text)), KeyCodec.inspect(pem));
+    }
+    expect(restorePrivateKey('\n$whole\n'), whole);
+    const encrypted =
+        '-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00112233445566778899AABBCCDDEEFF\n'
+        '\nABCDEF==\n-----END RSA PRIVATE KEY-----';
+    expect(restorePrivateKey(encrypted.replaceAll('\n', '')), encrypted);
+  });
+
+  test('a key is told from a path', () {
+    expect(holdsPrivateKey(pem), isTrue);
+    expect(holdsPrivateKey('PuTTY-User-Key-File-3: ssh-ed25519'), isTrue);
+    for (final path in ['~/.ssh/id_ed25519', '/storage/emulated/0/Download/PRIVATE KEY.pem', r'C:\keys\id.ppk']) {
+      expect(holdsPrivateKey(path), isFalse);
+    }
+  });
+
+  test('a PuTTY key is refused as unsupported, not looked for as a file', () async {
+    final result = await container.read(keysProvider.notifier).import('', 'PuTTY-User-Key-File-3: ssh-ed25519\nx');
+    expect((result as Err).error.code, 'keyUnsupported');
   });
 
   testWidgets('other clipboard text is not filled in', (t) async {

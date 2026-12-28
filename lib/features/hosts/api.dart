@@ -13,6 +13,6 @@ export 'presentation/host_expiry.dart'
         hostExpiryTone,
         showHostExpiryPicker;
 export 'presentation/form_parts.dart' show FormFooter, formGap, requiredField;
-export 'presentation/keys_panel.dart' show KeysPanel, holdsPrivateKey, pasteKey;
+export 'presentation/keys_panel.dart' show KeysPanel, pasteKey;
 export 'presentation/host_tree.dart' show HostTree;
 export 'presentation/proxy_panel.dart' show ProxyPanel;

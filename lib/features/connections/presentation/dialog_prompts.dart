@@ -11,7 +11,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../platform/file_drop.dart';
 import '../../../platform/local_paths.dart';
 import '../../credentials/api.dart';
-import '../../hosts/api.dart' show holdsPrivateKey, pasteKey;
+import '../../hosts/api.dart' show pasteKey;
 import '../adapters/known_hosts_file.dart';
 import '../domain/known_keys.dart';
 import '../domain/prompts.dart';
@@ -210,8 +210,8 @@ class _AuthRetryDialogState extends State<_AuthRetryDialog> {
     super.dispose();
   }
 
-  Future<void> _pasteKey() async {
-    final key = await pasteKey(context);
+  Future<void> _pasteKey([String? text]) async {
+    final key = await pasteKey(context, text);
     if (key != null && mounted) setState(() => _keyId = key.id);
   }
 
@@ -219,7 +219,7 @@ class _AuthRetryDialogState extends State<_AuthRetryDialog> {
   void _pathChanged(String text) {
     if (holdsPrivateKey(text)) {
       _keyPath.clear();
-      _pasteKey();
+      _pasteKey(text);
     }
     setState(() {});
   }
@@ -301,9 +301,10 @@ class _AuthRetryDialogState extends State<_AuthRetryDialog> {
                       PrivacyTextFormField(
                         key: const ValueKey('auth-retry-key-path'),
                         controller: _keyPath,
+                        suffixButtons: 2,
                         onChanged: _pathChanged,
                         decoration: InputDecoration(
-                          labelText: l.keyPath,
+                          labelText: l.keySource,
                           suffixIcon: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [

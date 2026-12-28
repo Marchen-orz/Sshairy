@@ -74,8 +74,8 @@ class KeysNotifier extends Notifier<List<SshKey>> {
   /// only when requested.
   Future<Result<SshKey>> import(String label, String pemOrPath, {Secret? passphrase, bool remember = false}) =>
       _change(() async {
-        var pem = pemOrPath.trim();
-        if (!pem.startsWith('-----')) {
+        var pem = restorePrivateKey(pemOrPath);
+        if (!pem.startsWith('-----') && !holdsPrivateKey(pem)) {
           try {
             pem = await File(_expandHome(unquoteWindowsPath(pem))).readAsString();
           } on Object catch (e) {

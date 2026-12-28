@@ -72,8 +72,8 @@ class LoginEditorState extends ConsumerState<LoginEditor> {
     );
   }
 
-  Future<void> _pasteKey() async {
-    final key = await pasteKey(context);
+  Future<void> _pasteKey([String? text]) async {
+    final key = await pasteKey(context, text);
     if (key != null && mounted) setState(() => _keyId = key.id);
   }
 
@@ -81,7 +81,7 @@ class LoginEditorState extends ConsumerState<LoginEditor> {
   void _pathChanged(String text) {
     if (!holdsPrivateKey(text)) return;
     _keyPath.clear();
-    _pasteKey();
+    _pasteKey(text);
   }
 
   @override
@@ -148,11 +148,12 @@ class LoginEditorState extends ConsumerState<LoginEditor> {
                   formGap,
                   PrivacyTextFormField(
                     controller: _keyPath,
+                    suffixButtons: 2,
                     enabled: enabled,
                     onChanged: _pathChanged,
                     validator: enabled ? (v) => requiredField(l, unquoteWindowsPath(v ?? '')) : null,
                     decoration: InputDecoration(
-                      labelText: l.keyPath,
+                      labelText: l.keySource,
                       suffixIcon: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [

@@ -16,18 +16,15 @@ import '../../credentials/api.dart';
 import '../adapters/key_file_picker.dart';
 import '../application/hosts.dart';
 
-/// Whether [text] is a private key itself rather than the path of one.
-bool holdsPrivateKey(String text) => text.contains('PRIVATE KEY-----');
-
-/// Opens the import dialog, filled with the private key on the clipboard when there is one. Null when cancelled.
-Future<SshKey?> pasteKey(BuildContext context) async {
-  final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+/// Opens the import dialog, filled with the private key in [text], or else on the clipboard. Null when cancelled.
+Future<SshKey?> pasteKey(BuildContext context, [String? text]) async {
+  final source = text ?? (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
   if (!context.mounted) return null;
   // Otherwise the field focused before takes the focus back afterwards, scrolling the form away from the key.
   FocusManager.instance.primaryFocus?.unfocus();
   return showAppDialog<SshKey>(
     context: context,
-    builder: (_) => _ImportDialog(pem: holdsPrivateKey(text) ? text.trim() : null),
+    builder: (_) => _ImportDialog(pem: holdsPrivateKey(source) ? restorePrivateKey(source) : null),
   );
 }
 
