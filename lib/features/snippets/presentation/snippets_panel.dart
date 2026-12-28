@@ -17,6 +17,7 @@ import '../../terminal/api.dart';
 import '../application/snippets.dart';
 import '../domain/key_sequence.dart';
 import '../domain/snippet.dart';
+import '../domain/snippet_tree.dart';
 import 'key_recording.dart';
 
 const _compact = VisualDensity(horizontal: -4, vertical: -4);
@@ -34,6 +35,11 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
   String _query = '';
   String? _busy;
   CancellationToken? _insertion;
+  bool _treeView = true;
+  final Map<String, bool> _expandedOverrides = {};
+
+  bool _isFolderExpanded(SnippetFolder folder) =>
+      _query.trim().isNotEmpty || (_expandedOverrides[folder.pathKey] ?? (folder.depth == 0));
 
   @override
   void dispose() {
@@ -45,7 +51,8 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
 
   void _notify(String message) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
 
-  Future<void> _edit([Snippet? snippet]) => showSideDrawer<Snippet>(context, (_) => SnippetEditor(snippet));
+  Future<void> _edit([Snippet? snippet, List<String> initialTags = const []]) =>
+      showSideDrawer<Snippet>(context, (_) => SnippetEditor(snippet, initialTags: initialTags));
 
   /// Inserts or sends [snippet]; closes the panel once it reached the terminal.
   Future<void> _deliver(Snippet snippet, Future<InsertResult> Function(CancellationToken cancel) action) async {
@@ -117,7 +124,65 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
     _writeBar((bar) => bar.copyWith(pinned: ids));
   }
 
-  Widget _card(Snippet snippet, QuickBarConfig bar, {required bool desktop, int? dragIndex}) {
+  Widget _folderRow(SnippetFolder folder, {required bool expanded}) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final indent = (folder.depth.clamp(0, 4)) * 14.0;
+    final searching = _query.trim().isNotEmpty;
+    return Padding(
+      key: ValueKey('snippet-folder-${folder.pathKey}'),
+      padding: EdgeInsets.only(left: indent, bottom: Space.xs),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Radii.control),
+          onTap: searching ? null : () => setState(() => _expandedOverrides[folder.pathKey] = !expanded),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: 6),
+            child: Row(
+              children: [
+                Icon(
+                  expanded ? AppIcons.expand_more : AppIcons.chevron_right,
+                  size: 16,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  expanded ? AppIcons.folder_open_outlined : AppIcons.folder_outlined,
+                  size: 15,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    folder.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge,
+                  ),
+                ),
+                Text(
+                  '${folder.totalCount}',
+                  style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+                const SizedBox(width: 2),
+                IconButton(
+                  key: ValueKey('snippet-folder-add-${folder.pathKey}'),
+                  tooltip: l.newSnippet,
+                  visualDensity: _compact,
+                  onPressed: () => _edit(null, folder.path),
+                  icon: Icon(AppIcons.add, size: 15),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _card(Snippet snippet, QuickBarConfig bar, {required bool desktop, int? dragIndex, double indent = 0}) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -129,7 +194,7 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
     final buttonStyle = ButtonStyle(visualDensity: _compact);
     return Padding(
       key: ValueKey(snippet.id),
-      padding: const EdgeInsets.only(bottom: Space.xs),
+      padding: EdgeInsets.only(left: indent, bottom: Space.xs),
       child: Container(
         padding: EdgeInsets.fromLTRB(dragIndex == null ? Space.sm : Space.xs, Space.xs, Space.xs, Space.sm),
         decoration: BoxDecoration(
@@ -277,6 +342,10 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
     ];
     final rest = all.where((s) => !pinned.contains(s) && s.matches(_query)).toList();
     final reorderable = _query.isEmpty && pinned.length > 1;
+    final tree = _treeView && rest.isNotEmpty ? buildSnippetTree(rest) : null;
+    final allFolders = tree == null ? const <SnippetFolder>[] : allSnippetFolders(tree);
+    final allExpanded = allFolders.isNotEmpty && allFolders.every(_isFolderExpanded);
+    final treeRows = tree == null ? const <SnippetTreeRow>[] : flattenSnippetTree(tree, isExpanded: _isFolderExpanded);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -288,6 +357,26 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
                 onChanged: (s) => setState(() => _query = s),
                 decoration: InputDecoration(hintText: l.snippets, prefixIcon: Icon(AppIcons.search, size: 16)),
               ),
+            ),
+            if (_treeView && allFolders.isNotEmpty)
+              IconButton(
+                key: const ValueKey('snippets-expand-collapse-all'),
+                tooltip: allExpanded ? l.snippetsCollapseAll : l.snippetsExpandAll,
+                onPressed: _query.trim().isNotEmpty
+                    ? null
+                    : () => setState(() {
+                        final expand = !allExpanded;
+                        for (final folder in allFolders) {
+                          _expandedOverrides[folder.pathKey] = expand;
+                        }
+                      }),
+                icon: Icon(allExpanded ? AppIcons.expand_less_rounded : AppIcons.expand_more_rounded),
+              ),
+            IconButton(
+              key: const ValueKey('snippets-view-toggle'),
+              tooltip: _treeView ? l.snippetsFlatView : l.snippetsTreeView,
+              onPressed: () => setState(() => _treeView = !_treeView),
+              icon: Icon(_treeView ? AppIcons.view_list_outlined : AppIcons.folder_outlined),
             ),
             IconButton(tooltip: l.newSnippet, onPressed: () => _edit(), icon: Icon(AppIcons.add)),
             IconButton(tooltip: l.closePane, onPressed: () => Navigator.pop(context), icon: Icon(AppIcons.close)),
@@ -307,10 +396,24 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
                       itemBuilder: (context, index) =>
                           _card(pinned[index], bar, desktop: desktop, dragIndex: reorderable ? index : null),
                     ),
-                    SliverList.builder(
-                      itemCount: rest.length,
-                      itemBuilder: (context, index) => _card(rest[index], bar, desktop: desktop),
-                    ),
+                    if (_treeView)
+                      SliverList.builder(
+                        itemCount: treeRows.length,
+                        itemBuilder: (context, index) => switch (treeRows[index]) {
+                          SnippetFolderRow(:final folder, :final expanded) => _folderRow(folder, expanded: expanded),
+                          SnippetItemRow(:final snippet, :final depth) => _card(
+                            snippet,
+                            bar,
+                            desktop: desktop,
+                            indent: (depth.clamp(0, 4)) * 14.0,
+                          ),
+                        },
+                      )
+                    else
+                      SliverList.builder(
+                        itemCount: rest.length,
+                        itemBuilder: (context, index) => _card(rest[index], bar, desktop: desktop),
+                      ),
                   ],
                 ),
         ),
@@ -320,8 +423,9 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
 }
 
 class SnippetEditor extends ConsumerStatefulWidget {
-  const SnippetEditor(this.snippet, {super.key});
+  const SnippetEditor(this.snippet, {super.key, this.initialTags = const []});
   final Snippet? snippet;
+  final List<String> initialTags;
   @override
   ConsumerState<SnippetEditor> createState() => _SnippetEditorState();
 }
@@ -330,7 +434,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
   late final _id = widget.snippet?.id ?? newId();
   late final _label = TextEditingController(text: widget.snippet?.label);
   late final _text = TextEditingController(text: widget.snippet?.text);
-  late final _tags = TextEditingController(text: widget.snippet?.tags.join(', '));
+  late final _tags = TextEditingController(text: (widget.snippet?.tags ?? widget.initialTags).join(', '));
   final _textFocus = FocusNode();
   final _recordFocus = FocusNode(debugLabel: 'Key sequence recorder');
   final _captureFocus = FocusNode(debugLabel: 'Snippet shortcut capture');
@@ -426,6 +530,20 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
     return KeyEventResult.handled;
   }
 
+  List<String> _parseTags(String raw) => raw.split(RegExp(r'[,，\s]+')).where((s) => s.isNotEmpty).toSet().toList();
+
+  bool _samePath(List<String> a, List<String> b) =>
+      a.length == b.length && [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((v) => v);
+
+  void _setTagPath(List<String> path) {
+    final next = path.join(', ');
+    _tags.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    setState(() {});
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     final l = AppLocalizations.of(context);
@@ -439,7 +557,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
         id: _id,
         label: _label.text.trim(),
         text: _text.text,
-        tags: _tags.text.split(RegExp(r'[,\s]+')).where((s) => s.isNotEmpty).toSet().toList(),
+        tags: _parseTags(_tags.text),
         kind: _kind,
       );
       saved.validate();
@@ -511,6 +629,8 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final error = theme.colorScheme.error;
+    final groups = collectSnippetTagPaths(ref.watch(snippetsProvider));
+    final currentTags = _parseTags(_tags.text);
     return Column(
       key: const ValueKey('snippet-editor'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -594,9 +714,37 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
                 ),
                 const SizedBox(height: Space.lg),
                 TextField(
+                  key: const ValueKey('snippet-tags-field'),
                   controller: _tags,
-                  decoration: InputDecoration(labelText: l.tags),
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: l.tags,
+                    helperText: l.snippetTagsHint,
+                    helperMaxLines: 2,
+                  ),
                 ),
+                if (groups.isNotEmpty) ...[
+                  const SizedBox(height: Space.sm),
+                  Text(
+                    l.snippetExistingGroups,
+                    style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: Space.xs),
+                  Wrap(
+                    spacing: Space.xs,
+                    runSpacing: Space.xs,
+                    children: [
+                      for (final path in groups)
+                        AppToggleChip(
+                          key: ValueKey('snippet-group-chip-${path.join('\x00')}'),
+                          label: path.join(' / '),
+                          icon: AppIcons.folder_outlined,
+                          value: _samePath(currentTags, path),
+                          onChanged: _saving ? null : (selected) => _setTagPath(selected ? path : const []),
+                        ),
+                    ],
+                  ),
+                ],
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: Space.sm),

@@ -1822,6 +1822,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get snippetSend => 'Send';
 
   @override
+  String get snippetsTreeView => 'Group by tags';
+
+  @override
+  String get snippetsFlatView => 'Flat list';
+
+  @override
+  String get snippetsExpandAll => 'Expand all';
+
+  @override
+  String get snippetsCollapseAll => 'Collapse all';
+
+  @override
+  String get snippetTagsHint => 'Separate folder levels with commas or spaces, e.g. docker, compose';
+
+  @override
+  String get snippetExistingGroups => 'Existing groups';
+
+  @override
   String get quickBarPin => 'Pin to quick bar';
 
   @override

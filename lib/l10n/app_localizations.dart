@@ -3308,6 +3308,42 @@ abstract class AppLocalizations {
   /// **'Send'**
   String get snippetSend;
 
+  /// No description provided for @snippetsTreeView.
+  ///
+  /// In en, this message translates to:
+  /// **'Group by tags'**
+  String get snippetsTreeView;
+
+  /// No description provided for @snippetsFlatView.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat list'**
+  String get snippetsFlatView;
+
+  /// No description provided for @snippetsExpandAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand all'**
+  String get snippetsExpandAll;
+
+  /// No description provided for @snippetsCollapseAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse all'**
+  String get snippetsCollapseAll;
+
+  /// No description provided for @snippetTagsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate folder levels with commas or spaces, e.g. docker, compose'**
+  String get snippetTagsHint;
+
+  /// No description provided for @snippetExistingGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing groups'**
+  String get snippetExistingGroups;
+
   /// No description provided for @quickBarPin.
   ///
   /// In en, this message translates to:

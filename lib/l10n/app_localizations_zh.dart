@@ -1731,6 +1731,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get snippetSend => '发送';
 
   @override
+  String get snippetsTreeView => '树状分组';
+
+  @override
+  String get snippetsFlatView => '扁平列表';
+
+  @override
+  String get snippetsExpandAll => '全部展开';
+
+  @override
+  String get snippetsCollapseAll => '全部折叠';
+
+  @override
+  String get snippetTagsHint => '用逗号或空格分隔多级分组，例如：鱼, 谨慎';
+
+  @override
+  String get snippetExistingGroups => '已有分组';
+
+  @override
   String get quickBarPin => '固定到快捷栏';
 
   @override
