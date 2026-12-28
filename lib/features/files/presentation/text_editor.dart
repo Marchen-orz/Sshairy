@@ -124,6 +124,12 @@ class _TextEditorState extends State<_TextEditor> {
     _large?.onEdited = () {
       if (_showFind || _toolError != null) _textChanged(_value);
     };
+    // Autofocus gives way to the file list the window was opened from.
+    if (!_previewMarkdown) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_previewMarkdown && (ModalRoute.of(context)?.isCurrent ?? true)) _editorFocus.requestFocus();
+      });
+    }
     widget.window.confirmClose = () async => (!_dirty && !_saving) || await _confirmDiscard();
   }
 
@@ -143,6 +149,7 @@ class _TextEditorState extends State<_TextEditor> {
   void _label() => widget.window.label.value = _dirty ? '● ${widget.name}' : widget.name;
 
   void _openFind({bool replace = false}) {
+    if (_previewMarkdown) return;
     final selection = _text.selection;
     final seed = _large?.selectedText ?? (selection.isValid ? selection.textInside(_text.text) : '');
     if (!_showFind && seed.isNotEmpty && seed.length <= 256 && !seed.contains('\n')) _query.text = seed;
@@ -445,158 +452,163 @@ class _TextEditorState extends State<_TextEditor> {
         const SingleActivator(LogicalKeyboardKey.keyF, meta: true, alt: true): () => _openFind(replace: true),
         const SingleActivator(LogicalKeyboardKey.escape): _escape,
       },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          FloatingWindowBar(
-            onClose: _saving ? () {} : _close,
-            title: ListenableBuilder(
-              listenable: _document,
-              builder: (context, _) => Row(
-                children: [
-                  if (_dirty) ...[
-                    Icon(AppIcons.circle, size: Space.sm, color: scheme.primary),
-                    const SizedBox(width: Space.sm),
-                  ],
-                  Flexible(
-                    child: Tooltip(
-                      message: widget.name,
-                      child: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              if (_isMarkdown)
-                _tool(
-                  _previewMarkdown ? l.editFile : l.previewFile,
-                  _previewMarkdown ? AppIcons.edit_outlined : AppIcons.visibility_outlined,
-                  _togglePreview,
-                  key: const ValueKey('text-editor-md-toggle'),
-                ),
-              if (!_previewMarkdown) ...[
-                _tool(l.find, AppIcons.search, _openFind),
-                _tool(l.editReplaceWith, AppIcons.find_replace, () => _openFind(replace: true)),
-                if (_canFormat) _tool(l.editFormatJson, AppIcons.format_align_left, _saving ? null : _format),
-              ],
-              ListenableBuilder(
+      child: SpaceToClose(
+        window: widget.window,
+        enabled: _previewMarkdown,
+        onClose: _close,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FloatingWindowBar(
+              onClose: _saving ? () {} : _close,
+              title: ListenableBuilder(
                 listenable: _document,
-                builder: (context, _) => _tool(l.save, AppIcons.save_outlined, _canSave ? _save : null),
-              ),
-            ],
-          ),
-          divider,
-          if (_showFind && !_previewMarkdown) ...[_findBar(l), divider],
-          Expanded(
-            child: IndexedStack(
-              index: _previewMarkdown ? 1 : 0,
-              children: [
-                ExcludeFocus(
-                  excluding: _previewMarkdown,
-                  child: _large != null
-                      ? CallbackShortcuts(
-                          bindings: {const SingleActivator(LogicalKeyboardKey.tab): _indent},
-                          child: LargeTextEditor(
-                            controller: _large,
-                            focusNode: _editorFocus,
-                            scroll: _scroll,
-                            style: textStyle,
-                            readOnly: _saving,
-                          ),
-                        )
-                      : LayoutBuilder(
-                          builder: (context, _) => Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              ColoredBox(
-                                color: scheme.surfaceContainerLow,
-                                child: _LineGutter(
-                                  text: _text,
-                                  scroll: _scroll,
-                                  style: textStyle.copyWith(color: scheme.onSurfaceVariant),
-                                  current: textStyle.copyWith(color: scheme.onSurface),
-                                  lineStarts: () => _lineStarts,
-                                  lineOf: _lineOf,
-                                  editor: () => _editorFocus.context?.findAncestorStateOfType<EditableTextState>(),
-                                ),
-                              ),
-                              Expanded(
-                                child: CallbackShortcuts(
-                                  bindings: {const SingleActivator(LogicalKeyboardKey.tab): _indent},
-                                  child: TextField(
-                                    controller: _text,
-                                    focusNode: _editorFocus,
-                                    scrollController: _scroll,
-                                    autofocus: true,
-                                    readOnly: _saving,
-                                    expands: true,
-                                    maxLines: null,
-                                    textAlignVertical: TextAlignVertical.top,
-                                    style: textStyle,
-                                    autocorrect: false,
-                                    enableSuggestions: false,
-                                    // The theme's outlined field border and fill do not belong on a full-window editor.
-                                    decoration: const InputDecoration(
-                                      border: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                      focusedBorder: InputBorder.none,
-                                      disabledBorder: InputBorder.none,
-                                      filled: false,
-                                      isCollapsed: true,
-                                      contentPadding: EdgeInsets.fromLTRB(Space.sm, Space.xs, Space.sm, Space.xs),
-                                    ),
-                                    onChanged: _textChanged,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                ),
-                if (_previewMarkdown)
-                  ListenableBuilder(listenable: _document, builder: (context, _) => MarkdownPreview(_value))
-                else
-                  const SizedBox.shrink(),
-              ],
-            ),
-          ),
-          divider,
-          SizedBox(
-            height: Space.xl,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.md),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        status ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: (toolError != null || _error != null) && !_saving
-                            ? small?.copyWith(color: scheme.error)
-                            : small,
+                builder: (context, _) => Row(
+                  children: [
+                    if (_dirty) ...[
+                      Icon(AppIcons.circle, size: Space.sm, color: scheme.primary),
+                      const SizedBox(width: Space.sm),
+                    ],
+                    Flexible(
+                      child: Tooltip(
+                        message: widget.name,
+                        child: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                     ),
+                  ],
+                ),
+              ),
+              actions: [
+                if (_isMarkdown)
+                  _tool(
+                    _previewMarkdown ? l.editFile : l.previewFile,
+                    _previewMarkdown ? AppIcons.edit_outlined : AppIcons.visibility_outlined,
+                    _togglePreview,
+                    key: const ValueKey('text-editor-md-toggle'),
                   ),
-                  ListenableBuilder(
-                    listenable: _document,
-                    builder: (context, _) {
-                      if (_large?.position case (final line, final column)) {
-                        return Text(l.editCursorPosition(line, column), style: small);
-                      }
-                      final offset = _text.selection.isValid ? _text.selection.extentOffset : 0;
-                      final line = _lineOf(offset);
-                      return Text(l.editCursorPosition(line, offset - _lineStarts[line - 1] + 1), style: small);
-                    },
+                if (!_previewMarkdown) ...[
+                  _tool(l.find, AppIcons.search, _openFind),
+                  _tool(l.editReplaceWith, AppIcons.find_replace, () => _openFind(replace: true)),
+                  if (_canFormat) _tool(l.editFormatJson, AppIcons.format_align_left, _saving ? null : _format),
+                ],
+                ListenableBuilder(
+                  listenable: _document,
+                  builder: (context, _) => _tool(l.save, AppIcons.save_outlined, _canSave ? _save : null),
+                ),
+              ],
+            ),
+            divider,
+            if (_showFind && !_previewMarkdown) ...[_findBar(l), divider],
+            Expanded(
+              child: IndexedStack(
+                index: _previewMarkdown ? 1 : 0,
+                children: [
+                  ExcludeFocus(
+                    excluding: _previewMarkdown,
+                    child: _large != null
+                        ? CallbackShortcuts(
+                            bindings: {const SingleActivator(LogicalKeyboardKey.tab): _indent},
+                            child: LargeTextEditor(
+                              controller: _large,
+                              focusNode: _editorFocus,
+                              scroll: _scroll,
+                              style: textStyle,
+                              readOnly: _saving,
+                            ),
+                          )
+                        : LayoutBuilder(
+                            builder: (context, _) => Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ColoredBox(
+                                  color: scheme.surfaceContainerLow,
+                                  child: _LineGutter(
+                                    text: _text,
+                                    scroll: _scroll,
+                                    style: textStyle.copyWith(color: scheme.onSurfaceVariant),
+                                    current: textStyle.copyWith(color: scheme.onSurface),
+                                    lineStarts: () => _lineStarts,
+                                    lineOf: _lineOf,
+                                    editor: () => _editorFocus.context?.findAncestorStateOfType<EditableTextState>(),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: CallbackShortcuts(
+                                    bindings: {const SingleActivator(LogicalKeyboardKey.tab): _indent},
+                                    child: TextField(
+                                      controller: _text,
+                                      focusNode: _editorFocus,
+                                      scrollController: _scroll,
+                                      autofocus: true,
+                                      readOnly: _saving,
+                                      expands: true,
+                                      maxLines: null,
+                                      textAlignVertical: TextAlignVertical.top,
+                                      style: textStyle,
+                                      autocorrect: false,
+                                      enableSuggestions: false,
+                                      // The theme's outlined field border and fill do not belong on a full-window editor.
+                                      decoration: const InputDecoration(
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        disabledBorder: InputBorder.none,
+                                        filled: false,
+                                        isCollapsed: true,
+                                        contentPadding: EdgeInsets.fromLTRB(Space.sm, Space.xs, Space.sm, Space.xs),
+                                      ),
+                                      onChanged: _textChanged,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                   ),
+                  if (_previewMarkdown)
+                    ListenableBuilder(listenable: _document, builder: (context, _) => MarkdownPreview(_value))
+                  else
+                    const SizedBox.shrink(),
                 ],
               ),
             ),
-          ),
-        ],
+            divider,
+            SizedBox(
+              height: Space.xl,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.md),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          status ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: (toolError != null || _error != null) && !_saving
+                              ? small?.copyWith(color: scheme.error)
+                              : small,
+                        ),
+                      ),
+                    ),
+                    ListenableBuilder(
+                      listenable: _document,
+                      builder: (context, _) {
+                        if (_large?.position case (final line, final column)) {
+                          return Text(l.editCursorPosition(line, column), style: small);
+                        }
+                        final offset = _text.selection.isValid ? _text.selection.extentOffset : 0;
+                        final line = _lineOf(offset);
+                        return Text(l.editCursorPosition(line, offset - _lineStarts[line - 1] + 1), style: small);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

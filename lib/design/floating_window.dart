@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../l10n/app_localizations.dart';
 import 'theme.dart';
@@ -20,6 +21,8 @@ class FloatingWindow extends ChangeNotifier {
 
   /// Asked before the app quits; false keeps it running.
   Future<bool> Function()? confirmClose;
+
+  VoidCallback? _onReveal;
 
   final Widget Function(BuildContext context, FloatingWindow window) _builder;
   final Size _size;
@@ -44,10 +47,13 @@ class FloatingWindow extends ChangeNotifier {
   }
 
   /// Restores and raises the window.
-  void reveal() => _host?._update(() {
-    _minimized = false;
-    _host!._front(this);
-  });
+  void reveal() {
+    _host?._update(() {
+      _minimized = false;
+      _host!._front(this);
+    });
+    _onReveal?.call();
+  }
 
   void close() {
     final host = _host;
@@ -406,6 +412,90 @@ class FloatingWindowBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Read-only window content that takes the focus while [enabled] and closes with Space, the key that opened it.
+class SpaceToClose extends StatefulWidget {
+  const SpaceToClose({super.key, required this.window, this.enabled = true, this.onClose, required this.child});
+
+  final FloatingWindow window;
+  final bool enabled;
+
+  /// Defaults to closing the window.
+  final VoidCallback? onClose;
+  final Widget child;
+
+  @override
+  State<SpaceToClose> createState() => _SpaceToCloseState();
+}
+
+class _SpaceToCloseState extends State<SpaceToClose> {
+  static final _arrows = {
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+  };
+
+  final _focus = FocusNode(debugLabel: 'read-only window');
+
+  @override
+  void initState() {
+    super.initState();
+    widget.window._onReveal = _takeFocus;
+    _takeFocus();
+  }
+
+  @override
+  void didUpdateWidget(SpaceToClose old) {
+    super.didUpdateWidget(old);
+    if (widget.enabled && !old.enabled) _takeFocus();
+  }
+
+  @override
+  void dispose() {
+    widget.window._onReveal = null;
+    _focus.dispose();
+    super.dispose();
+  }
+
+  /// Waits for the frame that lets the window be focused; a dialog above it keeps the focus.
+  void _takeFocus() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && widget.enabled && (ModalRoute.of(context)?.isCurrent ?? true)) _focus.requestFocus();
+  });
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (!widget.enabled) return KeyEventResult.ignored;
+    // Leaving with an arrow key would put the next Space on some button.
+    if (node.hasPrimaryFocus && _arrows.contains(event.logicalKey)) return KeyEventResult.handled;
+    final keys = HardwareKeyboard.instance;
+    if (event.logicalKey != LogicalKeyboardKey.space ||
+        keys.isControlPressed ||
+        keys.isMetaPressed ||
+        keys.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    // A focused button keeps its Space; selected text does not need it.
+    final inText = FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>() != null;
+    if (!node.hasPrimaryFocus && !inText) return KeyEventResult.ignored;
+    // Holding the key that opened the window does not close it again.
+    if (event is KeyDownEvent) (widget.onClose ?? widget.window.close)();
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (_) {
+      if (widget.enabled && !_focus.hasFocus) _focus.requestFocus();
+    },
+    child: Focus(
+      focusNode: _focus,
+      canRequestFocus: widget.enabled,
+      skipTraversal: true,
+      onKeyEvent: _onKey,
+      child: widget.child,
+    ),
+  );
 }
 
 class _RestoreStrip extends StatelessWidget {

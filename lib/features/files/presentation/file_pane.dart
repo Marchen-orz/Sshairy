@@ -393,7 +393,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
     OpenWithApp? app,
     bool source = false,
   }) async {
-    if (host == null) return openLocalFile(context, ref, path, app: app);
+    if (host == null) return openLocalFile(context, ref, path, app: app, source: source);
     final preferred = app ?? ref.read(editorAppsProvider).defaultForFile(name);
     final id = (host.id, path);
     if (preferred.isBuiltIn && isPreviewableImageFile(name)) {
@@ -614,6 +614,13 @@ class _FilePaneState extends ConsumerState<FilePane> {
     if (mode != null) _report(await b.chmod(e, mode, from: dir));
   }
 
+  /// Whether the preview shows [e] as something other than plain text to edit.
+  bool _hasPreview(FileEntry e) {
+    final size = e.size ?? 0;
+    if (isPreviewableImageFile(e.name)) return size <= maxImagePreviewBytes;
+    return size > maxTextEditorBytes || isMarkdownFile(e.name) && size <= maxMarkdownPreviewBytes;
+  }
+
   Future<void> _menu(Offset at, FileEntry? clicked) async {
     if (clicked != null && !b.selected.contains(clicked.name)) b.select(clicked.name);
     final items = _targets(clicked);
@@ -623,20 +630,24 @@ class _FilePaneState extends ConsumerState<FilePane> {
     AppMenuItem<VoidCallback> item(String label, IconData icon, VoidCallback? run) =>
         AppMenuItem(value: run ?? () {}, label: label, icon: icon, enabled: run != null);
     final single = items.length == 1 ? items.single : null;
+    final file = single != null && single.kind == FileKind.file && b.location == null;
+    final preview = file && _hasPreview(single);
+    final builtIn = file && ref.read(editorAppsProvider).defaultForFile(single.name).isBuiltIn;
+    final markdown = preview && isMarkdownFile(single.name) && (single.size ?? 0) <= maxMarkdownPreviewBytes;
+    final edit = b.host != null || builtIn && markdown;
     final run = await showAppMenu<VoidCallback>(
       context: context,
       anchor: anchorAt(at),
       items: [
         if (single != null) ...[
-          item(
-            single.browsable || b.host == null ? l.open : l.editFile,
-            single.browsable ? AppIcons.folder_open_outlined : AppIcons.edit_outlined,
-            single.browsable || single.kind == FileKind.file && b.location == null
-                ? () => _open(single, source: b.host != null)
-                : null,
-          ),
-          if (single.kind == FileKind.file && b.location == null) ...[
-            item(l.previewFile, AppIcons.visibility_outlined, () => _preview(single)),
+          if (!preview || !builtIn || markdown)
+            item(
+              single.browsable || !edit ? l.open : l.editFile,
+              single.browsable ? AppIcons.folder_open_outlined : AppIcons.edit_outlined,
+              single.browsable || file ? () => _open(single, source: edit) : null,
+            ),
+          if (file) ...[
+            if (preview) item(l.previewFile, AppIcons.visibility_outlined, () => _preview(single)),
             item(l.openWith, AppIcons.open_in_new, () => _openWith(single)),
           ],
         ],

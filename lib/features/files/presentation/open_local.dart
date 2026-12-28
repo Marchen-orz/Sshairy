@@ -32,8 +32,14 @@ Future<void> previewLocalText(BuildContext context, String path) async {
 }
 
 /// Opens the file at [path] on this computer in [app], or in its type's default. A default that is built in hands
-/// files it cannot show to the system.
-Future<void> openLocalFile(BuildContext context, WidgetRef ref, String path, {OpenWithApp? app}) async {
+/// files it cannot show to the system. With [source], Markdown opens for editing instead of rendered.
+Future<void> openLocalFile(
+  BuildContext context,
+  WidgetRef ref,
+  String path, {
+  OpenWithApp? app,
+  bool source = false,
+}) async {
   final l = AppLocalizations.of(context);
   final name = localFiles.style.name(path);
   final launcher = ref.read(editorLauncherProvider);
@@ -75,6 +81,7 @@ Future<void> openLocalFile(BuildContext context, WidgetRef ref, String path, {Op
         id: path,
         name: name,
         text: document.text,
+        source: source,
         save: (text) async {
           await document.save(text);
           return null;

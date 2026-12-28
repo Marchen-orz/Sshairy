@@ -11,17 +11,16 @@ import '../domain/ansi_text.dart';
 import 'file_text.dart';
 
 /// Opens [bytes] in a floating image preview window with zoom and pan.
-Future<void> showImagePreview(
-  BuildContext context, {
-  Object? id,
-  required String name,
-  required Uint8List bytes,
-}) => showFloatingWindow(
-  context,
-  id: ('imagePreview', id ?? Object()),
-  label: name,
-  builder: (context, _) => _ImagePreview(name: name, bytes: bytes),
-);
+Future<void> showImagePreview(BuildContext context, {Object? id, required String name, required Uint8List bytes}) =>
+    showFloatingWindow(
+      context,
+      id: ('imagePreview', id ?? Object()),
+      label: name,
+      builder: (context, window) => SpaceToClose(
+        window: window,
+        child: _ImagePreview(name: name, bytes: bytes),
+      ),
+    );
 
 /// Restores and raises the image preview already open for [id]; false when there is none.
 bool revealImagePreview(Object id) => revealFloatingWindow(('imagePreview', id));
@@ -37,7 +36,10 @@ Future<void> showLargeTextPreview(
   context,
   id: ('textPreview', id ?? Object()),
   label: name,
-  builder: (context, _) => _LargeTextPreview(name: name, initial: initial, loadSlice: loadSlice),
+  builder: (context, window) => SpaceToClose(
+    window: window,
+    child: _LargeTextPreview(name: name, initial: initial, loadSlice: loadSlice),
+  ),
 );
 
 /// Restores and raises the large text preview already open for [id]; false when there is none.
