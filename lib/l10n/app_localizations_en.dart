@@ -1313,7 +1313,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bookmarkAlias => 'Set bookmark alias';
 
   @override
-  String get bookmarkAliasHint => 'Leave empty to show the folder path';
+  String get bookmarkAliasHint => 'Bookmark alias (optional; leave empty to show the folder path)';
 
   @override
   String get zmodemUnsupported =>
