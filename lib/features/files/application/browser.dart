@@ -72,9 +72,13 @@ class FileBrowser extends ChangeNotifier {
   var _suspended = false;
   var _operations = 0;
   Timer? _refreshPulse;
+  final _folderChanges = StreamController<String>.broadcast(sync: true);
 
   /// A quiet read that found a different listing shows the refresh bar briefly; an unchanged one stays still.
   static const quietRefreshPulse = Duration(milliseconds: 500);
+
+  /// Folders whose contents a move or delete here just changed, whether or not they are the one listed.
+  Stream<String> get folderChanges => _folderChanges.stream;
 
   bool get refreshingQuietly => _refreshPulse?.isActive ?? false;
 
@@ -414,23 +418,35 @@ class FileBrowser extends ChangeNotifier {
     selected = {name.trim()};
   });
 
-  /// Moves [items] into [targetDir] using same-filesystem renames.
-  Future<Object?> moveTo(List<FileEntry> items, String targetDir) => _op(() async {
-    if (!canMoveEntriesTo(this, items, targetDir)) return;
+  /// Moves [items] of folder [from] into [targetDir] using same-filesystem renames. The pane may show another
+  /// folder by now, or go to one meanwhile, so nothing here follows [path].
+  Future<Object?> moveTo(List<FileEntry> items, String targetDir, {required String from}) => _op(() async {
+    if (!canMoveEntriesTo(this, items, targetDir, from: from)) return;
+    final fs = this.fs!, style = this.style;
     final moved = <String>{};
     try {
       for (final e in items) {
-        await fs!.rename(pathOf(e), style.join(targetDir, e.name));
+        await fs.rename(style.join(from, e.name), style.join(targetDir, e.name));
         moved.add(e.name);
       }
     } finally {
-      if (moved.isNotEmpty) selected = selected.difference(moved);
+      if (moved.isNotEmpty) {
+        if (path == from) selected = selected.difference(moved);
+        _changedFolder(from);
+        _changedFolder(targetDir);
+      }
     }
   });
 
-  Future<Object?> delete(List<FileEntry> items) => _op(() async {
-    for (final e in items) {
-      await deleteTree(fs!, pathOf(e), e);
+  /// Deletes [items] of folder [from], whatever the pane shows by now.
+  Future<Object?> delete(List<FileEntry> items, {required String from}) => _op(() async {
+    final fs = this.fs!, style = this.style;
+    try {
+      for (final e in items) {
+        await deleteTree(fs, style.join(from, e.name), e);
+      }
+    } finally {
+      _changedFolder(from);
     }
   });
 
@@ -456,6 +472,10 @@ class FileBrowser extends ChangeNotifier {
     }
   }
 
+  void _changedFolder(String dir) {
+    if (!_disposed) _folderChanges.add(dir);
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -475,6 +495,7 @@ class FileBrowser extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _folderChanges.close();
     _closeFs();
     super.dispose();
   }
@@ -500,13 +521,13 @@ bool _isDescendantMovePath(String candidate, String dir, PathStyle style) {
   return c.startsWith(prefix);
 }
 
-/// Whether [items] from [browser] can be moved into [targetDir] without hitting itself or a descendant.
-bool canMoveEntriesTo(FileBrowser browser, List<FileEntry> items, String targetDir) {
+/// Whether [items] of folder [from] in [browser] can be moved into [targetDir] without hitting itself or a descendant.
+bool canMoveEntriesTo(FileBrowser browser, List<FileEntry> items, String targetDir, {required String from}) {
   if (!browser.ready || items.isEmpty || targetDir.isEmpty) return false;
   final style = browser.style;
-  if (_sameMovePath(targetDir, browser.path, style)) return false;
+  if (_sameMovePath(targetDir, from, style)) return false;
   for (final e in items) {
-    final src = browser.pathOf(e);
+    final src = style.join(from, e.name);
     if (_sameMovePath(src, targetDir, style)) return false;
     if (e.browsable && _isDescendantMovePath(targetDir, src, style)) return false;
     final dst = style.join(targetDir, e.name);

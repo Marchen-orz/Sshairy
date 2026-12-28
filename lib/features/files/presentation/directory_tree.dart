@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/theme.dart';
 import '../../../foundation/file_system.dart';
@@ -11,16 +12,16 @@ import 'file_text.dart';
 
 /// The folders of [browser]'s file system from the root, beside the list when the panel is docked below
 /// (docs/MODULES.md §4). Children are listed when a folder opens; the current path's ancestors open by themselves.
-class DirectoryTree extends StatefulWidget {
+class DirectoryTree extends ConsumerStatefulWidget {
   const DirectoryTree({super.key, required this.browser});
 
   final FileBrowser browser;
 
   @override
-  State<DirectoryTree> createState() => _DirectoryTreeState();
+  ConsumerState<DirectoryTree> createState() => _DirectoryTreeState();
 }
 
-class _DirectoryTreeState extends State<DirectoryTree> {
+class _DirectoryTreeState extends ConsumerState<DirectoryTree> {
   static const _indent = 12.0;
 
   /// Folder names by path; a path being listed has no entry yet, one that failed has an empty list.
@@ -31,6 +32,7 @@ class _DirectoryTreeState extends State<DirectoryTree> {
   var _childCount = 0;
   var _generation = 0;
   FileSystem? _fs;
+  late StreamSubscription<String> _folderChanges;
   var _path = '';
   var _hidden = false;
 
@@ -40,6 +42,7 @@ class _DirectoryTreeState extends State<DirectoryTree> {
   void initState() {
     super.initState();
     b.addListener(_changed);
+    _folderChanges = b.folderChanges.listen(_folderChanged);
     _changed();
   }
 
@@ -48,13 +51,16 @@ class _DirectoryTreeState extends State<DirectoryTree> {
     super.didUpdateWidget(old);
     if (identical(old.browser, b)) return;
     old.browser.removeListener(_changed);
+    _folderChanges.cancel();
     b.addListener(_changed);
+    _folderChanges = b.folderChanges.listen(_folderChanged);
     _changed();
   }
 
   @override
   void dispose() {
     b.removeListener(_changed);
+    _folderChanges.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -90,6 +96,11 @@ class _DirectoryTreeState extends State<DirectoryTree> {
     if (mounted) setState(() {});
   }
 
+  /// The browser lists its own folder again; any other one shown here is stale.
+  void _folderChanged(String path) {
+    if (path != b.path && (_children.containsKey(path) || _listing.contains(path))) _load(path, again: true);
+  }
+
   List<String> _folders(List<FileEntry> entries) => [
     for (final e in entries)
       if (e.browsable && (_hidden || !e.hidden)) e.name,
@@ -119,15 +130,16 @@ class _DirectoryTreeState extends State<DirectoryTree> {
     _open.removeWhere((path) => !_children.containsKey(path) && !_listing.contains(path) && !protected.contains(path));
   }
 
-  Future<void> _load(String path) async {
+  /// Lists [path] unless it is cached; [again] keeps the cached folders up until the new ones arrive.
+  Future<void> _load(String path, {bool again = false}) async {
     final fs = _fs;
     if (fs == null) return;
     final cached = _children.remove(path);
     if (cached != null) {
       _children[path] = cached;
-      return;
+      if (!again) return;
     }
-    if (!_listing.add(path)) return;
+    if (!_listing.add(path) && !again) return;
     final gen = _generation;
     List<String> folders;
     try {
@@ -150,12 +162,8 @@ class _DirectoryTreeState extends State<DirectoryTree> {
   }
 
   Future<void> _handleDrop(FileDrag drag, String targetDir) async {
-    if (drag.from != b || !canMoveEntriesTo(b, drag.entries, targetDir)) return;
-    final failure = await b.moveTo(drag.entries, targetDir);
-    if (!mounted) return;
-    _children.remove(targetDir);
-    if (_open.contains(targetDir)) unawaited(_load(targetDir));
-    if (failure != null) {
+    final failure = await dropFiles(context, ref, drag, b, targetDir);
+    if (mounted && failure != null) {
       ScaffoldMessenger.maybeOf(
         context,
       )?.showSnackBar(SnackBar(content: Text(fileError(AppLocalizations.of(context), failure))));
@@ -190,7 +198,8 @@ class _DirectoryTreeState extends State<DirectoryTree> {
           padding: const EdgeInsets.symmetric(horizontal: Space.xs),
           // Keep selection and ink on the row's own material so the viewport clips both while scrolling.
           child: DragTarget<FileDrag>(
-            onWillAcceptWithDetails: (d) => d.data.from == b && canMoveEntriesTo(b, d.data.entries, path),
+            onWillAcceptWithDetails: (d) =>
+                d.data.from == b && canMoveEntriesTo(b, d.data.entries, path, from: d.data.dir),
             onAcceptWithDetails: (d) => unawaited(_handleDrop(d.data, path)),
             builder: (context, candidates, _) => DecoratedBox(
               decoration: BoxDecoration(

@@ -522,6 +522,9 @@ abstract final class SettingKeys {
     WorkspaceSize.monitorMax,
   );
   static const filesDock = EnumSetting('filesDock', FilesDock.bottom, FilesDock.values);
+
+  /// Asks after files are dragged to another folder or pane, before they are moved or copied.
+  static const confirmFileDrop = BoolSetting('confirmFileDrop', true, agentExposed: false);
   static const navigationExpanded = BoolSetting('navigationExpanded', false);
   static const navigationWidth = DoubleSetting(
     'navigationWidth',
@@ -652,6 +655,7 @@ abstract final class SettingKeys {
     monitorInterval,
     monitorWidth,
     filesDock,
+    confirmFileDrop,
     navigationExpanded,
     navigationWidth,
     confirmQuit,

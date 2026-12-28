@@ -1352,6 +1352,32 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String moveOneTo(String name, String from, String to) {
+    return '是否将“$name”从 $from 移动到 $to？';
+  }
+
+  @override
+  String moveManyTo(int count, String from, String to) {
+    return '是否将 $count 项从 $from 移动到 $to？';
+  }
+
+  @override
+  String copyOneTo(String name, String from, String to) {
+    return '是否将“$name”从 $from 复制到 $to？';
+  }
+
+  @override
+  String copyManyTo(int count, String from, String to) {
+    return '是否将 $count 项从 $from 复制到 $to？';
+  }
+
+  @override
+  String get confirm => '确认';
+
+  @override
+  String get dontShowAgain => '不再显示';
+
+  @override
   String get permOwner => '所有者';
 
   @override
@@ -2299,6 +2325,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dockPosition => '停靠位置';
+
+  @override
+  String get confirmFileDrop => '拖动移动或复制文件前确认';
 
   @override
   String get confirmQuit => '退出前确认';

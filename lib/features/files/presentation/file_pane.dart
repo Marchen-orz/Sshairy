@@ -42,11 +42,92 @@ import 'text_editor.dart';
 
 const _rowHeight = 28.0;
 
-/// Entries dragged out of a pane.
+/// Entries picked in a pane, with the folder they were in: the pane may show another one before they are used.
 class FileDrag {
-  const FileDrag(this.from, this.entries);
+  FileDrag(this.from, this.entries) : dir = from.path;
   final FileBrowser from;
   final List<FileEntry> entries;
+  final String dir;
+
+  List<String> get paths => [for (final e in entries) from.style.join(dir, e.name)];
+}
+
+/// Moves [drag] within its pane, or queues a copy into another one, after asking unless that is turned off.
+/// The failure, if any.
+Future<Object?> dropFiles(BuildContext context, WidgetRef ref, FileDrag drag, FileBrowser to, String targetDir) async {
+  final move = drag.from == to, paths = drag.paths;
+  final transfers = ref.read(transfersProvider.notifier);
+  if (ref.read(settingsProvider).get(SettingKeys.confirmFileDrop)) {
+    final settings = ref.read(settingsProvider.notifier);
+    final l = AppLocalizations.of(context);
+    final samePlace = drag.from.host?.id == to.host?.id && drag.from.location?.id == to.location?.id;
+    String place(FileBrowser b, String path) {
+      final shown = PrivacyScope.mask(context, path, maskAll: b.local);
+      final name = b.host?.title ?? b.location?.label;
+      return samePlace || name == null ? shown : '${PrivacyScope.mask(context, name)}:$shown';
+    }
+
+    final from = place(drag.from, drag.dir), target = place(to, targetDir);
+    final count = drag.entries.length, name = drag.entries.first.name;
+    final text = switch ((move, count)) {
+      (true, 1) => l.moveOneTo(name, from, target),
+      (true, _) => l.moveManyTo(count, from, target),
+      (false, 1) => l.copyOneTo(name, from, target),
+      (false, _) => l.copyManyTo(count, from, target),
+    };
+    final dontAsk = await showAppDialog<bool>(context: context, builder: (_) => _DropDialog(text));
+    if (dontAsk == null) return null;
+    if (dontAsk) unawaited(settings.set(SettingKeys.confirmFileDrop, false));
+  }
+  return move
+      ? to.moveTo(drag.entries, targetDir, from: drag.dir)
+      : queueCopy(transfers, drag.from, paths, to, targetDir);
+}
+
+/// Pops whether to stop asking, or null when cancelled.
+class _DropDialog extends StatefulWidget {
+  const _DropDialog(this.text);
+
+  final String text;
+
+  @override
+  State<_DropDialog> createState() => _DropDialogState();
+}
+
+class _DropDialogState extends State<_DropDialog> {
+  var _dontAsk = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return AppDialog(
+      content: SingleChildScrollView(child: Text(widget.text)),
+      leadingAction: InkWell(
+        borderRadius: BorderRadius.circular(Radii.control),
+        onTap: () => setState(() => _dontAsk = !_dontAsk),
+        child: Padding(
+          padding: const EdgeInsets.only(right: Space.xs),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Checkbox(
+                value: _dontAsk,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+                onChanged: (value) => setState(() => _dontAsk = value ?? false),
+              ),
+              const SizedBox(width: Space.xs),
+              Text(l.dontShowAgain, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
+        TextButton(autofocus: true, onPressed: () => Navigator.pop(context, _dontAsk), child: Text(l.confirm)),
+      ],
+    );
+  }
 }
 
 /// One directory listing with its toolbar (docs/MODULES.md §4). The two-pane page and the terminal's side panel
@@ -238,25 +319,18 @@ class _FilePaneState extends ConsumerState<FilePane> {
     return shared ? '$title (${widget.panes.indexOf(pane) + 1})' : title;
   }
 
-  void _send(List<FileEntry> items, FileBrowser to) => _report(FilePaneSend(FileDrag(b, items), to).run(_transfers));
+  void _send(FileDrag items, FileBrowser to) => _report(queueCopy(_transfers, b, items.paths, to, to.path));
 
   bool _canDropToFolder(FileDrag drag, String targetDir) {
     if (!b.ready || drag.entries.isEmpty || targetDir.isEmpty) return false;
-    if (drag.from == b) return canMoveEntriesTo(b, drag.entries, targetDir);
+    if (drag.from == b) return canMoveEntriesTo(b, drag.entries, targetDir, from: drag.dir);
     return true;
   }
 
-  Future<void> _moveTo(List<FileEntry> items, String targetDir) async {
-    final failure = await b.moveTo(items, targetDir);
+  Future<void> _drop(FileDrag drag, FileBrowser to, String targetDir) async {
+    if (drag.entries.isEmpty || !to.ready) return;
+    final failure = await dropFiles(context, ref, drag, to, targetDir);
     if (mounted) _report(failure);
-  }
-
-  void _dropToFolder(FileDrag drag, String targetDir) {
-    if (drag.from == b) {
-      unawaited(_moveTo(drag.entries, targetDir));
-    } else {
-      _report(queueCopy(_transfers, drag.from, [for (final e in drag.entries) drag.from.pathOf(e)], b, targetDir));
-    }
   }
 
   void _maybeStartNativeDragOut(Offset globalPosition, FileDrag drag) {
@@ -278,8 +352,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
     try {
       final FileDragOutResult result;
       if (b.local) {
-        final paths = [for (final e in drag.entries) b.pathOf(e)];
-        result = await _dragOut.startLocal(paths);
+        result = await _dragOut.startLocal(drag.paths);
       } else {
         final fileSystems = ref.read(fileSystemsProvider);
         final FsHandle handle;
@@ -293,7 +366,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
         }
         final CollectedDragOut collected;
         try {
-          collected = await collectDragOutItems(handle.fs, b.path, drag.entries);
+          collected = await collectDragOutItems(handle.fs, drag.dir, drag.entries);
         } on Object {
           handle.release();
           rethrow;
@@ -323,9 +396,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
     for (final entry in hit.path) {
       final target = entry.target;
       if (target is _RenderFilePaneDropSurface) {
-        if (target.browser != b && target.browser.ready) {
-          _report(FilePaneSend(drag, target.browser).run(_transfers));
-        }
+        if (target.browser != b) unawaited(_drop(drag, target.browser, target.browser.path));
         return;
       }
     }
@@ -362,13 +433,14 @@ class _FilePaneState extends ConsumerState<FilePane> {
     if (name != null && name.trim().isNotEmpty) _report(await b.rename(e, name));
   }
 
-  Future<void> _delete(List<FileEntry> items) async {
+  Future<void> _delete(FileDrag picked) async {
+    final items = picked.entries;
     if (items.isEmpty) return;
     String text;
     if (items.length > 1) {
       text = l.deleteMany(items.length);
     } else if (items.single.isDir) {
-      final count = await countTree(b.fs!, b.pathOf(items.single), items.single).catchError((_) => 1);
+      final count = await countTree(b.fs!, picked.paths.single, items.single).catchError((_) => 1);
       text = count > 1 ? l.deleteTree(items.single.name, count - 1) : l.deleteOne(items.single.name);
     } else {
       text = l.deleteOne(items.single.name);
@@ -388,7 +460,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
         ],
       ),
     );
-    if (ok ?? false) _report(await b.delete(items));
+    if (ok ?? false) _report(await b.delete(items, from: picked.dir));
   }
 
   Future<void> _chmod(FileEntry e) async {
@@ -399,6 +471,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
   Future<void> _menu(Offset at, FileEntry? clicked) async {
     if (clicked != null && !b.selected.contains(clicked.name)) b.select(clicked.name);
     final items = _targets(clicked);
+    final picked = FileDrag(b, items);
     final others = _others;
     final fs = b.fs;
     AppMenuItem<VoidCallback> item(String label, IconData icon, VoidCallback? run) =>
@@ -421,10 +494,10 @@ class _FilePaneState extends ConsumerState<FilePane> {
         ],
         if (items.isNotEmpty) ...[
           if (others.length == 1)
-            item(l.sendToOther, AppIcons.swap_horiz, others.single.ready ? () => _send(items, others.single) : null)
+            item(l.sendToOther, AppIcons.swap_horiz, others.single.ready ? () => _send(picked, others.single) : null)
           else if (others.isNotEmpty) ...[
             for (final to in others.where((o) => o.ready))
-              item(l.sendTo(_paneName(to)), AppIcons.swap_horiz, () => _send(items, to)),
+              item(l.sendTo(_paneName(to)), AppIcons.swap_horiz, () => _send(picked, to)),
             if (!others.any((o) => o.ready)) item(l.sendToOther, AppIcons.swap_horiz, null),
           ] else if (!b.local)
             item(l.downloadTo, AppIcons.download_outlined, () => _downloadTo(items)),
@@ -436,7 +509,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
             AppIcons.content_copy,
             () => Clipboard.setData(ClipboardData(text: items.map(b.pathOf).join('\n'))),
           ),
-          item(l.delete, AppIcons.delete_outline, () => _delete(items)),
+          item(l.delete, AppIcons.delete_outline, () => _delete(picked)),
           const AppMenuDivider(),
         ],
         item(l.newFolder, AppIcons.create_new_folder_outlined, _newFolder),
@@ -504,7 +577,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
       case LogicalKeyboardKey.f5:
         b.refresh();
       case LogicalKeyboardKey.delete when sel.isNotEmpty:
-        _delete(sel);
+        _delete(FileDrag(b, sel));
       case LogicalKeyboardKey.keyA when ctrl:
         b.selectAll();
       case LogicalKeyboardKey.keyL when ctrl:
@@ -562,7 +635,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
           browser: b,
           child: DragTarget<FileDrag>(
           onWillAcceptWithDetails: (d) => d.data.from != b && b.ready,
-          onAcceptWithDetails: (d) => _report(FilePaneSend(d.data, b).run(_transfers)),
+          onAcceptWithDetails: (d) => _drop(d.data, b, b.path),
           builder: (context, candidates, _) => DecoratedBox(
             decoration: BoxDecoration(
               border: Border.all(
@@ -819,7 +892,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
                     if (i == crumbs.length - 1 || path.isEmpty) return crumb;
                     return DragTarget<FileDrag>(
                       onWillAcceptWithDetails: (d) => _canDropToFolder(d.data, path),
-                      onAcceptWithDetails: (d) => _dropToFolder(d.data, path),
+                      onAcceptWithDetails: (d) => _drop(d.data, b, path),
                       builder: (context, candidates, _) => DecoratedBox(
                         decoration: BoxDecoration(
                           color: candidates.isNotEmpty ? theme.colorScheme.primary.withValues(alpha: .16) : null,
@@ -977,11 +1050,12 @@ class _FilePaneState extends ConsumerState<FilePane> {
                                     feedback: _DragFeedback(targets),
                                     child: row,
                                   );
-                            if (!e.browsable) return draggable;
+                            // Every row is a target, files refusing: a row changing type as a confirmed move removes
+                            // it trips a debug check on the semantics tree.
                             final targetDir = b.pathOf(e);
                             return DragTarget<FileDrag>(
-                              onWillAcceptWithDetails: (d) => _canDropToFolder(d.data, targetDir),
-                              onAcceptWithDetails: (d) => _dropToFolder(d.data, targetDir),
+                              onWillAcceptWithDetails: (d) => e.browsable && _canDropToFolder(d.data, targetDir),
+                              onAcceptWithDetails: (d) => _drop(d.data, b, targetDir),
                               builder: (context, candidates, _) {
                                 final primary = Theme.of(context).colorScheme.primary;
                                 return DecoratedBox(
@@ -1003,20 +1077,6 @@ class _FilePaneState extends ConsumerState<FilePane> {
         );
       },
     );
-  }
-}
-
-/// A drop of [drag] onto [to]; split out so the page's own drop zones queue the same way.
-class FilePaneSend {
-  const FilePaneSend(this.drag, this.to);
-  final FileDrag drag;
-  final FileBrowser to;
-
-  /// The failure, if the copy could not be queued.
-  Object? run(TransferManager transfers) {
-    final from = drag.from;
-    if (drag.entries.isEmpty || !to.ready) return null;
-    return queueCopy(transfers, from, [for (final e in drag.entries) from.pathOf(e)], to, to.path);
   }
 }
 

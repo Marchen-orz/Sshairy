@@ -1417,6 +1417,32 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String moveOneTo(String name, String from, String to) {
+    return 'Move \"$name\" from $from to $to?';
+  }
+
+  @override
+  String moveManyTo(int count, String from, String to) {
+    return 'Move $count items from $from to $to?';
+  }
+
+  @override
+  String copyOneTo(String name, String from, String to) {
+    return 'Copy \"$name\" from $from to $to?';
+  }
+
+  @override
+  String copyManyTo(int count, String from, String to) {
+    return 'Copy $count items from $from to $to?';
+  }
+
+  @override
+  String get confirm => 'Confirm';
+
+  @override
+  String get dontShowAgain => 'Don\'t show again';
+
+  @override
   String get permOwner => 'Owner';
 
   @override
@@ -2400,6 +2426,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dockPosition => 'Dock position';
+
+  @override
+  String get confirmFileDrop => 'Confirm moving or copying files by drag';
 
   @override
   String get confirmQuit => 'Confirm before quitting';

@@ -2606,6 +2606,42 @@ abstract class AppLocalizations {
   /// **'Delete {count} items?'**
   String deleteMany(int count);
 
+  /// No description provided for @moveOneTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Move \"{name}\" from {from} to {to}?'**
+  String moveOneTo(String name, String from, String to);
+
+  /// No description provided for @moveManyTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {count} items from {from} to {to}?'**
+  String moveManyTo(int count, String from, String to);
+
+  /// No description provided for @copyOneTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy \"{name}\" from {from} to {to}?'**
+  String copyOneTo(String name, String from, String to);
+
+  /// No description provided for @copyManyTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy {count} items from {from} to {to}?'**
+  String copyManyTo(int count, String from, String to);
+
+  /// No description provided for @confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get confirm;
+
+  /// No description provided for @dontShowAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t show again'**
+  String get dontShowAgain;
+
   /// No description provided for @permOwner.
   ///
   /// In en, this message translates to:
@@ -4369,6 +4405,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dock position'**
   String get dockPosition;
+
+  /// No description provided for @confirmFileDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm moving or copying files by drag'**
+  String get confirmFileDrop;
 
   /// No description provided for @confirmQuit.
   ///

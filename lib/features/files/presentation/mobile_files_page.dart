@@ -238,7 +238,7 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
     if (name != null && name != entry.name) await _run(() => b.rename(entry, name));
   }
 
-  Future<void> _delete(FileBrowser b, FileEntry entry) async {
+  Future<void> _delete(FileBrowser b, FileEntry entry, String dir) async {
     final l = AppLocalizations.of(context);
     final ok = await showAppBottomSheet<bool>(
       context: context,
@@ -271,7 +271,7 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
         ),
       ),
     );
-    if (ok == true && mounted) await _run(() => b.delete([entry]));
+    if (ok == true && mounted) await _run(() => b.delete([entry], from: dir));
   }
 
   Future<void> _openEditor(FileBrowser b, FileEntry entry) async {
@@ -298,7 +298,7 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
 
   void _showEntryActions(FileBrowser b, FileEntry entry) {
     final l = AppLocalizations.of(context);
-    final fullPath = b.pathOf(entry);
+    final fullPath = b.pathOf(entry), dir = b.path;
     final toTerminal = widget.onSendPathToTerminal;
     unawaited(
       showAppBottomSheet<void>(
@@ -345,7 +345,7 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
                 action(
                   AppIcons.delete_outline,
                   l.delete,
-                  () => unawaited(_delete(b, entry)),
+                  () => unawaited(_delete(b, entry, dir)),
                   color: Theme.of(context).colorScheme.error,
                 ),
               ],

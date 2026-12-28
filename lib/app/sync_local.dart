@@ -57,6 +57,7 @@ const syncedSettings = <SettingDef<Object?>>[
   SettingKeys.followTerminalDirectory,
   SettingKeys.monitorInterval,
   SettingKeys.filesDock,
+  SettingKeys.confirmFileDrop,
   SettingKeys.confirmQuit,
   SettingKeys.showHidden,
   SettingKeys.transferConcurrency,

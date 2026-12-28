@@ -574,6 +574,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
             FilesDock.bottom: l.dockBottom,
           }),
         ),
+        _Field(l.confirmFileDrop, toggle(SettingKeys.confirmFileDrop)),
         _Field(l.confirmQuit, toggle(SettingKeys.confirmQuit)),
         if (Platform.isWindows) ...[
           _Field(
