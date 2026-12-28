@@ -1183,6 +1183,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importKey => 'Import key';
 
   @override
+  String get pasteKey => 'Paste key';
+
+  @override
   String get generateKey => 'Generate key';
 
   @override

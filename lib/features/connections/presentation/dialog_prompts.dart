@@ -11,6 +11,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../platform/file_drop.dart';
 import '../../../platform/local_paths.dart';
 import '../../credentials/api.dart';
+import '../../hosts/api.dart' show holdsPrivateKey, pasteKey;
 import '../adapters/known_hosts_file.dart';
 import '../domain/known_keys.dart';
 import '../domain/prompts.dart';
@@ -209,6 +210,20 @@ class _AuthRetryDialogState extends State<_AuthRetryDialog> {
     super.dispose();
   }
 
+  Future<void> _pasteKey() async {
+    final key = await pasteKey(context);
+    if (key != null && mounted) setState(() => _keyId = key.id);
+  }
+
+  /// A key pasted where its path belongs is imported: host data must not hold it.
+  void _pathChanged(String text) {
+    if (holdsPrivateKey(text)) {
+      _keyPath.clear();
+      _pasteKey();
+    }
+    setState(() {});
+  }
+
   void _submit() {
     final cleanedKeyPath = unquoteWindowsPath(_keyPath.text.trim());
     if (_usesKey && _keyId == null && cleanedKeyPath.isEmpty) return;
@@ -286,16 +301,26 @@ class _AuthRetryDialogState extends State<_AuthRetryDialog> {
                       PrivacyTextFormField(
                         key: const ValueKey('auth-retry-key-path'),
                         controller: _keyPath,
-                        onChanged: (_) => setState(() {}),
+                        onChanged: _pathChanged,
                         decoration: InputDecoration(
                           labelText: l.keyPath,
-                          suffixIcon: IconButton(
-                            tooltip: l.chooseFile,
-                            onPressed: () async {
-                              final picked = await pickAuthKeyFile();
-                              if (picked != null && mounted) setState(() => _keyPath.text = picked);
-                            },
-                            icon: Icon(AppIcons.folder_open_outlined, size: 18),
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: l.pasteKey,
+                                onPressed: _pasteKey,
+                                icon: Icon(AppIcons.content_paste_outlined, size: 18),
+                              ),
+                              IconButton(
+                                tooltip: l.chooseFile,
+                                onPressed: () async {
+                                  final picked = await pickAuthKeyFile();
+                                  if (picked != null && mounted) setState(() => _keyPath.text = picked);
+                                },
+                                icon: Icon(AppIcons.folder_open_outlined, size: 18),
+                              ),
+                            ],
                           ),
                         ),
                       ),

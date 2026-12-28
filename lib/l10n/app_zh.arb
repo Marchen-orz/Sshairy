@@ -363,6 +363,7 @@
   "stop": "停止",
   "keys": "密钥",
   "importKey": "导入密钥",
+  "pasteKey": "粘贴密钥",
   "generateKey": "生成密钥",
   "keySource": "私钥内容或文件路径",
   "keyFile": "密钥文件",

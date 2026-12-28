@@ -58,10 +58,17 @@ class _HostFormState extends ConsumerState<HostForm> {
   bool _showPassword = false;
   bool _local = false;
 
+  /// Only while the form opens: the list builds the field anew when it scrolls back into view, and it would take the
+  /// focus again.
+  bool _autofocus = true;
+
   @override
   void initState() {
     super.initState();
     _reset();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _autofocus = false);
+    });
   }
 
   @override
@@ -275,7 +282,7 @@ class _HostFormState extends ConsumerState<HostForm> {
                     children: [
                       TextFormField(
                         controller: _label,
-                        autofocus: true,
+                        autofocus: _autofocus,
                         decoration: InputDecoration(labelText: l.label),
                       ),
                       formGap,

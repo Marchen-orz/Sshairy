@@ -16,6 +16,21 @@ import '../../credentials/api.dart';
 import '../adapters/key_file_picker.dart';
 import '../application/hosts.dart';
 
+/// Whether [text] is a private key itself rather than the path of one.
+bool holdsPrivateKey(String text) => text.contains('PRIVATE KEY-----');
+
+/// Opens the import dialog, filled with the private key on the clipboard when there is one. Null when cancelled.
+Future<SshKey?> pasteKey(BuildContext context) async {
+  final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+  if (!context.mounted) return null;
+  // Otherwise the field focused before takes the focus back afterwards, scrolling the form away from the key.
+  FocusManager.instance.primaryFocus?.unfocus();
+  return showAppDialog<SshKey>(
+    context: context,
+    builder: (_) => _ImportDialog(pem: holdsPrivateKey(text) ? text.trim() : null),
+  );
+}
+
 /// Imported and generated keys. Lives with hosts so it can tell which hosts use a key before it goes.
 class KeysPanel extends ConsumerWidget {
   const KeysPanel({super.key});
@@ -169,9 +184,9 @@ class KeysPanel extends ConsumerWidget {
 }
 
 class _ImportDialog extends ConsumerStatefulWidget {
-  const _ImportDialog({this.path});
+  const _ImportDialog({this.path, this.pem});
 
-  final String? path;
+  final String? path, pem;
 
   @override
   ConsumerState<_ImportDialog> createState() => _ImportDialogState();
@@ -188,6 +203,7 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
   void initState() {
     super.initState();
     if (widget.path case final path?) _take(path);
+    if (widget.pem case final pem?) _source.text = pem;
   }
 
   @override
@@ -222,8 +238,8 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
         );
     if (!mounted) return;
     switch (result) {
-      case Ok():
-        Navigator.pop(context);
+      case Ok(:final value):
+        Navigator.pop(context, value);
       case Err(:final error):
         setState(() {
           _busy = false;
@@ -258,7 +274,7 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
             children: [
               TextField(
                 controller: _label,
-                autofocus: true,
+                autofocus: widget.pem == null,
                 decoration: InputDecoration(labelText: l.label),
               ),
               gap,
@@ -266,6 +282,8 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
                 controller: _source,
                 minLines: 4,
                 maxLines: 8,
+                autocorrect: false,
+                enableSuggestions: false,
                 style: mono(context, const TextStyle(fontSize: 12)),
                 decoration: InputDecoration(labelText: l.keySource, alignLabelWithHint: true),
               ),

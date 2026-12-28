@@ -375,6 +375,7 @@
   "stop": "Stop",
   "keys": "Keys",
   "importKey": "Import key",
+  "pasteKey": "Paste key",
   "generateKey": "Generate key",
   "keySource": "Private key or file path",
   "keyFile": "Key file",

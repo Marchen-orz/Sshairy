@@ -72,6 +72,18 @@ class LoginEditorState extends ConsumerState<LoginEditor> {
     );
   }
 
+  Future<void> _pasteKey() async {
+    final key = await pasteKey(context);
+    if (key != null && mounted) setState(() => _keyId = key.id);
+  }
+
+  /// A key pasted where its path belongs is imported: host data must not hold it.
+  void _pathChanged(String text) {
+    if (!holdsPrivateKey(text)) return;
+    _keyPath.clear();
+    _pasteKey();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -137,18 +149,29 @@ class LoginEditorState extends ConsumerState<LoginEditor> {
                   PrivacyTextFormField(
                     controller: _keyPath,
                     enabled: enabled,
+                    onChanged: _pathChanged,
                     validator: enabled ? (v) => requiredField(l, unquoteWindowsPath(v ?? '')) : null,
                     decoration: InputDecoration(
                       labelText: l.keyPath,
-                      suffixIcon: IconButton(
-                        tooltip: l.chooseFile,
-                        onPressed: enabled
-                            ? () async {
-                                final picked = await pickKeyFile();
-                                if (picked != null && mounted) setState(() => _keyPath.text = picked);
-                              }
-                            : null,
-                        icon: Icon(AppIcons.folder_open_outlined, size: 18),
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: l.pasteKey,
+                            onPressed: enabled ? _pasteKey : null,
+                            icon: Icon(AppIcons.content_paste_outlined, size: 18),
+                          ),
+                          IconButton(
+                            tooltip: l.chooseFile,
+                            onPressed: enabled
+                                ? () async {
+                                    final picked = await pickKeyFile();
+                                    if (picked != null && mounted) setState(() => _keyPath.text = picked);
+                                  }
+                                : null,
+                            icon: Icon(AppIcons.folder_open_outlined, size: 18),
+                          ),
+                        ],
                       ),
                     ),
                   ),

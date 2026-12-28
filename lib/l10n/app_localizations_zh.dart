@@ -1120,6 +1120,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importKey => '导入密钥';
 
   @override
+  String get pasteKey => '粘贴密钥';
+
+  @override
   String get generateKey => '生成密钥';
 
   @override

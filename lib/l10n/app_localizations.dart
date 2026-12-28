@@ -2198,6 +2198,12 @@ abstract class AppLocalizations {
   /// **'Import key'**
   String get importKey;
 
+  /// No description provided for @pasteKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste key'**
+  String get pasteKey;
+
   /// No description provided for @generateKey.
   ///
   /// In en, this message translates to:
