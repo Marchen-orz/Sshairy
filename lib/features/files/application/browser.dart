@@ -414,6 +414,20 @@ class FileBrowser extends ChangeNotifier {
     selected = {name.trim()};
   });
 
+  /// Moves [items] into [targetDir] using same-filesystem renames.
+  Future<Object?> moveTo(List<FileEntry> items, String targetDir) => _op(() async {
+    if (!canMoveEntriesTo(this, items, targetDir)) return;
+    final moved = <String>{};
+    try {
+      for (final e in items) {
+        await fs!.rename(pathOf(e), style.join(targetDir, e.name));
+        moved.add(e.name);
+      }
+    } finally {
+      if (moved.isNotEmpty) selected = selected.difference(moved);
+    }
+  });
+
   Future<Object?> delete(List<FileEntry> items) => _op(() async {
     for (final e in items) {
       await deleteTree(fs!, pathOf(e), e);
@@ -464,4 +478,39 @@ class FileBrowser extends ChangeNotifier {
     _closeFs();
     super.dispose();
   }
+}
+
+String _normMovePath(String path, PathStyle style) {
+  var p = style == PathStyle.windows ? path.replaceAll('/', r'\') : path;
+  while (p.length > 1 && p.endsWith(style.separator)) {
+    if (style == PathStyle.windows && p.length == 3 && p[1] == ':') break;
+    p = p.substring(0, p.length - 1);
+  }
+  return style == PathStyle.windows ? p.toLowerCase() : p;
+}
+
+bool _sameMovePath(String a, String b, PathStyle style) => _normMovePath(a, style) == _normMovePath(b, style);
+
+bool _isDescendantMovePath(String candidate, String dir, PathStyle style) {
+  final c = _normMovePath(candidate, style);
+  final d = _normMovePath(dir, style);
+  if (c == d) return false;
+  final sep = style.separator;
+  final prefix = d.endsWith(sep) ? d : '$d$sep';
+  return c.startsWith(prefix);
+}
+
+/// Whether [items] from [browser] can be moved into [targetDir] without hitting itself or a descendant.
+bool canMoveEntriesTo(FileBrowser browser, List<FileEntry> items, String targetDir) {
+  if (!browser.ready || items.isEmpty || targetDir.isEmpty) return false;
+  final style = browser.style;
+  if (_sameMovePath(targetDir, browser.path, style)) return false;
+  for (final e in items) {
+    final src = browser.pathOf(e);
+    if (_sameMovePath(src, targetDir, style)) return false;
+    if (e.browsable && _isDescendantMovePath(targetDir, src, style)) return false;
+    final dst = style.join(targetDir, e.name);
+    if (_sameMovePath(dst, src, style)) return false;
+  }
+  return true;
 }

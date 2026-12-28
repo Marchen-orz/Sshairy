@@ -240,6 +240,25 @@ class _FilePaneState extends ConsumerState<FilePane> {
 
   void _send(List<FileEntry> items, FileBrowser to) => _report(FilePaneSend(FileDrag(b, items), to).run(_transfers));
 
+  bool _canDropToFolder(FileDrag drag, String targetDir) {
+    if (!b.ready || drag.entries.isEmpty || targetDir.isEmpty) return false;
+    if (drag.from == b) return canMoveEntriesTo(b, drag.entries, targetDir);
+    return true;
+  }
+
+  Future<void> _moveTo(List<FileEntry> items, String targetDir) async {
+    final failure = await b.moveTo(items, targetDir);
+    if (mounted) _report(failure);
+  }
+
+  void _dropToFolder(FileDrag drag, String targetDir) {
+    if (drag.from == b) {
+      unawaited(_moveTo(drag.entries, targetDir));
+    } else {
+      _report(queueCopy(_transfers, drag.from, [for (final e in drag.entries) drag.from.pathOf(e)], b, targetDir));
+    }
+  }
+
   void _maybeStartNativeDragOut(Offset globalPosition, FileDrag drag) {
     if (_nativeDragging || !b.ready || drag.entries.isEmpty) return;
     final view = View.of(context);
@@ -782,20 +801,34 @@ class _FilePaneState extends ConsumerState<FilePane> {
                 for (final (i, (label, path)) in crumbs.indexed) ...[
                   if (i > 0 && !(i == 1 && crumbs.first.$1 == '/'))
                     Icon(AppIcons.chevron_right, size: 14, color: theme.colorScheme.onSurfaceVariant),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(Radii.control),
-                    // The current folder has nowhere to go; double clicking it edits the path when no space is left.
-                    onTap: i == crumbs.length - 1 ? null : () => b.go(path),
-                    onDoubleTap: i == crumbs.length - 1 ? _editPath : null,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: Space.xs),
-                      child: label.isEmpty
-                          ? Icon(AppIcons.computer, size: 16, color: theme.colorScheme.onSurfaceVariant)
-                          : b.local
-                          ? PrivacyText(label, maskAll: true, style: theme.textTheme.bodySmall)
-                          : Text(label, style: theme.textTheme.bodySmall),
-                    ),
-                  ),
+                  () {
+                    final crumb = InkWell(
+                      borderRadius: BorderRadius.circular(Radii.control),
+                      // The current folder has nowhere to go; double clicking it edits the path when no space is left.
+                      onTap: i == crumbs.length - 1 ? null : () => b.go(path),
+                      onDoubleTap: i == crumbs.length - 1 ? _editPath : null,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: Space.xs),
+                        child: label.isEmpty
+                            ? Icon(AppIcons.computer, size: 16, color: theme.colorScheme.onSurfaceVariant)
+                            : b.local
+                            ? PrivacyText(label, maskAll: true, style: theme.textTheme.bodySmall)
+                            : Text(label, style: theme.textTheme.bodySmall),
+                      ),
+                    );
+                    if (i == crumbs.length - 1 || path.isEmpty) return crumb;
+                    return DragTarget<FileDrag>(
+                      onWillAcceptWithDetails: (d) => _canDropToFolder(d.data, path),
+                      onAcceptWithDetails: (d) => _dropToFolder(d.data, path),
+                      builder: (context, candidates, _) => DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: candidates.isNotEmpty ? theme.colorScheme.primary.withValues(alpha: .16) : null,
+                          borderRadius: BorderRadius.circular(Radii.control),
+                        ),
+                        child: crumb,
+                      ),
+                    );
+                  }(),
                 ],
               ],
             ),
@@ -916,33 +949,50 @@ class _FilePaneState extends ConsumerState<FilePane> {
                               onSecondaryTap: (p) => _menu(p, e),
                             );
                             final canDragOut = _dragOut.supported;
-                            if (_others.isEmpty && !canDragOut) return row;
+                            if (!b.ready && _others.isEmpty && !canDragOut) return row;
                             final targets = _targets(e);
                             void onStart() {
                               if (!b.selected.contains(e.name)) b.select(e.name);
                             }
 
-                            if (isMobilePlatform) {
-                              return LongPressDraggable<FileDrag>(
-                                data: FileDrag(b, targets),
-                                dragAnchorStrategy: pointerDragAnchorStrategy,
-                                onDragStarted: () {
-                                  unawaited(HapticFeedback.selectionClick());
-                                  onStart();
-                                },
-                                feedback: _DragFeedback(targets),
-                                child: row,
-                              );
-                            }
-                            return Draggable<FileDrag>(
-                              data: FileDrag(b, targets),
-                              dragAnchorStrategy: pointerDragAnchorStrategy,
-                              onDragStarted: onStart,
-                              onDragUpdate: canDragOut
-                                  ? (details) => _maybeStartNativeDragOut(details.globalPosition, FileDrag(b, targets))
-                                  : null,
-                              feedback: _DragFeedback(targets),
-                              child: row,
+                            final Widget draggable = isMobilePlatform
+                                ? LongPressDraggable<FileDrag>(
+                                    data: FileDrag(b, targets),
+                                    dragAnchorStrategy: pointerDragAnchorStrategy,
+                                    onDragStarted: () {
+                                      unawaited(HapticFeedback.selectionClick());
+                                      onStart();
+                                    },
+                                    feedback: _DragFeedback(targets),
+                                    child: row,
+                                  )
+                                : Draggable<FileDrag>(
+                                    data: FileDrag(b, targets),
+                                    dragAnchorStrategy: pointerDragAnchorStrategy,
+                                    onDragStarted: onStart,
+                                    onDragUpdate: canDragOut
+                                        ? (details) =>
+                                              _maybeStartNativeDragOut(details.globalPosition, FileDrag(b, targets))
+                                        : null,
+                                    feedback: _DragFeedback(targets),
+                                    child: row,
+                                  );
+                            if (!e.browsable) return draggable;
+                            final targetDir = b.pathOf(e);
+                            return DragTarget<FileDrag>(
+                              onWillAcceptWithDetails: (d) => _canDropToFolder(d.data, targetDir),
+                              onAcceptWithDetails: (d) => _dropToFolder(d.data, targetDir),
+                              builder: (context, candidates, _) {
+                                final primary = Theme.of(context).colorScheme.primary;
+                                return DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: candidates.isNotEmpty ? primary.withValues(alpha: .14) : null,
+                                    border: candidates.isNotEmpty ? Border.all(color: primary) : null,
+                                    borderRadius: BorderRadius.circular(Radii.control),
+                                  ),
+                                  child: draggable,
+                                );
+                              },
                             );
                           },
                         ),
