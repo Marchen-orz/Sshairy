@@ -15,7 +15,6 @@ import '../../../design/scrolling.dart';
 import '../../../design/text_prompt.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/file_system.dart';
-import '../../../foundation/open_external.dart';
 import '../../../foundation/result.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../platform/device_form_factor.dart';
@@ -39,6 +38,7 @@ import '../domain/open_with.dart';
 import '../domain/transfer.dart';
 import 'file_preview.dart';
 import 'file_text.dart';
+import 'open_local.dart';
 import 'open_with_dialog.dart';
 import 'text_editor.dart';
 
@@ -323,7 +323,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
       final bytes = await readImagePreviewBytes(fs, path);
       if (mounted) await showImagePreview(context, id: id, name: name, bytes: bytes);
     } on OpFailure catch (error) {
-      if (error.code == 'imageTooLarge' && fallbackToSystem != null) {
+      if (const {'imageTooLarge', 'imageUnsupported'}.contains(error.code) && fallbackToSystem != null) {
         await fallbackToSystem();
       } else if (mounted) {
         _report(error);
@@ -379,10 +379,11 @@ class _FilePaneState extends ConsumerState<FilePane> {
   }
 
   Future<void> _openPath(String name, String path, Host? host, {OpenWithApp? app}) async {
+    if (host == null) return openLocalFile(context, ref, path, app: app);
     final preferred = app ?? ref.read(editorAppsProvider).defaultForFile(name);
+    final id = (host.id, path);
     if (preferred.isBuiltIn && isPreviewableImageFile(name)) {
       final fs = b.fs;
-      final id = host == null ? path : (host.id, path);
       if (fs != null) {
         await _openImagePreview(
           name,
@@ -394,62 +395,25 @@ class _FilePaneState extends ConsumerState<FilePane> {
       }
       return;
     }
-    if (host != null) {
-      final edits = ref.read(editsProvider.notifier);
-      final id = (host.id, path);
-      if (preferred.isBuiltIn && revealTextEditor(id)) return;
-      final result = preferred.isBuiltIn
-          ? await edits.openText(host, path, (text, save, pending) async {
-              if (mounted) {
-                await showTextEditor(
-                  context,
-                  id: id,
-                  name: name,
-                  text: text,
-                  save: save,
-                  remote: true,
-                  pending: pending,
-                );
-              }
-            })
-          : await edits.open(host, path, app: app);
-      if (result case Err(:final error) when mounted) {
-        _toast(fileErrorCode(l, error.code));
-      }
-      return;
-    }
-    if (!preferred.isBuiltIn) {
-      if (app == null && !isCommonTextFile(name)) {
-        await openFile(path);
-        return;
-      }
-      final launcher = ref.read(editorLauncherProvider);
-      var opened = (await launcher.launch(preferred, path)).started;
-      if (!opened && app == null && !preferred.isSystem) {
-        opened = (await launcher.launch(const OpenWithApp.system(), path)).started;
-      }
-      if (mounted && !opened) _toast(l.errLaunchFailed);
-      return;
-    }
-    if (revealTextEditor(path) || !_localEditors.add(path)) return;
-    try {
-      final document = await TextFileDocument.open(localFiles, path);
-      if (mounted) {
-        await showTextEditor(
-          context,
-          id: path,
-          name: name,
-          text: document.text,
-          save: (text) async {
-            await document.save(text);
-            return null;
-          },
-        );
-      }
-    } on Object catch (error) {
-      if (mounted) _report(error);
-    } finally {
-      _localEditors.remove(path);
+    final edits = ref.read(editsProvider.notifier);
+    if (preferred.isBuiltIn && revealTextEditor(id)) return;
+    final result = preferred.isBuiltIn
+        ? await edits.openText(host, path, (text, save, pending) async {
+            if (mounted) {
+              await showTextEditor(
+                context,
+                id: id,
+                name: name,
+                text: text,
+                save: save,
+                remote: true,
+                pending: pending,
+              );
+            }
+          })
+        : await edits.open(host, path, app: app);
+    if (result case Err(:final error) when mounted) {
+      _toast(fileErrorCode(l, error.code));
     }
   }
 

@@ -181,6 +181,7 @@ class Transfer {
     this.checkpoint,
     this.needsAuthorization = false,
     this.exclude = const [],
+    this.savedAs,
   });
 
   final TransferId id;
@@ -222,6 +223,15 @@ class Transfer {
   /// Name patterns (`*`, `?`) skipped anywhere inside a directory copy.
   final List<String> exclude;
 
+  /// Where a completed single file really went when keeping both renamed it.
+  final String? savedAs;
+
+  /// The finished file on this computer, or null when this transfer left no single one here.
+  String? get localResult =>
+      state == TransferState.completed && target.local && !directory && !sessionOnly && skipped == 0
+      ? savedAs ?? target.path
+      : null;
+
   bool get sessionOnly => source.locationId != null || target.locationId != null;
 
   bool get upload => source.local && !target.local;
@@ -243,6 +253,7 @@ class Transfer {
     Conflict? Function()? conflict,
     bool? directory,
     TransferCheckpoint? Function()? checkpoint,
+    String? savedAs,
   }) => Transfer(
     id: id,
     batch: batch ?? this.batch,
@@ -265,6 +276,7 @@ class Transfer {
     checkpoint: checkpoint == null ? this.checkpoint : checkpoint(),
     needsAuthorization: needsAuthorization,
     exclude: exclude,
+    savedAs: savedAs ?? this.savedAs,
   );
 
   /// A fresh attempt from the start, in a batch of its own so earlier "apply to all" answers do not carry over.
@@ -298,6 +310,7 @@ class Transfer {
     if (checkpoint != null) 'checkpoint': checkpoint!.toJson(),
     if (needsAuthorization) 'needsAuthorization': true,
     if (exclude.isNotEmpty) 'exclude': exclude,
+    if (savedAs != null) 'savedAs': savedAs,
   };
 
   /// A transfer that was still active when saved did not finish: it comes back interrupted, never running.
@@ -323,6 +336,7 @@ class Transfer {
       directory: j['directory'] as bool? ?? false,
       needsAuthorization: j['needsAuthorization'] as bool? ?? false,
       exclude: [for (final pattern in j['exclude'] as List? ?? const []) pattern as String],
+      savedAs: j['savedAs'] as String?,
       checkpoint: j['checkpoint'] == null
           ? null
           : TransferCheckpoint.fromJson((j['checkpoint'] as Map).cast<String, dynamic>()),

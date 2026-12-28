@@ -22,6 +22,7 @@ import '../domain/open_with.dart';
 import '../domain/transfer.dart';
 import 'file_preview.dart';
 import 'file_text.dart';
+import 'open_local.dart';
 import 'open_with_dialog.dart';
 import 'text_editor.dart';
 
@@ -250,6 +251,11 @@ class TransferRow extends ConsumerWidget {
       if ((t.totalFiles ?? 0) > 1) l.filesCount(t.files, t.totalFiles!),
       if (t.skipped > 0) l.skippedCount(t.skipped),
     ].join(' · ');
+    final result = t.localResult;
+    // A downloaded script or program must not run from a double click here.
+    final open = result == null || opensByRunning(localFiles.style.name(result))
+        ? null
+        : () => openLocalFile(context, ref, result);
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.md),
       child: Row(
@@ -261,34 +267,38 @@ class TransferRow extends ConsumerWidget {
           ),
           const SizedBox(width: Space.md),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Tooltip(
-                  message: PrivacyScope.mask(context, '${t.source.path}\n→ ${t.target.path}'),
-                  child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-                PrivacyText(
-                  '${place(t.source)} → ${place(t.target)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: muted,
-                ),
-                if (t.state == TransferState.running || t.state == TransferState.paused)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: Space.xs),
-                    child: LinearProgressIndicator(
-                      value: t.phase == TransferPhase.scanning ? null : fraction,
-                      minHeight: 3,
-                    ),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onDoubleTap: open,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Tooltip(
+                    message: PrivacyScope.mask(context, '${t.source.path}\n→ ${t.target.path}'),
+                    child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
-                Text(
-                  [status, if (extra.isNotEmpty) extra].join(' · '),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.state == TransferState.failed ? muted?.copyWith(color: scheme.error) : muted,
-                ),
-              ],
+                  PrivacyText(
+                    '${place(t.source)} → ${place(t.target)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: muted,
+                  ),
+                  if (t.state == TransferState.running || t.state == TransferState.paused)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                      child: LinearProgressIndicator(
+                        value: t.phase == TransferPhase.scanning ? null : fraction,
+                        minHeight: 3,
+                      ),
+                    ),
+                  Text(
+                    [status, if (extra.isNotEmpty) extra].join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.state == TransferState.failed ? muted?.copyWith(color: scheme.error) : muted,
+                  ),
+                ],
+              ),
             ),
           ),
           if (t.state == TransferState.running && t.phase == TransferPhase.copying && !t.directory && !t.sessionOnly)
@@ -425,7 +435,7 @@ class _EditRow extends ConsumerWidget {
           final bytes = await readImagePreviewBytes(localFiles, e.localPath);
           if (context.mounted) await showImagePreview(context, id: e.localPath, name: e.name, bytes: bytes);
         } on Object catch (error) {
-          if (app == null && error is OpFailure && error.code == 'imageTooLarge') {
+          if (app == null && error is OpFailure && const {'imageTooLarge', 'imageUnsupported'}.contains(error.code)) {
             if (!await edits.reopen(e.id)) report(const AppError('launchFailed'));
           } else if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(fileError(l, error))));
@@ -484,21 +494,25 @@ class _EditRow extends ConsumerWidget {
               ),
               const SizedBox(width: Space.md),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Tooltip(
-                      message: e.remotePath,
-                      child: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ),
-                    if (progress != null) _EditBar(progress),
-                    Text(
-                      '${e.hostLabel} · ${progress == null ? status : _bytes(progress)}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: warn ? muted?.copyWith(color: scheme.error) : muted,
-                    ),
-                  ],
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onDoubleTap: reopen,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Tooltip(
+                        message: e.remotePath,
+                        child: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      if (progress != null) _EditBar(progress),
+                      Text(
+                        '${e.hostLabel} · ${progress == null ? status : _bytes(progress)}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: warn ? muted?.copyWith(color: scheme.error) : muted,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               if (e.state == EditState.modified || e.state == EditState.failed)

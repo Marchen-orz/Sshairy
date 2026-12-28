@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' show ImageDescriptor, ImmutableBuffer;
 
 import '../../../foundation/file_system.dart';
 import 'file_ops.dart';
@@ -104,7 +105,8 @@ Uint8List _trimUtf8Boundaries(Uint8List bytes, {required bool trimStart, require
   return start == 0 && end == bytes.length ? bytes : Uint8List.sublistView(bytes, start, end);
 }
 
-/// Reads an image file into memory up to [maxBytes] for in-app preview.
+/// Reads an image file into memory up to [maxBytes] for in-app preview; `imageUnsupported` when it is not one the
+/// preview can decode.
 Future<Uint8List> readImagePreviewBytes(FileSystem fs, String path, {int maxBytes = maxImagePreviewBytes}) async {
   final entry = await fs.stat(path);
   if (entry == null) throw const FsError(FsFailure.notFound);
@@ -116,5 +118,13 @@ Future<Uint8List> readImagePreviewBytes(FileSystem fs, String path, {int maxByte
     if (buffer.length + chunk.length > maxBytes) throw const OpFailure('imageTooLarge');
     buffer.add(chunk);
   }
-  return buffer.takeBytes();
+  final bytes = buffer.takeBytes();
+  try {
+    final data = await ImmutableBuffer.fromUint8List(bytes);
+    (await ImageDescriptor.encoded(data)).dispose();
+    data.dispose();
+  } on Object {
+    throw const OpFailure('imageUnsupported');
+  }
+  return bytes;
 }

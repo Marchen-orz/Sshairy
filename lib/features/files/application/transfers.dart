@@ -517,8 +517,21 @@ class TransferManager extends Notifier<List<Transfer>> {
     job.state = s;
     job.phase = null;
     // Completed means the part was published; a failure keeps the checkpoint so remove/retry can clean it.
-    if (s == TransferState.completed) job.checkpoint = null;
-    _replace(job.snapshot().copyWith(error: () => error, detail: detail, finished: () => DateTime.now(), speed: 0));
+    String? savedAs;
+    if (s == TransferState.completed) {
+      final target = job.checkpoint?.target;
+      if (target != job.transfer.target.path) savedAs = target;
+      job.checkpoint = null;
+    }
+    _replace(
+      job.snapshot().copyWith(
+        error: () => error,
+        detail: detail,
+        finished: () => DateTime.now(),
+        speed: 0,
+        savedAs: savedAs,
+      ),
+    );
   }
 
   /// Asks about one conflict at a time, so parallel transfers do not stack dialogs; an answer for the whole

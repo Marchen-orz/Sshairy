@@ -11,7 +11,10 @@ import 'package:sshairy/features/files/adapters/markdown_preview.dart';
 import 'package:sshairy/features/files/application/edits.dart';
 import 'package:sshairy/features/files/application/file_ops.dart';
 import 'package:sshairy/features/files/application/file_preview.dart';
+import 'package:sshairy/features/files/application/open_with.dart';
+import 'package:sshairy/features/files/application/transfers.dart';
 import 'package:sshairy/features/files/domain/open_with.dart';
+import 'package:sshairy/features/files/domain/transfer.dart';
 import 'package:sshairy/features/files/presentation/file_preview.dart';
 import 'package:sshairy/features/files/presentation/file_text.dart';
 import 'package:sshairy/features/files/presentation/text_editor.dart';
@@ -130,6 +133,46 @@ class _Edits extends ExternalEdits {
   }
 }
 
+class _Downloads extends TransferManager {
+  _Downloads(this.paths);
+
+  final List<String> paths;
+
+  @override
+  List<Transfer> build() => [
+    for (final path in paths)
+      Transfer(
+        id: TransferId(path),
+        batch: 'b',
+        source: FileEnd(const HostId('h'), '/w/${localName(path)}', label: 'H'),
+        target: FileEnd(null, path),
+        created: DateTime(2026),
+        state: TransferState.completed,
+      ),
+  ];
+}
+
+String localName(String path) => path.split(RegExp(r'[\\/]')).last;
+
+class _Launcher implements EditorLauncher {
+  final launched = <String>[];
+
+  @override
+  bool get canChoose => false;
+
+  @override
+  Future<List<OpenWithApp>> apps(String fileName) async => const [];
+
+  @override
+  Future<OpenWithApp?> program(String executable) async => null;
+
+  @override
+  Future<EditorLaunch> launch(OpenWithApp app, String path) async {
+    launched.add('${app.id} ${localName(path)}');
+    return const EditorLaunch.started();
+  }
+}
+
 final _onePixelPng = Uint8List.fromList(
   base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='),
 );
@@ -228,12 +271,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('readImagePreviewBytes loads within cap and rejects oversized images', () async {
+  test('readImagePreviewBytes loads within cap and rejects oversized or undecodable images', () async {
     final fs = _MemoryFs({'/ok.png': _onePixelPng, '/huge.png': Uint8List(32)});
     expect(await readImagePreviewBytes(fs, '/ok.png', maxBytes: 1024), _onePixelPng);
     await expectLater(
       readImagePreviewBytes(fs, '/huge.png', maxBytes: 16),
       throwsA(isA<OpFailure>().having((e) => e.code, 'code', 'imageTooLarge')),
+    );
+    await expectLater(
+      readImagePreviewBytes(fs, '/huge.png'),
+      throwsA(isA<OpFailure>().having((e) => e.code, 'code', 'imageUnsupported')),
     );
   });
 
@@ -391,6 +438,53 @@ void main() {
     expect(launched, ['e']);
     expect(find.byKey(const ValueKey('image-preview-window')), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('double-clicking a finished download previews it, and only hands the system what cannot be shown', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('sshairy-downloads-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    String file(String name, List<int> bytes) => (File('${dir.path}/$name')..writeAsBytesSync(bytes)).path;
+    final launcher = _Launcher();
+    final paths = [
+      file('ok.png', _onePixelPng),
+      file('broken.png', utf8.encode('not an image')),
+      file('gbk.txt', [0xc4, 0xe3, 0xba, 0xc3]),
+      file('run.bat', utf8.encode('echo hi')),
+    ];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          dataDirProvider.overrideWithValue(dir.path),
+          editsProvider.overrideWith(() => _Edits('', [])),
+          transfersProvider.overrideWith(() => _Downloads(paths)),
+          editorLauncherProvider.overrideWithValue(launcher),
+        ],
+        child: _hostApp((_) => const TransfersPanel()),
+      ),
+    );
+    Future<void> doubleClick(String name) async {
+      await tester.tap(find.text(name));
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.runAsync(() async {
+        await tester.tap(find.text(name));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    await doubleClick('broken.png');
+    await doubleClick('gbk.txt');
+    await doubleClick('run.bat');
+    expect(launcher.launched, ['system broken.png', 'system gbk.txt']);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.byKey(const ValueKey('image-preview-window')), findsNothing);
+
+    await doubleClick('ok.png');
+    expect(find.byKey(const ValueKey('image-preview-window')), findsOneWidget);
+    expect(launcher.launched, hasLength(2));
   });
 
   testWidgets('large text preview switches between head and tail slices', (tester) async {
