@@ -2849,8 +2849,38 @@ abstract class AppLocalizations {
   /// No description provided for @editTextTooLarge.
   ///
   /// In en, this message translates to:
-  /// **'The built-in editor can open and save files up to 512 KiB.'**
+  /// **'The built-in editor can open and save files up to 2 MiB.'**
   String get editTextTooLarge;
+
+  /// No description provided for @previewFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get previewFile;
+
+  /// No description provided for @previewHead.
+  ///
+  /// In en, this message translates to:
+  /// **'Head'**
+  String get previewHead;
+
+  /// No description provided for @previewTail.
+  ///
+  /// In en, this message translates to:
+  /// **'Tail'**
+  String get previewTail;
+
+  /// No description provided for @previewImageError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not decode image.'**
+  String get previewImageError;
+
+  /// No description provided for @previewLargeReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only preview ({shown} of {total})'**
+  String previewLargeReadOnly(String shown, String total);
 
   /// No description provided for @editBusy.
   ///

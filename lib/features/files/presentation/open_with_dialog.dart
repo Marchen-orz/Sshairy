@@ -87,7 +87,7 @@ class _OpenWithDialogState extends ConsumerState<OpenWithDialog> {
     final scheme = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     final rows = {
-      if (isCommonTextFile(widget.fileName)) const OpenWithApp.builtIn(),
+      const OpenWithApp.builtIn(),
       const OpenWithApp.system(),
       ...?_found,
       ..._extra,

@@ -1553,7 +1553,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editTextTooLarge =>
-      'The built-in editor can open and save files up to 512 KiB.';
+      'The built-in editor can open and save files up to 2 MiB.';
+
+  @override
+  String get previewFile => 'Preview';
+
+  @override
+  String get previewHead => 'Head';
+
+  @override
+  String get previewTail => 'Tail';
+
+  @override
+  String get previewImageError => 'Could not decode image.';
+
+  @override
+  String previewLargeReadOnly(String shown, String total) {
+    return 'Read-only preview ($shown of $total)';
+  }
 
   @override
   String get editBusy => 'This file is already being edited or synchronised.';

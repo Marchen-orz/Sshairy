@@ -1,0 +1,302 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sshairy/design/floating_window.dart';
+import 'package:sshairy/features/files/application/file_ops.dart';
+import 'package:sshairy/features/files/application/file_preview.dart';
+import 'package:sshairy/features/files/domain/open_with.dart';
+import 'package:sshairy/features/files/presentation/file_preview.dart';
+import 'package:sshairy/features/files/presentation/file_text.dart';
+import 'package:sshairy/features/files/presentation/text_editor.dart';
+import 'package:sshairy/foundation/cancellation.dart';
+import 'package:sshairy/foundation/file_system.dart';
+import 'package:sshairy/l10n/app_localizations.dart';
+
+class _MemoryFs implements FileSystem {
+  _MemoryFs(this.files);
+
+  final Map<String, Uint8List> files;
+
+  @override
+  PathStyle get style => PathStyle.posix;
+
+  @override
+  bool get canChmod => false;
+
+  @override
+  bool get canReplace => false;
+
+  @override
+  Future<String> home() async => '/';
+
+  @override
+  Future<String> resolve(String path) async => path;
+
+  @override
+  Future<List<FileEntry>> list(String dir) async => const [];
+
+  @override
+  Future<FileEntry?> stat(String path) async {
+    final data = files[path];
+    if (data == null) return null;
+    return FileEntry(style.name(path), FileKind.file, size: data.length);
+  }
+
+  @override
+  Stream<Uint8List> read(String path, {int offset = 0}) async* {
+    final data = files[path];
+    if (data == null) throw const FsError(FsFailure.notFound);
+    if (offset >= data.length) return;
+    const chunkSize = 7;
+    for (var i = offset; i < data.length; i += chunkSize) {
+      final end = (i + chunkSize).clamp(0, data.length);
+      yield Uint8List.sublistView(data, i, end);
+    }
+  }
+
+  @override
+  Future<void> mkdir(String path) => throw UnimplementedError();
+
+  @override
+  Future<void> rename(String from, String to, {void Function()? checkCurrent}) => throw UnimplementedError();
+
+  @override
+  Future<void> replace(String from, String to, {void Function()? checkCurrent}) => throw UnimplementedError();
+
+  @override
+  Future<void> delete(String path) => throw UnimplementedError();
+
+  @override
+  Future<void> rmdir(String path) => throw UnimplementedError();
+
+  @override
+  Future<void> chmod(String path, int mode) => throw UnimplementedError();
+
+  @override
+  Future<int> create(
+    String path,
+    Stream<Uint8List> data, {
+    void Function(int written)? onProgress,
+    CancellationToken? cancel,
+    void Function()? checkCurrent,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<int> append(
+    String path,
+    Stream<Uint8List> data, {
+    required int offset,
+    void Function(int written)? onProgress,
+    CancellationToken? cancel,
+    void Function()? checkCurrent,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<void> close() async {}
+}
+
+final _onePixelPng = Uint8List.fromList(
+  base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='),
+);
+
+Widget _hostApp(Widget Function(BuildContext context) builder) => MaterialApp(
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: Scaffold(
+    body: FloatingWindowHost(
+      child: Builder(builder: builder),
+    ),
+  ),
+);
+
+void main() {
+  test('isMarkdownFile and isPreviewableImageFile recognize supported extensions', () {
+    expect(isMarkdownFile('README.md'), isTrue);
+    expect(isMarkdownFile('notes.MARKDOWN'), isTrue);
+    expect(isMarkdownFile('notes.txt'), isFalse);
+
+    expect(isPreviewableImageFile('a.png'), isTrue);
+    expect(isPreviewableImageFile('photo.JPEG'), isTrue);
+    expect(isPreviewableImageFile('icon.webp'), isTrue);
+    expect(isPreviewableImageFile('anim.gif'), isTrue);
+    expect(isPreviewableImageFile('pic.bmp'), isTrue);
+    expect(isPreviewableImageFile('archive.tar.gz'), isFalse);
+  });
+
+  test('readTextPreviewSlice handles head, tail UTF-8 boundaries, small files, and binary rejection', () async {
+    final chinese = Uint8List.fromList(utf8.encode('头部测试中文内容尾部结束'));
+    final fs = _MemoryFs({
+      '/big.log': chinese,
+      '/small.txt': Uint8List.fromList(utf8.encode('hello\r\nworld')),
+      '/bin.dat': Uint8List.fromList([0x61, 0x00, 0x62]),
+    });
+
+    final head = await readTextPreviewSlice(fs, '/big.log', slice: TextPreviewSlice.head, maxBytes: 10);
+    expect(head.truncated, isTrue);
+    expect(head.slice, TextPreviewSlice.head);
+    expect(head.totalBytes, chinese.length);
+    expect(head.text, '头部测');
+
+    final tail = await readTextPreviewSlice(fs, '/big.log', slice: TextPreviewSlice.tail, maxBytes: 10);
+    expect(tail.truncated, isTrue);
+    expect(tail.slice, TextPreviewSlice.tail);
+    expect(tail.totalBytes, chinese.length);
+    expect(tail.text, '部结束');
+
+    final small = await readTextPreviewSlice(fs, '/small.txt', maxBytes: 64);
+    expect(small.truncated, isFalse);
+    expect(small.text, 'hello\nworld');
+
+    await expectLater(
+      readTextPreviewSlice(fs, '/bin.dat'),
+      throwsA(isA<OpFailure>().having((e) => e.code, 'code', 'notUtf8Text')),
+    );
+  });
+
+  test('readImagePreviewBytes loads within cap and rejects oversized images', () async {
+    final fs = _MemoryFs({'/ok.png': _onePixelPng, '/huge.png': Uint8List(32)});
+    expect(await readImagePreviewBytes(fs, '/ok.png', maxBytes: 1024), _onePixelPng);
+    await expectLater(
+      readImagePreviewBytes(fs, '/huge.png', maxBytes: 16),
+      throwsA(isA<OpFailure>().having((e) => e.code, 'code', 'tooLarge')),
+    );
+  });
+
+  testWidgets('text editor toggles rendered Markdown preview for .md files only', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _hostApp(
+        (context) => Row(
+          children: [
+            TextButton(
+              onPressed: () => showTextEditor(
+                context,
+                id: 'md',
+                name: 'README.md',
+                text: '# Hello Markdown\n\nBody text',
+                save: (_) async => null,
+              ),
+              child: const Text('open md'),
+            ),
+            TextButton(
+              onPressed: () => showTextEditor(
+                context,
+                id: 'txt',
+                name: 'plain.txt',
+                text: 'plain body',
+                save: (_) async => null,
+              ),
+              child: const Text('open txt'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open md'));
+    await tester.pumpAndSettle();
+
+    final toggle = find.byKey(const ValueKey('text-editor-md-toggle'));
+    expect(toggle, findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('Hello Markdown'), findsOneWidget);
+    expect(find.textContaining('Body text'), findsOneWidget);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '# Hello Markdown\n\nBody text');
+
+    final closeLabel = AppLocalizations.of(tester.element(toggle)).close;
+    await tester.tap(find.byTooltip(closeLabel));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('open txt'));
+    await tester.pumpAndSettle();
+    expect(toggle, findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('large text preview switches between head and tail slices', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _hostApp(
+        (context) => TextButton(
+          onPressed: () => showLargeTextPreview(
+            context,
+            id: 'log',
+            name: 'server.log',
+            initial: const TextPreviewData(
+              text: 'HEAD_LINE',
+              totalBytes: 4096,
+              shownBytes: 9,
+              slice: TextPreviewSlice.head,
+              truncated: true,
+            ),
+            loadSlice: (slice) async => TextPreviewData(
+              text: slice == TextPreviewSlice.tail ? 'TAIL_LINE' : 'HEAD_LINE',
+              totalBytes: 4096,
+              shownBytes: 9,
+              slice: slice,
+              truncated: true,
+            ),
+          ),
+          child: const Text('open log'),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open log'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('large-text-preview-window')), findsOneWidget);
+    expect(find.text('HEAD_LINE'), findsOneWidget);
+    expect(find.textContaining('Read-only preview'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('large-preview-tail')));
+    await tester.pumpAndSettle();
+    expect(find.text('TAIL_LINE'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('image preview renders bytes in a floating window', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _hostApp(
+        (context) => TextButton(
+          onPressed: () => showImagePreview(context, id: 'img', name: 'pixel.png', bytes: _onePixelPng),
+          child: const Text('open img'),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open img'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('image-preview-window')), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.text(formatSize(_onePixelPng.length)), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  });
+}

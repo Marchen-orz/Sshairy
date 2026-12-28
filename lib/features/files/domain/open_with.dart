@@ -197,6 +197,20 @@ bool opensByRunning(String fileName) {
   return key.startsWith('ext:') && _runnable.contains(key.substring(4));
 }
 
+/// Whether [name] is a Markdown document that can toggle rendered preview in the built-in editor.
+bool isMarkdownFile(String name) {
+  final key = fileTypeKey(name);
+  return key == 'ext:md' || key == 'ext:markdown';
+}
+
+/// Whether [name] is a raster image format supported by the built-in image preview window.
+bool isPreviewableImageFile(String name) {
+  final key = fileTypeKey(name);
+  return key.startsWith('ext:') && _imageExtensions.contains(key.substring(4));
+}
+
+const _imageExtensions = {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'};
+
 /// The default program for each file type, kept as the user chose.
 class EditorApps {
   const EditorApps([this._byType = const {}]);
