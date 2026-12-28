@@ -584,12 +584,23 @@
   "snippetKindText": "Text",
   "snippetKindKeys": "Keys",
   "snippetSend": "Send",
-  "snippetsTreeView": "Group by tags",
+  "snippetsTreeView": "Group by folders",
   "snippetsFlatView": "Flat list",
   "snippetsExpandAll": "Expand all",
   "snippetsCollapseAll": "Collapse all",
-  "snippetTagsHint": "Separate folder levels with commas or spaces, e.g. docker, compose",
+  "snippetTagsHint": "Use / for nested groups, e.g. docker/compose",
   "snippetExistingGroups": "Existing groups",
+  "snippetNewSubgroup": "New subgroup",
+  "snippetGroupCreateAndAdd": "Continue to add snippet",
+  "snippetClearGroup": "Clear group",
+  "snippetDissolveGroupConfirm": "Dissolve group {name}? Its snippets move up one level and are not deleted.",
+  "@snippetDissolveGroupConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "quickBarPin": "Pin to quick bar",
   "quickBarUnpin": "Unpin from quick bar",
   "quickBarFull": "The quick bar holds up to {count}",

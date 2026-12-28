@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,7 @@ import 'package:sshairy/features/snippets/application/snippets.dart';
 import 'package:sshairy/features/snippets/domain/snippet.dart';
 import 'package:sshairy/features/snippets/domain/snippet_tree.dart';
 import 'package:sshairy/features/snippets/presentation/snippets_panel.dart';
+import 'package:sshairy/foundation/data_dir.dart';
 import 'package:sshairy/l10n/app_localizations.dart';
 
 class _MemorySettingsNotifier extends SettingsNotifier {
@@ -25,6 +28,31 @@ class _MemorySnippets extends Snippets {
   Future<void> save(Snippet snippet) async {
     final index = state.indexWhere((s) => s.id == snippet.id);
     state = index < 0 ? [...state, snippet] : ([...state]..[index] = snippet);
+  }
+
+  @override
+  Future<int> renameGroup(List<String> from, List<String> to) async {
+    final source = normalizedSnippetTags(from);
+    if (source.isEmpty) return 0;
+    final target = normalizedSnippetTags(to);
+    var updated = 0;
+    state = [
+      for (final snippet in state)
+        if (snippetPathHasPrefix(snippet.tags, source))
+          () {
+            updated++;
+            return Snippet(
+              id: snippet.id,
+              label: snippet.label,
+              text: snippet.text,
+              tags: rewriteSnippetPathPrefix(snippet.tags, source, target),
+              kind: snippet.kind,
+            );
+          }()
+        else
+          snippet,
+    ];
+    return updated;
   }
 }
 
@@ -338,10 +366,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('snippet-editor')), findsOneWidget);
     final tagsField = tester.widget<TextField>(find.byKey(const ValueKey('snippet-tags-field')));
-    expect(tagsField.controller!.text, '鱼, 谨慎');
+    expect(tagsField.controller!.text, '鱼/谨慎');
 
     // Saving a new snippet inside a collapsed folder auto-expands it so the new item is visible.
-    final editorFields = find.descendant(of: find.byKey(const ValueKey('snippet-editor')), matching: find.byType(TextField));
+    final editorFields = find.descendant(
+      of: find.byKey(const ValueKey('snippet-editor')),
+      matching: find.byType(TextField),
+    );
     await tester.enterText(editorFields.at(0), 'Added deep');
     await tester.enterText(editorFields.at(1), 'echo added');
     await tester.tap(find.text('Save'));
@@ -351,6 +382,41 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  test('group path helpers parse slashes, commas and spaces and rewrite prefixes', () {
+    expect(parseSnippetGroupPath('docker/compose/prod'), ['docker', 'compose', 'prod']);
+    expect(parseSnippetGroupPath(' docker / compose , prod '), ['docker', 'compose', 'prod']);
+    expect(parseSnippetGroupPath('运维，容器\\日志'), ['运维', '容器', '日志']);
+    expect(formatSnippetGroupPath(const [' docker ', '', 'compose']), 'docker/compose');
+    expect(rewriteSnippetPathPrefix(const ['docker', 'compose', 'prod'], const ['docker'], const ['ops']), [
+      'ops',
+      'compose',
+      'prod',
+    ]);
+    expect(rewriteSnippetPathPrefix(const ['docker', 'compose'], const ['docker', 'compose'], const ['docker']), [
+      'docker',
+    ]);
+  });
+
+  test('Snippets.renameGroup and dissolveGroup persist atomic updates to disk', () async {
+    final dir = Directory.systemTemp.createTempSync('snippet-groups-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final container = ProviderContainer(overrides: [dataDirProvider.overrideWithValue(dir.path)]);
+    addTearDown(container.dispose);
+    final notifier = container.read(snippetsProvider.notifier);
+    await notifier.save(Snippet(id: 'a', label: 'Up', text: 'docker compose up', tags: const ['docker', 'compose']));
+    await notifier.save(Snippet(id: 'b', label: 'Ps', text: 'docker ps', tags: const ['docker']));
+    await notifier.save(Snippet(id: 'c', label: 'Loose', text: 'ls'));
+
+    expect(await notifier.renameGroup(const ['docker'], const ['ops', 'containers']), 2);
+    expect(container.read(snippetsProvider).firstWhere((s) => s.id == 'a').tags, ['ops', 'containers', 'compose']);
+    expect(container.read(snippetsProvider).firstWhere((s) => s.id == 'b').tags, ['ops', 'containers']);
+
+    expect(await notifier.dissolveGroup(const ['ops', 'containers']), 2);
+    expect(container.read(snippetsProvider).firstWhere((s) => s.id == 'a').tags, ['ops', 'compose']);
+    expect(container.read(snippetsProvider).firstWhere((s) => s.id == 'b').tags, ['ops']);
+    expect(container.read(snippetsProvider).firstWhere((s) => s.id == 'c').tags, isEmpty);
+  });
 
   test('buildSnippetTree trims padded and whitespace-only tags', () {
     final tree = buildSnippetTree([
@@ -365,7 +431,80 @@ void main() {
     expect(tree.rootSnippets.map((s) => s.id), ['c']);
   });
 
-  testWidgets('snippet editor offers existing group chips and splits Chinese commas', (tester) async {
+  testWidgets('snippets panel creates groups, subgroups, renames and dissolves groups', (tester) async {
+    tester.view.physicalSize = const Size(900, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final container = _container([
+      Snippet(id: 'up', label: 'Compose up', text: 'docker compose up', tags: const ['docker', 'compose']),
+      Snippet(id: 'ps', label: 'Docker ps', text: 'docker ps', tags: const ['docker']),
+    ]);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: _app(const SizedBox(width: 400, height: 600, child: SnippetsPanel())),
+      ),
+    );
+
+    // Toolbar "New group" opens dialog then pre-fills editor with slash path.
+    await tester.tap(find.byKey(const ValueKey('snippets-new-group')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('snippet-group-dialog-field')), 'ops/k8s');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('snippet-group-dialog-confirm')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byKey(const ValueKey('snippet-tags-field'))).controller!.text,
+      'ops/k8s',
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // Folder menu -> New subgroup prefixes parent path automatically.
+    await tester.tap(find.byKey(const ValueKey('snippet-folder-menu-docker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New subgroup'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('snippet-group-dialog-field')), 'logs');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('snippet-group-dialog-confirm')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byKey(const ValueKey('snippet-tags-field'))).controller!.text,
+      'docker/logs',
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // Folder menu -> Rename group rewrites every snippet under that folder.
+    await tester.tap(find.byKey(const ValueKey('snippet-folder-menu-docker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('snippet-group-dialog-field')), 'containers');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('snippet-group-dialog-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('snippet-folder-containers')), findsOneWidget);
+    expect(find.byKey(const ValueKey('snippet-folder-containers\x00compose')), findsOneWidget);
+
+    // Folder menu -> Dissolve group moves nested snippets up one level without deleting them.
+    await tester.tap(find.byKey(const ValueKey('snippet-folder-menu-containers\x00compose')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dissolve group'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dissolve group'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('snippet-folder-containers\x00compose')), findsNothing);
+    expect(find.text('Compose up'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('snippet editor offers existing group chips, sublevel button and slash/comma splitting', (tester) async {
     tester.view.physicalSize = const Size(480, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -390,11 +529,21 @@ void main() {
     await tester.tap(deepChip);
     await tester.pump();
     final tagsField = find.byKey(const ValueKey('snippet-tags-field'));
-    expect(tester.widget<TextField>(tagsField).controller!.text, '鱼, 谨慎');
+    expect(tester.widget<TextField>(tagsField).controller!.text, '鱼/谨慎');
+
+    // Quick sublevel button appends '/' for rapid nested group entry.
+    await tester.tap(find.byKey(const ValueKey('snippet-group-add-level')));
+    await tester.pump();
+    expect(tester.widget<TextField>(tagsField).controller!.text, '鱼/谨慎/');
+
+    // Clear button resets group path.
+    await tester.tap(find.byKey(const ValueKey('snippet-group-clear')));
+    await tester.pump();
+    expect(tester.widget<TextField>(tagsField).controller!.text, isEmpty);
 
     await tester.enterText(find.byType(TextField).at(0), 'New deep');
     await tester.enterText(find.byType(TextField).at(1), 'echo hi');
-    await tester.enterText(tagsField, '鱼，谨慎，脚本');
+    await tester.enterText(tagsField, '鱼/谨慎，脚本');
     await tester.pump();
 
     await tester.tap(find.text('Save'));

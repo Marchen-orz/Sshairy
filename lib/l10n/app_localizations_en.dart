@@ -1822,7 +1822,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get snippetSend => 'Send';
 
   @override
-  String get snippetsTreeView => 'Group by tags';
+  String get snippetsTreeView => 'Group by folders';
 
   @override
   String get snippetsFlatView => 'Flat list';
@@ -1834,10 +1834,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get snippetsCollapseAll => 'Collapse all';
 
   @override
-  String get snippetTagsHint => 'Separate folder levels with commas or spaces, e.g. docker, compose';
+  String get snippetTagsHint => 'Use / for nested groups, e.g. docker/compose';
 
   @override
   String get snippetExistingGroups => 'Existing groups';
+
+  @override
+  String get snippetNewSubgroup => 'New subgroup';
+
+  @override
+  String get snippetGroupCreateAndAdd => 'Continue to add snippet';
+
+  @override
+  String get snippetClearGroup => 'Clear group';
+
+  @override
+  String snippetDissolveGroupConfirm(String name) {
+    return 'Dissolve group $name? Its snippets move up one level and are not deleted.';
+  }
 
   @override
   String get quickBarPin => 'Pin to quick bar';

@@ -3311,7 +3311,7 @@ abstract class AppLocalizations {
   /// No description provided for @snippetsTreeView.
   ///
   /// In en, this message translates to:
-  /// **'Group by tags'**
+  /// **'Group by folders'**
   String get snippetsTreeView;
 
   /// No description provided for @snippetsFlatView.
@@ -3335,7 +3335,7 @@ abstract class AppLocalizations {
   /// No description provided for @snippetTagsHint.
   ///
   /// In en, this message translates to:
-  /// **'Separate folder levels with commas or spaces, e.g. docker, compose'**
+  /// **'Use / for nested groups, e.g. docker/compose'**
   String get snippetTagsHint;
 
   /// No description provided for @snippetExistingGroups.
@@ -3343,6 +3343,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Existing groups'**
   String get snippetExistingGroups;
+
+  /// No description provided for @snippetNewSubgroup.
+  ///
+  /// In en, this message translates to:
+  /// **'New subgroup'**
+  String get snippetNewSubgroup;
+
+  /// No description provided for @snippetGroupCreateAndAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to add snippet'**
+  String get snippetGroupCreateAndAdd;
+
+  /// No description provided for @snippetClearGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear group'**
+  String get snippetClearGroup;
+
+  /// No description provided for @snippetDissolveGroupConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Dissolve group {name}? Its snippets move up one level and are not deleted.'**
+  String snippetDissolveGroupConfirm(String name);
 
   /// No description provided for @quickBarPin.
   ///

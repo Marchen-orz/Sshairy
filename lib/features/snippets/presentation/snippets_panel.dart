@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../design/brand.dart';
 import '../../../design/controls.dart';
 import '../../../design/dialog.dart';
+import '../../../design/menu.dart';
 import '../../../design/side_drawer.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/cancellation.dart';
@@ -21,6 +22,8 @@ import '../domain/snippet_tree.dart';
 import 'key_recording.dart';
 
 const _compact = VisualDensity(horizontal: -4, vertical: -4);
+
+enum _FolderAction { newSubgroup, rename, dissolve }
 
 String? _shortcutLabel(String? encoded) => encoded == null ? null : ShortcutBinding.parse(encoded)?.label();
 
@@ -43,10 +46,7 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
   bool _isFolderExpanded(SnippetFolder folder) => _query.trim().isNotEmpty || _isFolderExpandedUnfiltered(folder);
 
   void _expandPath(List<String> tags) {
-    final segments = [
-      for (final raw in tags)
-        if (raw.trim() case final tag when tag.isNotEmpty) tag,
-    ];
+    final segments = normalizedSnippetTags(tags);
     if (segments.isEmpty) return;
     setState(() {
       final pathParts = <String>[];
@@ -71,6 +71,65 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
     final saved = await showSideDrawer<Snippet>(context, (_) => SnippetEditor(snippet, initialTags: initialTags));
     if (saved != null && mounted && saved.tags.isNotEmpty) {
       _expandPath(saved.tags);
+    }
+  }
+
+  Future<List<String>?> _promptGroupPath({
+    required String title,
+    String? prefix,
+    String initial = '',
+    required String confirmLabel,
+  }) => showAppDialog<List<String>>(
+    context: context,
+    builder: (context) => _GroupPathDialog(title: title, prefix: prefix, initial: initial, confirmLabel: confirmLabel),
+  );
+
+  Future<void> _createGroup([List<String> parent = const []]) async {
+    final l = AppLocalizations.of(context);
+    final segments = await _promptGroupPath(
+      title: parent.isEmpty ? l.newGroup : l.snippetNewSubgroup,
+      prefix: parent.isEmpty ? null : formatSnippetGroupPath(parent),
+      confirmLabel: l.snippetGroupCreateAndAdd,
+    );
+    if (segments == null || segments.isEmpty || !mounted) return;
+    final fullPath = {...normalizedSnippetTags(parent), ...segments}.toList();
+    await _edit(null, fullPath);
+  }
+
+  Future<void> _renameGroup(SnippetFolder folder) async {
+    final l = AppLocalizations.of(context);
+    final nextPath = await _promptGroupPath(
+      title: l.rename,
+      initial: formatSnippetGroupPath(folder.path),
+      confirmLabel: l.save,
+    );
+    if (nextPath == null || nextPath.isEmpty || !mounted) return;
+    if (formatSnippetGroupPath(nextPath) == formatSnippetGroupPath(folder.path)) return;
+    try {
+      await _snippets.renameGroup(folder.path, nextPath);
+      if (mounted) _expandPath(nextPath);
+    } on Object {
+      if (mounted) _notify(l.snippetSaveFailed);
+    }
+  }
+
+  Future<void> _dissolveGroup(SnippetFolder folder) async {
+    final l = AppLocalizations.of(context);
+    final yes = await showAppDialog<bool>(
+      context: context,
+      builder: (context) => AppDialog(
+        content: Text(l.snippetDissolveGroupConfirm(formatSnippetGroupPath(folder.path))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l.dissolveGroup)),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    try {
+      await _snippets.dissolveGroup(folder.path);
+    } on Object {
+      if (mounted) _notify(l.snippetSaveFailed);
     }
   }
 
@@ -196,6 +255,38 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
                   visualDensity: _compact,
                   onPressed: () => _edit(null, folder.path),
                   icon: Icon(AppIcons.add, size: 15, color: scheme.onSurfaceVariant),
+                ),
+                AppMenuButton<_FolderAction>(
+                  key: ValueKey('snippet-folder-menu-${folder.pathKey}'),
+                  tooltip: l.more,
+                  items: () => [
+                    AppMenuItem(
+                      value: _FolderAction.newSubgroup,
+                      label: l.snippetNewSubgroup,
+                      icon: AppIcons.create_new_folder_outlined,
+                    ),
+                    AppMenuItem(
+                      value: _FolderAction.rename,
+                      label: l.rename,
+                      icon: AppIcons.drive_file_rename_outline,
+                    ),
+                    const AppMenuDivider(),
+                    AppMenuItem(
+                      value: _FolderAction.dissolve,
+                      label: l.dissolveGroup,
+                      icon: AppIcons.folder_off_outlined,
+                      destructive: true,
+                    ),
+                  ],
+                  onSelected: (action) => switch (action) {
+                    _FolderAction.newSubgroup => _createGroup(folder.path),
+                    _FolderAction.rename => _renameGroup(folder),
+                    _FolderAction.dissolve => _dissolveGroup(folder),
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(AppIcons.more_horiz, size: 15, color: scheme.onSurfaceVariant),
+                  ),
                 ),
               ],
             ),
@@ -335,7 +426,7 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
                     child: Text.rich(
                       TextSpan(
                         children: [
-                          if (visibleTags) TextSpan(text: snippet.tags.join(' · ')),
+                          if (visibleTags) TextSpan(text: normalizedSnippetTags(snippet.tags).join(' / ')),
                           if (visibleTags && shortcut != null) const TextSpan(text: '   '),
                           if (shortcut != null) TextSpan(text: shortcut, style: mono(context, muted)),
                         ],
@@ -432,6 +523,12 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
               onPressed: () => setState(() => _treeView = !_treeView),
               icon: Icon(_treeView ? AppIcons.view_list_outlined : AppIcons.folder_outlined, size: 16),
             ),
+            IconButton(
+              key: const ValueKey('snippets-new-group'),
+              tooltip: l.newGroup,
+              onPressed: () => _createGroup(),
+              icon: Icon(AppIcons.create_new_folder_outlined, size: 16),
+            ),
             IconButton(tooltip: l.newSnippet, onPressed: () => _edit(), icon: Icon(AppIcons.add, size: 16)),
             IconButton(
               tooltip: l.closePane,
@@ -497,8 +594,9 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
   late final _id = widget.snippet?.id ?? newId();
   late final _label = TextEditingController(text: widget.snippet?.label);
   late final _text = TextEditingController(text: widget.snippet?.text);
-  late final _tags = TextEditingController(text: (widget.snippet?.tags ?? widget.initialTags).join(', '));
+  late final _tags = TextEditingController(text: formatSnippetGroupPath(widget.snippet?.tags ?? widget.initialTags));
   final _textFocus = FocusNode();
+  final _groupFocus = FocusNode();
   final _recordFocus = FocusNode(debugLabel: 'Key sequence recorder');
   final _captureFocus = FocusNode(debugLabel: 'Snippet shortcut capture');
   late var _kind = widget.snippet?.kind ?? SnippetKind.text;
@@ -514,6 +612,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
   @override
   void dispose() {
     _textFocus.dispose();
+    _groupFocus.dispose();
     _recordFocus.dispose();
     _captureFocus.dispose();
     _label.dispose();
@@ -593,17 +692,26 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
     return KeyEventResult.handled;
   }
 
-  List<String> _parseTags(String raw) => raw.split(RegExp(r'[,，\s]+')).where((s) => s.isNotEmpty).toSet().toList();
-
   bool _samePath(List<String> a, List<String> b) =>
       a.length == b.length && [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((v) => v);
 
   void _setTagPath(List<String> path) {
-    final next = path.join(', ');
+    final next = formatSnippetGroupPath(path);
     _tags.value = TextEditingValue(
       text: next,
       selection: TextSelection.collapsed(offset: next.length),
     );
+  }
+
+  void _appendSublevel() {
+    final current = parseSnippetGroupPath(_tags.text);
+    if (current.isEmpty) return;
+    final next = '${formatSnippetGroupPath(current)}/';
+    _tags.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    _groupFocus.requestFocus();
   }
 
   Future<void> _save() async {
@@ -619,7 +727,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
         id: _id,
         label: _label.text.trim(),
         text: _text.text,
-        tags: _parseTags(_tags.text),
+        tags: parseSnippetGroupPath(_tags.text),
         kind: _kind,
       );
       saved.validate();
@@ -777,10 +885,37 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
                 TextField(
                   key: const ValueKey('snippet-tags-field'),
                   controller: _tags,
+                  focusNode: _groupFocus,
                   decoration: InputDecoration(
-                    labelText: l.tags,
+                    labelText: l.group,
+                    hintText: 'docker/compose',
                     helperText: l.snippetTagsHint,
                     helperMaxLines: 2,
+                    suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _tags,
+                      builder: (context, value, _) {
+                        if (parseSnippetGroupPath(value.text).isEmpty) return const SizedBox.shrink();
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              key: const ValueKey('snippet-group-add-level'),
+                              tooltip: l.snippetNewSubgroup,
+                              visualDensity: _compact,
+                              onPressed: _saving ? null : _appendSublevel,
+                              icon: Icon(AppIcons.create_new_folder_outlined, size: 15),
+                            ),
+                            IconButton(
+                              key: const ValueKey('snippet-group-clear'),
+                              tooltip: l.snippetClearGroup,
+                              visualDensity: _compact,
+                              onPressed: _saving ? null : () => _setTagPath(const []),
+                              icon: Icon(AppIcons.close, size: 15),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ),
                 if (groups.isNotEmpty) ...[
@@ -793,7 +928,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
                   ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _tags,
                     builder: (context, value, _) {
-                      final currentTags = _parseTags(value.text);
+                      final currentTags = parseSnippetGroupPath(value.text);
                       return Wrap(
                         spacing: Space.xs,
                         runSpacing: Space.xs,
@@ -830,6 +965,69 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _GroupPathDialog extends StatefulWidget {
+  const _GroupPathDialog({required this.title, this.prefix, this.initial = '', required this.confirmLabel});
+
+  final String title;
+  final String? prefix;
+  final String initial;
+  final String confirmLabel;
+
+  @override
+  State<_GroupPathDialog> createState() => _GroupPathDialogState();
+}
+
+class _GroupPathDialogState extends State<_GroupPathDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final parsed = parseSnippetGroupPath(_controller.text);
+    if (parsed.isEmpty) return;
+    Navigator.pop(context, parsed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _controller,
+      builder: (context, value, _) {
+        final valid = parseSnippetGroupPath(value.text).isNotEmpty;
+        return AppDialog(
+          title: Text(widget.title),
+          content: TextField(
+            key: const ValueKey('snippet-group-dialog-field'),
+            controller: _controller,
+            autofocus: true,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              labelText: l.group,
+              prefixText: widget.prefix == null ? null : '${widget.prefix}/',
+              hintText: widget.prefix == null ? 'docker/compose' : 'compose',
+              helperText: l.snippetTagsHint,
+              helperMaxLines: 2,
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
+            FilledButton(
+              key: const ValueKey('snippet-group-dialog-confirm'),
+              onPressed: valid ? _submit : null,
+              child: Text(widget.confirmLabel),
+            ),
+          ],
+        );
+      },
     );
   }
 }

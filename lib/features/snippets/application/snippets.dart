@@ -6,6 +6,7 @@ import '../../../foundation/json_file.dart';
 import '../../terminal/api.dart';
 import '../../settings/api.dart';
 import '../domain/snippet.dart';
+import '../domain/snippet_tree.dart';
 import '../domain/key_sequence.dart';
 
 typedef InsertSnippet = Future<InsertResult> Function(String text, {required bool run, CancellationToken? cancel});
@@ -83,6 +84,40 @@ class Snippets extends Notifier<List<Snippet>> {
     final settings = ref.read(settingsProvider.notifier);
     final bar = ref.read(settingsProvider).get(SettingKeys.quickBar);
     if (bar.isPinned(id) || bar.shortcuts.containsKey(id)) await settings.set(SettingKeys.quickBar, bar.without(id));
+  }
+
+  /// Atomically renames or moves every snippet under group prefix [from] to [to].
+  Future<int> renameGroup(List<String> from, List<String> to) async {
+    final source = normalizedSnippetTags(from);
+    if (source.isEmpty) return 0;
+    final target = normalizedSnippetTags(to);
+    var updated = 0;
+    await _change(
+      () => [
+        for (final snippet in state)
+          if (snippetPathHasPrefix(snippet.tags, source))
+            () {
+              updated++;
+              return Snippet(
+                id: snippet.id,
+                label: snippet.label,
+                text: snippet.text,
+                tags: rewriteSnippetPathPrefix(snippet.tags, source, target),
+                kind: snippet.kind,
+              );
+            }()
+          else
+            snippet,
+      ],
+    );
+    return updated;
+  }
+
+  /// Moves every snippet under [path] up one group level (or to root when top-level), keeping all snippets.
+  Future<int> dissolveGroup(List<String> path) {
+    final source = normalizedSnippetTags(path);
+    if (source.isEmpty) return Future.value(0);
+    return renameGroup(source, source.sublist(0, source.length - 1));
   }
 
   /// Replaces every snippet with a WebDAV merge result (docs/WEBDAV_SYNC.md §3), keeping the local order.

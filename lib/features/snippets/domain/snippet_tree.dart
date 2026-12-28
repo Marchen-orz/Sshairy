@@ -82,6 +82,42 @@ class _FolderBuilder {
   }
 }
 
+/// Trims and drops empty segments from raw [Snippet.tags].
+List<String> normalizedSnippetTags(List<String> tags) => [
+  for (final raw in tags)
+    if (raw.trim() case final tag when tag.isNotEmpty) tag,
+];
+
+/// Parses a user-entered group path (`docker/compose`, `docker, compose`, etc.) into ordered unique segments.
+List<String> parseSnippetGroupPath(String raw) =>
+    raw.split(RegExp(r'[/\\,，\s]+')).map((s) => s.trim()).where((s) => s.isNotEmpty).toSet().toList();
+
+/// Formats ordered group segments as a `/`-separated path for display and editing.
+String formatSnippetGroupPath(List<String> path) => normalizedSnippetTags(path).join('/');
+
+/// Whether [tags] starts with every segment of [prefix].
+bool snippetPathHasPrefix(List<String> tags, List<String> prefix) {
+  final normTags = normalizedSnippetTags(tags);
+  final normPrefix = normalizedSnippetTags(prefix);
+  if (normPrefix.isEmpty || normTags.length < normPrefix.length) return false;
+  for (var i = 0; i < normPrefix.length; i++) {
+    if (normTags[i] != normPrefix[i]) return false;
+  }
+  return true;
+}
+
+/// Replaces matching [from] prefix on [tags] with [to], deduplicating segments in order.
+List<String> rewriteSnippetPathPrefix(List<String> tags, List<String> from, List<String> to) {
+  final normTags = normalizedSnippetTags(tags);
+  final normFrom = normalizedSnippetTags(from);
+  if (normFrom.isEmpty || normTags.length < normFrom.length) return normTags;
+  for (var i = 0; i < normFrom.length; i++) {
+    if (normTags[i] != normFrom[i]) return normTags;
+  }
+  final normTo = normalizedSnippetTags(to);
+  return {...normTo, ...normTags.skip(normFrom.length)}.toList();
+}
+
 /// Builds a multi-level folder tree from each snippet's ordered [Snippet.tags].
 ///
 /// Snippets with no non-empty tags stay at [SnippetTree.rootSnippets].
@@ -90,10 +126,7 @@ SnippetTree buildSnippetTree(List<Snippet> snippets) {
   final rootSnippets = <Snippet>[];
 
   for (final snippet in snippets) {
-    final segments = [
-      for (final raw in snippet.tags)
-        if (raw.trim() case final tag when tag.isNotEmpty) tag,
-    ];
+    final segments = normalizedSnippetTags(snippet.tags);
     if (segments.isEmpty) {
       rootSnippets.add(snippet);
       continue;

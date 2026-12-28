@@ -1743,10 +1743,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get snippetsCollapseAll => '全部折叠';
 
   @override
-  String get snippetTagsHint => '用逗号或空格分隔多级分组，例如：docker, compose';
+  String get snippetTagsHint => '用 / 分隔多级分组，例如：docker/compose';
 
   @override
   String get snippetExistingGroups => '已有分组';
+
+  @override
+  String get snippetNewSubgroup => '新建子分组';
+
+  @override
+  String get snippetGroupCreateAndAdd => '继续新建片段';
+
+  @override
+  String get snippetClearGroup => '清除分组';
+
+  @override
+  String snippetDissolveGroupConfirm(String name) {
+    return '解散分组 $name？其中的片段会上移一级，不会被删除。';
+  }
 
   @override
   String get quickBarPin => '固定到快捷栏';
