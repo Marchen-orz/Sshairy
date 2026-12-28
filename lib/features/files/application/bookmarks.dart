@@ -208,13 +208,10 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
       }..removeWhere((_, v) => v.isEmpty);
       final aliases = _cloneAliases();
       final keptAliases = <String, Map<String, String>>{
-        if (aliases[local] case final localAliases?) local: localAliases,
+        local: ?aliases[local],
         for (final MapEntry(:key, :value) in items.entries)
           if (key != local && aliases[key] != null)
-            key: {
-              for (final p in value)
-                if (aliases[key]![p] case final name?) p: name,
-            },
+            key: {for (final p in value) p: ?aliases[key]![p]},
       }..removeWhere((_, v) => v.isEmpty);
       await _write(items, Map.of(_portable), Map.of(_mapped), keptAliases);
     });
