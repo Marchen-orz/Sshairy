@@ -703,16 +703,18 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
     );
   }
 
-  void _appendSublevel() {
-    final current = parseSnippetGroupPath(_tags.text);
-    if (current.isEmpty) return;
-    final next = '${formatSnippetGroupPath(current)}/';
+  void _appendSublevelFor(List<String> path) {
+    final normalized = normalizedSnippetTags(path);
+    if (normalized.isEmpty) return;
+    final next = '${formatSnippetGroupPath(normalized)}/';
     _tags.value = TextEditingValue(
       text: next,
       selection: TextSelection.collapsed(offset: next.length),
     );
     _groupFocus.requestFocus();
   }
+
+  void _appendSublevel() => _appendSublevelFor(parseSnippetGroupPath(_tags.text));
 
   Future<void> _save() async {
     if (_saving) return;
@@ -798,14 +800,18 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final error = theme.colorScheme.error;
-    final groups = collectSnippetTagPaths(ref.watch(snippetsProvider));
+    final scheme = theme.colorScheme;
+    final tokens = StyleTokens.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final error = scheme.error;
+    final groupFolders = allSnippetFolders(buildSnippetTree(ref.watch(snippetsProvider)));
     return Column(
       key: const ValueKey('snippet-editor'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
           child: SingleChildScrollView(
+            padding: const EdgeInsets.only(top: Space.xs),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -918,30 +924,100 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
                     ),
                   ),
                 ),
-                if (groups.isNotEmpty) ...[
+                if (groupFolders.isNotEmpty) ...[
                   const SizedBox(height: Space.sm),
                   Text(
                     l.snippetExistingGroups,
-                    style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: Space.xs),
                   ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _tags,
                     builder: (context, value, _) {
                       final currentTags = parseSnippetGroupPath(value.text);
-                      return Wrap(
-                        spacing: Space.xs,
-                        runSpacing: Space.xs,
-                        children: [
-                          for (final path in groups)
-                            AppToggleChip(
-                              key: ValueKey('snippet-group-chip-${path.join('\x00')}'),
-                              label: path.join(' / '),
-                              icon: AppIcons.folder_outlined,
-                              value: _samePath(currentTags, path),
-                              onChanged: _saving ? null : (selected) => _setTagPath(selected ? path : const []),
-                            ),
-                        ],
+                      return Container(
+                        padding: const EdgeInsets.all(Space.xs),
+                        decoration: BoxDecoration(
+                          color: tokens.glass
+                              ? (dark ? Colors.white.withValues(alpha: .04) : scheme.surface.withValues(alpha: .55))
+                              : scheme.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(tokens.glass ? 14 : Radii.control),
+                          border: Border.all(
+                            color: tokens.glass
+                                ? (dark ? Colors.white.withValues(alpha: .1) : scheme.outlineVariant.withValues(alpha: .5))
+                                : scheme.outlineVariant.withValues(alpha: .65),
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final folder in groupFolders)
+                              Builder(
+                                builder: (context) {
+                                  final selected = _samePath(currentTags, folder.path);
+                                  final indent = Space.xs + (folder.depth.clamp(0, 4)) * 16.0;
+                                  return ListRowSurface(
+                                    key: ValueKey('snippet-group-chip-${folder.pathKey}'),
+                                    selected: selected,
+                                    enabled: !_saving,
+                                    borderRadius: BorderRadius.circular(Radii.control),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(Radii.control),
+                                      onTap: _saving ? null : () => _setTagPath(selected ? const [] : folder.path),
+                                      child: Padding(
+                                        padding: EdgeInsets.fromLTRB(indent, 4, Space.xs, 4),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              folder.folders.isNotEmpty
+                                                  ? AppIcons.folder_open_outlined
+                                                  : AppIcons.folder_outlined,
+                                              size: 15,
+                                              color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                folder.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: theme.textTheme.bodySmall?.copyWith(
+                                                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                                                  color: selected ? scheme.primary : scheme.onSurface,
+                                                ),
+                                              ),
+                                            ),
+                                            if (selected) ...[
+                                              Icon(AppIcons.check_rounded, size: 15, color: scheme.primary),
+                                              const SizedBox(width: Space.xs),
+                                            ],
+                                            Text(
+                                              '${folder.totalCount}',
+                                              style: theme.textTheme.labelSmall?.copyWith(
+                                                color: scheme.onSurfaceVariant,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 2),
+                                            IconButton(
+                                              key: ValueKey('snippet-group-sub-${folder.pathKey}'),
+                                              tooltip: l.snippetNewSubgroup,
+                                              visualDensity: _compact,
+                                              onPressed: _saving ? null : () => _appendSublevelFor(folder.path),
+                                              icon: Icon(
+                                                AppIcons.create_new_folder_outlined,
+                                                size: 14,
+                                                color: scheme.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                          ],
+                        ),
                       );
                     },
                   ),

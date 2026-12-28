@@ -531,10 +531,15 @@ void main() {
     final tagsField = find.byKey(const ValueKey('snippet-tags-field'));
     expect(tester.widget<TextField>(tagsField).controller!.text, '鱼/谨慎');
 
-    // Quick sublevel button appends '/' for rapid nested group entry.
+    // Quick sublevel button on the field appends '/' for rapid nested group entry.
     await tester.tap(find.byKey(const ValueKey('snippet-group-add-level')));
     await tester.pump();
     expect(tester.widget<TextField>(tagsField).controller!.text, '鱼/谨慎/');
+
+    // Per-row subgroup button in the existing-group tree sets '<folder>/' directly.
+    await tester.tap(find.byKey(const ValueKey('snippet-group-sub-鱼')));
+    await tester.pump();
+    expect(tester.widget<TextField>(tagsField).controller!.text, '鱼/');
 
     // Clear button resets group path.
     await tester.tap(find.byKey(const ValueKey('snippet-group-clear')));
