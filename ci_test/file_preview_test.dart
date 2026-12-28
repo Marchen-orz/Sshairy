@@ -401,7 +401,12 @@ void main() {
 
     final toggle = find.byKey(const ValueKey('text-editor-md-toggle'));
     expect(toggle, findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('Hello Markdown'), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
     final editorStateBefore = tester.state<EditableTextState>(find.byType(EditableText));
     final scrollController = tester.widget<TextField>(find.byType(TextField)).scrollController!;
 
@@ -440,6 +445,7 @@ void main() {
             name: 'a.md',
             text: List.generate(400, (i) => 'line $i').join('\n'),
             save: (_) async => null,
+            source: true,
           ),
           child: const Text('open'),
         ),
@@ -471,6 +477,29 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
     expect(field.controller!.text, original);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Markdown opens as source when asked to, empty or too large to render', (tester) async {
+    for (final (text, source, rendered) in [
+      ('# Title', false, true),
+      ('# Title', true, false),
+      (' \n', false, false),
+      ('a\n' * (maxMarkdownPreviewBytes ~/ 2 + 1), false, false),
+    ]) {
+      await tester.pumpWidget(
+        _hostApp(
+          (context) => TextButton(
+            onPressed: () =>
+                showTextEditor(context, name: 'a.md', text: text, save: (_) async => null, source: source),
+            child: const Text('open'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MarkdownPreview), rendered ? findsOneWidget : findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   group('a long document', () {

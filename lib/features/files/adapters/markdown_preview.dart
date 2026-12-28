@@ -59,6 +59,9 @@ class MarkdownPreview extends StatefulWidget {
 
   final String data;
 
+  static bool fits(String data) =>
+      data.length <= maxMarkdownPreviewBytes && utf8.encode(data).length <= maxMarkdownPreviewBytes;
+
   @override
   State<MarkdownPreview> createState() => _MarkdownPreviewState();
 }
@@ -69,7 +72,7 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
 
   List<md.Element>? _parse() {
     final data = widget.data;
-    if (data.length > maxMarkdownPreviewBytes || utf8.encode(data).length > maxMarkdownPreviewBytes) return null;
+    if (!MarkdownPreview.fits(data)) return null;
     return parseMarkdownBlocks(data);
   }
 

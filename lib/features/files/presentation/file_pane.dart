@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -176,6 +177,9 @@ class _FilePaneState extends ConsumerState<FilePane> {
   var _typed = '';
   Timer? _typedReset;
 
+  /// Column widths being dragged or saved, over the stored ones.
+  Map<DoubleSetting, double>? _columnDraft;
+
   FileBrowser get b => widget.browser;
   AppLocalizations get l => AppLocalizations.of(context);
   TransferManager get _transfers => ref.read(transfersProvider.notifier);
@@ -223,7 +227,8 @@ class _FilePaneState extends ConsumerState<FilePane> {
     if (failure != null) _toast(fileError(l, failure));
   }
 
-  Future<void> _open(FileEntry e) async {
+  /// With [source], Markdown opens for editing instead of rendered.
+  Future<void> _open(FileEntry e, {bool source = false}) async {
     if (e.browsable) return b.enter(e);
     if (e.kind != FileKind.file || b.location != null) return;
     final path = b.pathOf(e);
@@ -249,7 +254,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
       await _openLargePreview(e.name, path, host, fs, id);
       return;
     }
-    await _openPath(e.name, path, host, fs);
+    await _openPath(e.name, path, host, fs, source: source);
   }
 
   Future<void> _preview(FileEntry e) async {
@@ -380,7 +385,14 @@ class _FilePaneState extends ConsumerState<FilePane> {
     await _openPath(e.name, path, host, fs, app: choice.app);
   }
 
-  Future<void> _openPath(String name, String path, Host? host, FileSystem? fs, {OpenWithApp? app}) async {
+  Future<void> _openPath(
+    String name,
+    String path,
+    Host? host,
+    FileSystem? fs, {
+    OpenWithApp? app,
+    bool source = false,
+  }) async {
     if (host == null) return openLocalFile(context, ref, path, app: app);
     final preferred = app ?? ref.read(editorAppsProvider).defaultForFile(name);
     final id = (host.id, path);
@@ -409,6 +421,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
                 save: save,
                 remote: true,
                 pending: pending,
+                source: source,
               );
             }
           })
@@ -419,6 +432,17 @@ class _FilePaneState extends ConsumerState<FilePane> {
       } else if (mounted) {
         _toast(fileErrorCode(l, error.code));
       }
+    }
+  }
+
+  Future<void> _saveColumns(Map<DoubleSetting, double> widths) async {
+    setState(() => _columnDraft = widths);
+    try {
+      await ref.read(settingsProvider.notifier).patch({for (final e in widths.entries) e.key.key: e.value});
+    } on Object catch (error) {
+      if (mounted) _report(error);
+    } finally {
+      if (mounted && identical(_columnDraft, widths)) setState(() => _columnDraft = null);
     }
   }
 
@@ -607,7 +631,9 @@ class _FilePaneState extends ConsumerState<FilePane> {
           item(
             single.browsable || b.host == null ? l.open : l.editFile,
             single.browsable ? AppIcons.folder_open_outlined : AppIcons.edit_outlined,
-            single.browsable || single.kind == FileKind.file && b.location == null ? () => _open(single) : null,
+            single.browsable || single.kind == FileKind.file && b.location == null
+                ? () => _open(single, source: b.host != null)
+                : null,
           ),
           if (single.kind == FileKind.file && b.location == null) ...[
             item(l.previewFile, AppIcons.visibility_outlined, () => _preview(single)),
@@ -1135,11 +1161,18 @@ class _FilePaneState extends ConsumerState<FilePane> {
       for (final p in ref.watch(editProgressProvider).values)
         if (p.host == host && !p.upload) p.remotePath: p,
     };
+    final settings = ref.watch(settingsProvider);
     return ScrollGutterLayout(
       builder: (context, box) {
         final width = box.maxWidth - ScrollGutterScope.gapOf(context);
-        final wide = width >= 560, medium = width >= 380;
-        final columns = _Columns(modified: medium, size: width >= 300, mode: wide && !b.local);
+        final columns = _Columns.fit(width, {
+          for (final (column, shown) in [
+            (SettingKeys.fileModifiedWidth, width >= 380),
+            (SettingKeys.fileSizeWidth, width >= 300),
+            (SettingKeys.fileModeWidth, width >= 560 && !b.local),
+          ])
+            if (shown) column: _columnDraft?[column] ?? settings.get(column),
+        });
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1153,7 +1186,12 @@ class _FilePaneState extends ConsumerState<FilePane> {
                 ),
               ),
             ScrollGutter(
-              child: _Header(browser: b, columns: columns),
+              child: _Header(
+                browser: b,
+                columns: columns,
+                onResize: (widths) => setState(() => _columnDraft = widths),
+                onResized: _saveColumns,
+              ),
             ),
             if (b.loading || b.refreshingQuietly)
               const LinearProgressIndicator(minHeight: 2)
@@ -1284,15 +1322,54 @@ Object? queueCopy(TransferManager transfers, FileBrowser? from, List<String> pat
 }
 
 class _Columns {
-  const _Columns({required this.modified, required this.size, required this.mode});
-  final bool modified, size, mode;
+  const _Columns._(this.widths, this.name);
+
+  /// Narrows the [widths] of the shown columns, last one first, until the name keeps its minimum in [width].
+  factory _Columns.fit(double width, Map<DoubleSetting, double> widths) {
+    final room = width - Space.md * 2 - 24 - (widths.containsKey(SettingKeys.fileModeWidth) ? Space.md : 0);
+    var name = room - widths.values.fold(0.0, (sum, w) => sum + w);
+    for (final column in widths.keys.toList().reversed) {
+      final cut = math.min(WorkspaceSize.fileNameMin - name, widths[column]! - column.min);
+      if (cut <= 0) continue;
+      widths[column] = widths[column]! - cut;
+      name += cut;
+    }
+    return _Columns._(widths, name);
+  }
+
+  /// The shown columns after the name, from left to right.
+  final Map<DoubleSetting, double> widths;
+  final double name;
+
+  double? get modified => widths[SettingKeys.fileModifiedWidth];
+  double? get size => widths[SettingKeys.fileSizeWidth];
+  double? get mode => widths[SettingKeys.fileModeWidth];
+
+  DoubleSetting? _before(DoubleSetting column) => widths.keys.takeWhile((c) => c != column).lastOrNull;
+
+  /// The widths beside the left border of [column] once it moves by [delta]; every other border stays.
+  Map<DoubleSetting, double> moved(DoubleSetting column, double delta) {
+    final left = _before(column), width = widths[column]!;
+    final leftWidth = left == null ? name : widths[left]!;
+    final least = math.max((left?.min ?? WorkspaceSize.fileNameMin) - leftWidth, width - column.max);
+    final most = math.min(width - column.min, (left?.max ?? double.infinity) - leftWidth);
+    final by = delta.clamp(math.min(0.0, least), math.max(0.0, most));
+    return {?left: leftWidth + by, column: width - by};
+  }
+
+  Map<DoubleSetting, double> reset(DoubleSetting column) => {
+    for (final c in [?_before(column), column]) c: c.defaultValue,
+  };
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.browser, required this.columns});
+  const _Header({required this.browser, required this.columns, required this.onResize, required this.onResized});
 
   final FileBrowser browser;
   final _Columns columns;
+
+  /// Follows a drag; [onResized] takes the widths to keep.
+  final ValueChanged<Map<DoubleSetting, double>> onResize, onResized;
 
   @override
   Widget build(BuildContext context) {
@@ -1334,21 +1411,135 @@ class _Header extends StatelessWidget {
       );
     }
 
+    final _Columns(:modified, :size, :mode) = columns;
+    final sizeEdge = Space.md + (mode == null ? 0 : mode + Space.md) + (size ?? 0);
+    // Each line stands in the gap before its column's label, measured from the right.
+    final borders = [
+      if (modified != null) (SettingKeys.fileModifiedWidth, l.colName, sizeEdge + modified + Space.sm),
+      if (size != null) (SettingKeys.fileSizeWidth, modified == null ? l.colName : l.colModified, sizeEdge + Space.xs),
+      if (mode != null) (SettingKeys.fileModeWidth, l.colSize, Space.md + mode + Space.xs),
+    ];
     return SizedBox(
       height: 26,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.md),
-        child: Row(
-          children: [
-            const SizedBox(width: 24),
-            Expanded(child: cell(l.colName, FileSort.name)),
-            if (columns.modified) SizedBox(width: 128, child: cell(l.colModified, FileSort.modified)),
-            if (columns.size) SizedBox(width: 72, child: cell(l.colSize, FileSort.size, align: TextAlign.end)),
-            if (columns.mode) ...[
-              const SizedBox(width: Space.md),
-              SizedBox(width: 150, child: cell('${l.permissions} · ${l.colOwner}', null)),
-            ],
-          ],
+      child: Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.md),
+            child: Row(
+              children: [
+                const SizedBox(width: 24),
+                Expanded(child: cell(l.colName, FileSort.name)),
+                if (modified != null) SizedBox(width: modified, child: cell(l.colModified, FileSort.modified)),
+                if (size != null) SizedBox(width: size, child: cell(l.colSize, FileSort.size, align: TextAlign.end)),
+                if (mode != null) ...[
+                  const SizedBox(width: Space.md),
+                  SizedBox(width: mode, child: cell('${l.permissions} · ${l.colOwner}', null)),
+                ],
+              ],
+            ),
+          ),
+          if (!isMobilePlatform)
+            for (final (column, label, right) in borders)
+              Positioned(
+                key: ValueKey('file-column-${column.key}'),
+                top: 0,
+                bottom: 0,
+                right: right - WorkspaceSize.dividerGrab / 2,
+                width: WorkspaceSize.dividerGrab,
+                child: _ColumnBorder(
+                  label: label,
+                  column: column,
+                  columns: columns,
+                  onResize: onResize,
+                  onResized: onResized,
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The draggable left border of [column].
+class _ColumnBorder extends StatefulWidget {
+  const _ColumnBorder({
+    required this.label,
+    required this.column,
+    required this.columns,
+    required this.onResize,
+    required this.onResized,
+  });
+
+  final String label;
+  final DoubleSetting column;
+  final _Columns columns;
+  final ValueChanged<Map<DoubleSetting, double>> onResize, onResized;
+
+  @override
+  State<_ColumnBorder> createState() => _ColumnBorderState();
+}
+
+class _ColumnBorderState extends State<_ColumnBorder> {
+  /// The columns when the drag began, and how far the pointer has gone since.
+  _Columns? _from;
+  var _moved = 0.0;
+
+  void _step(double delta) => widget.onResized(widget.columns.moved(widget.column, delta));
+
+  void _finish() {
+    final from = _from;
+    if (from == null) return;
+    setState(() => _from = null);
+    widget.onResized(from.moved(widget.column, _moved));
+  }
+
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final delta = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => -Space.sm,
+      LogicalKeyboardKey.arrowRight => Space.sm,
+      _ => null,
+    };
+    if (delta == null) return KeyEventResult.ignored;
+    _step(delta);
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: widget.label,
+      onIncrease: () => _step(Space.sm),
+      onDecrease: () => _step(-Space.sm),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeColumn,
+        child: Focus(
+          onKeyEvent: _onKey,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onDoubleTap: () => widget.onResized(widget.columns.reset(widget.column)),
+            onHorizontalDragStart: (_) => setState(() {
+              _from = widget.columns;
+              _moved = 0;
+            }),
+            onHorizontalDragUpdate: (details) {
+              final from = _from;
+              if (from == null) return;
+              _moved += details.delta.dx;
+              widget.onResize(from.moved(widget.column, _moved));
+            },
+            onHorizontalDragEnd: (_) => _finish(),
+            onHorizontalDragCancel: _finish,
+            child: Center(
+              child: Builder(
+                builder: (context) => ColoredBox(
+                  color: _from != null || Focus.of(context).hasFocus ? scheme.primary : scheme.outlineVariant,
+                  child: const SizedBox(width: WorkspaceSize.divider, height: Space.md),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -1411,16 +1602,31 @@ class _Row extends StatelessWidget {
                       style: e.hidden ? theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant) : null,
                     ),
                   ),
-                  if (columns.modified) SizedBox(width: 128, child: Text(formatTime(e.modified), style: muted)),
-                  if (columns.size)
+                  if (columns.modified case final width?)
                     SizedBox(
-                      width: 72,
-                      child: Text(e.isDir ? '' : formatSize(e.size), style: muted, textAlign: TextAlign.end),
+                      width: width,
+                      child: Text(
+                        formatTime(e.modified),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: muted,
+                      ),
                     ),
-                  if (columns.mode) ...[
+                  if (columns.size case final width?)
+                    SizedBox(
+                      width: width,
+                      child: Text(
+                        e.isDir ? '' : formatSize(e.size),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: muted,
+                        textAlign: TextAlign.end,
+                      ),
+                    ),
+                  if (columns.mode case final width?) ...[
                     const SizedBox(width: Space.md),
                     SizedBox(
-                      width: 150,
+                      width: width,
                       child: Text(
                         [formatMode(e.mode), ?e.owner].join(' '),
                         maxLines: 1,

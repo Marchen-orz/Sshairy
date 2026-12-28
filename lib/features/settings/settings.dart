@@ -525,6 +525,17 @@ abstract final class SettingKeys {
 
   /// Asks after files are dragged to another folder or pane, before they are moved or copied.
   static const confirmFileDrop = BoolSetting('confirmFileDrop', true, agentExposed: false);
+
+  /// File list columns, shared by every pane; shown smaller while a pane has no room for them.
+  static const fileModifiedWidth = DoubleSetting(
+    'fileModifiedWidth',
+    WorkspaceSize.fileModified,
+    56,
+    400,
+    agentExposed: false,
+  );
+  static const fileSizeWidth = DoubleSetting('fileSizeWidth', WorkspaceSize.fileSize, 48, 400, agentExposed: false);
+  static const fileModeWidth = DoubleSetting('fileModeWidth', WorkspaceSize.fileMode, 56, 400, agentExposed: false);
   static const navigationExpanded = BoolSetting('navigationExpanded', false);
   static const navigationWidth = DoubleSetting(
     'navigationWidth',
@@ -656,6 +667,9 @@ abstract final class SettingKeys {
     monitorWidth,
     filesDock,
     confirmFileDrop,
+    fileModifiedWidth,
+    fileSizeWidth,
+    fileModeWidth,
     navigationExpanded,
     navigationWidth,
     confirmQuit,

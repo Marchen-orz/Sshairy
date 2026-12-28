@@ -33,6 +33,7 @@ abstract final class WorkspaceSize {
   static const divider = 1.0, dividerGrab = 8.0, treeRow = 26.0, listRow = 34.0, control = 32.0;
   static const paneMin = 120.0, paneHeader = 24.0;
   static const filePaneMinWidth = 360.0, filePaneMinHeight = 160.0;
+  static const fileNameMin = 120.0, fileModified = 128.0, fileSize = 72.0, fileMode = 150.0;
 }
 
 abstract final class MobileSize {

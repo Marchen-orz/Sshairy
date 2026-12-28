@@ -16,7 +16,7 @@ import 'editor_highlight.dart';
 import 'file_text.dart';
 
 /// Opens [text] in a floating editor window (docs/UI.md §6) and completes when that window closes. With [id], a
-/// second call for the same file raises the open window instead.
+/// second call for the same file raises the open window instead. Markdown opens rendered unless [source] is set.
 Future<void> showTextEditor(
   BuildContext context, {
   Object? id,
@@ -25,12 +25,13 @@ Future<void> showTextEditor(
   required Future<String?> Function(String) save,
   bool remote = false,
   bool pending = false,
+  bool source = false,
 }) => showFloatingWindow(
   context,
   id: ('textEditor', id ?? Object()),
   label: name,
   builder: (context, window) =>
-      _TextEditor(window: window, name: name, text: text, save: save, remote: remote, pending: pending),
+      _TextEditor(window: window, name: name, text: text, save: save, remote: remote, pending: pending, source: source),
 );
 
 /// Restores and raises the editor already open for [id]; false when there is none.
@@ -44,12 +45,13 @@ class _TextEditor extends StatefulWidget {
     required this.save,
     required this.remote,
     required this.pending,
+    required this.source,
   });
 
   final FloatingWindow window;
   final String name, text;
   final Future<String?> Function(String) save;
-  final bool remote, pending;
+  final bool remote, pending, source;
 
   @override
   State<_TextEditor> createState() => _TextEditorState();
@@ -64,7 +66,8 @@ class _TextEditorState extends State<_TextEditor> {
   late final Listenable _document = _large ?? _text;
   late final _canFormat = fileTypeKey(widget.name) == 'ext:json';
   late final _isMarkdown = isMarkdownFile(widget.name);
-  var _previewMarkdown = false;
+  late var _previewMarkdown =
+      _isMarkdown && !widget.source && widget.text.trim().isNotEmpty && MarkdownPreview.fits(widget.text);
   final _query = TextEditingController(), _replacement = TextEditingController();
   final _editorFocus = FocusNode(), _queryFocus = FocusNode();
   final _scroll = ScrollController();
