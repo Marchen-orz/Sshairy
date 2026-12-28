@@ -34,6 +34,8 @@ const adapters = {
     'lib/features/files/adapters/markdown_preview.dart',
     'lib/features/settings/adapters/release_notes_view.dart',
   ],
+  // Lays out only the visible lines, for text the system text field is too slow for.
+  're_editor': ['lib/features/files/adapters/large_text_editor.dart'],
   'flutter_secure_storage': ['lib/features/credentials/adapters/'],
   'desktop_drop': ['lib/platform/file_drop.dart'],
   'file_selector': [

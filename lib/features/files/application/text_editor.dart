@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../../foundation/file_system.dart';
+import '../domain/ansi_text.dart';
 import 'file_ops.dart';
 
 const maxTextEditorBytes = 2 * 1024 * 1024;
@@ -17,6 +18,7 @@ class TextFileDocument {
   final String text;
   FileEntry _baseline;
 
+  /// Fails with `ansiText` when only terminal codes keep the file from being edited: those are shown read-only.
   static Future<TextFileDocument> open(FileSystem fs, String path) async {
     final entry = await fs.stat(path);
     if (entry == null) throw const FsError(FsFailure.notFound);
@@ -30,15 +32,15 @@ class TextFileDocument {
     final bytes = buffer.takeBytes();
     final current = await fs.stat(path);
     if (current == null || !current.sameAs(entry)) throw const OpFailure('targetChanged');
-    if (bytes.any((byte) => byte < 32 && byte != 9 && byte != 10 && byte != 13)) {
-      throw const OpFailure('notUtf8Text');
-    }
+    final content = textContentOf(bytes);
+    if (content == TextContent.binary) throw const OpFailure('notUtf8Text');
     final String decoded;
     try {
       decoded = utf8.decode(bytes);
     } on FormatException {
       throw const OpFailure('notUtf8Text');
     }
+    if (content == TextContent.ansi) throw const OpFailure('ansiText');
     final hasBom = bytes.length >= 3 && bytes[0] == _bom[0] && bytes[1] == _bom[1] && bytes[2] == _bom[2];
     final crlf = decoded.contains('\r\n') && !RegExp(r'(?<!\r)\n|\r(?!\n)').hasMatch(decoded);
     return TextFileDocument._(fs, path, entry, crlf ? decoded.replaceAll('\r\n', '\n') : decoded, hasBom, crlf);

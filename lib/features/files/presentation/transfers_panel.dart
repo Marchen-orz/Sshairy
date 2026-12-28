@@ -436,7 +436,7 @@ class _EditRow extends ConsumerWidget {
           final bytes = await readImagePreviewBytes(localFiles, e.localPath);
           if (context.mounted) await showImagePreview(context, id: e.localPath, name: e.name, bytes: bytes);
         } on Object catch (error) {
-          if (app == null && error is OpFailure && const {'imageTooLarge', 'imageUnsupported'}.contains(error.code)) {
+          if (app == null && error is OpFailure && notPreviewableImage.contains(error.code)) {
             if (!await edits.reopen(e.id)) report(const AppError('launchFailed'));
           } else if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(fileError(l, error))));
@@ -450,7 +450,14 @@ class _EditRow extends ConsumerWidget {
             await showTextEditor(context, id: id, name: e.name, text: text, save: save, remote: true, pending: pending);
           }
         });
-        if (result case Err(:final error)) report(error);
+        if (result case Err(:final error)) {
+          if (error.code != 'ansiText') return report(error);
+          try {
+            if (context.mounted) await previewLocalText(context, e.localPath);
+          } on Object {
+            report(error);
+          }
+        }
       } else if (!await edits.reopen(e.id, app: app)) {
         report(const AppError('launchFailed'));
       }

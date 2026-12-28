@@ -1603,6 +1603,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get previewImageTooLarge => 'Images larger than 16 MiB cannot be previewed in-app.';
 
   @override
+  String get previewImageTooManyPixels => 'This image has too many pixels to preview in-app.';
+
+  @override
   String get previewMarkdownTooLarge => 'Markdown files larger than 256 KiB cannot be rendered in preview.';
 
   @override

@@ -233,14 +233,14 @@ class _FilePaneState extends ConsumerState<FilePane> {
     final id = host == null ? path : (host.id, path);
     if (isPreviewableImageFile(e.name) && preferred.isBuiltIn) {
       if ((e.size ?? 0) > maxImagePreviewBytes) {
-        await _openPath(e.name, path, host, app: const OpenWithApp.system());
+        await _openPath(e.name, path, host, fs, app: const OpenWithApp.system());
       } else if (fs != null) {
         await _openImagePreview(
           e.name,
           path,
           fs,
           id,
-          fallbackToSystem: () => _openPath(e.name, path, host, app: const OpenWithApp.system()),
+          fallbackToSystem: () => _openPath(e.name, path, host, fs, app: const OpenWithApp.system()),
         );
       }
       return;
@@ -249,7 +249,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
       await _openLargePreview(e.name, path, host, fs, id);
       return;
     }
-    await _openPath(e.name, path, host);
+    await _openPath(e.name, path, host, fs);
   }
 
   Future<void> _preview(FileEntry e) async {
@@ -275,7 +275,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
         }
       });
       if (result case Err(:final error)) {
-        if (error.code == 'textTooLarge' && fs != null) {
+        if (const {'textTooLarge', 'ansiText'}.contains(error.code) && fs != null) {
           await _openLargePreview(e.name, path, host, fs, id);
         } else if (mounted) {
           _toast(fileErrorCode(l, error.code));
@@ -299,7 +299,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
         );
       }
     } on OpFailure catch (error) {
-      if (error.code == 'textTooLarge' && fs != null) {
+      if (const {'textTooLarge', 'ansiText'}.contains(error.code) && fs != null) {
         await _openLargePreview(e.name, path, host, fs, id);
       } else if (mounted) {
         _report(error);
@@ -323,7 +323,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
       final bytes = await readImagePreviewBytes(fs, path);
       if (mounted) await showImagePreview(context, id: id, name: name, bytes: bytes);
     } on OpFailure catch (error) {
-      if (const {'imageTooLarge', 'imageUnsupported'}.contains(error.code) && fallbackToSystem != null) {
+      if (notPreviewableImage.contains(error.code) && fallbackToSystem != null) {
         await fallbackToSystem();
       } else if (mounted) {
         _report(error);
@@ -368,6 +368,8 @@ class _FilePaneState extends ConsumerState<FilePane> {
   Future<void> _openWith(FileEntry e) async {
     final host = b.host;
     final path = b.pathOf(e);
+    // The pane may be on another host by the time a program is picked.
+    final fs = b.fs;
     final choice = await showOpenWithDialog(context, e.name);
     if (choice == null || !mounted) return;
     if (choice.remember) {
@@ -375,22 +377,21 @@ class _FilePaneState extends ConsumerState<FilePane> {
       if (!mounted) return;
       if (saved case Err(:final error)) _toast(fileErrorCode(l, error.code));
     }
-    await _openPath(e.name, path, host, app: choice.app);
+    await _openPath(e.name, path, host, fs, app: choice.app);
   }
 
-  Future<void> _openPath(String name, String path, Host? host, {OpenWithApp? app}) async {
+  Future<void> _openPath(String name, String path, Host? host, FileSystem? fs, {OpenWithApp? app}) async {
     if (host == null) return openLocalFile(context, ref, path, app: app);
     final preferred = app ?? ref.read(editorAppsProvider).defaultForFile(name);
     final id = (host.id, path);
     if (preferred.isBuiltIn && isPreviewableImageFile(name)) {
-      final fs = b.fs;
       if (fs != null) {
         await _openImagePreview(
           name,
           path,
           fs,
           id,
-          fallbackToSystem: app == null ? () => _openPath(name, path, host, app: const OpenWithApp.system()) : null,
+          fallbackToSystem: app == null ? () => _openPath(name, path, host, fs, app: const OpenWithApp.system()) : null,
         );
       }
       return;
@@ -412,8 +413,12 @@ class _FilePaneState extends ConsumerState<FilePane> {
             }
           })
         : await edits.open(host, path, app: app);
-    if (result case Err(:final error) when mounted) {
-      _toast(fileErrorCode(l, error.code));
+    if (result case Err(:final error)) {
+      if (error.code == 'ansiText' && fs != null) {
+        await _openLargePreview(name, path, host, fs, id);
+      } else if (mounted) {
+        _toast(fileErrorCode(l, error.code));
+      }
     }
   }
 

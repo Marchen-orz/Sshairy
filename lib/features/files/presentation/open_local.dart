@@ -15,7 +15,21 @@ import 'text_editor.dart';
 
 final _opening = <String>{};
 
-const _notForBuiltIn = {'imageTooLarge', 'imageUnsupported', 'textTooLarge', 'notUtf8Text'};
+const _notForBuiltIn = {...notPreviewableImage, 'textTooLarge', 'notUtf8Text'};
+
+/// Shows the text file at [path] on this computer read-only.
+Future<void> previewLocalText(BuildContext context, String path) async {
+  if (revealLargeTextPreview(path)) return;
+  final initial = await readTextPreviewSlice(localFiles, path);
+  if (!context.mounted) return;
+  await showLargeTextPreview(
+    context,
+    id: path,
+    name: localFiles.style.name(path),
+    initial: initial,
+    loadSlice: (slice) => readTextPreviewSlice(localFiles, path, slice: slice),
+  );
+}
 
 /// Opens the file at [path] on this computer in [app], or in its type's default. A default that is built in hands
 /// files it cannot show to the system.
@@ -40,14 +54,21 @@ Future<void> openLocalFile(BuildContext context, WidgetRef ref, String path, {Op
     if (!opened) toast(l.errLaunchFailed);
     return;
   }
-  if (revealImagePreview(path) || revealTextEditor(path) || !_opening.add(path)) return;
+  if (revealImagePreview(path) || revealTextEditor(path) || revealLargeTextPreview(path) || !_opening.add(path)) return;
   try {
     if (isPreviewableImageFile(name)) {
       final bytes = await readImagePreviewBytes(localFiles, path);
       if (context.mounted) await showImagePreview(context, id: path, name: name, bytes: bytes);
       return;
     }
-    final document = await TextFileDocument.open(localFiles, path);
+    final TextFileDocument document;
+    try {
+      document = await TextFileDocument.open(localFiles, path);
+    } on OpFailure catch (error) {
+      if (error.code != 'ansiText' || !context.mounted) rethrow;
+      await previewLocalText(context, path);
+      return;
+    }
     if (context.mounted) {
       await showTextEditor(
         context,

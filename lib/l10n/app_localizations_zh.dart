@@ -1536,6 +1536,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get previewImageTooLarge => '超过 16 MiB 的图片不支持内置预览。';
 
   @override
+  String get previewImageTooManyPixels => '图片尺寸过大，不支持内置预览。';
+
+  @override
   String get previewMarkdownTooLarge => '超过 256 KiB 的 Markdown 文件不支持渲染预览。';
 
   @override

@@ -2930,6 +2930,12 @@ abstract class AppLocalizations {
   /// **'Images larger than 16 MiB cannot be previewed in-app.'**
   String get previewImageTooLarge;
 
+  /// No description provided for @previewImageTooManyPixels.
+  ///
+  /// In en, this message translates to:
+  /// **'This image has too many pixels to preview in-app.'**
+  String get previewImageTooManyPixels;
+
   /// No description provided for @previewMarkdownTooLarge.
   ///
   /// In en, this message translates to:

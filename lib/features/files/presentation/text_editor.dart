@@ -7,6 +7,7 @@ import '../../../design/dialog.dart';
 import '../../../design/floating_window.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
+import '../adapters/large_text_editor.dart';
 import '../adapters/markdown_preview.dart';
 import '../application/text_editor.dart' show maxTextEditorBytes;
 import '../domain/json_format.dart';
@@ -57,7 +58,10 @@ class _TextEditor extends StatefulWidget {
 enum _ToolError { invalidJson, tooLarge }
 
 class _TextEditorState extends State<_TextEditor> {
-  late final _text = EditorTextController(widget.name, text: widget.text);
+  /// Holds the document instead of [_text] when it is long.
+  late final _large = LargeTextController.handles(widget.text) ? LargeTextController(widget.text) : null;
+  late final _text = EditorTextController(widget.name, text: _large == null ? widget.text : '');
+  late final Listenable _document = _large ?? _text;
   late final _canFormat = fileTypeKey(widget.name) == 'ext:json';
   late final _isMarkdown = isMarkdownFile(widget.name);
   var _previewMarkdown = false;
@@ -68,14 +72,16 @@ class _TextEditorState extends State<_TextEditor> {
   int _active = -1;
   var _showFind = false, _showReplace = false;
   _ToolError? _toolError;
-  late String _savedText = widget.text;
+  late Object _savedMark = _mark;
   late bool _pending = widget.pending;
   var _saving = false, _confirming = false, _saved = false;
   String? _error;
   String? _linesOf;
   List<int> _starts = const [0];
 
-  bool get _dirty => _text.text != _savedText;
+  String get _value => _large?.text ?? _text.text;
+  Object get _mark => _large?.mark ?? _text.text;
+  bool get _dirty => _large?.changedSince(_savedMark) ?? _text.text != _savedMark;
   bool get _canSave => !_saving && (_dirty || _error != null || _pending);
 
   /// Where each line begins.
@@ -111,7 +117,10 @@ class _TextEditorState extends State<_TextEditor> {
   void initState() {
     super.initState();
     _text.selection = const TextSelection.collapsed(offset: 0);
-    _text.addListener(_label);
+    _document.addListener(_label);
+    _large?.onEdited = () {
+      if (_showFind || _toolError != null) _textChanged(_value);
+    };
     widget.window.confirmClose = () async => (!_dirty && !_saving) || await _confirmDiscard();
   }
 
@@ -119,6 +128,7 @@ class _TextEditorState extends State<_TextEditor> {
   void dispose() {
     widget.window.confirmClose = null;
     _text.dispose();
+    _large?.dispose();
     _query.dispose();
     _replacement.dispose();
     _editorFocus.dispose();
@@ -131,10 +141,8 @@ class _TextEditorState extends State<_TextEditor> {
 
   void _openFind({bool replace = false}) {
     final selection = _text.selection;
-    if (!_showFind && selection.isValid && !selection.isCollapsed) {
-      final seed = selection.textInside(_text.text);
-      if (seed.length <= 256 && !seed.contains('\n')) _query.text = seed;
-    }
+    final seed = _large?.selectedText ?? (selection.isValid ? selection.textInside(_text.text) : '');
+    if (!_showFind && seed.isNotEmpty && seed.length <= 256 && !seed.contains('\n')) _query.text = seed;
     _showFind = true;
     _showReplace = replace;
     _refreshMatches(at: _active < 0 ? 0 : _matches[_active], reveal: true);
@@ -157,7 +165,7 @@ class _TextEditorState extends State<_TextEditor> {
   void _refreshMatches({int at = 0, bool reveal = false}) {
     final query = _query.text;
     final matches = _showFind && query.isNotEmpty
-        ? query.allMatches(_text.text).map((match) => match.start).toList(growable: false)
+        ? query.allMatches(_value).map((match) => match.start).toList(growable: false)
         : const <int>[];
     final index = matches.indexWhere((start) => start >= at);
     setState(() {
@@ -176,6 +184,10 @@ class _TextEditorState extends State<_TextEditor> {
   void _markMatch({required bool reveal}) {
     final start = _active < 0 ? null : _matches[_active];
     final selection = start == null ? null : TextSelection(baseOffset: start, extentOffset: start + _query.text.length);
+    if (_large case final large?) {
+      if (reveal && selection != null) large.select(selection.start, selection.end);
+      return;
+    }
     _text.searchMatch = selection;
     if (!reveal || selection == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -194,29 +206,34 @@ class _TextEditorState extends State<_TextEditor> {
 
   void _textChanged(String _) {
     _toolError = null;
-    _refreshMatches(at: _text.selection.start);
+    _refreshMatches(at: _large?.caret ?? _text.selection.start);
   }
 
   void _applyEdit(String value, int caret, {bool reveal = false}) {
     _toolError = null;
-    _text.value = TextEditingValue(
-      text: value,
-      selection: TextSelection.collapsed(offset: caret.clamp(0, value.length)),
-    );
+    final offset = caret.clamp(0, value.length);
+    if (_large case final large?) {
+      large.replaceAll(value, offset);
+    } else {
+      _text.value = TextEditingValue(
+        text: value,
+        selection: TextSelection.collapsed(offset: offset),
+      );
+    }
     _refreshMatches(at: caret, reveal: reveal);
   }
 
   /// Tab indents the way the file already does: tabs, else its first run of leading spaces, else four spaces.
   void _indent() {
     if (_saving) return;
-    final value = _text.value;
-    final selection = value.selection;
-    if (!selection.isValid) return;
-    final text = value.text;
+    final text = _value;
     final unit = RegExp(r'^\t', multiLine: true).hasMatch(text)
         ? '\t'
         : ' ' * (RegExp(r'^( +)\S', multiLine: true).firstMatch(text)?.group(1)!.length.clamp(2, 8) ?? 4);
-    final next = value.replaced(selection, unit);
+    if (_large case final large?) return large.insert(unit);
+    final value = _text.value;
+    if (!value.selection.isValid) return;
+    final next = value.replaced(value.selection, unit);
     if (next.text.length > maxTextEditorBytes) return;
     _text.value = next;
     _textChanged(next.text);
@@ -224,7 +241,7 @@ class _TextEditorState extends State<_TextEditor> {
 
   void _replace({required bool all}) {
     if (_saving || _active < 0) return;
-    final before = _text.text;
+    final before = _value;
     final query = _query.text, replacement = _replacement.text;
     if (query == replacement) {
       if (!all) _moveMatch(1);
@@ -239,6 +256,9 @@ class _TextEditorState extends State<_TextEditor> {
     if (all) {
       _applyEdit(before.replaceAll(query, replacement), 0);
       _editorFocus.requestFocus();
+    } else if (_large case final large?) {
+      large.replace(start, start + query.length, replacement);
+      _refreshMatches(at: start + replacement.length, reveal: true);
     } else {
       _applyEdit(
         before.replaceRange(start, start + query.length, replacement),
@@ -251,12 +271,12 @@ class _TextEditorState extends State<_TextEditor> {
   void _format() {
     if (_saving) return;
     try {
-      final formatted = formatEditorJson(_text.text, maxLength: maxTextEditorBytes);
+      final formatted = formatEditorJson(_value, maxLength: maxTextEditorBytes);
       if (formatted == null) {
         setState(() => _toolError = _ToolError.tooLarge);
         return;
       }
-      if (formatted != _text.text) _applyEdit(formatted, _text.selection.start);
+      if (formatted != _value) _applyEdit(formatted, _large?.caret ?? _text.selection.start);
       _editorFocus.requestFocus();
     } on FormatException {
       setState(() => _toolError = _ToolError.invalidJson);
@@ -349,13 +369,13 @@ class _TextEditorState extends State<_TextEditor> {
 
   Future<void> _save() async {
     if (!_canSave || _confirming) return;
-    final value = _text.text;
+    final value = _value, mark = _mark;
     setState(() => _saving = true);
     try {
       final error = await widget.save(value);
       if (!mounted) return;
       setState(() {
-        _savedText = value;
+        _savedMark = mark;
         _pending = error != null;
         _saved = error == null;
         _error = error == null ? null : fileErrorCode(AppLocalizations.of(context), error);
@@ -428,7 +448,7 @@ class _TextEditorState extends State<_TextEditor> {
           FloatingWindowBar(
             onClose: _saving ? () {} : _close,
             title: ListenableBuilder(
-              listenable: _text,
+              listenable: _document,
               builder: (context, _) => Row(
                 children: [
                   if (_dirty) ...[
@@ -458,7 +478,7 @@ class _TextEditorState extends State<_TextEditor> {
                 if (_canFormat) _tool(l.editFormatJson, AppIcons.format_align_left, _saving ? null : _format),
               ],
               ListenableBuilder(
-                listenable: _text,
+                listenable: _document,
                 builder: (context, _) => _tool(l.save, AppIcons.save_outlined, _canSave ? _save : null),
               ),
             ],
@@ -471,60 +491,68 @@ class _TextEditorState extends State<_TextEditor> {
               children: [
                 ExcludeFocus(
                   excluding: _previewMarkdown,
-                  child: LayoutBuilder(
-                    builder: (context, _) => Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ColoredBox(
-                          color: scheme.surfaceContainerLow,
-                          child: _LineGutter(
-                            text: _text,
+                  child: _large != null
+                      ? CallbackShortcuts(
+                          bindings: {const SingleActivator(LogicalKeyboardKey.tab): _indent},
+                          child: LargeTextEditor(
+                            controller: _large,
+                            focusNode: _editorFocus,
                             scroll: _scroll,
-                            style: textStyle.copyWith(color: scheme.onSurfaceVariant),
-                            current: textStyle.copyWith(color: scheme.onSurface),
-                            lineStarts: () => _lineStarts,
-                            lineOf: _lineOf,
-                            editor: () => _editorFocus.context?.findAncestorStateOfType<EditableTextState>(),
+                            style: textStyle,
+                            readOnly: _saving,
                           ),
-                        ),
-                        Expanded(
-                          child: CallbackShortcuts(
-                            bindings: {const SingleActivator(LogicalKeyboardKey.tab): _indent},
-                            child: TextField(
-                              controller: _text,
-                              focusNode: _editorFocus,
-                              scrollController: _scroll,
-                              autofocus: true,
-                              readOnly: _saving,
-                              expands: true,
-                              maxLines: null,
-                              textAlignVertical: TextAlignVertical.top,
-                              style: textStyle,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              // The theme's outlined field border and fill do not belong on a full-window editor.
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                disabledBorder: InputBorder.none,
-                                filled: false,
-                                isCollapsed: true,
-                                contentPadding: EdgeInsets.fromLTRB(Space.sm, Space.xs, Space.sm, Space.xs),
+                        )
+                      : LayoutBuilder(
+                          builder: (context, _) => Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ColoredBox(
+                                color: scheme.surfaceContainerLow,
+                                child: _LineGutter(
+                                  text: _text,
+                                  scroll: _scroll,
+                                  style: textStyle.copyWith(color: scheme.onSurfaceVariant),
+                                  current: textStyle.copyWith(color: scheme.onSurface),
+                                  lineStarts: () => _lineStarts,
+                                  lineOf: _lineOf,
+                                  editor: () => _editorFocus.context?.findAncestorStateOfType<EditableTextState>(),
+                                ),
                               ),
-                              onChanged: _textChanged,
-                            ),
+                              Expanded(
+                                child: CallbackShortcuts(
+                                  bindings: {const SingleActivator(LogicalKeyboardKey.tab): _indent},
+                                  child: TextField(
+                                    controller: _text,
+                                    focusNode: _editorFocus,
+                                    scrollController: _scroll,
+                                    autofocus: true,
+                                    readOnly: _saving,
+                                    expands: true,
+                                    maxLines: null,
+                                    textAlignVertical: TextAlignVertical.top,
+                                    style: textStyle,
+                                    autocorrect: false,
+                                    enableSuggestions: false,
+                                    // The theme's outlined field border and fill do not belong on a full-window editor.
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      disabledBorder: InputBorder.none,
+                                      filled: false,
+                                      isCollapsed: true,
+                                      contentPadding: EdgeInsets.fromLTRB(Space.sm, Space.xs, Space.sm, Space.xs),
+                                    ),
+                                    onChanged: _textChanged,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
                 ),
                 if (_previewMarkdown)
-                  ListenableBuilder(
-                    listenable: _text,
-                    builder: (context, _) => MarkdownPreview(_text.text),
-                  )
+                  ListenableBuilder(listenable: _document, builder: (context, _) => MarkdownPreview(_value))
                 else
                   const SizedBox.shrink(),
               ],
@@ -551,8 +579,11 @@ class _TextEditorState extends State<_TextEditor> {
                     ),
                   ),
                   ListenableBuilder(
-                    listenable: _text,
+                    listenable: _document,
                     builder: (context, _) {
+                      if (_large?.position case (final line, final column)) {
+                        return Text(l.editCursorPosition(line, column), style: small);
+                      }
                       final offset = _text.selection.isValid ? _text.selection.extentOffset : 0;
                       final line = _lineOf(offset);
                       return Text(l.editCursorPosition(line, offset - _lineStarts[line - 1] + 1), style: small);

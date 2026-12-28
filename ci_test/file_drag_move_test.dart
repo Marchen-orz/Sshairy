@@ -1,15 +1,19 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sshairy/design/controls.dart' show AppToggleRow;
 import 'package:sshairy/design/theme.dart';
 import 'package:sshairy/features/connections/api.dart';
 import 'package:sshairy/features/files/application/browser.dart';
 import 'package:sshairy/features/files/application/file_systems.dart';
+import 'package:sshairy/features/files/application/open_with.dart';
 import 'package:sshairy/features/files/application/transfers.dart';
+import 'package:sshairy/features/files/domain/open_with.dart';
 import 'package:sshairy/features/files/presentation/directory_tree.dart';
 import 'package:sshairy/features/files/presentation/file_pane.dart';
 import 'package:sshairy/features/hosts/api.dart';
@@ -32,7 +36,7 @@ class _FakeFs implements FileSystem {
   final Set<String> existingPaths;
   final List<(String from, String to)> renames = [];
   final List<String> deletes = [];
-  final List<String> chmods = [];
+  final List<String> chmods = [], looked = [];
 
   /// Holds every rename and delete while set.
   Completer<void>? gate;
@@ -53,7 +57,10 @@ class _FakeFs implements FileSystem {
   Future<List<FileEntry>> list(String dir) async => dirs[dir] ?? const [];
 
   @override
-  Future<FileEntry?> stat(String path) async => null;
+  Future<FileEntry?> stat(String path) async {
+    looked.add(path);
+    return null;
+  }
 
   @override
   Future<void> mkdir(String path) => throw UnimplementedError();
@@ -108,6 +115,14 @@ class _FakeFs implements FileSystem {
 
   @override
   Future<void> close() async {}
+}
+
+class _NoPrograms implements EditorLauncher {
+  @override
+  Future<List<OpenWithApp>> apps(String fileName) async => const [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Records what would be queued.
@@ -272,7 +287,11 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('sshairy-move-');
     addTearDown(() => dir.deleteSync(recursive: true));
     final scope = ProviderContainer(
-      overrides: [dataDirProvider.overrideWithValue(dir.path), transfersProvider.overrideWith(() => queue = _Queue())],
+      overrides: [
+        dataDirProvider.overrideWithValue(dir.path),
+        transfersProvider.overrideWith(() => queue = _Queue()),
+        editorLauncherProvider.overrideWithValue(_NoPrograms()),
+      ],
     );
     addTearDown(scope.dispose);
     final fs = _FakeFs(dirs: dirs);
@@ -377,6 +396,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(fs.renames, [('/work/index.html', '/work/home.html')]);
     expect(browser.selected, isEmpty);
+  });
+
+  testWidgets('"Open with" reads from the host it was asked on when the pane changes host under the dialog', (
+    tester,
+  ) async {
+    const image = FileEntry('p.png', FileKind.file, size: 10);
+    final (scope, browser, fs) = setUpBrowser({
+      '/work': const [image],
+    }, '/work');
+    browser.host = const Host(id: HostId('a'), label: 'a', address: 'a.test', username: 'u');
+    await pump(tester, scope, FilePane(browser: browser));
+    await tester.tap(find.text('p.png'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open with…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(AppToggleRow));
+    final other = _FakeFs();
+    browser
+      ..host = const Host(id: HostId('b'), label: 'b', address: 'b.test', username: 'u')
+      ..fs = other;
+    await tester.tap(find.widgetWithText(FilledButton, 'Open'));
+    await tester.pumpAndSettle();
+    expect(other.looked, isEmpty);
+    expect(fs.looked, ['/work/p.png']);
   });
 
   testWidgets('a drop on a row asks first, updates the tree, and can stop asking', (tester) async {

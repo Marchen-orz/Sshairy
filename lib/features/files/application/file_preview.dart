@@ -3,9 +3,13 @@ import 'dart:typed_data';
 import 'dart:ui' show ImageDescriptor, ImmutableBuffer;
 
 import '../../../foundation/file_system.dart';
+import '../domain/ansi_text.dart';
 import 'file_ops.dart';
 
 const maxImagePreviewBytes = 16 * 1024 * 1024;
+
+/// Decoded images take four bytes a pixel, however small the file: 256 MB at this limit.
+const maxImagePreviewPixels = 64 * 1000 * 1000;
 const maxMarkdownPreviewBytes = 256 * 1024;
 const largeTextPreviewChunkBytes = 256 * 1024;
 
@@ -59,9 +63,7 @@ Future<TextPreviewData> readTextPreviewSlice(
   final totalBytes = knownSize ?? (offset + raw.length);
   final trimmed = _trimUtf8Boundaries(raw, trimStart: offset > 0, trimEnd: truncatedEnd);
 
-  if (trimmed.any((byte) => byte < 32 && byte != 9 && byte != 10 && byte != 13)) {
-    throw const OpFailure('notUtf8Text');
-  }
+  if (textContentOf(trimmed) == TextContent.binary) throw const OpFailure('notUtf8Text');
 
   final decoded = utf8.decode(trimmed, allowMalformed: true);
   final text = decoded.replaceAll('\r\n', '\n');
@@ -105,8 +107,11 @@ Uint8List _trimUtf8Boundaries(Uint8List bytes, {required bool trimStart, require
   return start == 0 && end == bytes.length ? bytes : Uint8List.sublistView(bytes, start, end);
 }
 
+/// Why an image is left to the system app when no program was picked for it.
+const notPreviewableImage = {'imageTooLarge', 'imageTooManyPixels', 'imageUnsupported'};
+
 /// Reads an image file into memory up to [maxBytes] for in-app preview; `imageUnsupported` when it is not one the
-/// preview can decode.
+/// preview can decode, `imageTooManyPixels` when decoding it would take too much memory.
 Future<Uint8List> readImagePreviewBytes(FileSystem fs, String path, {int maxBytes = maxImagePreviewBytes}) async {
   final entry = await fs.stat(path);
   if (entry == null) throw const FsError(FsFailure.notFound);
@@ -119,12 +124,17 @@ Future<Uint8List> readImagePreviewBytes(FileSystem fs, String path, {int maxByte
     buffer.add(chunk);
   }
   final bytes = buffer.takeBytes();
+  final int pixels;
   try {
+    // Reads the header only.
     final data = await ImmutableBuffer.fromUint8List(bytes);
-    (await ImageDescriptor.encoded(data)).dispose();
+    final image = await ImageDescriptor.encoded(data);
+    pixels = image.width * image.height;
+    image.dispose();
     data.dispose();
   } on Object {
     throw const OpFailure('imageUnsupported');
   }
+  if (pixels > maxImagePreviewPixels) throw const OpFailure('imageTooManyPixels');
   return bytes;
 }

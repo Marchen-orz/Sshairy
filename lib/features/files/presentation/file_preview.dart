@@ -3,9 +3,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../../design/floating_window.dart';
+import '../../../design/terminal_palette.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/file_preview.dart';
+import '../domain/ansi_text.dart';
 import 'file_text.dart';
 
 /// Opens [bytes] in a floating image preview window with zoom and pan.
@@ -136,6 +138,51 @@ class _LargeTextPreviewState extends State<_LargeTextPreview> {
     }
   }
 
+  Widget _body(ThemeData theme) {
+    final style = mono(context, theme.textTheme.bodyMedium);
+    if (textContentOf(_data.text.codeUnits) == TextContent.plain) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(Space.sm),
+        child: SelectableText(_data.text, style: style),
+      );
+    }
+    // A tail can begin inside a terminal code; start it at the next line.
+    final source = _data.truncated && _data.slice == TextPreviewSlice.tail
+        ? _data.text.substring(_data.text.indexOf('\n') + 1)
+        : _data.text;
+    final palette = TerminalPalette.of(theme);
+    Color? color(int? value) => switch (value) {
+      null => null,
+      < 16 => palette.ansi[value],
+      _ => Color(0xFF000000 | value & 0xFFFFFF),
+    };
+    TextStyle? styled(AnsiStyle s) {
+      if (s == plainAnsi) return null;
+      var ink = color(s.fg) ?? palette.foreground, fill = color(s.bg);
+      if (s.inverse) (ink, fill) = (fill ?? palette.background, ink);
+      return TextStyle(
+        color: s.dim ? ink.withValues(alpha: .6) : ink,
+        backgroundColor: fill,
+        fontWeight: s.bold ? FontWeight.bold : null,
+        fontStyle: s.italic ? FontStyle.italic : null,
+        decoration: s.underline ? TextDecoration.underline : null,
+      );
+    }
+
+    return ColoredBox(
+      color: palette.background,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(Space.sm),
+        child: SelectableText.rich(
+          TextSpan(
+            children: [for (final (text, s) in parseAnsi(source)) TextSpan(text: text, style: styled(s))],
+          ),
+          style: style.copyWith(color: palette.foreground),
+        ),
+      ),
+    );
+  }
+
   Widget _tool(String label, IconData icon, VoidCallback? action, {required Key key, required bool active}) =>
       IconButton(
         key: key,
@@ -163,33 +210,27 @@ class _LargeTextPreviewState extends State<_LargeTextPreview> {
             child: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           actions: [
-            _tool(
-              l.previewHead,
-              AppIcons.vertical_align_top,
-              _loading ? null : () => _load(TextPreviewSlice.head),
-              key: const ValueKey('large-preview-head'),
-              active: _data.slice == TextPreviewSlice.head,
-            ),
-            _tool(
-              l.previewTail,
-              AppIcons.vertical_align_bottom,
-              _loading ? null : () => _load(TextPreviewSlice.tail),
-              key: const ValueKey('large-preview-tail'),
-              active: _data.slice == TextPreviewSlice.tail,
-            ),
+            if (_data.truncated) ...[
+              _tool(
+                l.previewHead,
+                AppIcons.vertical_align_top,
+                _loading ? null : () => _load(TextPreviewSlice.head),
+                key: const ValueKey('large-preview-head'),
+                active: _data.slice == TextPreviewSlice.head,
+              ),
+              _tool(
+                l.previewTail,
+                AppIcons.vertical_align_bottom,
+                _loading ? null : () => _load(TextPreviewSlice.tail),
+                key: const ValueKey('large-preview-tail'),
+                active: _data.slice == TextPreviewSlice.tail,
+              ),
+            ],
           ],
         ),
         divider,
         if (_loading) const LinearProgressIndicator(minHeight: 2),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(Space.sm),
-            child: SelectableText(
-              _data.text,
-              style: mono(context, theme.textTheme.bodyMedium),
-            ),
-          ),
-        ),
+        Expanded(child: _body(theme)),
         divider,
         SizedBox(
           height: Space.xl,
@@ -205,10 +246,8 @@ class _LargeTextPreviewState extends State<_LargeTextPreview> {
                     style: _error != null ? small?.copyWith(color: scheme.error) : small,
                   ),
                 ),
-                Text(
-                  _data.slice == TextPreviewSlice.head ? l.previewHead : l.previewTail,
-                  style: small,
-                ),
+                if (_data.truncated)
+                  Text(_data.slice == TextPreviewSlice.head ? l.previewHead : l.previewTail, style: small),
               ],
             ),
           ),

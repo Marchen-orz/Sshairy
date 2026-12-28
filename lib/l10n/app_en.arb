@@ -518,6 +518,7 @@
   "previewTail": "Tail",
   "previewImageError": "Could not decode image.",
   "previewImageTooLarge": "Images larger than 16 MiB cannot be previewed in-app.",
+  "previewImageTooManyPixels": "This image has too many pixels to preview in-app.",
   "previewMarkdownTooLarge": "Markdown files larger than 256 KiB cannot be rendered in preview.",
   "previewLargeReadOnly": "Read-only preview ({shown} of {total})",
   "@previewLargeReadOnly": {
