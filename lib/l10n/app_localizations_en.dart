@@ -1310,6 +1310,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeBookmark => 'Remove bookmark';
 
   @override
+  String get bookmarkAlias => 'Set bookmark alias';
+
+  @override
+  String get bookmarkAliasHint => 'Leave empty to show the folder path';
+
+  @override
   String get zmodemUnsupported =>
       'ZMODEM (sz/rz) is not supported yet, so the transfer was cancelled. Use the file panel instead.';
 

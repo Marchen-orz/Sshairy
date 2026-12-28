@@ -2426,6 +2426,18 @@ abstract class AppLocalizations {
   /// **'Remove bookmark'**
   String get removeBookmark;
 
+  /// No description provided for @bookmarkAlias.
+  ///
+  /// In en, this message translates to:
+  /// **'Set bookmark alias'**
+  String get bookmarkAlias;
+
+  /// No description provided for @bookmarkAliasHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to show the folder path'**
+  String get bookmarkAliasHint;
+
   /// No description provided for @zmodemUnsupported.
   ///
   /// In en, this message translates to:

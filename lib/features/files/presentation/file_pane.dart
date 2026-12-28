@@ -786,11 +786,45 @@ class _FilePaneState extends ConsumerState<FilePane> {
   /// Bookmarks belong to a saved host or this computer; a phone's folders have no stable owner to keep them under.
   String? get _bookmarkKey => b.local ? Bookmarks.local : b.host?.id.value;
 
+  Future<void> _editBookmarkAlias(String key, String path) async {
+    final bookmarks = ref.read(bookmarksProvider.notifier);
+    final name = await showAppDialog<String>(
+      context: context,
+      builder: (_) => TextPromptDialog(
+        title: l.bookmarkAlias,
+        initial: bookmarks.aliasOf(key, path) ?? '',
+        hint: l.bookmarkAliasHint,
+      ),
+    );
+    if (name != null) await bookmarks.setAlias(key, path, name);
+  }
+
   Widget _bookmarkMenu(String key, bool ready) {
     final paths = ref.watch(bookmarksProvider)[key] ?? const [];
     final marked = paths.contains(b.path);
     final bookmarks = ref.read(bookmarksProvider.notifier);
     final unmapped = key == Bookmarks.local ? bookmarks.unmappedLocal.entries : bookmarks.unmappedLocal.entries.take(0);
+    final bookmarkItems = <AppMenuEntry<VoidCallback>>[
+      for (final path in paths)
+        () {
+          final alias = bookmarks.aliasOf(key, path);
+          final maskedPath = key == Bookmarks.local
+              ? PrivacyScope.mask(context, path, maskAll: true)
+              : PrivacyScope.mask(context, path);
+          final hasAlias = alias != null && alias.isNotEmpty;
+          return AppMenuItem<VoidCallback>(
+            value: () => b.go(path),
+            label: hasAlias ? alias : maskedPath,
+            tooltip: hasAlias ? '$alias — $maskedPath' : maskedPath,
+            glyph: path == b.path
+                ? Semantics(
+                    selected: true,
+                    child: Icon(AppIcons.check, size: 15, color: Theme.of(context).colorScheme.primary),
+                  )
+                : null,
+          );
+        }(),
+    ];
     return AppMenuButton<VoidCallback>(
       tooltip: l.bookmarks,
       enabled: ready,
@@ -803,6 +837,12 @@ class _FilePaneState extends ConsumerState<FilePane> {
           icon: marked ? AppIcons.bookmark_remove_outlined : AppIcons.bookmark_add_outlined,
           enabled: marked || paths.length < Bookmarks.maxPerHost,
         ),
+        if (marked)
+          AppMenuItem(
+            value: () => unawaited(_editBookmarkAlias(key, b.path)),
+            label: l.bookmarkAlias,
+            icon: AppIcons.drive_file_rename_outline,
+          ),
         if (paths.isNotEmpty || unmapped.isNotEmpty) const AppMenuDivider(),
         for (final entry in unmapped)
           AppMenuItem(
@@ -814,18 +854,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
             tooltip: l.syncLocalFolderUnavailable,
             icon: AppIcons.edit_outlined,
           ),
-        for (final path in paths)
-          AppMenuItem(
-            value: () => b.go(path),
-            label: key == Bookmarks.local ? PrivacyScope.mask(context, path, maskAll: true) : PrivacyScope.mask(context, path),
-            tooltip: key == Bookmarks.local ? PrivacyScope.mask(context, path, maskAll: true) : PrivacyScope.mask(context, path),
-            glyph: path == b.path
-                ? Semantics(
-                    selected: true,
-                    child: Icon(AppIcons.check, size: 15, color: Theme.of(context).colorScheme.primary),
-                  )
-                : null,
-          ),
+        ...bookmarkItems,
       ],
     );
   }

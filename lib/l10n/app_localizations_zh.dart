@@ -1246,6 +1246,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get removeBookmark => '移除书签';
 
   @override
+  String get bookmarkAlias => '设置书签别名';
+
+  @override
+  String get bookmarkAliasHint => '留空则显示文件夹路径';
+
+  @override
   String get zmodemUnsupported => '暂不支持 ZMODEM（sz/rz），已取消本次传输，请改用文件面板。';
 
   @override
