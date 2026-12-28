@@ -263,6 +263,22 @@ class _TextEditorState extends State<_TextEditor> {
     }
   }
 
+  void _togglePreview() {
+    setState(() => _previewMarkdown = !_previewMarkdown);
+    if (_previewMarkdown) return;
+    // The editor takes focus only once it is rebuilt without its focus exclusion.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _previewMarkdown) return;
+      final offset = _scroll.offset;
+      _editorFocus.requestFocus();
+      FocusManager.instance.applyFocusChangesIfNeeded();
+      // Gaining focus scrolls to the caret in the next frame; stay where the user was reading.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) _scroll.jumpTo(offset);
+      });
+    });
+  }
+
   Widget _tool(String label, IconData icon, VoidCallback? action, {Key? key}) => IconButton(
     key: key,
     tooltip: label,
@@ -433,10 +449,7 @@ class _TextEditorState extends State<_TextEditor> {
                 _tool(
                   _previewMarkdown ? l.editFile : l.previewFile,
                   _previewMarkdown ? AppIcons.edit_outlined : AppIcons.visibility_outlined,
-                  () {
-                    setState(() => _previewMarkdown = !_previewMarkdown);
-                    if (!_previewMarkdown) _editorFocus.requestFocus();
-                  },
+                  _togglePreview,
                   key: const ValueKey('text-editor-md-toggle'),
                 ),
               if (!_previewMarkdown) ...[

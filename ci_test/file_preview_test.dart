@@ -1,18 +1,25 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:markdown/markdown.dart' as md;
 import 'package:sshairy/design/floating_window.dart';
 import 'package:sshairy/features/files/adapters/markdown_preview.dart';
+import 'package:sshairy/features/files/application/edits.dart';
 import 'package:sshairy/features/files/application/file_ops.dart';
 import 'package:sshairy/features/files/application/file_preview.dart';
 import 'package:sshairy/features/files/domain/open_with.dart';
 import 'package:sshairy/features/files/presentation/file_preview.dart';
 import 'package:sshairy/features/files/presentation/file_text.dart';
 import 'package:sshairy/features/files/presentation/text_editor.dart';
+import 'package:sshairy/features/files/presentation/transfers_panel.dart';
 import 'package:sshairy/foundation/cancellation.dart';
+import 'package:sshairy/foundation/data_dir.dart';
 import 'package:sshairy/foundation/file_system.dart';
+import 'package:sshairy/foundation/ids.dart';
 import 'package:sshairy/l10n/app_localizations.dart';
 
 class _MemoryFs implements FileSystem {
@@ -98,6 +105,31 @@ class _MemoryFs implements FileSystem {
   Future<void> close() async {}
 }
 
+class _Edits extends ExternalEdits {
+  _Edits(this.localPath, this.launched);
+
+  final String localPath;
+  final List<String> launched;
+
+  @override
+  List<ExternalEdit> build() => [
+    ExternalEdit(
+      id: 'e',
+      host: const HostId('h'),
+      hostLabel: 'H',
+      remotePath: '/w/p.png',
+      localPath: localPath,
+      baseline: const FileEntry('p.png', FileKind.file),
+    ),
+  ];
+
+  @override
+  Future<bool> reopen(String id, {OpenWithApp? app}) async {
+    launched.add(id);
+    return true;
+  }
+}
+
 final _onePixelPng = Uint8List.fromList(
   base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='),
 );
@@ -172,13 +204,28 @@ void main() {
     expect(restored.defaultForFile('photo.png'), const OpenWithApp.builtIn());
   });
 
-  test('splitMarkdownBlocks chunks long documents without splitting fenced code blocks', () {
-    final codeBody = List.filled(40, 'print("hello world line");').join('\n');
-    final source = '# Section 1\n\n${'a' * 1200}\n\n```dart\n$codeBody\n```\n\n# Section 2\n\n${'b' * 1200}';
-    final blocks = splitMarkdownBlocks(source, targetChars: 1000);
-    expect(blocks.length, greaterThanOrEqualTo(3));
-    expect(blocks.any((b) => b.contains('```dart') && b.contains('print("hello world line");\n```')), isTrue);
-    expect(blocks.any((b) => b.contains('# Section 2')), isTrue);
+  test('long Markdown lists and tables are cut into pieces that keep numbering, rows and links', () {
+    final list = List.generate(50, (i) => '${i + 3}. item $i').join('\n');
+    final rows = List.generate(45, (i) => '| a$i | b$i |').join('\n');
+    final blocks = parseMarkdownBlocks('See [docs][d].\n\n$list\n\n| A | B |\n|---|---|\n$rows\n\n[d]: https://a.example');
+    expect(blocks.map((b) => b.tag), ['p', 'ol', 'ol', 'ol', 'table', 'table', 'table']);
+    expect((blocks.first.children![1] as md.Element).attributes['href'], 'https://a.example');
+    expect(blocks.skip(1).take(3).map((b) => b.attributes['start']), ['3', '23', '43']);
+    expect(blocks.skip(4).map((b) => (b.children!.last as md.Element).children!.length), [20, 20, 5]);
+    expect((blocks[4].children!.first as md.Element).tag, 'thead');
+    expect(blocks[5].children, hasLength(1));
+  });
+
+  testWidgets('a long Markdown list or table builds only what is near the viewport', (tester) async {
+    for (final text in [
+      List.generate(3000, (i) => '${i + 1}. item').join('\n'),
+      '| A | B |\n|---|---|\n${List.generate(3000, (i) => '| a$i | b$i |').join('\n')}',
+    ]) {
+      await tester.pumpWidget(_hostApp((_) => MarkdownPreview(text)));
+      await tester.pump();
+      expect(find.byType(SelectableText).evaluate().length, inInclusiveRange(10, 300));
+    }
+    expect(tester.takeException(), isNull);
   });
 
   test('readImagePreviewBytes loads within cap and rejects oversized images', () async {
@@ -264,6 +311,86 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('leaving the Markdown preview returns focus, undo and scroll position', (tester) async {
+    await tester.pumpWidget(
+      _hostApp(
+        (context) => TextButton(
+          onPressed: () => showTextEditor(
+            context,
+            name: 'a.md',
+            text: List.generate(400, (i) => 'line $i').join('\n'),
+            save: (_) async => null,
+          ),
+          child: const Text('open'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    final original = field.controller!.text;
+    await tester.pump(const Duration(seconds: 1));
+    tester.testTextInput.updateEditingValue(
+      TextEditingValue(text: 'X$original', selection: const TextSelection.collapsed(offset: 1)),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    field.scrollController!.jumpTo(1480);
+    await tester.pumpAndSettle();
+
+    final toggle = find.byKey(const ValueKey('text-editor-md-toggle'));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(field.focusNode!.hasFocus, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(field.scrollController!.offset, 1480);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(field.controller!.text, original);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('the transfers panel reopens an image in the preview, or in the system app when too large', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('sshairy-preview-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/p.png')..writeAsBytesSync(_onePixelPng);
+    final launched = <String>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          dataDirProvider.overrideWithValue(dir.path),
+          editsProvider.overrideWith(() => _Edits(file.path, launched)),
+        ],
+        child: _hostApp((_) => const TransfersPanel()),
+      ),
+    );
+    final open = find.byTooltip(AppLocalizations.of(tester.element(find.byType(TransfersPanel))).open);
+    Future<void> press() async {
+      await tester.runAsync(() async {
+        await tester.tap(open);
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    file.openSync(mode: FileMode.append)
+      ..truncateSync(maxImagePreviewBytes + 1)
+      ..closeSync();
+    await press();
+    expect(launched, ['e']);
+    expect(find.byKey(const ValueKey('image-preview-window')), findsNothing);
+
+    file.writeAsBytesSync(_onePixelPng);
+    await press();
+    expect(launched, ['e']);
+    expect(find.byKey(const ValueKey('image-preview-window')), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('large text preview switches between head and tail slices', (tester) async {

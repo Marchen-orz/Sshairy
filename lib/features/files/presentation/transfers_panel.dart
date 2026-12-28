@@ -13,11 +13,14 @@ import '../../../foundation/result.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../connections/api.dart';
 import '../application/edits.dart';
+import '../application/file_ops.dart';
+import '../application/file_preview.dart';
 import '../application/file_systems.dart' show localFiles;
 import '../application/open_with.dart';
 import '../application/transfers.dart';
 import '../domain/open_with.dart';
 import '../domain/transfer.dart';
+import 'file_preview.dart';
 import 'file_text.dart';
 import 'open_with_dialog.dart';
 import 'text_editor.dart';
@@ -416,7 +419,19 @@ class _EditRow extends ConsumerWidget {
 
     Future<void> reopen([OpenWithApp? app]) async {
       final preferred = app ?? ref.read(editorAppsProvider).defaultForFile(e.name);
-      if (preferred.isBuiltIn) {
+      if (preferred.isBuiltIn && isPreviewableImageFile(e.name)) {
+        if (revealImagePreview(e.localPath)) return;
+        try {
+          final bytes = await readImagePreviewBytes(localFiles, e.localPath);
+          if (context.mounted) await showImagePreview(context, id: e.localPath, name: e.name, bytes: bytes);
+        } on Object catch (error) {
+          if (app == null && error is OpFailure && error.code == 'imageTooLarge') {
+            if (!await edits.reopen(e.id)) report(const AppError('launchFailed'));
+          } else if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(fileError(l, error))));
+          }
+        }
+      } else if (preferred.isBuiltIn) {
         final id = (e.host, e.remotePath);
         if (revealTextEditor(id)) return;
         final result = await edits.reopenText(e.id, (text, save, pending) async {
