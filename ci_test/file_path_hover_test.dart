@@ -51,7 +51,7 @@ void main() {
       pane.browser
         ..fs = localFiles
         ..status = BrowserStatus.ready
-        ..path = r'C:\work\src'
+        ..path = Platform.isWindows ? r'C:\work\src' : '/work/src'
         ..entries = const [];
     }
     active.value = true;
