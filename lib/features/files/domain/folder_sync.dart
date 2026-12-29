@@ -11,7 +11,7 @@ enum SyncCompareBy { sizeAndMtime, sizeOnly }
 /// SFTP v3 timestamps only have 1-second resolution; allow a small window for rounding and minor clock jitter.
 const syncMtimeTolerance = Duration(seconds: 2);
 
-/// Common folders offered as one-click exclusion chips in the sync dialog.
+/// Common folders offered as one-click exclusion chips in the sync panel.
 const builtinExcludedFolders = <String>[
   '.git',
   'node_modules',
@@ -420,16 +420,19 @@ class SyncItem {
 class SyncPlan {
   const SyncPlan({
     required this.items,
-    required this.unchangedFiles,
+    this.unchanged = const [],
     required this.excludedCount,
     required this.skippedLinks,
   });
 
   final List<SyncItem> items;
-  final int unchangedFiles;
+
+  /// Files equal on both sides, in path order; nothing is done with them.
+  final List<SyncItem> unchanged;
   final int excludedCount;
   final int skippedLinks;
 
+  int get unchangedFiles => unchanged.length;
   int get toRightCount => items.where((i) => i.action == SyncAction.copyToRight).length;
   int get toLeftCount => items.where((i) => i.action == SyncAction.copyToLeft).length;
   int get conflictCount => items.where((i) => i.isConflict).length;
@@ -438,9 +441,12 @@ class SyncPlan {
   int get actionCount => toRightCount + toLeftCount;
   int get totalBytes => items.fold(0, (sum, i) => sum + i.transferBytes);
 
-  SyncPlan withItemAction(String relPath, SyncAction action) => SyncPlan(
-    items: List.unmodifiable([for (final item in items) item.relPath == relPath ? item.withAction(action) : item]),
-    unchangedFiles: unchangedFiles,
+  /// Sets [action] on every item in [relPaths] that allows it; null restores each item's default.
+  SyncPlan withActions(Set<String> relPaths, SyncAction? action) => SyncPlan(
+    items: List.unmodifiable([
+      for (final item in items) relPaths.contains(item.relPath) ? item.withAction(action ?? item.defaultAction) : item,
+    ]),
+    unchanged: unchanged,
     excludedCount: excludedCount,
     skippedLinks: skippedLinks,
   );
@@ -450,7 +456,7 @@ class SyncPlan {
     items: List.unmodifiable([
       for (final item in items) item.kind == SyncDiffKind.conflict ? item.withAction(action) : item,
     ]),
-    unchangedFiles: unchangedFiles,
+    unchanged: unchanged,
     excludedCount: excludedCount,
     skippedLinks: skippedLinks,
   );
@@ -511,7 +517,7 @@ SyncPlan planFolderSync({
   }
 
   final items = <SyncItem>[];
-  var unchangedFiles = 0;
+  final unchanged = <SyncItem>[];
 
   for (final p in allPaths) {
     final l = left[p];
@@ -607,7 +613,18 @@ SyncPlan planFolderSync({
 
     final diff = _compareFiles(l!.entry, r!.entry, compare);
     if (diff == SyncDiffKind.unchanged) {
-      unchangedFiles++;
+      unchanged.add(
+        SyncItem(
+          relPath: p,
+          segments: segments,
+          isDirectory: false,
+          left: l.entry,
+          right: r.entry,
+          kind: diff,
+          defaultAction: SyncAction.skip,
+          action: SyncAction.skip,
+        ),
+      );
       continue;
     }
     final action = _defaultAction(diff, mode);
@@ -633,7 +650,7 @@ SyncPlan planFolderSync({
 
   return SyncPlan(
     items: List.unmodifiable(items),
-    unchangedFiles: unchangedFiles,
+    unchanged: List.unmodifiable(unchanged),
     excludedCount: excludedCount,
     skippedLinks: skippedLinks,
   );

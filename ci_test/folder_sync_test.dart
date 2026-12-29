@@ -1,16 +1,20 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sshairy/design/theme.dart';
 import 'package:sshairy/features/files/adapters/local_fs.dart';
+import 'package:sshairy/features/files/application/browser.dart';
 import 'package:sshairy/features/files/application/file_ops.dart';
 import 'package:sshairy/features/files/application/file_systems.dart';
 import 'package:sshairy/features/files/application/folder_sync.dart';
 import 'package:sshairy/features/files/domain/folder_sync.dart';
-import 'package:sshairy/features/files/presentation/folder_sync_dialog.dart';
+import 'package:sshairy/features/files/presentation/file_pane.dart';
+import 'package:sshairy/features/files/presentation/files_page.dart';
+import 'package:sshairy/features/files/presentation/folder_sync_panel.dart';
 import 'package:sshairy/foundation/cancellation.dart';
 import 'package:sshairy/foundation/data_dir.dart';
 import 'package:sshairy/foundation/file_system.dart';
@@ -446,7 +450,7 @@ void main() {
     );
   });
 
-  testWidgets('FolderSyncDialog compares, edits exclusions, saves favorite and runs two-way sync', (tester) async {
+  testWidgets('FolderSyncPanel compares, edits exclusions, saves favorite and runs two-way sync', (tester) async {
     tester.view.physicalSize = const Size(1024, 760);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -484,9 +488,10 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: FolderSyncDialog(
-              initialLeft: SyncEndpoint(path: leftDir.path),
-              initialRight: SyncEndpoint(path: rightDir.path),
+            body: FolderSyncPanel(
+              left: SyncEndpoint(path: leftDir.path),
+              right: SyncEndpoint(path: rightDir.path),
+              onClose: () {},
               promptsBuilder: (_) => const NoPrompts(),
             ),
           ),
@@ -495,41 +500,69 @@ void main() {
     );
     await until(() => find.text('keep.txt').evaluate().isNotEmpty);
 
-    // Initially logs/ignore_me.txt and temp.bak appear because custom exclusions are not added yet.
-    expect(find.text('keep.txt'), findsOneWidget);
+    Finder key(String name) => find.byKey(ValueKey(name));
+    // Files sit under their folder; a file on one side leaves the other side blank.
     expect(find.text('from_right.txt'), findsOneWidget);
     expect(find.text('temp.bak'), findsOneWidget);
+    expect(find.text('logs'), findsOneWidget);
+    expect(find.text('ignore_me.txt'), findsOneWidget);
+    expect(tester.getCenter(find.text('keep.txt')).dx, lessThan(512));
+    expect(tester.getCenter(find.text('from_right.txt')).dx, greaterThan(512));
 
-    // Open exclusions panel, add custom folder `logs` and file type `bak`.
-    await tester.tap(find.byKey(const ValueKey('sync-exclusions-toggle')));
+    // The toolbar hides one kind of row at a time.
+    await tester.tap(key('sync-show-rightOnly'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('sync-custom-folder-input')), 'logs');
-    await tester.tap(find.byKey(const ValueKey('sync-custom-folder-add')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('sync-file-type-input')), 'bak');
-    await tester.tap(find.byKey(const ValueKey('sync-file-type-add')));
+    expect(find.text('from_right.txt'), findsNothing);
+    await tester.tap(key('sync-show-rightOnly'));
     await tester.pumpAndSettle();
 
-    // Re-compare with exclusions applied.
-    await tester.tap(find.byKey(const ValueKey('sync-recompare')));
+    // Rules apply when the popup closes, without a separate compare.
+    await tester.tap(key('sync-exclusions-toggle'));
+    await tester.pumpAndSettle();
+    await tester.enterText(key('sync-custom-folder-input'), 'logs');
+    await tester.tap(key('sync-custom-folder-add'));
+    await tester.enterText(key('sync-file-type-input'), 'bak');
+    await tester.tap(key('sync-file-type-add'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(1000, 740));
     await until(() => find.text('temp.bak').evaluate().isEmpty && find.text('keep.txt').evaluate().isNotEmpty);
-    expect(find.text('temp.bak'), findsNothing);
-    expect(find.text('logs/ignore_me.txt'), findsNothing);
-    expect(find.text('keep.txt'), findsOneWidget);
-    expect(find.text('from_right.txt'), findsOneWidget);
+    expect(find.text('ignore_me.txt'), findsNothing);
 
-    // Collapse exclusions panel and save as a favorite.
-    await tester.tap(find.byKey(const ValueKey('sync-exclusions-toggle')));
+    // The middle icon steps through what the item allows: copy, skip, copy.
+    final action = key('sync-action-keep.txt');
+    Finder icon(IconData data) => find.descendant(of: action, matching: find.byIcon(data));
+    expect(icon(AppIcons.arrow_forward), findsOneWidget);
+    await tester.tap(action);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('sync-save-favorite')));
+    expect(icon(AppIcons.remove), findsOneWidget);
+
+    // A selection is changed together from the context menu.
+    await tester.tap(find.text('keep.txt'));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.tap(find.text('from_right.txt'));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('from_right.txt'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('恢复默认'));
+    await tester.pumpAndSettle();
+    expect(icon(AppIcons.arrow_forward), findsOneWidget);
+
+    await tester.tap(key('sync-favorites-menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('收藏同步对'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));
     await until(() => container.read(folderSyncsProvider).length == 1);
 
-    // Run two-way sync.
-    await tester.tap(find.byKey(const ValueKey('sync-start')));
-    await until(() => find.byKey(const ValueKey('sync-recompare-after')).evaluate().isNotEmpty);
+    // A run compares again by itself and keeps its result in the bottom bar.
+    await tester.tap(key('sync-start'));
+    await until(() => find.text('目录已一致').evaluate().isNotEmpty);
     await until(() => container.read(folderSyncsProvider).single.lastSyncedAt != null);
+    expect(find.textContaining('已完成同步 2 项'), findsOneWidget);
+    await tester.tap(key('sync-show-equal'));
+    await tester.pumpAndSettle();
+    expect(find.text('keep.txt'), findsNWidgets(2));
 
     expect(_readFile(rightDir, 'keep.txt'), 'hello');
     expect(_readFile(leftDir, 'from_right.txt'), 'world');
@@ -537,6 +570,118 @@ void main() {
     expect(_existsFile(rightDir, 'logs/ignore_me.txt'), isFalse);
     expect(tester.takeException(), isNull);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the divider between two panes opens sync with both sides, one pane uses its toolbar', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final root = Directory.systemTemp.createTempSync('sshairy-sync-seam-');
+    addTearDown(() => root.delete(recursive: true).then((_) {}, onError: (Object _) {}));
+    final dirs = [
+      for (final name in ['a', 'b', 'c', 'd']) Directory('${root.path}${Platform.pathSeparator}$name')..createSync(),
+    ];
+    final container = ProviderContainer(overrides: [dataDirProvider.overrideWithValue(root.path)]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: FilesPage(active: false)),
+        ),
+      ),
+    );
+    Finder key(String name) => find.byKey(ValueKey(name));
+    void place() {
+      for (final (i, pane) in tester.widgetList<FilePane>(find.byType(FilePane)).indexed) {
+        pane.browser
+          ..fs = localFiles
+          ..status = BrowserStatus.ready
+          ..path = dirs[i].path;
+      }
+    }
+
+    double opacity(String name) =>
+        tester.widget<AnimatedOpacity>(find.descendant(of: key(name), matching: find.byType(AnimatedOpacity))).opacity;
+    (String?, String?) sides() {
+      final panel = tester.widget<FolderSyncPanel>(find.byType(FolderSyncPanel));
+      return (panel.left?.path, panel.right?.path);
+    }
+
+    Future<void> close() async {
+      await tester.tap(key('sync-close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FolderSyncPanel), findsNothing);
+    }
+
+    place();
+    expect(key('files-folder-sync'), findsNothing);
+    expect(opacity('files-divider-top-sync'), 0);
+
+    // A pointer passing over the line shows nothing; resting on it does.
+    final line = tester.getRect(key('files-divider-top'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(10, 10));
+    await mouse.moveTo(Offset(line.center.dx, 100));
+    await tester.pump(const Duration(milliseconds: 60));
+    await mouse.moveTo(const Offset(10, 10));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(opacity('files-divider-top-sync'), 0);
+    await mouse.moveTo(Offset(line.center.dx, 100));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(opacity('files-divider-top-sync'), 1);
+
+    // Reaching the button keeps it up; dragging from it resizes, clicking it opens the panel.
+    await mouse.moveTo(line.center + const Offset(10, 0));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(opacity('files-divider-top-sync'), 1);
+    await mouse.down(line.center + const Offset(10, 0));
+    await mouse.moveBy(const Offset(40, 0));
+    await tester.pump();
+    expect(opacity('files-divider-top-sync'), 0);
+    await mouse.moveBy(const Offset(40, 0));
+    await mouse.up();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.getRect(key('files-divider-top')).left, greaterThan(line.left + 20));
+    await mouse.moveTo(tester.getCenter(key('files-divider-top')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await mouse.down(tester.getCenter(key('files-divider-top')));
+    await mouse.up();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(sides(), (dirs[0].path, dirs[1].path));
+    await mouse.removePointer();
+    await close();
+
+    // Across the rows each column has its own pair, the upper pane on the left.
+    await tester.tap(key('files-add-pane').first);
+    await tester.pumpAndSettle();
+    await tester.tap(key('files-add-pane').first);
+    await tester.pumpAndSettle();
+    place();
+    for (final (name, left, right) in [
+      ('files-divider-bottom-sync', 2, 3),
+      ('files-divider-rows-sync', 0, 2),
+      ('files-divider-rows-sync1', 1, 3),
+    ]) {
+      tester.widget<InkWell>(find.descendant(of: key(name), matching: find.byType(InkWell))).onTap!();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(sides(), (dirs[left].path, dirs[right].path), reason: name);
+      await close();
+    }
+
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(key('files-close-pane').last);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(key('files-folder-sync'));
+    await tester.pumpAndSettle();
+    expect(sides(), (dirs[0].path, null));
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

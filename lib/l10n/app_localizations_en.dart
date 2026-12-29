@@ -4987,9 +4987,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get folderSyncStart => 'Start sync';
 
   @override
-  String get folderSyncSwap => 'Swap sides';
-
-  @override
   String get folderSyncFavorites => 'Sync favorites';
 
   @override
@@ -5016,26 +5013,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get folderSyncBuiltinFolders => 'Common folders';
-
-  @override
-  String get folderSyncCustomFolders => 'Custom folders';
-
-  @override
   String get folderSyncCustomFoldersHint => 'logs, tmp, data/raw';
-
-  @override
-  String get folderSyncFileTypes => 'Excluded file types';
 
   @override
   String get folderSyncFileTypesHint => '.bak, *.pyc, Thumbs.db';
 
   @override
   String get folderSyncAddRule => 'Add';
-
-  @override
-  String get folderSyncNeedTwoFolders =>
-      'Open two folders in SFTP panes or pick a saved sync favorite.';
 
   @override
   String folderSyncScanning(int left, int right) {
@@ -5061,29 +5045,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String folderSyncFilterAll(int count) {
-    return 'All ($count)';
-  }
-
-  @override
   String folderSyncFilterConflicts(int count) {
     return 'Conflicts ($count)';
   }
 
   @override
-  String get folderSyncResolveLeft => 'Conflicts → Right';
+  String get folderSyncResolveLeft => 'Use left for conflicts';
 
   @override
-  String get folderSyncResolveRight => 'Conflicts → Left';
+  String get folderSyncResolveRight => 'Use right for conflicts';
 
   @override
   String get folderSyncResolveSkip => 'Skip conflicts';
-
-  @override
-  String get folderSyncTagNew => 'New';
-
-  @override
-  String get folderSyncTagNewer => 'Newer';
 
   @override
   String get folderSyncTagConflict => 'Conflict';
@@ -5102,6 +5075,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get folderSyncSkip => 'Skip';
+
+  @override
+  String get folderSyncShowLeftOnly => 'Only on the left';
+
+  @override
+  String get folderSyncShowDifferent => 'Different';
+
+  @override
+  String get folderSyncShowRightOnly => 'Only on the right';
+
+  @override
+  String get folderSyncShowEqual => 'Equal';
+
+  @override
+  String get folderSyncRestoreDefault => 'Restore default';
 
   @override
   String folderSyncSummary(int count, String bytes) {
@@ -5132,10 +5120,4 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get folderSyncHostMissing => 'Saved host no longer exists.';
-
-  @override
-  String get folderSyncLeftSide => 'Left';
-
-  @override
-  String get folderSyncRightSide => 'Right';
 }

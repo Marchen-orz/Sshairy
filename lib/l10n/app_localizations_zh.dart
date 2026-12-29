@@ -4772,9 +4772,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get folderSyncStart => '开始同步';
 
   @override
-  String get folderSyncSwap => '交换两侧';
-
-  @override
   String get folderSyncFavorites => '同步收藏';
 
   @override
@@ -4801,25 +4798,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get folderSyncBuiltinFolders => '内置排除文件夹';
-
-  @override
-  String get folderSyncCustomFolders => '自定义排除文件夹';
-
-  @override
   String get folderSyncCustomFoldersHint => 'logs、tmp、data/raw';
-
-  @override
-  String get folderSyncFileTypes => '排除文件类型';
 
   @override
   String get folderSyncFileTypesHint => '.bak、*.pyc、Thumbs.db';
 
   @override
   String get folderSyncAddRule => '添加';
-
-  @override
-  String get folderSyncNeedTwoFolders => '请在 SFTP 打开两个目录窗格，或选择已有同步收藏。';
 
   @override
   String folderSyncScanning(int left, int right) {
@@ -4845,11 +4830,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String folderSyncFilterAll(int count) {
-    return '全部 ($count)';
-  }
-
-  @override
   String folderSyncFilterConflicts(int count) {
     return '冲突 ($count)';
   }
@@ -4862,12 +4842,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get folderSyncResolveSkip => '跳过冲突';
-
-  @override
-  String get folderSyncTagNew => '新增';
-
-  @override
-  String get folderSyncTagNewer => '较新';
 
   @override
   String get folderSyncTagConflict => '冲突';
@@ -4886,6 +4860,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get folderSyncSkip => '跳过';
+
+  @override
+  String get folderSyncShowLeftOnly => '仅左侧有';
+
+  @override
+  String get folderSyncShowDifferent => '有差异';
+
+  @override
+  String get folderSyncShowRightOnly => '仅右侧有';
+
+  @override
+  String get folderSyncShowEqual => '一致';
+
+  @override
+  String get folderSyncRestoreDefault => '恢复默认';
 
   @override
   String folderSyncSummary(int count, String bytes) {
@@ -4915,10 +4904,4 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get folderSyncHostMissing => '收藏的主机已不存在。';
-
-  @override
-  String get folderSyncLeftSide => '左侧';
-
-  @override
-  String get folderSyncRightSide => '右侧';
 }

@@ -8924,12 +8924,6 @@ abstract class AppLocalizations {
   /// **'Start sync'**
   String get folderSyncStart;
 
-  /// No description provided for @folderSyncSwap.
-  ///
-  /// In en, this message translates to:
-  /// **'Swap sides'**
-  String get folderSyncSwap;
-
   /// No description provided for @folderSyncFavorites.
   ///
   /// In en, this message translates to:
@@ -8978,29 +8972,11 @@ abstract class AppLocalizations {
   /// **'Exclusions ({count})'**
   String folderSyncExclusions(int count);
 
-  /// No description provided for @folderSyncBuiltinFolders.
-  ///
-  /// In en, this message translates to:
-  /// **'Common folders'**
-  String get folderSyncBuiltinFolders;
-
-  /// No description provided for @folderSyncCustomFolders.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom folders'**
-  String get folderSyncCustomFolders;
-
   /// No description provided for @folderSyncCustomFoldersHint.
   ///
   /// In en, this message translates to:
   /// **'logs, tmp, data/raw'**
   String get folderSyncCustomFoldersHint;
-
-  /// No description provided for @folderSyncFileTypes.
-  ///
-  /// In en, this message translates to:
-  /// **'Excluded file types'**
-  String get folderSyncFileTypes;
 
   /// No description provided for @folderSyncFileTypesHint.
   ///
@@ -9013,12 +8989,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add'**
   String get folderSyncAddRule;
-
-  /// No description provided for @folderSyncNeedTwoFolders.
-  ///
-  /// In en, this message translates to:
-  /// **'Open two folders in SFTP panes or pick a saved sync favorite.'**
-  String get folderSyncNeedTwoFolders;
 
   /// No description provided for @folderSyncScanning.
   ///
@@ -9050,12 +9020,6 @@ abstract class AppLocalizations {
   /// **'{count} links skipped'**
   String folderSyncSkippedLinks(int count);
 
-  /// No description provided for @folderSyncFilterAll.
-  ///
-  /// In en, this message translates to:
-  /// **'All ({count})'**
-  String folderSyncFilterAll(int count);
-
   /// No description provided for @folderSyncFilterConflicts.
   ///
   /// In en, this message translates to:
@@ -9065,13 +9029,13 @@ abstract class AppLocalizations {
   /// No description provided for @folderSyncResolveLeft.
   ///
   /// In en, this message translates to:
-  /// **'Conflicts → Right'**
+  /// **'Use left for conflicts'**
   String get folderSyncResolveLeft;
 
   /// No description provided for @folderSyncResolveRight.
   ///
   /// In en, this message translates to:
-  /// **'Conflicts → Left'**
+  /// **'Use right for conflicts'**
   String get folderSyncResolveRight;
 
   /// No description provided for @folderSyncResolveSkip.
@@ -9079,18 +9043,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skip conflicts'**
   String get folderSyncResolveSkip;
-
-  /// No description provided for @folderSyncTagNew.
-  ///
-  /// In en, this message translates to:
-  /// **'New'**
-  String get folderSyncTagNew;
-
-  /// No description provided for @folderSyncTagNewer.
-  ///
-  /// In en, this message translates to:
-  /// **'Newer'**
-  String get folderSyncTagNewer;
 
   /// No description provided for @folderSyncTagConflict.
   ///
@@ -9127,6 +9079,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skip'**
   String get folderSyncSkip;
+
+  /// No description provided for @folderSyncShowLeftOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only on the left'**
+  String get folderSyncShowLeftOnly;
+
+  /// No description provided for @folderSyncShowDifferent.
+  ///
+  /// In en, this message translates to:
+  /// **'Different'**
+  String get folderSyncShowDifferent;
+
+  /// No description provided for @folderSyncShowRightOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only on the right'**
+  String get folderSyncShowRightOnly;
+
+  /// No description provided for @folderSyncShowEqual.
+  ///
+  /// In en, this message translates to:
+  /// **'Equal'**
+  String get folderSyncShowEqual;
+
+  /// No description provided for @folderSyncRestoreDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default'**
+  String get folderSyncRestoreDefault;
 
   /// No description provided for @folderSyncSummary.
   ///
@@ -9169,18 +9151,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved host no longer exists.'**
   String get folderSyncHostMissing;
-
-  /// No description provided for @folderSyncLeftSide.
-  ///
-  /// In en, this message translates to:
-  /// **'Left'**
-  String get folderSyncLeftSide;
-
-  /// No description provided for @folderSyncRightSide.
-  ///
-  /// In en, this message translates to:
-  /// **'Right'**
-  String get folderSyncRightSide;
 }
 
 class _AppLocalizationsDelegate

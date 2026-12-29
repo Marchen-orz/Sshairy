@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/controls.dart';
-import '../../../design/dialog.dart';
 import '../../../design/popup.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
@@ -22,10 +21,11 @@ import '../domain/folder_sync.dart';
 import '../domain/transfer.dart';
 import 'directory_tree.dart';
 import 'file_pane.dart';
-import 'folder_sync_dialog.dart';
+import 'folder_sync_panel.dart';
 import 'transfers_panel.dart';
 
 const _idleDelay = Duration(seconds: 30);
+const _seamButton = 28.0;
 
 /// A late connection request cannot put a dialog over a page the user has left.
 class _ActivePrompts implements ConnectPrompts, AuthRetryPrompts {
@@ -65,6 +65,13 @@ class _FilesPageState extends ConsumerState<FilesPage> {
   final _scroll = ScrollController();
   double _topShare = .5, _bottomShare = .5, _rowShare = .5;
   Key? _draggedDivider;
+
+  /// The divider whose sync button is up, by pointer; keyboard focus shows a button by itself.
+  Key? _seam;
+  Timer? _seamTimer;
+
+  /// The two sides the sync panel opened with; null while it is closed.
+  ({FileBrowser left, FileBrowser? right})? _sync;
   var _started = false;
   Timer? _idleTimer;
   var _generation = 0;
@@ -130,29 +137,39 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => browser.dispose());
   }
 
-  void _openSync(BuildContext context) {
-    unawaited(
-      showAppDialog<void>(
-        context: context,
-        builder: (_) => FolderSyncDialog(
-          panes: List<FileBrowser>.unmodifiable(_panes),
-          onSynced: (left, right) {
-            for (final browser in _panes) {
-              if (!browser.ready || browser.location != null) continue;
-              final ep = SyncEndpoint(hostId: browser.host?.id, path: browser.path);
-              if (ep.sameLocation(left) || ep.sameLocation(right)) {
-                unawaited(browser.refresh(quiet: true));
-              }
-            }
-          },
-        ),
-      ),
-    );
+  /// A linked device's files are outside the sync service, so such a pane leaves its side to be chosen.
+  SyncEndpoint? _endpoint(FileBrowser? browser) => browser == null || !browser.ready || browser.location != null
+      ? null
+      : SyncEndpoint(hostId: browser.host?.id, path: browser.path, label: browser.host?.title ?? '');
+
+  void _openSync(FileBrowser left, [FileBrowser? right]) {
+    _seamTimer?.cancel();
+    setState(() {
+      _seam = null;
+      _sync = (left: left, right: right);
+    });
+  }
+
+  void _synced(SyncEndpoint left, SyncEndpoint right) {
+    for (final browser in _panes) {
+      final at = _endpoint(browser);
+      if (at != null && (at.sameLocation(left) || at.sameLocation(right))) unawaited(browser.refresh(quiet: true));
+    }
+  }
+
+  /// The button waits for the pointer to rest, and stays long enough for it to move from the line onto the button.
+  void _hoverSeam(Key key, bool over) {
+    _seamTimer?.cancel();
+    if (over && _seam == key) return;
+    _seamTimer = Timer(Duration(milliseconds: over ? 150 : 200), () {
+      if (mounted) setState(() => _seam = over ? key : null);
+    });
   }
 
   @override
   void dispose() {
     _idleTimer?.cancel();
+    _seamTimer?.cancel();
     _scroll.dispose();
     for (final browser in _panes) {
       browser.dispose();
@@ -176,13 +193,15 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     return position.clamp(smallest, extent - smallest);
   }
 
-  Widget _divider({
+  /// The divider and, above it, a sync button centred on each of [seams]' stretches.
+  List<Widget> _divider({
     required Key key,
     required Rect bounds,
     required Axis axis,
     required double minimum,
     required double Function() share,
     required ValueChanged<double> onResize,
+    required List<({Rect span, FileBrowser first, FileBrowser second})> seams,
   }) {
     final across = axis == Axis.horizontal;
     final extent = (across ? bounds.width : bounds.height) - _line;
@@ -202,7 +221,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     void drag(DragUpdateDetails d) => resizeBy(d.primaryDelta!);
     void stop() => setState(() => _draggedDivider = null);
 
-    return Positioned(
+    final line = Positioned(
       key: key,
       left: bounds.left + (across ? offset : 0),
       top: bounds.top + (across ? 0 : offset),
@@ -217,6 +236,8 @@ class _FilesPageState extends ConsumerState<FilesPage> {
         onDecrease: () => resizeBy(-Space.xl),
         child: MouseRegion(
           cursor: across ? SystemMouseCursors.resizeColumn : SystemMouseCursors.resizeRow,
+          onEnter: (_) => _hoverSeam(key, true),
+          onExit: (_) => _hoverSeam(key, false),
           child: Focus(
             onKeyEvent: (_, event) {
               if (event is KeyUpEvent) return KeyEventResult.ignored;
@@ -253,6 +274,26 @@ class _FilesPageState extends ConsumerState<FilesPage> {
         ),
       ),
     );
+    return [
+      line,
+      for (final (i, (:span, :first, :second)) in seams.indexed)
+        Positioned.fromRect(
+          key: ValueKey(('files-seam', key, i)),
+          rect: Rect.fromCenter(center: span.center, width: _seamButton, height: _seamButton),
+          child: _SeamButton(
+            key: ValueKey('${(key as ValueKey<String>).value}-sync${i == 0 ? '' : i}'),
+            shown: _seam == key && _draggedDivider == null,
+            icon: across ? AppIcons.sync_alt : AppIcons.swap_vert,
+            onHover: (over) => _hoverSeam(key, over),
+            onPressed: () => _openSync(first, second),
+            // Dragging from the button still moves the line under it.
+            onDragStart: start,
+            onDragUpdate: drag,
+            onDragEnd: stop,
+            axis: axis,
+          ),
+        ),
+    ];
   }
 
   @override
@@ -262,115 +303,226 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     final hasColumns = panes.length > 1;
     final hasRows = panes.length > 2;
     final hasGrid = panes.length == _maxPanes;
-    return TickerMode(
-      enabled: widget.active,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = max(constraints.maxWidth, hasColumns ? 2 * _minWidth + _line : _minWidth);
-          final overflowing = width > constraints.maxWidth;
-          final height = max(_line, constraints.maxHeight - (overflowing ? ScrollSize.gutter : 0));
-          final topHeight = hasRows ? _splitAt(height - _line, _rowShare, _minHeight) : height;
-          final topWidth = _splitAt(width - _line, _topShare, _minWidth);
-          final bottomWidth = _splitAt(width - _line, _bottomShare, _minWidth);
-          final top = Rect.fromLTWH(0, 0, width, topHeight);
-          final bottom = Rect.fromLTRB(0, topHeight + _line, width, height);
+    final sync = _sync;
+    final page = LayoutBuilder(
+      builder: (context, constraints) {
+        final width = max(constraints.maxWidth, hasColumns ? 2 * _minWidth + _line : _minWidth);
+        final overflowing = width > constraints.maxWidth;
+        final height = max(_line, constraints.maxHeight - (overflowing ? ScrollSize.gutter : 0));
+        final topHeight = hasRows ? _splitAt(height - _line, _rowShare, _minHeight) : height;
+        final topWidth = _splitAt(width - _line, _topShare, _minWidth);
+        final bottomWidth = _splitAt(width - _line, _bottomShare, _minWidth);
+        final top = Rect.fromLTWH(0, 0, width, topHeight);
+        final bottom = Rect.fromLTRB(0, topHeight + _line, width, height);
 
-          Rect paneBounds(int index) {
-            final row = index < 2 ? top : bottom;
-            if (index < 2 ? !hasColumns : !hasGrid) return row;
-            final split = index < 2 ? topWidth : bottomWidth;
-            return index.isEven
-                ? Rect.fromLTRB(0, row.top, split, row.bottom)
-                : Rect.fromLTRB(split + _line, row.top, width, row.bottom);
-          }
+        Rect paneBounds(int index) {
+          final row = index < 2 ? top : bottom;
+          if (index < 2 ? !hasColumns : !hasGrid) return row;
+          final split = index < 2 ? topWidth : bottomWidth;
+          return index.isEven
+              ? Rect.fromLTRB(0, row.top, split, row.bottom)
+              : Rect.fromLTRB(split + _line, row.top, width, row.bottom);
+        }
 
-          // Keep the panes as siblings so moving between rows preserves each FilePane's view state.
-          final grid = SizedBox(
-            width: width,
-            height: height,
-            // Hover and press ink is painted here, above the page's background image.
-            child: Material(
-              type: MaterialType.transparency,
-              child: Stack(
-                children: [
-                  for (final (i, browser) in panes.indexed)
-                    Positioned.fromRect(
-                      key: ObjectKey(browser),
-                      rect: paneBounds(i),
-                      child: FilePane(
-                        browser: browser,
-                        panes: panes,
-                        pickHost: true,
-                        toolbarActions: [
-                          if (i == 0)
-                            _action(
-                              l.folderSync,
-                              AppIcons.sync_alt,
-                              () => _openSync(context),
-                              const ValueKey('files-folder-sync'),
-                            ),
-                          if (!hasGrid)
-                            _action(l.addFilePane, AppIcons.add, () => _add(browser), const ValueKey('files-add-pane')),
-                          if (hasColumns)
-                            _action(
-                              l.closeFilePane,
-                              AppIcons.close,
-                              () => _close(browser),
-                              const ValueKey('files-close-pane'),
-                            ),
-                        ],
-                      ),
+        /// The line between two panes, along the length they share.
+        Rect gap(int first, int second) {
+          final a = paneBounds(first), b = paneBounds(second);
+          return first ~/ 2 == second ~/ 2
+              ? Rect.fromLTRB(a.right, a.top, b.left, a.bottom)
+              : Rect.fromLTRB(max(a.left, b.left), a.bottom, min(a.right, b.right), b.top);
+        }
+
+        // Keep the panes as siblings so moving between rows preserves each FilePane's view state.
+        final grid = SizedBox(
+          width: width,
+          height: height,
+          // Hover and press ink is painted here, above the page's background image.
+          child: Material(
+            type: MaterialType.transparency,
+            child: Stack(
+              children: [
+                for (final (i, browser) in panes.indexed)
+                  Positioned.fromRect(
+                    key: ObjectKey(browser),
+                    rect: paneBounds(i),
+                    child: FilePane(
+                      browser: browser,
+                      panes: panes,
+                      pickHost: true,
+                      toolbarActions: [
+                        if (!hasColumns)
+                          _action(
+                            l.folderSync,
+                            AppIcons.sync_alt,
+                            () => _openSync(browser),
+                            const ValueKey('files-folder-sync'),
+                          ),
+                        if (!hasGrid)
+                          _action(l.addFilePane, AppIcons.add, () => _add(browser), const ValueKey('files-add-pane')),
+                        if (hasColumns)
+                          _action(
+                            l.closeFilePane,
+                            AppIcons.close,
+                            () => _close(browser),
+                            const ValueKey('files-close-pane'),
+                          ),
+                      ],
                     ),
-                  if (hasColumns)
-                    _divider(
-                      key: const ValueKey('files-divider-top'),
-                      bounds: top,
-                      axis: Axis.horizontal,
-                      minimum: _minWidth,
-                      share: () => _topShare,
-                      onResize: (share) => setState(() => _topShare = share),
-                    ),
-                  if (hasGrid)
-                    _divider(
-                      key: const ValueKey('files-divider-bottom'),
-                      bounds: bottom,
-                      axis: Axis.horizontal,
-                      minimum: _minWidth,
-                      share: () => _bottomShare,
-                      onResize: (share) => setState(() => _bottomShare = share),
-                    ),
-                  if (hasRows)
-                    _divider(
-                      key: const ValueKey('files-divider-rows'),
-                      bounds: Rect.fromLTWH(0, 0, width, height),
-                      axis: Axis.vertical,
-                      minimum: _minHeight,
-                      share: () => _rowShare,
-                      onResize: (share) => setState(() => _rowShare = share),
-                    ),
-                ],
+                  ),
+                if (hasColumns)
+                  ..._divider(
+                    key: const ValueKey('files-divider-top'),
+                    bounds: top,
+                    axis: Axis.horizontal,
+                    minimum: _minWidth,
+                    share: () => _topShare,
+                    onResize: (share) => setState(() => _topShare = share),
+                    seams: [(span: gap(0, 1), first: panes[0], second: panes[1])],
+                  ),
+                if (hasGrid)
+                  ..._divider(
+                    key: const ValueKey('files-divider-bottom'),
+                    bounds: bottom,
+                    axis: Axis.horizontal,
+                    minimum: _minWidth,
+                    share: () => _bottomShare,
+                    onResize: (share) => setState(() => _bottomShare = share),
+                    seams: [(span: gap(2, 3), first: panes[2], second: panes[3])],
+                  ),
+                if (hasRows)
+                  ..._divider(
+                    key: const ValueKey('files-divider-rows'),
+                    bounds: Rect.fromLTWH(0, 0, width, height),
+                    axis: Axis.vertical,
+                    minimum: _minHeight,
+                    share: () => _rowShare,
+                    onResize: (share) => setState(() => _rowShare = share),
+                    seams: [
+                      (span: gap(0, 2), first: panes[0], second: panes[2]),
+                      (span: gap(1, hasGrid ? 3 : 2), first: panes[1], second: panes[hasGrid ? 3 : 2]),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        );
+        final behavior = ScrollConfiguration.of(context);
+        return Scrollbar(
+          controller: _scroll,
+          thumbVisibility: overflowing,
+          notificationPredicate: (n) => n.depth == 0 && n.metrics.axis == Axis.horizontal,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: overflowing ? ScrollSize.gutter : 0),
+            child: ScrollConfiguration(
+              behavior: behavior.copyWith(scrollbars: false),
+              child: SingleChildScrollView(
+                controller: _scroll,
+                primary: false,
+                scrollDirection: Axis.horizontal,
+                child: ScrollConfiguration(behavior: behavior, child: grid),
               ),
             ),
-          );
-          final behavior = ScrollConfiguration.of(context);
-          return Scrollbar(
-            controller: _scroll,
-            thumbVisibility: overflowing,
-            notificationPredicate: (n) => n.depth == 0 && n.metrics.axis == Axis.horizontal,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: overflowing ? ScrollSize.gutter : 0),
-              child: ScrollConfiguration(
-                behavior: behavior.copyWith(scrollbars: false),
-                child: SingleChildScrollView(
-                  controller: _scroll,
-                  primary: false,
-                  scrollDirection: Axis.horizontal,
-                  child: ScrollConfiguration(behavior: behavior, child: grid),
+          ),
+        );
+      },
+    );
+    return TickerMode(
+      enabled: widget.active,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // The panes keep their place and connections under the sync panel.
+          Offstage(
+            offstage: sync != null,
+            child: ExcludeFocus(excluding: sync != null, child: page),
+          ),
+          if (sync != null)
+            FolderSyncPanel(
+              left: _endpoint(sync.left),
+              right: _endpoint(sync.right),
+              leftHost: sync.left.host,
+              rightHost: sync.right?.host,
+              onClose: () => setState(() => _sync = null),
+              onSynced: _synced,
+              promptsBuilder: (context) {
+                final gen = _generation;
+                return _ActivePrompts(DialogPrompts(context), () => mounted && widget.active && gen == _generation);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The round sync button on a divider: out of the way until [shown] or focused.
+class _SeamButton extends StatefulWidget {
+  const _SeamButton({
+    super.key,
+    required this.shown,
+    required this.icon,
+    required this.axis,
+    required this.onHover,
+    required this.onPressed,
+    required this.onDragStart,
+    required this.onDragUpdate,
+    required this.onDragEnd,
+  });
+
+  final bool shown;
+  final IconData icon;
+  final Axis axis;
+  final ValueChanged<bool> onHover;
+  final VoidCallback onPressed, onDragEnd;
+  final GestureDragStartCallback onDragStart;
+  final GestureDragUpdateCallback onDragUpdate;
+
+  @override
+  State<_SeamButton> createState() => _SeamButtonState();
+}
+
+class _SeamButtonState extends State<_SeamButton> {
+  var _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final shown = widget.shown || _focused;
+    final across = widget.axis == Axis.horizontal;
+    return IgnorePointer(
+      ignoring: !shown,
+      child: AnimatedOpacity(
+        opacity: shown ? 1 : 0,
+        alwaysIncludeSemantics: true,
+        duration: Motion.of(context, Motion.quick),
+        child: MouseRegion(
+          onEnter: (_) => widget.onHover(true),
+          onExit: (_) => widget.onHover(false),
+          child: GestureDetector(
+            onHorizontalDragStart: across ? widget.onDragStart : null,
+            onHorizontalDragUpdate: across ? widget.onDragUpdate : null,
+            onHorizontalDragEnd: across ? (_) => widget.onDragEnd() : null,
+            onHorizontalDragCancel: across ? widget.onDragEnd : null,
+            onVerticalDragStart: across ? null : widget.onDragStart,
+            onVerticalDragUpdate: across ? null : widget.onDragUpdate,
+            onVerticalDragEnd: across ? null : (_) => widget.onDragEnd(),
+            onVerticalDragCancel: across ? null : widget.onDragEnd,
+            child: Tooltip(
+              message: AppLocalizations.of(context).folderSync,
+              child: Material(
+                color: scheme.surfaceContainerHigh,
+                shape: CircleBorder(side: BorderSide(color: scheme.primary)),
+                elevation: 2,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: widget.onPressed,
+                  onFocusChange: (focused) => setState(() => _focused = focused),
+                  child: Center(child: Icon(widget.icon, size: 16, color: scheme.primary)),
                 ),
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
