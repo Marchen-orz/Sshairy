@@ -636,3 +636,20 @@ class AppActionChip extends StatelessWidget {
   Widget build(BuildContext context) =>
       ActionChip(label: Text(label), tooltip: tooltip, onPressed: onPressed, visualDensity: VisualDensity.compact);
 }
+
+/// The raised body behind a compact toolbar button or group; the clear style leaves [child] bare.
+class RaisedControl extends StatelessWidget {
+  const RaisedControl({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => !StyleTokens.of(context).layered
+      ? child
+      : Stack(
+          children: [
+            const Positioned.fill(child: RaisedSurface(radius: Radii.control, lift: .45)),
+            Material(type: MaterialType.transparency, child: child),
+          ],
+        );
+}

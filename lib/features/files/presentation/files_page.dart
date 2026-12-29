@@ -70,8 +70,10 @@ class _FilesPageState extends ConsumerState<FilesPage> {
   Key? _seam;
   Timer? _seamTimer;
 
-  /// The two sides the sync panel opened with; null while it is closed.
-  ({FileBrowser left, FileBrowser? right})? _sync;
+  /// The two sides the sync panel opened with, kept until a closed panel has faded out. Each opening has its own
+  /// number, so reopening during the fade starts a new panel.
+  ({int id, FileBrowser left, FileBrowser? right})? _sync;
+  var _syncOpen = false;
   var _started = false;
   Timer? _idleTimer;
   var _generation = 0;
@@ -146,7 +148,8 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     _seamTimer?.cancel();
     setState(() {
       _seam = null;
-      _sync = (left: left, right: right);
+      _sync = (id: (_sync?.id ?? 0) + 1, left: left, right: right);
+      _syncOpen = true;
     });
   }
 
@@ -351,11 +354,13 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                       pickHost: true,
                       toolbarActions: [
                         if (!hasColumns)
-                          _action(
-                            l.folderSync,
-                            AppIcons.sync_alt,
-                            () => _openSync(browser),
-                            const ValueKey('files-folder-sync'),
+                          RaisedControl(
+                            child: _action(
+                              l.folderSync,
+                              AppIcons.sync_alt,
+                              () => _openSync(browser),
+                              const ValueKey('files-folder-sync'),
+                            ),
                           ),
                         if (!hasGrid)
                           _action(l.addFilePane, AppIcons.add, () => _add(browser), const ValueKey('files-add-pane')),
@@ -426,36 +431,49 @@ class _FilesPageState extends ConsumerState<FilesPage> {
         );
       },
     );
+    const backdrop = BackgroundImageView(slot: BackgroundSlot.app);
+    // The panes keep their place and connections under the sync panel.
+    final panesPage = PageVisibility(
+      key: const ValueKey('files-panes'),
+      visible: !_syncOpen,
+      backdrop: backdrop,
+      child: page,
+    );
     return TickerMode(
       enabled: widget.active,
       child: Stack(
         fit: StackFit.expand,
+        // The one coming in is painted last and fades in over the other.
         children: [
-          // The panes keep their place and connections under the sync panel.
-          Offstage(
-            offstage: sync != null,
-            child: ExcludeFocus(excluding: sync != null, child: page),
-          ),
+          if (_syncOpen) panesPage,
           if (sync != null)
-            FolderSyncPanel(
-              left: _endpoint(sync.left),
-              right: _endpoint(sync.right),
-              leftHost: sync.left.host,
-              rightHost: sync.right?.host,
-              onClose: () => setState(() => _sync = null),
-              onSynced: _synced,
-              promptsBuilder: (context) {
-                final gen = _generation;
-                return _ActivePrompts(DialogPrompts(context), () => mounted && widget.active && gen == _generation);
-              },
+            PageVisibility(
+              key: ValueKey(('files-sync', sync.id)),
+              visible: _syncOpen,
+              appear: true,
+              backdrop: backdrop,
+              onHidden: () => setState(() => _sync = null),
+              child: FolderSyncPanel(
+                left: _endpoint(sync.left),
+                right: _endpoint(sync.right),
+                leftHost: sync.left.host,
+                rightHost: sync.right?.host,
+                onClose: () => setState(() => _syncOpen = false),
+                onSynced: _synced,
+                promptsBuilder: (context) {
+                  final gen = _generation;
+                  return _ActivePrompts(DialogPrompts(context), () => mounted && widget.active && gen == _generation);
+                },
+              ),
             ),
+          if (!_syncOpen) panesPage,
         ],
       ),
     );
   }
 }
 
-/// The round sync button on a divider: out of the way until [shown] or focused.
+/// The sync button on a divider: out of the way until [shown] or focused.
 class _SeamButton extends StatefulWidget {
   const _SeamButton({
     super.key,
@@ -486,7 +504,6 @@ class _SeamButtonState extends State<_SeamButton> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final shown = widget.shown || _focused;
     final across = widget.axis == Axis.horizontal;
     return IgnorePointer(
@@ -507,17 +524,20 @@ class _SeamButtonState extends State<_SeamButton> {
             onVerticalDragUpdate: across ? null : widget.onDragUpdate,
             onVerticalDragEnd: across ? null : (_) => widget.onDragEnd(),
             onVerticalDragCancel: across ? null : widget.onDragEnd,
-            child: Tooltip(
-              message: AppLocalizations.of(context).folderSync,
-              child: Material(
-                color: scheme.surfaceContainerHigh,
-                shape: CircleBorder(side: BorderSide(color: scheme.primary)),
-                elevation: 2,
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: widget.onPressed,
-                  onFocusChange: (focused) => setState(() => _focused = focused),
-                  child: Center(child: Icon(widget.icon, size: 16, color: scheme.primary)),
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onFocusChange: (focused) => setState(() => _focused = focused),
+              // It lies on the panes' text, which frosted glass would let through.
+              child: PopupSurface(
+                radius: Radii.control,
+                frosted: false,
+                child: IconButton(
+                  tooltip: AppLocalizations.of(context).folderSync,
+                  onPressed: widget.onPressed,
+                  constraints: const BoxConstraints.tightFor(width: _seamButton, height: _seamButton),
+                  style: IconButton.styleFrom(minimumSize: const Size.square(_seamButton), padding: EdgeInsets.zero),
+                  icon: Icon(widget.icon, size: 16),
                 ),
               ),
             ),

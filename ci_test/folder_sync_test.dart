@@ -706,6 +706,8 @@ void main() {
     ];
     final container = ProviderContainer(overrides: [dataDirProvider.overrideWithValue(root.path)]);
     addTearDown(container.dispose);
+    final active = ValueNotifier(false);
+    addTearDown(active.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -714,7 +716,12 @@ void main() {
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const Scaffold(body: FilesPage(active: false)),
+          home: Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: active,
+              builder: (_, on, _) => FilesPage(active: on),
+            ),
+          ),
         ),
       ),
     );
@@ -736,12 +743,20 @@ void main() {
     }
 
     Future<void> close() async {
+      // Its comparison may still be running, so nothing settles.
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(key('sync-close'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(find.byType(FolderSyncPanel), findsOneWidget, reason: 'stays under the panes fading in');
       await tester.pumpAndSettle();
       expect(find.byType(FolderSyncPanel), findsNothing);
     }
 
+    // The panes are filled in before the page becomes active, so it opens nothing itself.
     place();
+    active.value = true;
+    await tester.pumpAndSettle();
     expect(key('files-folder-sync'), findsNothing);
     expect(opacity('files-divider-top-sync'), 0);
 
@@ -790,7 +805,7 @@ void main() {
       ('files-divider-rows-sync', 0, 2),
       ('files-divider-rows-sync1', 1, 3),
     ]) {
-      tester.widget<InkWell>(find.descendant(of: key(name), matching: find.byType(InkWell))).onTap!();
+      tester.widget<IconButton>(find.descendant(of: key(name), matching: find.byType(IconButton))).onPressed!();
       await tester.pump(const Duration(milliseconds: 500));
       expect(sides(), (dirs[left].path, dirs[right].path), reason: name);
       await close();

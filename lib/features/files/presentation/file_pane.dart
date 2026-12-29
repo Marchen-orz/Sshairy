@@ -859,14 +859,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
     final layered = StyleTokens.of(context).layered;
     const actionGap = Space.xs / 2;
     // Keep the bevel behind the controls so narrow panes retain the full hit areas.
-    Widget bevel(Widget child) => !layered
-        ? child
-        : Stack(
-            children: [
-              const Positioned.fill(child: RaisedSurface(radius: Radii.control, lift: .45)),
-              Material(type: MaterialType.transparency, child: child),
-            ],
-          );
+    Widget bevel(Widget child) => RaisedControl(child: child);
     List<Widget> group(List<Widget> buttons) =>
         layered ? [bevel(Row(mainAxisSize: MainAxisSize.min, children: buttons))] : buttons;
     final ready = b.ready;

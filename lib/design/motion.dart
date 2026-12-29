@@ -585,10 +585,14 @@ class PageVisibility extends StatefulWidget {
     this.animate = true,
     this.appear = false,
     this.backdrop = const SizedBox.shrink(),
+    this.onHidden,
   });
 
   final bool visible, animate, appear;
   final Widget child, backdrop;
+
+  /// Called after the frame in which the page has fully left, so its owner may drop it.
+  final VoidCallback? onHidden;
 
   @override
   State<PageVisibility> createState() => _PageVisibilityState();
@@ -608,6 +612,11 @@ class _PageVisibilityState extends State<PageVisibility> with SingleTickerProvid
   void _status(AnimationStatus status) {
     _tracker.status(status);
     if (mounted) setState(() {});
+    if (status == AnimationStatus.dismissed && widget.onHidden != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !widget.visible && _controller.isDismissed) widget.onHidden?.call();
+      });
+    }
   }
 
   @override
