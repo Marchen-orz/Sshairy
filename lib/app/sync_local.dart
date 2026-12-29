@@ -62,6 +62,7 @@ const syncedSettings = <SettingDef<Object?>>[
   SettingKeys.showHidden,
   SettingKeys.transferConcurrency,
   SettingKeys.shortcuts,
+  SettingKeys.snippetsCollapsedByDefault,
 ];
 
 /// The app's stores as WebDAV sync content. Each section is written through its own store and queue.

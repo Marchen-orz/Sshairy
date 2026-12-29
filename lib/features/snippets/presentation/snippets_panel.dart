@@ -41,9 +41,11 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
   bool _treeView = true;
   final Map<String, bool> _expandedOverrides = {};
 
-  bool _isFolderExpandedUnfiltered(SnippetFolder folder) => _expandedOverrides[folder.pathKey] ?? (folder.depth == 0);
+  bool _isFolderExpandedUnfiltered(SnippetFolder folder, {required bool collapsedByDefault}) =>
+      _expandedOverrides[folder.pathKey] ?? (!collapsedByDefault && folder.depth == 0);
 
-  bool _isFolderExpanded(SnippetFolder folder) => _query.trim().isNotEmpty || _isFolderExpandedUnfiltered(folder);
+  bool _isFolderExpanded(SnippetFolder folder, {required bool collapsedByDefault}) =>
+      _query.trim().isNotEmpty || _isFolderExpandedUnfiltered(folder, collapsedByDefault: collapsedByDefault);
 
   void _expandPath(List<String> tags) {
     final segments = normalizedSnippetTags(tags);
@@ -476,7 +478,9 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
     final l = AppLocalizations.of(context);
     final desktop = isDesktopPlatform;
     final all = ref.watch(snippetsProvider);
-    final bar = ref.watch(settingsProvider).get(SettingKeys.quickBar);
+    final settings = ref.watch(settingsProvider);
+    final bar = settings.get(SettingKeys.quickBar);
+    final collapsedByDefault = settings.get(SettingKeys.snippetsCollapsedByDefault);
     final byId = {for (final snippet in all) snippet.id: snippet};
     // The quick bar is desktop only; pinned snippets lead in bar order and can be dragged while unfiltered.
     final pinned = [
@@ -488,8 +492,15 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
     final reorderable = _query.isEmpty && pinned.length > 1;
     final tree = _treeView && rest.isNotEmpty ? buildSnippetTree(rest) : null;
     final allFolders = tree == null ? const <SnippetFolder>[] : allSnippetFolders(tree);
-    final allExpanded = allFolders.isNotEmpty && allFolders.every(_isFolderExpandedUnfiltered);
-    final treeRows = tree == null ? const <SnippetTreeRow>[] : flattenSnippetTree(tree, isExpanded: _isFolderExpanded);
+    final allExpanded =
+        allFolders.isNotEmpty &&
+        allFolders.every((folder) => _isFolderExpandedUnfiltered(folder, collapsedByDefault: collapsedByDefault));
+    final treeRows = tree == null
+        ? const <SnippetTreeRow>[]
+        : flattenSnippetTree(
+            tree,
+            isExpanded: (folder) => _isFolderExpanded(folder, collapsedByDefault: collapsedByDefault),
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

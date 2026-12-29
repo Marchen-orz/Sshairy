@@ -571,6 +571,7 @@
   "snippetsFlatView": "扁平列表",
   "snippetsExpandAll": "全部展开",
   "snippetsCollapseAll": "全部折叠",
+  "snippetsCollapsedByDefault": "默认折叠片段目录",
   "snippetTagsHint": "用 / 分隔多级分组，例如：docker/compose",
   "snippetExistingGroups": "已有分组",
   "snippetNewSubgroup": "新建子分组",
