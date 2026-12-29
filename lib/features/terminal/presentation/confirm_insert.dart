@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../design/dialog.dart';
 import '../../../design/theme.dart';
@@ -40,8 +41,9 @@ class _ConfirmInsertDialog extends StatefulWidget {
 }
 
 class _ConfirmInsertDialogState extends State<_ConfirmInsertDialog> {
-  late final TextEditingController? _controller =
-      widget.preview.editable ? TextEditingController(text: widget.preview.text) : null;
+  late final TextEditingController? _controller = widget.preview.editable
+      ? TextEditingController(text: widget.preview.text)
+      : null;
 
   @override
   void dispose() {
@@ -58,25 +60,20 @@ class _ConfirmInsertDialogState extends State<_ConfirmInsertDialog> {
     return AppDialog(
       width: 568,
       title: Text(preview.target),
-      content: SizedBox(
-        height: 240,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 240),
         child: controller != null
             ? TextField(
                 controller: controller,
-                expands: true,
                 maxLines: null,
-                textAlignVertical: TextAlignVertical.top,
                 autocorrect: false,
                 enableSuggestions: false,
+                // Text pasted here is sent without another preview, so hidden control characters never get in.
+                inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'[\x00-\x08\x0B-\x1F\x7F-\x9F]'))],
                 style: style,
-                decoration: const InputDecoration(
-                  isCollapsed: true,
-                  contentPadding: EdgeInsets.all(Space.sm),
-                ),
+                decoration: const InputDecoration(isCollapsed: true, contentPadding: EdgeInsets.all(Space.sm)),
               )
-            : SingleChildScrollView(
-                child: SelectableText(preview.visibleText, style: style),
-              ),
+            : SingleChildScrollView(child: SelectableText(preview.visibleText, style: style)),
       ),
       actions: [
         TextButton(autofocus: true, onPressed: () => Navigator.pop(context, null), child: Text(l.cancel)),

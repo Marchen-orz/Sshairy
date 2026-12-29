@@ -83,7 +83,7 @@ void main() {
           run: true,
           confirm: (p) async {
             preview = p;
-            return false;
+            return null;
           },
         ),
         InsertResult.rejected,

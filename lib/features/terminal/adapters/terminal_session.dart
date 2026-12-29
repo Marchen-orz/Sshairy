@@ -831,6 +831,8 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     ConfirmInsert? confirm,
     CancellationToken? cancel,
   }) {
+    // A Windows line break is one Enter; only a lone CR stays an escaped control character.
+    text = text.replaceAll('\r\n', '\n');
     final shell = _shell, lease = _lease, local = _localPty;
     // Closes the confirmation dialog when the caller cancels or this shell ends; the result stays decided by `current`.
     final dismiss = CancellationToken();

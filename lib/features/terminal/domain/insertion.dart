@@ -9,23 +9,23 @@ class InsertPreview {
   final CancellationToken? cancellation;
 
   String get visibleText => text.runes.map((r) {
-    if (r == 10 || r == 9) return String.fromCharCode(r);
+    if (!_isControl(r)) return String.fromCharCode(r);
     if (r < 32) return '^${String.fromCharCode(r + 64)}';
     if (r == 127) return '^?';
-    if (r >= 128 && r <= 159) return '<U+${r.toRadixString(16).toUpperCase()}>';
-    return String.fromCharCode(r);
+    return '<U+${r.toRadixString(16).toUpperCase()}>';
   }).join();
 
-  /// Editable when the text contains no escaped control characters that a text field would alter.
-  bool get editable => text == visibleText;
+  /// Control characters are shown escaped, which a text field cannot round-trip.
+  bool get editable => !text.runes.any(_isControl);
 }
+
+/// C0, DEL and C1 except tab and newline.
+bool _isControl(int r) => (r < 32 && r != 9 && r != 10) || (r >= 127 && r <= 159);
 
 typedef ConfirmInsert = Future<String?> Function(InsertPreview preview);
 
 bool insertNeedsConfirmation(String text, {required bool run, required bool confirmMultiline}) =>
-    run ||
-    text.runes.any((r) => (r < 32 && r != 9 && r != 10) || (r >= 127 && r <= 159)) ||
-    (confirmMultiline && text.contains('\n'));
+    run || text.runes.any(_isControl) || (confirmMultiline && text.contains('\n'));
 
 /// Approval is tied to the shell captured by the caller, never to a later connection.
 Future<InsertResult> approveInsertion({
@@ -47,7 +47,7 @@ Future<InsertResult> approveInsertion({
         : await Future.any([approval, cancel.whenCancelled.then<String?>((_) => null)]);
     if (cancel?.isCancelled ?? false) return InsertResult.cancelled;
     if (!current()) return InsertResult.stale;
-    if (result == null) return InsertResult.rejected;
+    if (result == null || result.isEmpty) return InsertResult.rejected;
     approved = result;
   }
   if (cancel?.isCancelled ?? false) return InsertResult.cancelled;
