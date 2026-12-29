@@ -21,3 +21,6 @@ String expandSnippetTemplate(String text, {String clipboard = '', DateTime? now}
     },
   );
 }
+
+/// Templates require guarded expansion and cannot be offered as literal completions.
+bool snippetHasTemplate(String text) => _placeholder.hasMatch(text);

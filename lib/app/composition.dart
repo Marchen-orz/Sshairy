@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'dart:math' show max;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 
@@ -292,20 +293,21 @@ List<Override> appOverrides() => [
   terminalSnippetsProvider.overrideWith(
     (ref) => [
       for (final snippet in ref.watch(snippetsProvider))
-        if (!snippet.isKeys) CommandSnippet(snippet.text, snippet.label),
+        if (!snippet.isKeys && !snippetHasTemplate(snippet.text)) CommandSnippet(snippet.text, snippet.label),
     ],
   ),
   keyReferencesProvider.overrideWith(
     (ref) =>
         (id) => ref.read(hostsProvider.notifier).library.keyReferences(id),
   ),
+  snippetClipboardProvider.overrideWithValue(() async => (await Clipboard.getData(Clipboard.kTextPlain))?.text),
   snippetInsertionProvider.overrideWith(
-    (ref) => (text, {required run, cancel}) async {
+    (ref) => (resolveText, {required run, cancel}) async {
       final session = ref.read(workspaceProvider.notifier).focusedSession;
       final confirm = ref.read(terminalInsertUiProvider).confirm;
       if (session == null || confirm == null) return InsertResult.unavailable;
-      return session.insert(
-        text,
+      return session.insertResolved(
+        resolveText,
         run: run,
         cancel: cancel,
         confirm: confirm,

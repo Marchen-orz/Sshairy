@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../foundation/cancellation.dart';
@@ -11,14 +10,19 @@ import '../domain/snippet_template.dart';
 import '../domain/snippet_tree.dart';
 import '../domain/key_sequence.dart';
 
-typedef InsertSnippet = Future<InsertResult> Function(String text, {required bool run, CancellationToken? cancel});
+typedef InsertSnippet = Future<InsertResult> Function(
+  Future<String?> Function() resolveText, {
+  required bool run,
+  CancellationToken? cancel,
+});
 typedef ReadSnippetClipboard = Future<String?> Function();
 final snippetInsertionProvider = Provider<InsertSnippet>(
   (_) =>
       (text, {required run, cancel}) async => InsertResult.unavailable,
 );
 final snippetClipboardProvider = Provider<ReadSnippetClipboard>(
-  (_) => () async => (await Clipboard.getData(Clipboard.kTextPlain))?.text,
+  (_) =>
+      () async => null,
 );
 final quickBarSequenceSenderProvider = Provider<InsertResult Function(List<int> bytes)>(
   (_) =>
@@ -159,16 +163,22 @@ class Snippets extends Notifier<List<Snippet>> {
     final snippet = byId(id);
     if (snippet == null) return InsertResult.unavailable;
     if (snippet.isKeys) return InsertResult.rejected;
-    var clipboard = '';
-    if (snippetNeedsClipboard(snippet.text)) {
-      try {
-        clipboard = await ref.read(snippetClipboardProvider)() ?? '';
-      } on Object {
-        clipboard = '';
-      }
-      if (cancel?.isCancelled ?? false) return InsertResult.cancelled;
-    }
-    final expanded = expandSnippetTemplate(snippet.text, clipboard: clipboard);
-    return ref.read(snippetInsertionProvider)(expanded, run: run, cancel: cancel);
+    final insert = ref.read(snippetInsertionProvider);
+    final readClipboard = ref.read(snippetClipboardProvider);
+    return insert(
+      () async {
+        if (!ref.mounted || (cancel?.isCancelled ?? false)) return null;
+        var clipboard = '';
+        if (snippetNeedsClipboard(snippet.text)) {
+          final value = await readClipboard();
+          if (value == null || value.isEmpty) return null;
+          clipboard = value;
+        }
+        if (!ref.mounted || (cancel?.isCancelled ?? false)) return null;
+        return expandSnippetTemplate(snippet.text, clipboard: clipboard);
+      },
+      run: run,
+      cancel: cancel,
+    );
   }
 }

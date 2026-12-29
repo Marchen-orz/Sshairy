@@ -794,6 +794,36 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
   ShellChannel? get linkShellChannel => isRemote && canInsert ? _shell : null;
   TransportLease? get liveSshLease => canInsert && _lease?.isCurrent == true ? _lease : null;
 
+  /// Resolve dynamic text only after capturing a writable shell.
+  Future<InsertResult> insertResolved(
+    Future<String?> Function() resolveText, {
+    bool run = false,
+    bool confirmMultiline = true,
+    ConfirmInsert? confirm,
+    CancellationToken? cancel,
+  }) async {
+    if (cancel?.isCancelled ?? false) return InsertResult.cancelled;
+    if (!canInsert) return InsertResult.unavailable;
+    final shell = _shell, lease = _lease, local = _localPty;
+    final generation = _shellGeneration;
+    String? text;
+    try {
+      text = await resolveText();
+    } on Object {
+      return InsertResult.rejected;
+    }
+    if (cancel?.isCancelled ?? false) return InsertResult.cancelled;
+    if (!canInsert ||
+        generation != _shellGeneration ||
+        !identical(_shell, shell) ||
+        !identical(_lease, lease) ||
+        !identical(_localPty, local)) {
+      return InsertResult.stale;
+    }
+    if (text == null || text.isEmpty) return InsertResult.rejected;
+    return insert(text, run: run, confirmMultiline: confirmMultiline, confirm: confirm, cancel: cancel);
+  }
+
   Future<InsertResult> insert(
     String text, {
     bool run = false,
