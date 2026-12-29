@@ -815,6 +815,10 @@ void main() {
       await tester.tap(key('files-close-pane').last);
       await tester.pumpAndSettle();
     }
+    expect(
+      tester.getCenter(key('files-folder-sync')).dx,
+      lessThan(tester.getCenter(find.byIcon(AppIcons.more_horiz)).dx),
+    );
     await tester.tap(key('files-folder-sync'));
     await tester.pumpAndSettle();
     expect(sides(), (dirs[0].path, null));

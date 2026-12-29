@@ -142,6 +142,7 @@ class FilePane extends ConsumerStatefulWidget {
     this.panes = const [],
     this.pickHost = false,
     this.sidebar,
+    this.syncAction,
     this.toolbarActions = const [],
   });
 
@@ -155,6 +156,9 @@ class FilePane extends ConsumerStatefulWidget {
 
   /// Left of the list, under the toolbar, once connected: the directory tree of the panel docked below.
   final Widget? sidebar;
+
+  /// Opens folder sync, before the more menu, while the page has a single pane.
+  final Widget? syncAction;
 
   /// Docking and close controls share the path toolbar instead of a separate panel header.
   final List<Widget> toolbarActions;
@@ -913,6 +917,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
                   ...<Widget>[
                     if (!crowded) icon(l.refresh, AppIcons.refresh, ready ? b.refresh : null),
                     if (_bookmarkKey case final key?) _bookmarkMenu(key, ready),
+                    ?widget.syncAction,
                     AppMenuButton<VoidCallback>(
                       tooltip: l.more,
                       enabled: ready,

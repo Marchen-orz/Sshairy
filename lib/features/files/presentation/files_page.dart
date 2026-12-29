@@ -352,16 +352,15 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                       browser: browser,
                       panes: panes,
                       pickHost: true,
-                      toolbarActions: [
-                        if (!hasColumns)
-                          RaisedControl(
-                            child: _action(
+                      syncAction: hasColumns
+                          ? null
+                          : _action(
                               l.folderSync,
                               AppIcons.sync_alt,
                               () => _openSync(browser),
                               const ValueKey('files-folder-sync'),
                             ),
-                          ),
+                      toolbarActions: [
                         if (!hasGrid)
                           _action(l.addFilePane, AppIcons.add, () => _add(browser), const ValueKey('files-add-pane')),
                         if (hasColumns)
