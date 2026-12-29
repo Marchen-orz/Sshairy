@@ -488,13 +488,7 @@ class _SpaceToCloseState extends State<SpaceToClose> {
     onPointerDown: (_) {
       if (widget.enabled && !_focus.hasFocus) _focus.requestFocus();
     },
-    child: Focus(
-      focusNode: _focus,
-      canRequestFocus: widget.enabled,
-      skipTraversal: true,
-      onKeyEvent: _onKey,
-      child: widget.child,
-    ),
+    child: Focus(focusNode: _focus, skipTraversal: true, onKeyEvent: _onKey, child: widget.child),
   );
 }
 

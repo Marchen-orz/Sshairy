@@ -17,6 +17,7 @@ import 'file_text.dart';
 
 /// Opens [text] in a floating editor window (docs/UI.md §6) and completes when that window closes. With [id], a
 /// second call for the same file raises the open window instead. Markdown opens rendered unless [source] is set.
+/// A [preview] leaves the text unfocused, so Space closes it, until the text is clicked.
 Future<void> showTextEditor(
   BuildContext context, {
   Object? id,
@@ -26,12 +27,21 @@ Future<void> showTextEditor(
   bool remote = false,
   bool pending = false,
   bool source = false,
+  bool preview = false,
 }) => showFloatingWindow(
   context,
   id: ('textEditor', id ?? Object()),
   label: name,
-  builder: (context, window) =>
-      _TextEditor(window: window, name: name, text: text, save: save, remote: remote, pending: pending, source: source),
+  builder: (context, window) => _TextEditor(
+    window: window,
+    name: name,
+    text: text,
+    save: save,
+    remote: remote,
+    pending: pending,
+    source: source,
+    preview: preview,
+  ),
 );
 
 /// Restores and raises the editor already open for [id]; false when there is none.
@@ -46,12 +56,13 @@ class _TextEditor extends StatefulWidget {
     required this.remote,
     required this.pending,
     required this.source,
+    required this.preview,
   });
 
   final FloatingWindow window;
   final String name, text;
   final Future<String?> Function(String) save;
-  final bool remote, pending, source;
+  final bool remote, pending, source, preview;
 
   @override
   State<_TextEditor> createState() => _TextEditorState();
@@ -68,6 +79,9 @@ class _TextEditorState extends State<_TextEditor> {
   late final _isMarkdown = isMarkdownFile(widget.name);
   late var _previewMarkdown =
       _isMarkdown && !widget.source && widget.text.trim().isNotEmpty && MarkdownPreview.fits(widget.text);
+
+  /// Opened as a preview and not typed into yet: Space still closes the window.
+  late var _reading = widget.preview;
   final _query = TextEditingController(), _replacement = TextEditingController();
   final _editorFocus = FocusNode(), _queryFocus = FocusNode();
   final _scroll = ScrollController();
@@ -124,8 +138,11 @@ class _TextEditorState extends State<_TextEditor> {
     _large?.onEdited = () {
       if (_showFind || _toolError != null) _textChanged(_value);
     };
+    _editorFocus.addListener(() {
+      if (_reading && _editorFocus.hasFocus) setState(() => _reading = false);
+    });
     // Autofocus gives way to the file list the window was opened from.
-    if (!_previewMarkdown) {
+    if (!_previewMarkdown && !_reading) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_previewMarkdown && (ModalRoute.of(context)?.isCurrent ?? true)) _editorFocus.requestFocus();
       });
@@ -154,6 +171,7 @@ class _TextEditorState extends State<_TextEditor> {
     final seed = _large?.selectedText ?? (selection.isValid ? selection.textInside(_text.text) : '');
     if (!_showFind && seed.isNotEmpty && seed.length <= 256 && !seed.contains('\n')) _query.text = seed;
     _showFind = true;
+    _reading = false;
     _showReplace = replace;
     _refreshMatches(at: _active < 0 ? 0 : _matches[_active], reveal: true);
     _query.selection = TextSelection(baseOffset: 0, extentOffset: _query.text.length);
@@ -454,7 +472,7 @@ class _TextEditorState extends State<_TextEditor> {
       },
       child: SpaceToClose(
         window: widget.window,
-        enabled: _previewMarkdown,
+        enabled: _previewMarkdown || _reading,
         onClose: _close,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -514,6 +532,7 @@ class _TextEditorState extends State<_TextEditor> {
                               scroll: _scroll,
                               style: textStyle,
                               readOnly: _saving,
+                              autofocus: !widget.preview,
                             ),
                           )
                         : LayoutBuilder(
@@ -539,7 +558,7 @@ class _TextEditorState extends State<_TextEditor> {
                                       controller: _text,
                                       focusNode: _editorFocus,
                                       scrollController: _scroll,
-                                      autofocus: true,
+                                      autofocus: !widget.preview,
                                       readOnly: _saving,
                                       expands: true,
                                       maxLines: null,

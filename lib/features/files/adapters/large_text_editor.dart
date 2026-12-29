@@ -124,13 +124,14 @@ class LargeTextEditor extends StatefulWidget {
     required this.scroll,
     required this.style,
     required this.readOnly,
+    this.autofocus = true,
   });
 
   final LargeTextController controller;
   final FocusNode focusNode;
   final ScrollController scroll;
   final TextStyle style;
-  final bool readOnly;
+  final bool readOnly, autofocus;
 
   @override
   State<LargeTextEditor> createState() => _LargeTextEditorState();
@@ -157,7 +158,7 @@ class _LargeTextEditorState extends State<LargeTextEditor> {
       toolbarController: _ContextMenu(readOnly: widget.readOnly),
       shortcutsActivatorsBuilder: const _Shortcuts(),
       chunkAnalyzer: const NonCodeChunkAnalyzer(),
-      autofocus: true,
+      autofocus: widget.autofocus,
       autocompleteSymbols: false,
       wordWrap: true,
       readOnly: widget.readOnly,

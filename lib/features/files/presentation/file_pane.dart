@@ -276,7 +276,16 @@ class _FilePaneState extends ConsumerState<FilePane> {
       final edits = ref.read(editsProvider.notifier);
       final result = await edits.openText(host, path, (text, save, pending) async {
         if (mounted) {
-          await showTextEditor(context, id: id, name: e.name, text: text, save: save, remote: true, pending: pending);
+          await showTextEditor(
+            context,
+            id: id,
+            name: e.name,
+            text: text,
+            save: save,
+            remote: true,
+            pending: pending,
+            preview: true,
+          );
         }
       });
       if (result case Err(:final error)) {
@@ -297,6 +306,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
           id: path,
           name: e.name,
           text: document.text,
+          preview: true,
           save: (text) async {
             await document.save(text);
             return null;

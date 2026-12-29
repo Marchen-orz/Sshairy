@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sshairy/design/floating_window.dart';
 import 'package:sshairy/design/popup.dart';
 import 'package:sshairy/features/connections/api.dart';
+import 'package:sshairy/features/files/adapters/large_text_editor.dart';
 import 'package:sshairy/features/files/application/browser.dart';
 import 'package:sshairy/features/files/application/file_systems.dart';
 import 'package:sshairy/features/files/application/text_editor.dart';
@@ -31,6 +32,7 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
     File('${dir.path}/a.md').writeAsStringSync('# Title\n\nBody words');
     File('${dir.path}/b.txt').writeAsStringSync('plain');
+    File('${dir.path}/e.txt').writeAsStringSync('row\n' * (LargeTextController.minLength ~/ 4 + 1));
     File('${dir.path}/c.png').writeAsBytesSync(_png);
     File('${dir.path}/d.log').writeAsStringSync('row\n' * (maxTextEditorBytes ~/ 4 + 1));
     final scope = ProviderContainer(overrides: [dataDirProvider.overrideWithValue('${dir.path}/data')]);
@@ -106,11 +108,37 @@ void main() {
     await t.pumpAndSettle();
     await space(t, opens: false);
 
-    // Plain text opens ready to type.
+    await t.pumpWidget(const SizedBox.shrink());
+  }, variant: windows);
+
+  testWidgets('plain text previews close with Space until the text or the find bar is used', (t) async {
+    await show(t);
+    for (final name in ['b.txt', 'e.txt']) {
+      await t.tap(find.text(name));
+      await t.pump(const Duration(milliseconds: 500));
+      await space(t, opens: true);
+      await space(t, opens: false);
+
+      // Clicking the text starts editing: Space no longer closes.
+      await space(t, opens: true);
+      await t.tapAt(t.getCenter(find.byType(IndexedStack).last));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(bar, findsOneWidget, reason: name);
+      await t.tap(find.byTooltip('Close'));
+      await t.pumpAndSettle();
+      expect(bar, findsNothing, reason: name);
+    }
+
     await t.tap(find.text('b.txt'));
     await t.pump(const Duration(milliseconds: 500));
     await space(t, opens: true);
-    expect(FocusManager.instance.primaryFocus!.context!.findAncestorWidgetOfExactType<EditableText>(), isNotNull);
+    await t.tap(find.byTooltip('Find'));
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await t.pumpAndSettle();
+    expect(bar, findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
   }, variant: windows);
 

@@ -288,64 +288,68 @@ class _FilesPageState extends ConsumerState<FilesPage> {
           final grid = SizedBox(
             width: width,
             height: height,
-            child: Stack(
-              children: [
-                for (final (i, browser) in panes.indexed)
-                  Positioned.fromRect(
-                    key: ObjectKey(browser),
-                    rect: paneBounds(i),
-                    child: FilePane(
-                      browser: browser,
-                      panes: panes,
-                      pickHost: true,
-                      toolbarActions: [
-                        if (i == 0)
-                          _action(
-                            l.folderSync,
-                            AppIcons.sync_alt,
-                            () => _openSync(context),
-                            const ValueKey('files-folder-sync'),
-                          ),
-                        if (!hasGrid)
-                          _action(l.addFilePane, AppIcons.add, () => _add(browser), const ValueKey('files-add-pane')),
-                        if (hasColumns)
-                          _action(
-                            l.closeFilePane,
-                            AppIcons.close,
-                            () => _close(browser),
-                            const ValueKey('files-close-pane'),
-                          ),
-                      ],
+            // Hover and press ink is painted here, above the page's background image.
+            child: Material(
+              type: MaterialType.transparency,
+              child: Stack(
+                children: [
+                  for (final (i, browser) in panes.indexed)
+                    Positioned.fromRect(
+                      key: ObjectKey(browser),
+                      rect: paneBounds(i),
+                      child: FilePane(
+                        browser: browser,
+                        panes: panes,
+                        pickHost: true,
+                        toolbarActions: [
+                          if (i == 0)
+                            _action(
+                              l.folderSync,
+                              AppIcons.sync_alt,
+                              () => _openSync(context),
+                              const ValueKey('files-folder-sync'),
+                            ),
+                          if (!hasGrid)
+                            _action(l.addFilePane, AppIcons.add, () => _add(browser), const ValueKey('files-add-pane')),
+                          if (hasColumns)
+                            _action(
+                              l.closeFilePane,
+                              AppIcons.close,
+                              () => _close(browser),
+                              const ValueKey('files-close-pane'),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                if (hasColumns)
-                  _divider(
-                    key: const ValueKey('files-divider-top'),
-                    bounds: top,
-                    axis: Axis.horizontal,
-                    minimum: _minWidth,
-                    share: () => _topShare,
-                    onResize: (share) => setState(() => _topShare = share),
-                  ),
-                if (hasGrid)
-                  _divider(
-                    key: const ValueKey('files-divider-bottom'),
-                    bounds: bottom,
-                    axis: Axis.horizontal,
-                    minimum: _minWidth,
-                    share: () => _bottomShare,
-                    onResize: (share) => setState(() => _bottomShare = share),
-                  ),
-                if (hasRows)
-                  _divider(
-                    key: const ValueKey('files-divider-rows'),
-                    bounds: Rect.fromLTWH(0, 0, width, height),
-                    axis: Axis.vertical,
-                    minimum: _minHeight,
-                    share: () => _rowShare,
-                    onResize: (share) => setState(() => _rowShare = share),
-                  ),
-              ],
+                  if (hasColumns)
+                    _divider(
+                      key: const ValueKey('files-divider-top'),
+                      bounds: top,
+                      axis: Axis.horizontal,
+                      minimum: _minWidth,
+                      share: () => _topShare,
+                      onResize: (share) => setState(() => _topShare = share),
+                    ),
+                  if (hasGrid)
+                    _divider(
+                      key: const ValueKey('files-divider-bottom'),
+                      bounds: bottom,
+                      axis: Axis.horizontal,
+                      minimum: _minWidth,
+                      share: () => _bottomShare,
+                      onResize: (share) => setState(() => _bottomShare = share),
+                    ),
+                  if (hasRows)
+                    _divider(
+                      key: const ValueKey('files-divider-rows'),
+                      bounds: Rect.fromLTWH(0, 0, width, height),
+                      axis: Axis.vertical,
+                      minimum: _minHeight,
+                      share: () => _rowShare,
+                      onResize: (share) => setState(() => _rowShare = share),
+                    ),
+                ],
+              ),
             ),
           );
           final behavior = ScrollConfiguration.of(context);
