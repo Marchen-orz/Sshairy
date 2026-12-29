@@ -331,7 +331,9 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
             onSendPathToTerminal: (path) {
               Navigator.of(routeContext).pop();
               final escaped = path.contains(' ') ? "'${path.replaceAll("'", "'\\''")}'" : path;
-              unawaited(session.insert(escaped, run: false, confirm: (_) async => true, confirmMultiline: false));
+              unawaited(
+                session.insert(escaped, run: false, confirm: (preview) async => preview.text, confirmMultiline: false),
+              );
             },
             onAskAiry: location != null
                 ? null

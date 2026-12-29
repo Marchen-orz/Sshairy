@@ -842,17 +842,17 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
       confirm: confirm,
       cancel: cancel,
       current: () => canInsert && identical(_shell, shell) && identical(_lease, lease) && identical(_localPty, local),
-      send: () {
-        if (!run && _terminal.bracketedPasteMode && (text.contains('\n') || text.contains('\r'))) {
+      send: (approved) {
+        if (!run && _terminal.bracketedPasteMode && (approved.contains('\n') || approved.contains('\r'))) {
           final start = _echoedCommand(allowMultiline: true) != null ? _promptStartRow() : null;
           _pastedPromptLine = start != null ? _terminal.buffer.lines[start] : null;
         } else if (run) {
           _pastedPromptLine = null;
         }
-        _terminal.paste(text);
+        _terminal.paste(approved);
         if (run) {
           _discardPendingCommandResult();
-          _rememberCommand(text);
+          _rememberCommand(approved);
           _markCommandSubmitted();
           (local != null ? local.write : shell!.write)(utf8.encode('\r'));
           _entered();

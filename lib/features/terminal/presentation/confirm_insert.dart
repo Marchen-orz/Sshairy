@@ -3,47 +3,97 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../design/dialog.dart';
+import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/insertion.dart';
 
-Future<bool> confirmTerminalInsert(BuildContext context, InsertPreview preview) async {
-  if (!context.mounted || (preview.cancellation?.isCancelled ?? false)) return false;
+Future<String?> confirmTerminalInsert(BuildContext context, InsertPreview preview) async {
+  if (!context.mounted || (preview.cancellation?.isCancelled ?? false)) return null;
   final navigator = Navigator.of(context, rootNavigator: true);
   // A route of our own rather than showAppDialog, so cancellation can remove it.
-  final route = DialogRoute<bool>(
+  final route = DialogRoute<String?>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? .5 : .28),
-    builder: (context) {
-      final l = AppLocalizations.of(context);
-      return AppDialog(
-        width: 568,
-        title: Text(preview.target),
-        content: SizedBox(
-          height: 240,
-          child: SingleChildScrollView(
-            child: SelectableText(preview.visibleText, style: Theme.of(context).textTheme.bodyMedium),
-          ),
-        ),
-        actions: [
-          TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(preview.run ? l.runSnippet : l.paste),
-          ),
-        ],
-      );
-    },
+    builder: (context) => _ConfirmInsertDialog(preview: preview),
   );
   var completed = false;
   final result = navigator.push(route);
   unawaited(
     preview.cancellation?.whenCancelled.then((_) {
-      if (!completed && route.isActive && navigator.mounted) navigator.removeRoute(route, false);
+      if (!completed && route.isActive && navigator.mounted) navigator.removeRoute(route, null);
     }),
   );
   try {
-    return await result ?? false;
+    return await result;
   } finally {
     completed = true;
+  }
+}
+
+class _ConfirmInsertDialog extends StatefulWidget {
+  const _ConfirmInsertDialog({required this.preview});
+
+  final InsertPreview preview;
+
+  @override
+  State<_ConfirmInsertDialog> createState() => _ConfirmInsertDialogState();
+}
+
+class _ConfirmInsertDialogState extends State<_ConfirmInsertDialog> {
+  late final TextEditingController? _controller =
+      widget.preview.editable ? TextEditingController(text: widget.preview.text) : null;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final preview = widget.preview;
+    final style = mono(context, Theme.of(context).textTheme.bodyMedium);
+    final controller = _controller;
+    return AppDialog(
+      width: 568,
+      title: Text(preview.target),
+      content: SizedBox(
+        height: 240,
+        child: controller != null
+            ? TextField(
+                controller: controller,
+                expands: true,
+                maxLines: null,
+                textAlignVertical: TextAlignVertical.top,
+                autocorrect: false,
+                enableSuggestions: false,
+                style: style,
+                decoration: const InputDecoration(
+                  isCollapsed: true,
+                  contentPadding: EdgeInsets.all(Space.sm),
+                ),
+              )
+            : SingleChildScrollView(
+                child: SelectableText(preview.visibleText, style: style),
+              ),
+      ),
+      actions: [
+        TextButton(autofocus: true, onPressed: () => Navigator.pop(context, null), child: Text(l.cancel)),
+        if (controller != null)
+          ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => FilledButton(
+              onPressed: controller.text.isEmpty ? null : () => Navigator.pop(context, controller.text),
+              child: Text(preview.run ? l.runSnippet : l.paste),
+            ),
+          )
+        else
+          FilledButton(
+            onPressed: () => Navigator.pop(context, preview.text),
+            child: Text(preview.run ? l.runSnippet : l.paste),
+          ),
+      ],
+    );
   }
 }
