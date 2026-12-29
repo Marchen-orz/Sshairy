@@ -108,7 +108,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
   late final _insertUi = ref.read(terminalInsertUiProvider);
   late final ConfirmInsert _confirmInsert = _showInsertConfirmation;
 
-  Future<bool> _showInsertConfirmation(InsertPreview preview) => confirmTerminalInsert(context, preview);
+  Future<String?> _showInsertConfirmation(InsertPreview preview) => confirmTerminalInsert(context, preview);
 
   Workspace get _workspace => ref.read(workspaceProvider.notifier);
 
