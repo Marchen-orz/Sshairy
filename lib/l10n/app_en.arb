@@ -610,7 +610,7 @@
   "snippetKindText": "Text",
   "snippetKindKeys": "Keys",
   "snippetSend": "Send",
-  "snippetTemplateHint": "Supports {vars}",
+  "snippetTemplateHint": "Insert {vars}",
   "@snippetTemplateHint": {
     "placeholders": {
       "vars": {"type": "String"}

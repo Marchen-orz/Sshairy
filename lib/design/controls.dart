@@ -623,3 +623,16 @@ class AppToggleRow extends StatelessWidget {
     );
   }
 }
+
+/// A compact pill for an immediate action, using the shared chip theme.
+class AppActionChip extends StatelessWidget {
+  const AppActionChip({super.key, required this.label, required this.onPressed, this.tooltip});
+
+  final String label;
+  final VoidCallback? onPressed;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) =>
+      ActionChip(label: Text(label), tooltip: tooltip, onPressed: onPressed, visualDensity: VisualDensity.compact);
+}

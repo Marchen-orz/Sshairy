@@ -621,6 +621,16 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
     super.dispose();
   }
 
+  void _insertVariable(String variable) {
+    final value = _text.value;
+    final selection = value.selection.isValid ? value.selection : TextSelection.collapsed(offset: value.text.length);
+    _text.value = TextEditingValue(
+      text: value.text.replaceRange(selection.start, selection.end, variable),
+      selection: TextSelection.collapsed(offset: selection.start + variable.length),
+    );
+    _textFocus.requestFocus();
+  }
+
   void _toggleRecording() {
     setState(() => _recording = !_recording);
     if (_recording) {
@@ -861,7 +871,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
                   decoration: InputDecoration(
                     labelText: l.snippetText,
                     helperText: !_keys
-                        ? l.snippetTemplateHint(r'${{clipboard}}, ${{date}}, ${{time}}')
+                        ? null
                         : _recording
                         ? l.quickBarRecording
                         : l.quickBarSequenceHint,
@@ -887,6 +897,22 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
                           ),
                   ),
                 ),
+                if (!_keys)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Space.xs),
+                    child: Wrap(
+                      spacing: Space.xs,
+                      runSpacing: Space.xs,
+                      children: [
+                        for (final variable in const [r'${{clipboard}}', r'${{date}}', r'${{time}}'])
+                          AppActionChip(
+                            label: variable,
+                            tooltip: l.snippetTemplateHint(variable),
+                            onPressed: _saving ? null : () => _insertVariable(variable),
+                          ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: Space.lg),
                 TextField(
                   key: const ValueKey('snippet-tags-field'),

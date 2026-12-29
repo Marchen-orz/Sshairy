@@ -76,6 +76,37 @@ ProviderContainer _container(List<Snippet> items) {
 }
 
 void main() {
+  testWidgets('variable badges insert at selection and return focus to command', (tester) async {
+    tester.view.physicalSize = const Size(480, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = _container([]);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: _app(const SizedBox(width: 400, height: 600, child: SnippetEditor(null))),
+    ));
+    final command = find.byWidgetPredicate((w) => w is TextField && w.minLines == 5);
+    final field = tester.widget<TextField>(command);
+    field.controller!.value = const TextEditingValue(text: 'echo old end', selection: TextSelection(baseOffset: 5, extentOffset: 8));
+    await tester.tap(find.text(r'${{clipboard}}'));
+    await tester.pumpAndSettle();
+    expect(field.controller!.text, r'echo ${{clipboard}} end');
+    expect(field.controller!.selection.baseOffset, 19);
+    expect(field.focusNode!.hasFocus, isTrue);
+    await tester.tap(find.text(r'${{date}}'));
+    await tester.pumpAndSettle();
+    expect(field.controller!.text, r'echo ${{clipboard}}${{date}} end');
+    field.controller!.value = const TextEditingValue(text: 'tail');
+    await tester.tap(find.text(r'${{time}}'));
+    await tester.pumpAndSettle();
+    expect(field.controller!.text, r'tail${{time}}');
+    await tester.tap(find.text('Keys'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'${{clipboard}}'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   test('buildSnippetTree returns an empty tree for no snippets', () {
     final tree = buildSnippetTree(const []);
     expect(tree.isEmpty, isTrue);

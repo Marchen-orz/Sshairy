@@ -1790,7 +1790,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String snippetTemplateHint(String vars) {
-    return '支持变量：$vars';
+    return '插入 $vars';
   }
 
   @override

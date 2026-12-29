@@ -1881,7 +1881,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String snippetTemplateHint(String vars) {
-    return 'Supports $vars';
+    return 'Insert $vars';
   }
 
   @override

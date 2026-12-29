@@ -3407,7 +3407,7 @@ abstract class AppLocalizations {
   /// No description provided for @snippetTemplateHint.
   ///
   /// In en, this message translates to:
-  /// **'Supports {vars}'**
+  /// **'Insert {vars}'**
   String snippetTemplateHint(String vars);
 
   /// No description provided for @snippetsTreeView.
