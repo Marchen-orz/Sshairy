@@ -1789,6 +1789,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get snippetSend => '发送';
 
   @override
+  String snippetTemplateHint(String vars) {
+    return '支持变量：$vars';
+  }
+
+  @override
   String get snippetsTreeView => '树状分组';
 
   @override

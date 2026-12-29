@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../foundation/cancellation.dart';
@@ -6,13 +7,18 @@ import '../../../foundation/json_file.dart';
 import '../../terminal/api.dart';
 import '../../settings/api.dart';
 import '../domain/snippet.dart';
+import '../domain/snippet_template.dart';
 import '../domain/snippet_tree.dart';
 import '../domain/key_sequence.dart';
 
 typedef InsertSnippet = Future<InsertResult> Function(String text, {required bool run, CancellationToken? cancel});
+typedef ReadSnippetClipboard = Future<String?> Function();
 final snippetInsertionProvider = Provider<InsertSnippet>(
   (_) =>
       (text, {required run, cancel}) async => InsertResult.unavailable,
+);
+final snippetClipboardProvider = Provider<ReadSnippetClipboard>(
+  (_) => () async => (await Clipboard.getData(Clipboard.kTextPlain))?.text,
 );
 final quickBarSequenceSenderProvider = Provider<InsertResult Function(List<int> bytes)>(
   (_) =>
@@ -146,11 +152,23 @@ class Snippets extends Notifier<List<Snippet>> {
     return count;
   }
 
-  /// Pastes a text snippet. Key snippets are refused: pasting would type their escapes literally.
-  Future<InsertResult> insert(String id, {bool run = false, CancellationToken? cancel}) {
+  /// Pastes a text snippet, expanding `${{clipboard}}`, `${{date}}`, and `${{time}}`.
+  /// Key snippets are refused: pasting would type their escapes literally.
+  Future<InsertResult> insert(String id, {bool run = false, CancellationToken? cancel}) async {
+    if (cancel?.isCancelled ?? false) return InsertResult.cancelled;
     final snippet = byId(id);
-    if (snippet == null) return Future.value(InsertResult.unavailable);
-    if (snippet.isKeys) return Future.value(InsertResult.rejected);
-    return ref.read(snippetInsertionProvider)(snippet.text, run: run, cancel: cancel);
+    if (snippet == null) return InsertResult.unavailable;
+    if (snippet.isKeys) return InsertResult.rejected;
+    var clipboard = '';
+    if (snippetNeedsClipboard(snippet.text)) {
+      try {
+        clipboard = await ref.read(snippetClipboardProvider)() ?? '';
+      } on Object {
+        clipboard = '';
+      }
+      if (cancel?.isCancelled ?? false) return InsertResult.cancelled;
+    }
+    final expanded = expandSnippetTemplate(snippet.text, clipboard: clipboard);
+    return ref.read(snippetInsertionProvider)(expanded, run: run, cancel: cancel);
   }
 }

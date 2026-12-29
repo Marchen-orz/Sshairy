@@ -861,7 +861,7 @@ class _SnippetEditorState extends ConsumerState<SnippetEditor> {
                   decoration: InputDecoration(
                     labelText: l.snippetText,
                     helperText: !_keys
-                        ? null
+                        ? l.snippetTemplateHint(r'${{clipboard}}, ${{date}}, ${{time}}')
                         : _recording
                         ? l.quickBarRecording
                         : l.quickBarSequenceHint,
