@@ -44,6 +44,7 @@ class _ConfirmInsertDialogState extends State<_ConfirmInsertDialog> {
   late final TextEditingController? _controller = widget.preview.editable
       ? TextEditingController(text: widget.preview.text)
       : null;
+  bool _hovered = false;
 
   @override
   void dispose() {
@@ -55,7 +56,11 @@ class _ConfirmInsertDialogState extends State<_ConfirmInsertDialog> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final preview = widget.preview;
-    final style = mono(context, Theme.of(context).textTheme.bodyMedium);
+    final theme = Theme.of(context);
+    final style = mono(context, theme.textTheme.bodyMedium);
+    final field = theme.inputDecorationTheme;
+    final outline = field.enabledBorder! as OutlineInputBorder;
+    final quiet = theme.colorScheme.onSurface.withValues(alpha: .04);
     final controller = _controller;
     return AppDialog(
       width: 568,
@@ -63,17 +68,44 @@ class _ConfirmInsertDialogState extends State<_ConfirmInsertDialog> {
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 240),
         child: controller != null
-            ? TextField(
-                controller: controller,
-                maxLines: null,
-                autocorrect: false,
-                enableSuggestions: false,
-                // Text pasted here is sent without another preview, so hidden control characters never get in.
-                inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'[\x00-\x08\x0B-\x1F\x7F-\x9F]'))],
-                style: style,
-                decoration: const InputDecoration(isCollapsed: true, contentPadding: EdgeInsets.all(Space.sm)),
+            // Reads as a plain block until hovered; a click turns it into a field with the caret where it landed.
+            ? MouseRegion(
+                onEnter: (_) => setState(() => _hovered = true),
+                onExit: (_) => setState(() => _hovered = false),
+                child: TextField(
+                  controller: controller,
+                  maxLines: null,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  // Text pasted here is sent without another preview, so hidden control characters never get in.
+                  inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'[\x00-\x08\x0B-\x1F\x7F-\x9F]'))],
+                  style: style,
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    contentPadding: const EdgeInsets.all(Space.sm),
+                    hoverColor: quiet,
+                    fillColor: WidgetStateColor.resolveWith(
+                      (states) => states.contains(WidgetState.focused)
+                          ? WidgetStateProperty.resolveAs(field.fillColor!, states)
+                          : quiet,
+                    ),
+                    enabledBorder: _hovered
+                        ? outline
+                        : OutlineInputBorder(
+                            borderRadius: outline.borderRadius,
+                            borderSide: const BorderSide(color: Colors.transparent),
+                          ),
+                  ),
+                ),
               )
-            : SingleChildScrollView(child: SelectableText(preview.visibleText, style: style)),
+            : DecoratedBox(
+                decoration: BoxDecoration(color: quiet, borderRadius: outline.borderRadius),
+                child: SingleChildScrollView(
+                  // An outlined field also insets its text by the border's gap.
+                  padding: EdgeInsets.symmetric(horizontal: Space.sm + outline.gapPadding, vertical: Space.sm),
+                  child: SelectableText(preview.visibleText, style: style),
+                ),
+              ),
       ),
       actions: [
         TextButton(autofocus: true, onPressed: () => Navigator.pop(context, null), child: Text(l.cancel)),

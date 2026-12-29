@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sshairy/design/theme.dart';
 import 'package:sshairy/features/connections/api.dart';
 import 'package:sshairy/features/terminal/api.dart';
 import 'package:sshairy/features/terminal/domain/insertion.dart';
@@ -12,6 +13,7 @@ import 'package:sshairy/foundation/ids.dart';
 import 'package:sshairy/l10n/app_localizations.dart';
 
 Widget _app(Widget Function(BuildContext context) builder) => MaterialApp(
+  theme: buildTheme(Brightness.light),
   locale: const Locale('en'),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
@@ -136,6 +138,11 @@ void main() {
     FilledButton run() => tester.widget(find.widgetWithText(FilledButton, 'Run'));
 
     await open();
+    EditableText editor() => tester.widget(find.byType(EditableText));
+    expect(editor().focusNode.hasFocus, isFalse);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    expect(editor().focusNode.hasFocus, isTrue);
     await tester.enterText(find.byType(TextField), '');
     await tester.pump();
     expect(run().onPressed, isNull);

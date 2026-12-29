@@ -118,7 +118,6 @@ extension _InputOverlays on _TerminalPaneState {
             child: _MultilineComposer(
               session: _session,
               generation: _composerGeneration!,
-              confirmMultiline: ref.read(settingsProvider).get(SettingKeys.confirmPaste),
               onClose: _closeComposer,
               onOutside: () => _closeComposer(restoreFocus: false),
             ),
@@ -438,14 +437,12 @@ class _MultilineComposer extends StatefulWidget {
   const _MultilineComposer({
     required this.session,
     required this.generation,
-    required this.confirmMultiline,
     required this.onClose,
     required this.onOutside,
   });
 
   final TerminalSession session;
   final int generation;
-  final bool confirmMultiline;
   final VoidCallback onClose, onOutside;
 
   @override
@@ -490,7 +487,8 @@ class _MultilineComposerState extends State<_MultilineComposer> {
     try {
       final result = await widget.session.insert(
         text,
-        confirmMultiline: widget.confirmMultiline,
+        // The lines were just written here; only hidden control characters still need a look.
+        confirmMultiline: false,
         cancel: cancel,
         confirm: (preview) => confirmTerminalInsert(context, preview),
       );
