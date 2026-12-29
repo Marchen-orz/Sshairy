@@ -228,6 +228,10 @@ class _FolderSyncPanelState extends ConsumerState<FolderSyncPanel> {
   Future<void> _syncNow() async {
     final left = _left, right = _right, comparison = _comparison;
     if (left == null || right == null || comparison == null || comparison.plan.actionCount == 0 || _busy) return;
+    if (comparison.plan.deleteCount > 0) {
+      final ok = await _confirmDeletes(comparison.plan);
+      if (!ok || !mounted || _busy || !identical(comparison, _comparison)) return;
+    }
     final token = CancellationToken();
     _runProgress.value = null;
     setState(() {
@@ -270,6 +274,31 @@ class _FolderSyncPanelState extends ConsumerState<FolderSyncPanel> {
     }
     widget.onSynced?.call(left, right);
     await _compareNow(result: result);
+  }
+
+  Future<bool> _confirmDeletes(SyncPlan plan) async {
+    final l = AppLocalizations.of(context);
+    final ok = await showAppDialog<bool>(
+      context: context,
+      builder: (context) => AppDialog(
+        content: Text(
+          [
+            if (plan.deleteLeftCount > 0) l.folderSyncDeleteLeft(plan.deleteLeftCount),
+            if (plan.deleteRightCount > 0) l.folderSyncDeleteRight(plan.deleteRightCount),
+          ].join('\n'),
+        ),
+        actions: [
+          TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
+          TextButton(
+            key: const ValueKey('sync-confirm-delete'),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.folderSyncStart),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
   }
 
   void _stop() {
@@ -383,6 +412,7 @@ class _FolderSyncPanelState extends ConsumerState<FolderSyncPanel> {
     final actions = [
       if (item.canCopyToRight) SyncAction.copyToRight,
       if (item.canCopyToLeft) SyncAction.copyToLeft,
+      if (item.canDelete) SyncAction.delete,
       SyncAction.skip,
     ];
     final next = actions[(actions.indexOf(item.action) + 1) % actions.length];
@@ -450,6 +480,12 @@ class _FolderSyncPanelState extends ConsumerState<FolderSyncPanel> {
           label: l.folderSyncCopyToLeft,
           icon: AppIcons.arrow_back,
           enabled: targets.any((i) => i.canCopyToLeft),
+        ),
+        AppMenuItem(
+          value: (SyncAction.delete,),
+          label: l.delete,
+          icon: AppIcons.close,
+          enabled: targets.any((i) => i.canDelete),
         ),
         AppMenuItem(value: (SyncAction.skip,), label: l.folderSyncSkip, icon: AppIcons.block),
         const AppMenuDivider(),
@@ -907,6 +943,7 @@ class _FolderSyncPanelState extends ConsumerState<FolderSyncPanel> {
     } else {
       final failure = failures[item.relPath];
       final tone = switch (item.kind) {
+        _ when item.action == SyncAction.delete => palette.danger,
         SyncDiffKind.leftOnly || SyncDiffKind.rightOnly => palette.success,
         SyncDiffKind.leftNewer || SyncDiffKind.rightNewer => palette.info,
         SyncDiffKind.conflict => palette.warning,
@@ -976,6 +1013,7 @@ class _FolderSyncPanelState extends ConsumerState<FolderSyncPanel> {
         : switch ((item.action, item.kind)) {
             (SyncAction.copyToRight, _) => l.folderSyncCopyToRight,
             (SyncAction.copyToLeft, _) => l.folderSyncCopyToLeft,
+            (SyncAction.delete, _) => l.delete,
             (_, SyncDiffKind.conflict) => l.folderSyncTagConflict,
             (_, SyncDiffKind.typeConflict) => l.folderSyncTagTypeConflict,
             (_, SyncDiffKind.caseConflict) => l.folderSyncTagCaseConflict,
@@ -1003,6 +1041,7 @@ class _FolderSyncPanelState extends ConsumerState<FolderSyncPanel> {
                     switch (item.action) {
                       SyncAction.copyToRight => AppIcons.arrow_forward,
                       SyncAction.copyToLeft => AppIcons.arrow_back,
+                      SyncAction.delete => AppIcons.close,
                       SyncAction.skip => AppIcons.remove,
                     },
                     size: 16,
@@ -1168,12 +1207,29 @@ class _FolderSyncPanelState extends ConsumerState<FolderSyncPanel> {
     }
     if (plan == null) return const SizedBox.shrink();
     if (_error case final error?) return line(_errorText(l, error), theme.colorScheme.error);
-    return line(
-      [
-        if (plan.actionCount > 0) l.folderSyncSummary(plan.actionCount, formatFileSize(plan.totalBytes)),
-        l.folderSyncStats(plan.unchangedFiles, plan.excludedCount),
-        if (plan.skippedLinks > 0) l.folderSyncSkippedLinks(plan.skippedLinks),
-      ].join(' · '),
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (plan.copyCount > 0)
+            TextSpan(text: '${l.folderSyncSummary(plan.copyCount, formatFileSize(plan.totalBytes))} · '),
+          if (plan.deleteCount > 0) ...[
+            TextSpan(
+              text: l.folderSyncDeletes(plan.deleteCount),
+              style: TextStyle(color: readableColor(BrandPalette.of(context).danger, theme.colorScheme.surface, 4.5)),
+            ),
+            const TextSpan(text: ' · '),
+          ],
+          TextSpan(
+            text: [
+              l.folderSyncStats(plan.unchangedFiles, plan.excludedCount),
+              if (plan.skippedLinks > 0) l.folderSyncSkippedLinks(plan.skippedLinks),
+            ].join(' · '),
+          ),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: muted,
     );
   }
 }

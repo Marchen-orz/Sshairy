@@ -100,12 +100,16 @@ class SyncScanResult {
   const SyncScanResult({
     required this.resolvedRoot,
     required this.nodes,
+    required this.skipped,
     required this.excludedCount,
     required this.skippedLinks,
   });
 
   final String resolvedRoot;
   final Map<String, SyncNode> nodes;
+
+  /// Paths of links and excluded entries, which [nodes] leaves out.
+  final Set<String> skipped;
   final int excludedCount;
   final int skippedLinks;
 }
@@ -151,6 +155,7 @@ class SyncRunResult {
     required this.copiedToRight,
     required this.copiedToLeft,
     required this.createdDirs,
+    required this.deleted,
     required this.bytesTransferred,
     required this.failures,
     required this.cancelled,
@@ -159,11 +164,12 @@ class SyncRunResult {
   final int copiedToRight;
   final int copiedToLeft;
   final int createdDirs;
+  final int deleted;
   final int bytesTransferred;
   final List<SyncItemFailure> failures;
   final bool cancelled;
 
-  int get succeeded => copiedToRight + copiedToLeft + createdDirs;
+  int get succeeded => copiedToRight + copiedToLeft + createdDirs + deleted;
   bool get hasFailures => failures.isNotEmpty;
 }
 
@@ -175,6 +181,8 @@ class SyncComparison {
     required this.rightRoot,
     required this.leftNodes,
     required this.rightNodes,
+    required this.leftSkipped,
+    required this.rightSkipped,
     required this.caseInsensitive,
     required this.excludedCount,
     required this.skippedLinks,
@@ -185,6 +193,8 @@ class SyncComparison {
   final String rightRoot;
   final Map<String, SyncNode> leftNodes;
   final Map<String, SyncNode> rightNodes;
+  final Set<String> leftSkipped;
+  final Set<String> rightSkipped;
   final bool caseInsensitive;
   final int excludedCount;
   final int skippedLinks;
@@ -195,6 +205,8 @@ class SyncComparison {
     rightRoot: rightRoot,
     leftNodes: leftNodes,
     rightNodes: rightNodes,
+    leftSkipped: leftSkipped,
+    rightSkipped: rightSkipped,
     caseInsensitive: caseInsensitive,
     excludedCount: excludedCount,
     skippedLinks: skippedLinks,
@@ -204,6 +216,8 @@ class SyncComparison {
       mode: mode,
       compare: compare,
       caseInsensitive: caseInsensitive,
+      leftSkipped: leftSkipped,
+      rightSkipped: rightSkipped,
       excludedCount: excludedCount,
       skippedLinks: skippedLinks,
     ),
@@ -214,6 +228,8 @@ class SyncComparison {
     rightRoot: rightRoot,
     leftNodes: leftNodes,
     rightNodes: rightNodes,
+    leftSkipped: leftSkipped,
+    rightSkipped: rightSkipped,
     caseInsensitive: caseInsensitive,
     excludedCount: excludedCount,
     skippedLinks: skippedLinks,
@@ -269,6 +285,7 @@ Future<SyncScanResult> scanSyncTree(
   if (!rootStat.isDir) throw const OpFailure('notDirectory');
 
   final nodes = <String, SyncNode>{};
+  final skipped = <String>{};
   var seen = 0;
   var excludedCount = 0;
   var skippedLinks = 0;
@@ -288,6 +305,7 @@ Future<SyncScanResult> scanSyncTree(
         case FileKind.directory:
           if (exclusions.matchesDirectory(entry.name, relPath)) {
             excludedCount++;
+            skipped.add(relPath);
             continue;
           }
           if (++seen > maxScanEntries) throw const OpFailure('tooMany', '$maxScanEntries');
@@ -297,18 +315,26 @@ Future<SyncScanResult> scanSyncTree(
         case FileKind.file:
           if (exclusions.matchesFile(entry.name)) {
             excludedCount++;
+            skipped.add(relPath);
             continue;
           }
           if (++seen > maxScanEntries) throw const OpFailure('tooMany', '$maxScanEntries');
           nodes[relPath] = SyncNode(relPath: relPath, segments: childSegments, entry: entry);
         case FileKind.link || FileKind.other:
           skippedLinks++;
+          skipped.add(relPath);
       }
     }
     onProgress?.call(nodes.length, segments.join('/'));
   }
 
-  return SyncScanResult(resolvedRoot: resolved, nodes: nodes, excludedCount: excludedCount, skippedLinks: skippedLinks);
+  return SyncScanResult(
+    resolvedRoot: resolved,
+    nodes: nodes,
+    skipped: skipped,
+    excludedCount: excludedCount,
+    skippedLinks: skippedLinks,
+  );
 }
 
 /// Compares two open [FileSystem] roots directly (used by both [FolderSyncService] and unit tests).
@@ -408,6 +434,8 @@ Future<SyncComparison> compareSyncFileSystems({
     mode: mode,
     compare: compare,
     caseInsensitive: caseInsensitive,
+    leftSkipped: leftScan.skipped,
+    rightSkipped: rightScan.skipped,
     excludedCount: excludedCount,
     skippedLinks: skippedLinks,
   );
@@ -416,6 +444,8 @@ Future<SyncComparison> compareSyncFileSystems({
     rightRoot: rightScan.resolvedRoot,
     leftNodes: leftScan.nodes,
     rightNodes: rightScan.nodes,
+    leftSkipped: leftScan.skipped,
+    rightSkipped: rightScan.skipped,
     caseInsensitive: caseInsensitive,
     excludedCount: excludedCount,
     skippedLinks: skippedLinks,
@@ -424,6 +454,7 @@ Future<SyncComparison> compareSyncFileSystems({
 }
 
 /// Executes every actionable item in [plan] against two open [FileSystem] roots using atomic `.part` staging.
+/// Deletions run last, so a renamed file arrives under its new name before the old one goes.
 Future<SyncRunResult> executeSyncFileSystems({
   required FileSystem leftFs,
   required String leftRoot,
@@ -441,7 +472,9 @@ Future<SyncRunResult> executeSyncFileSystems({
 
   final todo = [
     for (final item in plan.items)
-      if (item.action != SyncAction.skip) item,
+      if (item.action != SyncAction.skip && item.action != SyncAction.delete) item,
+    for (final item in plan.items)
+      if (item.action == SyncAction.delete) item,
   ];
   final totalItems = todo.length;
   final totalBytes = todo.fold<int>(0, (sum, item) => sum + item.transferBytes);
@@ -453,6 +486,7 @@ Future<SyncRunResult> executeSyncFileSystems({
   var copiedToRight = 0;
   var copiedToLeft = 0;
   var createdDirs = 0;
+  var deleted = 0;
   var bytesTransferred = 0;
   var cancelled = false;
   final failures = <SyncItemFailure>[];
@@ -479,6 +513,48 @@ Future<SyncRunResult> executeSyncFileSystems({
   }
 
   String joinSegments(PathStyle style, String root, List<String> segments) => segments.fold(root, style.join);
+
+  final emptied = <bool, Map<String, List<String>>>{true: {}, false: {}};
+
+  Future<void> deleteItem(SyncItem item) async {
+    final onLeft = item.kind == SyncDiffKind.leftOnly;
+    final fs = onLeft ? leftFs : rightFs, other = onLeft ? rightFs : leftFs;
+    final path = joinSegments(fs.style, onLeft ? leftRoot : rightRoot, item.segments);
+    if (!item.canDelete) throw const OpFailure('unsupportedType');
+    final now = await fs.stat(path);
+    check();
+    if (now != null) {
+      final expected = (onLeft ? item.left : item.right)!;
+      // A directory's own time moves whenever something in it does; rmdir refuses it if it is no longer empty.
+      if (now.kind != expected.kind || (!now.isDir && !now.sameAs(expected))) throw const OpFailure('targetChanged');
+      if (await other.stat(joinSegments(other.style, onLeft ? rightRoot : leftRoot, item.segments)) != null) {
+        throw const OpFailure('targetChanged');
+      }
+      check();
+      await (now.isDir ? fs.rmdir(path) : fs.delete(path));
+    }
+    for (var n = item.segments.length - 1; n > 0; n--) {
+      final parent = item.segments.sublist(0, n);
+      emptied[onLeft]![parent.join('/')] = parent;
+    }
+  }
+
+  /// Removes the folders deletions left empty, deepest first, unless the other side has them too.
+  Future<void> removeEmptied(bool onLeft) async {
+    final fs = onLeft ? leftFs : rightFs, other = onLeft ? rightFs : leftFs;
+    final dirs = emptied[onLeft]!.values.toList()..sort((a, b) => b.length.compareTo(a.length));
+    for (final segments in dirs) {
+      if (cancel?.isCancelled ?? false) return;
+      try {
+        checkCurrent?.call();
+        if (await other.stat(joinSegments(other.style, onLeft ? rightRoot : leftRoot, segments)) != null) continue;
+        await fs.rmdir(joinSegments(fs.style, onLeft ? leftRoot : rightRoot, segments));
+      } on FsError catch (e) {
+        if (e.kind == FsFailure.lost) return;
+        // Still holds something; it stays.
+      }
+    }
+  }
 
   for (final item in todo) {
     if (cancel?.isCancelled ?? false) {
@@ -507,10 +583,15 @@ Future<SyncRunResult> executeSyncFileSystems({
 
     try {
       check();
-      for (final seg in item.segments) {
-        if (!validCopyName(seg, dstFs.style)) throw const OpFailure('invalidName');
+      if (item.action != SyncAction.delete) {
+        for (final seg in item.segments) {
+          if (!validCopyName(seg, dstFs.style)) throw const OpFailure('invalidName');
+        }
       }
-      if (item.isDirectory) {
+      if (item.action == SyncAction.delete) {
+        await deleteItem(item);
+        deleted++;
+      } else if (item.isDirectory) {
         await ensureDir(dstFs, dstRoot, item.segments, dstCache);
         createdDirs++;
       } else {
@@ -601,6 +682,11 @@ Future<SyncRunResult> executeSyncFileSystems({
     }
   }
 
+  if (!cancelled) {
+    await removeEmptied(true);
+    await removeEmptied(false);
+  }
+
   onProgress?.call(
     SyncRunProgress(
       completedItems: completedItems,
@@ -617,6 +703,7 @@ Future<SyncRunResult> executeSyncFileSystems({
     copiedToRight: copiedToRight,
     copiedToLeft: copiedToLeft,
     createdDirs: createdDirs,
+    deleted: deleted,
     bytesTransferred: bytesTransferred,
     failures: List.unmodifiable(failures),
     cancelled: cancelled,

@@ -363,7 +363,8 @@ class SyncNode {
 
 enum SyncDiffKind { leftOnly, rightOnly, leftNewer, rightNewer, conflict, typeConflict, caseConflict, unchanged }
 
-enum SyncAction { copyToRight, copyToLeft, skip }
+/// [delete] removes an item from the only side that has it.
+enum SyncAction { copyToRight, copyToLeft, delete, skip }
 
 /// One item in a folder sync comparison plan.
 class SyncItem {
@@ -376,6 +377,7 @@ class SyncItem {
     required this.kind,
     required this.defaultAction,
     required this.action,
+    this.protected = false,
   });
 
   final String relPath;
@@ -387,6 +389,9 @@ class SyncItem {
   final SyncAction defaultAction;
   final SyncAction action;
 
+  /// One-sided only as far as the scan could tell: links or excluded entries are involved, so never delete it.
+  final bool protected;
+
   bool get isConflict =>
       kind == SyncDiffKind.conflict || kind == SyncDiffKind.typeConflict || kind == SyncDiffKind.caseConflict;
 
@@ -394,15 +399,18 @@ class SyncItem {
 
   bool get canCopyToLeft => right != null && kind != SyncDiffKind.typeConflict && kind != SyncDiffKind.caseConflict;
 
+  bool get canDelete => !protected && (kind == SyncDiffKind.leftOnly || kind == SyncDiffKind.rightOnly);
+
   int get transferBytes => switch (action) {
     SyncAction.copyToRight => isDirectory ? 0 : (left?.size ?? 0),
     SyncAction.copyToLeft => isDirectory ? 0 : (right?.size ?? 0),
-    SyncAction.skip => 0,
+    SyncAction.delete || SyncAction.skip => 0,
   };
 
   SyncItem withAction(SyncAction next) {
     if (next == SyncAction.copyToRight && !canCopyToRight) return this;
     if (next == SyncAction.copyToLeft && !canCopyToLeft) return this;
+    if (next == SyncAction.delete && !canDelete) return this;
     return SyncItem(
       relPath: relPath,
       segments: segments,
@@ -412,6 +420,7 @@ class SyncItem {
       kind: kind,
       defaultAction: defaultAction,
       action: next,
+      protected: protected,
     );
   }
 }
@@ -438,7 +447,13 @@ class SyncPlan {
   int get conflictCount => items.where((i) => i.isConflict).length;
   int get unresolvedConflicts => items.where((i) => i.isConflict && i.action == SyncAction.skip).length;
   int get skippedCount => items.where((i) => i.action == SyncAction.skip).length;
-  int get actionCount => toRightCount + toLeftCount;
+  int get deleteLeftCount =>
+      items.where((i) => i.action == SyncAction.delete && i.kind == SyncDiffKind.leftOnly).length;
+  int get deleteRightCount =>
+      items.where((i) => i.action == SyncAction.delete && i.kind == SyncDiffKind.rightOnly).length;
+  int get copyCount => toRightCount + toLeftCount;
+  int get deleteCount => deleteLeftCount + deleteRightCount;
+  int get actionCount => copyCount + deleteCount;
   int get totalBytes => items.fold(0, (sum, i) => sum + i.transferBytes);
 
   /// Sets [action] on every item in [relPaths] that allows it; null restores each item's default.
@@ -462,13 +477,21 @@ class SyncPlan {
   );
 }
 
+Set<String> _ancestors(Iterable<String> paths) => {
+  for (final path in paths)
+    for (var i = path.indexOf('/'); i >= 0; i = path.indexOf('/', i + 1)) path.substring(0, i),
+};
+
 /// Compares scanned [left] and [right] directory snapshots and produces an actionable [SyncPlan].
+/// [leftSkipped] and [rightSkipped] are the paths each scan passed over: links and excluded entries.
 SyncPlan planFolderSync({
   required Map<String, SyncNode> left,
   required Map<String, SyncNode> right,
   required SyncMode mode,
   required SyncCompareBy compare,
   required bool caseInsensitive,
+  Set<String> leftSkipped = const {},
+  Set<String> rightSkipped = const {},
   int excludedCount = 0,
   int skippedLinks = 0,
 }) {
@@ -516,8 +539,37 @@ SyncPlan planFolderSync({
     }
   }
 
+  final keepLeft = _ancestors(leftSkipped), keepRight = _ancestors(rightSkipped);
+  // Deleting must not reach entries the plan does not show, nor act on "missing" where the other side has a link.
+  bool isProtected(String path, SyncDiffKind kind) {
+    final onLeft = kind == SyncDiffKind.leftOnly;
+    final other = onLeft ? rightSkipped : leftSkipped;
+    return (onLeft ? keepLeft : keepRight).contains(path) ||
+        other.contains(path) ||
+        _ancestors([path]).any(other.contains);
+  }
+
   final items = <SyncItem>[];
   final unchanged = <SyncItem>[];
+
+  void addOneSided(SyncNode node, SyncDiffKind kind) {
+    final protected = isProtected(node.relPath, kind);
+    var action = _defaultAction(kind, mode);
+    if (action == SyncAction.delete && protected) action = SyncAction.skip;
+    items.add(
+      SyncItem(
+        relPath: node.relPath,
+        segments: node.segments,
+        isDirectory: node.isDir,
+        left: kind == SyncDiffKind.leftOnly ? node.entry : null,
+        right: kind == SyncDiffKind.rightOnly ? node.entry : null,
+        kind: kind,
+        defaultAction: action,
+        action: action,
+        protected: protected,
+      ),
+    );
+  }
 
   for (final p in allPaths) {
     final l = left[p];
@@ -561,53 +613,18 @@ SyncPlan planFolderSync({
       if (l != null && r != null) continue; // Present on both sides.
       if (l != null && dirsWithChildrenLeft.contains(p)) continue; // Non-empty dir covered by its children.
       if (r != null && dirsWithChildrenRight.contains(p)) continue;
-      final kind = l != null ? SyncDiffKind.leftOnly : SyncDiffKind.rightOnly;
-      final action = _defaultAction(kind, mode);
-      items.add(
-        SyncItem(
-          relPath: p,
-          segments: segments,
-          isDirectory: true,
-          left: l?.entry,
-          right: r?.entry,
-          kind: kind,
-          defaultAction: action,
-          action: action,
-        ),
-      );
+      addOneSided((l ?? r)!, l != null ? SyncDiffKind.leftOnly : SyncDiffKind.rightOnly);
       continue;
     }
 
     // Regular files.
     if (l != null && r == null) {
-      final action = _defaultAction(SyncDiffKind.leftOnly, mode);
-      items.add(
-        SyncItem(
-          relPath: p,
-          segments: segments,
-          isDirectory: false,
-          left: l.entry,
-          kind: SyncDiffKind.leftOnly,
-          defaultAction: action,
-          action: action,
-        ),
-      );
+      addOneSided(l, SyncDiffKind.leftOnly);
       continue;
     }
 
     if (l == null && r != null) {
-      final action = _defaultAction(SyncDiffKind.rightOnly, mode);
-      items.add(
-        SyncItem(
-          relPath: p,
-          segments: segments,
-          isDirectory: false,
-          right: r.entry,
-          kind: SyncDiffKind.rightOnly,
-          defaultAction: action,
-          action: action,
-        ),
-      );
+      addOneSided(r, SyncDiffKind.rightOnly);
       continue;
     }
 
@@ -681,8 +698,10 @@ SyncAction _defaultAction(SyncDiffKind kind, SyncMode mode) => switch ((mode, ki
   (SyncMode.twoWay, _) => SyncAction.skip,
   (SyncMode.leftToRight, SyncDiffKind.leftOnly || SyncDiffKind.leftNewer || SyncDiffKind.conflict) =>
     SyncAction.copyToRight,
+  (SyncMode.leftToRight, SyncDiffKind.rightOnly) => SyncAction.delete,
   (SyncMode.leftToRight, _) => SyncAction.skip,
   (SyncMode.rightToLeft, SyncDiffKind.rightOnly || SyncDiffKind.rightNewer || SyncDiffKind.conflict) =>
     SyncAction.copyToLeft,
+  (SyncMode.rightToLeft, SyncDiffKind.leftOnly) => SyncAction.delete,
   (SyncMode.rightToLeft, _) => SyncAction.skip,
 };

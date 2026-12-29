@@ -4878,7 +4878,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String folderSyncSummary(int count, String bytes) {
-    return '将同步 $count 项 · $bytes';
+    return '将复制 $count 项 · $bytes';
+  }
+
+  @override
+  String folderSyncDeletes(int count) {
+    return '删除 $count 项';
+  }
+
+  @override
+  String folderSyncDeleteLeft(int count) {
+    return '永久删除左侧 $count 项';
+  }
+
+  @override
+  String folderSyncDeleteRight(int count) {
+    return '永久删除右侧 $count 项';
   }
 
   @override

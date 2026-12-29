@@ -5093,7 +5093,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String folderSyncSummary(int count, String bytes) {
-    return '$count actions · $bytes';
+    return '$count to copy · $bytes';
+  }
+
+  @override
+  String folderSyncDeletes(int count) {
+    return '$count to delete';
+  }
+
+  @override
+  String folderSyncDeleteLeft(int count) {
+    return 'Permanently delete $count items on the left';
+  }
+
+  @override
+  String folderSyncDeleteRight(int count) {
+    return 'Permanently delete $count items on the right';
   }
 
   @override

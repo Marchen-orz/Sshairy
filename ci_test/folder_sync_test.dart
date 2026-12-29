@@ -217,9 +217,104 @@ void main() {
       caseInsensitive: true,
     );
     expect(byPath(oneWay, 'only_left.txt').action, SyncAction.copyToRight);
-    expect(byPath(oneWay, 'only_right.txt').action, SyncAction.skip, reason: 'never deletes target extras');
+    expect(byPath(oneWay, 'only_right.txt').action, SyncAction.delete);
     expect(byPath(oneWay, 'right_newer.txt').action, SyncAction.skip, reason: 'newer target skipped by default');
     expect(byPath(oneWay, 'conflict.txt').action, SyncAction.copyToRight);
+    expect((oneWay.deleteLeftCount, oneWay.deleteRightCount), (0, 1));
+    expect(byPath(oneWay, 'conflict.txt').withAction(SyncAction.delete).action, SyncAction.copyToRight);
+
+    // Two-way deletes only where it is asked to.
+    expect(twoWay.deleteCount, 0);
+    expect(byPath(twoWay, 'only_left.txt').withAction(SyncAction.delete).action, SyncAction.delete);
+  });
+
+  test('planFolderSync never deletes around links and excluded entries', () {
+    final t0 = DateTime.utc(2026, 12, 1);
+    final plan = planFolderSync(
+      left: const {},
+      right: {
+        'extra.txt': _fileNode('extra.txt', 1, t0),
+        'keeps': _dirNode('keeps'),
+        'linked': _dirNode('linked'),
+        'linked/a.txt': _fileNode('linked/a.txt', 1, t0),
+      },
+      mode: SyncMode.leftToRight,
+      compare: SyncCompareBy.sizeAndMtime,
+      caseInsensitive: false,
+      leftSkipped: {'linked'},
+      rightSkipped: {'keeps/node_modules'},
+    );
+    SyncItem byPath(String rel) => plan.items.firstWhere((i) => i.relPath == rel);
+    expect(byPath('extra.txt').action, SyncAction.delete);
+    for (final kept in ['keeps', 'linked/a.txt']) {
+      expect(byPath(kept).action, SyncAction.skip, reason: kept);
+      expect(byPath(kept).canDelete, isFalse, reason: kept);
+      expect(byPath(kept).withAction(SyncAction.delete).action, SyncAction.skip, reason: kept);
+    }
+  });
+
+  test('one-way sync deletes target extras last, with the folders they emptied', () async {
+    final root = Directory.systemTemp.createTempSync('sshairy-folder-sync-delete-');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final left = Directory('${root.path}${Platform.pathSeparator}left')..createSync();
+    final right = Directory('${root.path}${Platform.pathSeparator}right')..createSync();
+    final t0 = DateTime(2026, 6, 1, 10);
+    _writeFile(left, 'new.txt', 'renamed', modified: t0);
+    _writeFile(left, 'shared/keep.txt', 'keep', modified: t0);
+    _writeFile(right, 'shared/keep.txt', 'keep', modified: t0);
+    _writeFile(right, 'shared/old.txt', 'old', modified: t0);
+    _writeFile(right, 'gone/deep/a.txt', 'a', modified: t0);
+    _writeFile(right, 'gone/b.txt', 'b', modified: t0);
+    _writeFile(right, 'app/c.txt', 'c', modified: t0);
+    _writeFile(right, 'app/node_modules/x.js', 'x', modified: t0);
+    _writeFile(right, 'edited.txt', 'before', modified: t0);
+    _writeFile(right, 'arrived.txt', 'r', modified: t0);
+    Directory('${right.path}${Platform.pathSeparator}empty').createSync();
+
+    final compared = await compareSyncFileSystems(
+      leftFs: localFiles,
+      leftPath: left.path,
+      rightFs: localFiles,
+      rightPath: right.path,
+      sameMachine: true,
+      mode: SyncMode.leftToRight,
+      compare: SyncCompareBy.sizeAndMtime,
+      exclusions: SyncExclusions.defaults,
+    );
+    expect(compared.plan.copyCount, 1);
+    expect(compared.plan.deleteRightCount, 7);
+
+    // Changed after the comparison, or present on the source by now: neither may go.
+    _writeFile(right, 'edited.txt', 'after the comparison', modified: DateTime(2026, 6, 2));
+    _writeFile(left, 'arrived.txt', 'l', modified: t0);
+
+    final order = <String>[];
+    final run = await executeSyncFileSystems(
+      leftFs: localFiles,
+      leftRoot: compared.leftRoot,
+      rightFs: localFiles,
+      rightRoot: compared.rightRoot,
+      plan: compared.plan,
+      onProgress: (p) {
+        if (p.currentPath.isNotEmpty && !order.contains(p.currentPath)) order.add(p.currentPath);
+      },
+    );
+    expect(order.first, 'new.txt');
+    expect(run.deleted, 5);
+    expect(
+      {for (final f in run.failures) f.relPath: f.code},
+      {'edited.txt': 'targetChanged', 'arrived.txt': 'targetChanged'},
+    );
+    expect(_readFile(right, 'new.txt'), 'renamed');
+    expect(_readFile(right, 'shared/keep.txt'), 'keep');
+    expect(_existsFile(right, 'shared/old.txt'), isFalse);
+    expect(_existsDir(right, 'gone'), isFalse);
+    expect(_existsDir(right, 'empty'), isFalse);
+    expect(_existsFile(right, 'app/c.txt'), isFalse);
+    expect(_readFile(right, 'app/node_modules/x.js'), 'x', reason: 'excluded content stays');
+    expect(_readFile(right, 'edited.txt'), 'after the comparison');
+    expect(_readFile(right, 'arrived.txt'), 'r');
+    expect(_existsFile(left, 'new.txt'), isTrue);
   });
 
   test('scanSyncTree prunes excluded folders before descending and executes full two-way sync', () async {
@@ -501,6 +596,7 @@ void main() {
     await until(() => find.text('keep.txt').evaluate().isNotEmpty);
 
     Finder key(String name) => find.byKey(ValueKey(name));
+    final l = AppLocalizations.of(tester.element(find.byType(FolderSyncPanel)));
     // Files sit under their folder; a file on one side leaves the other side blank.
     expect(find.text('from_right.txt'), findsOneWidget);
     expect(find.text('temp.bak'), findsOneWidget);
@@ -528,10 +624,14 @@ void main() {
     await until(() => find.text('temp.bak').evaluate().isEmpty && find.text('keep.txt').evaluate().isNotEmpty);
     expect(find.text('ignore_me.txt'), findsNothing);
 
-    // The middle icon steps through what the item allows: copy, skip, copy.
+    // The middle icon steps through what the item allows: copy, delete, skip.
     final action = key('sync-action-keep.txt');
     Finder icon(IconData data) => find.descendant(of: action, matching: find.byIcon(data));
     expect(icon(AppIcons.arrow_forward), findsOneWidget);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(icon(AppIcons.close), findsOneWidget);
+    expect(find.textContaining('删除 1 项', findRichText: true), findsOneWidget);
     await tester.tap(action);
     await tester.pumpAndSettle();
     expect(icon(AppIcons.remove), findsOneWidget);
@@ -568,6 +668,28 @@ void main() {
     expect(_readFile(leftDir, 'from_right.txt'), 'world');
     expect(_existsFile(rightDir, 'temp.bak'), isFalse);
     expect(_existsFile(rightDir, 'logs/ignore_me.txt'), isFalse);
+
+    // One way, what only the target has is deleted, once that is confirmed.
+    _writeFile(rightDir, 'extra.txt', 'extra', modified: t0);
+    await tester.tap(key('sync-mode'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.folderSyncLeftToRight).last);
+    await tester.pumpAndSettle();
+    await tester.tap(key('sync-recompare'));
+    await until(() => key('sync-action-extra.txt').evaluate().isNotEmpty);
+    await tester.tap(key('sync-start'));
+    await tester.pumpAndSettle();
+    expect(find.text('永久删除右侧 1 项'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(_existsFile(rightDir, 'extra.txt'), isTrue);
+    await tester.tap(key('sync-start'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('sync-confirm-delete'));
+    await until(() => key('sync-row-extra.txt').evaluate().isEmpty);
+    expect(find.textContaining('已完成同步 1 项'), findsOneWidget);
+    expect(_existsFile(rightDir, 'extra.txt'), isFalse);
+    expect(_readFile(rightDir, 'keep.txt'), 'hello');
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());

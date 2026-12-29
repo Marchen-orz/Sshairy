@@ -9113,8 +9113,26 @@ abstract class AppLocalizations {
   /// No description provided for @folderSyncSummary.
   ///
   /// In en, this message translates to:
-  /// **'{count} actions · {bytes}'**
+  /// **'{count} to copy · {bytes}'**
   String folderSyncSummary(int count, String bytes);
+
+  /// No description provided for @folderSyncDeletes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} to delete'**
+  String folderSyncDeletes(int count);
+
+  /// No description provided for @folderSyncDeleteLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete {count} items on the left'**
+  String folderSyncDeleteLeft(int count);
+
+  /// No description provided for @folderSyncDeleteRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete {count} items on the right'**
+  String folderSyncDeleteRight(int count);
 
   /// No description provided for @folderSyncDone.
   ///
