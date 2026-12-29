@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/controls.dart';
+import '../../../design/dialog.dart';
 import '../../../design/popup.dart';
 import '../../../design/theme.dart';
 import '../../../l10n/app_localizations.dart';
@@ -17,9 +18,11 @@ import '../application/browser.dart';
 import '../application/edits.dart';
 import '../application/file_systems.dart';
 import '../application/transfers.dart';
+import '../domain/folder_sync.dart';
 import '../domain/transfer.dart';
 import 'directory_tree.dart';
 import 'file_pane.dart';
+import 'folder_sync_dialog.dart';
 import 'transfers_panel.dart';
 
 const _idleDelay = Duration(seconds: 30);
@@ -125,6 +128,26 @@ class _FilesPageState extends ConsumerState<FilesPage> {
   void _close(FileBrowser browser) {
     setState(() => _panes.remove(browser));
     WidgetsBinding.instance.addPostFrameCallback((_) => browser.dispose());
+  }
+
+  void _openSync(BuildContext context) {
+    unawaited(
+      showAppDialog<void>(
+        context: context,
+        builder: (_) => FolderSyncDialog(
+          panes: List<FileBrowser>.unmodifiable(_panes),
+          onSynced: (left, right) {
+            for (final browser in _panes) {
+              if (!browser.ready || browser.location != null) continue;
+              final ep = SyncEndpoint(hostId: browser.host?.id, path: browser.path);
+              if (ep.sameLocation(left) || ep.sameLocation(right)) {
+                unawaited(browser.refresh(quiet: true));
+              }
+            }
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -276,6 +299,13 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                       panes: panes,
                       pickHost: true,
                       toolbarActions: [
+                        if (i == 0)
+                          _action(
+                            l.folderSync,
+                            AppIcons.sync_alt,
+                            () => _openSync(context),
+                            const ValueKey('files-folder-sync'),
+                          ),
                         if (!hasGrid)
                           _action(l.addFilePane, AppIcons.add, () => _add(browser), const ValueKey('files-add-pane')),
                         if (hasColumns)

@@ -4961,4 +4961,181 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get authRetryHint =>
       'Authentication failed. Re-enter credentials or switch authentication method.';
+
+  @override
+  String get folderSync => 'Folder sync';
+
+  @override
+  String get folderSyncTwoWay => 'Two-way';
+
+  @override
+  String get folderSyncLeftToRight => 'Left → Right';
+
+  @override
+  String get folderSyncRightToLeft => 'Right → Left';
+
+  @override
+  String get folderSyncCompareSizeTime => 'Size & time';
+
+  @override
+  String get folderSyncCompareSizeOnly => 'Size only';
+
+  @override
+  String get folderSyncCompare => 'Compare';
+
+  @override
+  String get folderSyncStart => 'Start sync';
+
+  @override
+  String get folderSyncSwap => 'Swap sides';
+
+  @override
+  String get folderSyncFavorites => 'Sync favorites';
+
+  @override
+  String get folderSyncSaveFavorite => 'Save favorite';
+
+  @override
+  String get folderSyncUpdateFavorite => 'Update favorite';
+
+  @override
+  String get folderSyncRenameFavorite => 'Rename favorite';
+
+  @override
+  String get folderSyncDeleteFavorite => 'Remove favorite';
+
+  @override
+  String get folderSyncFavoriteName => 'Favorite name';
+
+  @override
+  String get folderSyncFavoritesEmpty => 'No saved sync favorites';
+
+  @override
+  String folderSyncExclusions(int count) {
+    return 'Exclusions ($count)';
+  }
+
+  @override
+  String get folderSyncBuiltinFolders => 'Common folders';
+
+  @override
+  String get folderSyncCustomFolders => 'Custom folders';
+
+  @override
+  String get folderSyncCustomFoldersHint => 'logs, tmp, data/raw';
+
+  @override
+  String get folderSyncFileTypes => 'Excluded file types';
+
+  @override
+  String get folderSyncFileTypesHint => '.bak, *.pyc, Thumbs.db';
+
+  @override
+  String get folderSyncAddRule => 'Add';
+
+  @override
+  String get folderSyncNeedTwoFolders =>
+      'Open two folders in SFTP panes or pick a saved sync favorite.';
+
+  @override
+  String folderSyncScanning(int left, int right) {
+    return 'Comparing directories… ($left / $right)';
+  }
+
+  @override
+  String folderSyncRunning(int done, int total, String bytes) {
+    return 'Syncing $done/$total · $bytes';
+  }
+
+  @override
+  String get folderSyncUpToDate => 'Folders are up to date';
+
+  @override
+  String folderSyncStats(int same, int excluded) {
+    return '$same identical · $excluded excluded';
+  }
+
+  @override
+  String folderSyncSkippedLinks(int count) {
+    return '$count links skipped';
+  }
+
+  @override
+  String folderSyncFilterAll(int count) {
+    return 'All ($count)';
+  }
+
+  @override
+  String folderSyncFilterConflicts(int count) {
+    return 'Conflicts ($count)';
+  }
+
+  @override
+  String get folderSyncResolveLeft => 'Conflicts → Right';
+
+  @override
+  String get folderSyncResolveRight => 'Conflicts → Left';
+
+  @override
+  String get folderSyncResolveSkip => 'Skip conflicts';
+
+  @override
+  String get folderSyncTagNew => 'New';
+
+  @override
+  String get folderSyncTagNewer => 'Newer';
+
+  @override
+  String get folderSyncTagConflict => 'Conflict';
+
+  @override
+  String get folderSyncTagTypeConflict => 'Type mismatch';
+
+  @override
+  String get folderSyncTagCaseConflict => 'Case clash';
+
+  @override
+  String get folderSyncCopyToRight => 'Copy to right';
+
+  @override
+  String get folderSyncCopyToLeft => 'Copy to left';
+
+  @override
+  String get folderSyncSkip => 'Skip';
+
+  @override
+  String folderSyncSummary(int count, String bytes) {
+    return '$count actions · $bytes';
+  }
+
+  @override
+  String folderSyncDone(int count, String bytes) {
+    return 'Synced $count items ($bytes)';
+  }
+
+  @override
+  String folderSyncDonePartial(int done, int failed) {
+    return 'Synced $done items, $failed failed';
+  }
+
+  @override
+  String folderSyncCancelled(int done) {
+    return 'Sync cancelled ($done synced)';
+  }
+
+  @override
+  String get folderSyncNotDirectory => 'Target path is not a directory.';
+
+  @override
+  String get folderSyncSameOrNested =>
+      'Cannot sync a folder with itself or a subfolder.';
+
+  @override
+  String get folderSyncHostMissing => 'Saved host no longer exists.';
+
+  @override
+  String get folderSyncLeftSide => 'Left';
+
+  @override
+  String get folderSyncRightSide => 'Right';
 }

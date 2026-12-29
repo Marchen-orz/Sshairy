@@ -195,3 +195,8 @@ abstract interface class BoundedFileListing {
     CancellationToken? cancel,
   });
 }
+
+/// Optional capability for preserving a file's modification time after copying.
+abstract interface class ModifiableFileTime {
+  Future<void> setModified(String path, DateTime time);
+}

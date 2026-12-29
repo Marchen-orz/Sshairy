@@ -4746,4 +4746,179 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get authRetryHint => '认证失败，请重新输入密码或切换认证方式。';
+
+  @override
+  String get folderSync => '目录同步';
+
+  @override
+  String get folderSyncTwoWay => '双向';
+
+  @override
+  String get folderSyncLeftToRight => '左 → 右';
+
+  @override
+  String get folderSyncRightToLeft => '右 → 左';
+
+  @override
+  String get folderSyncCompareSizeTime => '大小与时间';
+
+  @override
+  String get folderSyncCompareSizeOnly => '仅大小';
+
+  @override
+  String get folderSyncCompare => '重新对比';
+
+  @override
+  String get folderSyncStart => '开始同步';
+
+  @override
+  String get folderSyncSwap => '交换两侧';
+
+  @override
+  String get folderSyncFavorites => '同步收藏';
+
+  @override
+  String get folderSyncSaveFavorite => '收藏同步对';
+
+  @override
+  String get folderSyncUpdateFavorite => '更新收藏';
+
+  @override
+  String get folderSyncRenameFavorite => '重命名收藏';
+
+  @override
+  String get folderSyncDeleteFavorite => '删除收藏';
+
+  @override
+  String get folderSyncFavoriteName => '收藏名称';
+
+  @override
+  String get folderSyncFavoritesEmpty => '暂无同步收藏';
+
+  @override
+  String folderSyncExclusions(int count) {
+    return '排除规则 ($count)';
+  }
+
+  @override
+  String get folderSyncBuiltinFolders => '内置排除文件夹';
+
+  @override
+  String get folderSyncCustomFolders => '自定义排除文件夹';
+
+  @override
+  String get folderSyncCustomFoldersHint => 'logs、tmp、data/raw';
+
+  @override
+  String get folderSyncFileTypes => '排除文件类型';
+
+  @override
+  String get folderSyncFileTypesHint => '.bak、*.pyc、Thumbs.db';
+
+  @override
+  String get folderSyncAddRule => '添加';
+
+  @override
+  String get folderSyncNeedTwoFolders => '请在 SFTP 打开两个目录窗格，或选择已有同步收藏。';
+
+  @override
+  String folderSyncScanning(int left, int right) {
+    return '正在对比目录…（左 $left / 右 $right）';
+  }
+
+  @override
+  String folderSyncRunning(int done, int total, String bytes) {
+    return '正在同步 $done/$total · $bytes';
+  }
+
+  @override
+  String get folderSyncUpToDate => '目录已一致';
+
+  @override
+  String folderSyncStats(int same, int excluded) {
+    return '一致 $same · 排除 $excluded';
+  }
+
+  @override
+  String folderSyncSkippedLinks(int count) {
+    return '跳过 $count 个链接';
+  }
+
+  @override
+  String folderSyncFilterAll(int count) {
+    return '全部 ($count)';
+  }
+
+  @override
+  String folderSyncFilterConflicts(int count) {
+    return '冲突 ($count)';
+  }
+
+  @override
+  String get folderSyncResolveLeft => '冲突用左侧';
+
+  @override
+  String get folderSyncResolveRight => '冲突用右侧';
+
+  @override
+  String get folderSyncResolveSkip => '跳过冲突';
+
+  @override
+  String get folderSyncTagNew => '新增';
+
+  @override
+  String get folderSyncTagNewer => '较新';
+
+  @override
+  String get folderSyncTagConflict => '冲突';
+
+  @override
+  String get folderSyncTagTypeConflict => '类型冲突';
+
+  @override
+  String get folderSyncTagCaseConflict => '大小写冲突';
+
+  @override
+  String get folderSyncCopyToRight => '复制到右侧';
+
+  @override
+  String get folderSyncCopyToLeft => '复制到左侧';
+
+  @override
+  String get folderSyncSkip => '跳过';
+
+  @override
+  String folderSyncSummary(int count, String bytes) {
+    return '将同步 $count 项 · $bytes';
+  }
+
+  @override
+  String folderSyncDone(int count, String bytes) {
+    return '已完成同步 $count 项（$bytes）';
+  }
+
+  @override
+  String folderSyncDonePartial(int done, int failed) {
+    return '已同步 $done 项，失败 $failed 项';
+  }
+
+  @override
+  String folderSyncCancelled(int done) {
+    return '同步已取消（已完成 $done 项）';
+  }
+
+  @override
+  String get folderSyncNotDirectory => '目标路径不是文件夹。';
+
+  @override
+  String get folderSyncSameOrNested => '不能同步相同目录或父子嵌套目录。';
+
+  @override
+  String get folderSyncHostMissing => '收藏的主机已不存在。';
+
+  @override
+  String get folderSyncLeftSide => '左侧';
+
+  @override
+  String get folderSyncRightSide => '右侧';
 }

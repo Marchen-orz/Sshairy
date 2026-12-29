@@ -8875,6 +8875,312 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Authentication failed. Re-enter credentials or switch authentication method.'**
   String get authRetryHint;
+
+  /// No description provided for @folderSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder sync'**
+  String get folderSync;
+
+  /// No description provided for @folderSyncTwoWay.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-way'**
+  String get folderSyncTwoWay;
+
+  /// No description provided for @folderSyncLeftToRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Left → Right'**
+  String get folderSyncLeftToRight;
+
+  /// No description provided for @folderSyncRightToLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Right → Left'**
+  String get folderSyncRightToLeft;
+
+  /// No description provided for @folderSyncCompareSizeTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Size & time'**
+  String get folderSyncCompareSizeTime;
+
+  /// No description provided for @folderSyncCompareSizeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Size only'**
+  String get folderSyncCompareSizeOnly;
+
+  /// No description provided for @folderSyncCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare'**
+  String get folderSyncCompare;
+
+  /// No description provided for @folderSyncStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start sync'**
+  String get folderSyncStart;
+
+  /// No description provided for @folderSyncSwap.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap sides'**
+  String get folderSyncSwap;
+
+  /// No description provided for @folderSyncFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync favorites'**
+  String get folderSyncFavorites;
+
+  /// No description provided for @folderSyncSaveFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Save favorite'**
+  String get folderSyncSaveFavorite;
+
+  /// No description provided for @folderSyncUpdateFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Update favorite'**
+  String get folderSyncUpdateFavorite;
+
+  /// No description provided for @folderSyncRenameFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename favorite'**
+  String get folderSyncRenameFavorite;
+
+  /// No description provided for @folderSyncDeleteFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove favorite'**
+  String get folderSyncDeleteFavorite;
+
+  /// No description provided for @folderSyncFavoriteName.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite name'**
+  String get folderSyncFavoriteName;
+
+  /// No description provided for @folderSyncFavoritesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved sync favorites'**
+  String get folderSyncFavoritesEmpty;
+
+  /// No description provided for @folderSyncExclusions.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclusions ({count})'**
+  String folderSyncExclusions(int count);
+
+  /// No description provided for @folderSyncBuiltinFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Common folders'**
+  String get folderSyncBuiltinFolders;
+
+  /// No description provided for @folderSyncCustomFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom folders'**
+  String get folderSyncCustomFolders;
+
+  /// No description provided for @folderSyncCustomFoldersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'logs, tmp, data/raw'**
+  String get folderSyncCustomFoldersHint;
+
+  /// No description provided for @folderSyncFileTypes.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded file types'**
+  String get folderSyncFileTypes;
+
+  /// No description provided for @folderSyncFileTypesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'.bak, *.pyc, Thumbs.db'**
+  String get folderSyncFileTypesHint;
+
+  /// No description provided for @folderSyncAddRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get folderSyncAddRule;
+
+  /// No description provided for @folderSyncNeedTwoFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Open two folders in SFTP panes or pick a saved sync favorite.'**
+  String get folderSyncNeedTwoFolders;
+
+  /// No description provided for @folderSyncScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparing directories… ({left} / {right})'**
+  String folderSyncScanning(int left, int right);
+
+  /// No description provided for @folderSyncRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing {done}/{total} · {bytes}'**
+  String folderSyncRunning(int done, int total, String bytes);
+
+  /// No description provided for @folderSyncUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders are up to date'**
+  String get folderSyncUpToDate;
+
+  /// No description provided for @folderSyncStats.
+  ///
+  /// In en, this message translates to:
+  /// **'{same} identical · {excluded} excluded'**
+  String folderSyncStats(int same, int excluded);
+
+  /// No description provided for @folderSyncSkippedLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} links skipped'**
+  String folderSyncSkippedLinks(int count);
+
+  /// No description provided for @folderSyncFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
+  String folderSyncFilterAll(int count);
+
+  /// No description provided for @folderSyncFilterConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicts ({count})'**
+  String folderSyncFilterConflicts(int count);
+
+  /// No description provided for @folderSyncResolveLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicts → Right'**
+  String get folderSyncResolveLeft;
+
+  /// No description provided for @folderSyncResolveRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicts → Left'**
+  String get folderSyncResolveRight;
+
+  /// No description provided for @folderSyncResolveSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip conflicts'**
+  String get folderSyncResolveSkip;
+
+  /// No description provided for @folderSyncTagNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get folderSyncTagNew;
+
+  /// No description provided for @folderSyncTagNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Newer'**
+  String get folderSyncTagNewer;
+
+  /// No description provided for @folderSyncTagConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflict'**
+  String get folderSyncTagConflict;
+
+  /// No description provided for @folderSyncTagTypeConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Type mismatch'**
+  String get folderSyncTagTypeConflict;
+
+  /// No description provided for @folderSyncTagCaseConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Case clash'**
+  String get folderSyncTagCaseConflict;
+
+  /// No description provided for @folderSyncCopyToRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy to right'**
+  String get folderSyncCopyToRight;
+
+  /// No description provided for @folderSyncCopyToLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy to left'**
+  String get folderSyncCopyToLeft;
+
+  /// No description provided for @folderSyncSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get folderSyncSkip;
+
+  /// No description provided for @folderSyncSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} actions · {bytes}'**
+  String folderSyncSummary(int count, String bytes);
+
+  /// No description provided for @folderSyncDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced {count} items ({bytes})'**
+  String folderSyncDone(int count, String bytes);
+
+  /// No description provided for @folderSyncDonePartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced {done} items, {failed} failed'**
+  String folderSyncDonePartial(int done, int failed);
+
+  /// No description provided for @folderSyncCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync cancelled ({done} synced)'**
+  String folderSyncCancelled(int done);
+
+  /// No description provided for @folderSyncNotDirectory.
+  ///
+  /// In en, this message translates to:
+  /// **'Target path is not a directory.'**
+  String get folderSyncNotDirectory;
+
+  /// No description provided for @folderSyncSameOrNested.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot sync a folder with itself or a subfolder.'**
+  String get folderSyncSameOrNested;
+
+  /// No description provided for @folderSyncHostMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved host no longer exists.'**
+  String get folderSyncHostMissing;
+
+  /// No description provided for @folderSyncLeftSide.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get folderSyncLeftSide;
+
+  /// No description provided for @folderSyncRightSide.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get folderSyncRightSide;
 }
 
 class _AppLocalizationsDelegate

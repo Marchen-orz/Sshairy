@@ -12,7 +12,7 @@ const _chunk = 32 * 1024;
 const _inFlight = 16;
 
 /// [FileSystem] over one SFTP channel. Closing it closes only the channel, never the shared transport.
-class SftpFileSystem implements FileSystem, BoundedFileListing {
+class SftpFileSystem implements FileSystem, BoundedFileListing, ModifiableFileTime {
   SftpFileSystem._(this._sftp, this._posixRename);
 
   static Future<SftpFileSystem> open(SSHClient client) async {
@@ -138,6 +138,12 @@ class SftpFileSystem implements FileSystem, BoundedFileListing {
   @override
   Future<void> chmod(String path, int mode) =>
       _guard(() => _sftp.setStat(path, SftpFileAttrs(mode: SftpFileMode.value(mode & 0xFFF))));
+
+  @override
+  Future<void> setModified(String path, DateTime time) {
+    final seconds = time.millisecondsSinceEpoch ~/ 1000;
+    return _guard(() => _sftp.setStat(path, SftpFileAttrs(accessTime: seconds, modifyTime: seconds)));
+  }
 
   @override
   Stream<Uint8List> read(String path, {int offset = 0}) async* {

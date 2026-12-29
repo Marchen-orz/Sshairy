@@ -49,6 +49,8 @@ String fileErrorCode(AppLocalizations l, String code) => switch (code) {
   'launchFailed' => l.errLaunchFailed,
   'saveFailed' => l.errSave,
   'connect' => l.errConnect(''),
+  'notDirectory' => l.folderSyncNotDirectory,
+  'sameOrNestedFolder' => l.folderSyncSameOrNested,
   'cancelled' => l.tsCancelled,
   _ => l.errFsFailed,
 };

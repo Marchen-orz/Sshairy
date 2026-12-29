@@ -5,7 +5,7 @@ import '../../../foundation/cancellation.dart';
 import '../../../foundation/file_system.dart';
 
 /// This computer's files. On Windows the empty path lists the drives.
-class LocalFileSystem implements FileSystem, BoundedFileListing {
+class LocalFileSystem implements FileSystem, BoundedFileListing, ModifiableFileTime {
   const LocalFileSystem({this.root});
 
   /// A mobile directory presented as `/`. The unrooted desktop view uses native paths.
@@ -181,6 +181,10 @@ class LocalFileSystem implements FileSystem, BoundedFileListing {
     final r = await Process.run('chmod', [(mode & 0xFFF).toRadixString(8), path]);
     if (r.exitCode != 0) throw FsError(FsFailure.permission, '${r.stderr}'.trim());
   });
+
+  @override
+  Future<void> setModified(String path, DateTime time) =>
+      _guard(() async => File(await _writable(path)).setLastModified(time));
 
   @override
   Stream<Uint8List> read(String path, {int offset = 0}) async* {
