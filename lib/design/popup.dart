@@ -272,9 +272,12 @@ class PopupSurface extends StatelessWidget {
 
 /// Up and down move between the focusable rows of a popup list.
 class PopupKeys extends StatelessWidget {
-  const PopupKeys({super.key, required this.child});
+  const PopupKeys({super.key, required this.child, this.autofocus = false});
 
   final Widget child;
+
+  /// Holds initial focus on the popup itself so arrow keys navigate without pre-highlighting the first row.
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) => Shortcuts(
@@ -282,7 +285,9 @@ class PopupKeys extends StatelessWidget {
       SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
       SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
     },
-    child: FocusTraversalGroup(child: child),
+    child: FocusTraversalGroup(
+      child: autofocus ? Focus(autofocus: true, skipTraversal: true, child: child) : child,
+    ),
   );
 }
 
@@ -305,6 +310,7 @@ class PopupRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final layered = StyleTokens.of(context).layered;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.xs),
       child: ListRowSurface(
@@ -316,7 +322,7 @@ class PopupRow extends StatelessWidget {
         child: InkWell(
           autofocus: autofocus,
           onTap: onTap,
-          hoverColor: scheme.onSurface.withValues(alpha: .06),
+          hoverColor: layered ? Colors.transparent : scheme.onSurface.withValues(alpha: .06),
           focusColor: scheme.primary.withValues(alpha: .14),
           highlightColor: scheme.onSurface.withValues(alpha: .08),
           child: ConstrainedBox(

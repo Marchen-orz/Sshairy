@@ -949,7 +949,10 @@ class _FilePaneState extends ConsumerState<FilePane> {
                       ],
                     ),
                   ].map(bevel),
-                  ...widget.toolbarActions,
+                  ...[
+                    for (final action in widget.toolbarActions)
+                      action is AppIconToggle || action is RaisedControl ? action : bevel(action),
+                  ],
                 ],
               ),
             ],

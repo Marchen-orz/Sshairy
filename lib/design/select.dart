@@ -160,6 +160,7 @@ class _OptionListState<T> extends State<_OptionList<T>> {
     return PopupSurface(
       padding: const EdgeInsets.symmetric(vertical: Space.xs),
       child: PopupKeys(
+        autofocus: !widget.searchable,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -186,7 +187,6 @@ class _OptionListState<T> extends State<_OptionList<T>> {
                   final o = shown[i];
                   final selected = o.value == widget.selected;
                   return PopupRow(
-                    autofocus: !widget.searchable && selected,
                     selected: selected,
                     onTap: () => Navigator.pop(context, o),
                     child: Row(

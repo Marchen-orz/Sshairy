@@ -1268,6 +1268,7 @@ class _PermissionPicker extends StatelessWidget {
                   builder: (context) => PopupSurface(
                     padding: const EdgeInsets.symmetric(vertical: Space.xs),
                     child: PopupKeys(
+                      autofocus: true,
                       child: ListView(
                         shrinkWrap: true,
                         padding: EdgeInsets.zero,

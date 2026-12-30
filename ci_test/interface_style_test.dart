@@ -2,15 +2,19 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sshairy/app/composition.dart';
 import 'package:sshairy/design/controls.dart';
 import 'package:sshairy/design/dialog.dart';
+import 'package:sshairy/design/menu.dart';
 import 'package:sshairy/design/popup.dart';
+import 'package:sshairy/design/select.dart';
 import 'package:sshairy/design/style_preview.dart';
 import 'package:sshairy/design/theme.dart';
 import 'package:sshairy/features/credentials/api.dart';
+import 'package:sshairy/features/files/api.dart';
 import 'package:sshairy/features/hosts/api.dart';
 import 'package:sshairy/features/link/api.dart';
 import 'package:sshairy/features/settings/api.dart';
@@ -577,5 +581,187 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  });
+
+  group('toggles and popup focus', () {
+    testWidgets('AppIconToggle stays flat in Clear and uses RaisedSurface with active tint in Cumulus and Dew', (
+      tester,
+    ) async {
+      Future<void> pump(InterfaceStyle style, {required bool value}) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildTheme(Brightness.light, Accent.blue, AppFonts.uiSize, null, null, style),
+            home: Scaffold(
+              body: Center(
+                child: AppIconToggle(
+                  size: 28,
+                  icon: Icon(AppIcons.sync_alt, size: 16),
+                  tooltip: 'Sync',
+                  value: value,
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await pump(InterfaceStyle.clear, value: true);
+      expect(find.byType(RaisedSurface), findsNothing);
+
+      for (final style in [InterfaceStyle.cumulus, InterfaceStyle.dew]) {
+        await pump(style, value: false);
+        final offSurface = tester.widget<RaisedSurface>(find.byType(RaisedSurface));
+        await pump(style, value: true);
+        final onSurface = tester.widget<RaisedSurface>(find.byType(RaisedSurface));
+        expect(onSurface.fill, isNot(equals(offSurface.fill)));
+        if (style.glass) {
+          expect(onSurface.ring, isNull, reason: 'Dew keeps its Fresnel glass rim when active');
+        } else {
+          expect(onSurface.ring, isNotNull);
+        }
+      }
+    });
+
+    testWidgets('AppMenuButton does not focus the first unselected row on open, while arrow keys still navigate', (
+      tester,
+    ) async {
+      String? picked;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light, Accent.blue, AppFonts.uiSize, null, null, InterfaceStyle.dew),
+          home: Scaffold(
+            body: Center(
+              child: AppMenuButton<String>(
+                icon: Icon(AppIcons.space_dashboard_outlined, size: 16),
+                onSelected: (v) => picked = v,
+                items: () => const [
+                  AppMenuItem(value: 'left', label: 'Left', checked: false),
+                  AppMenuItem(value: 'right', label: 'Right', checked: false),
+                  AppMenuItem(value: 'bottom', label: 'Bottom', checked: true),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byType(IconButton));
+      await tester.pumpAndSettle();
+
+      // Only the checked item is selected; no row holds primary focus on open.
+      final rows = tester.widgetList<PopupRow>(find.byType(PopupRow)).toList();
+      expect(rows.map((r) => r.selected), [false, false, true]);
+      for (final label in ['Left', 'Right', 'Bottom']) {
+        expect(Focus.of(tester.element(find.text(label))).hasPrimaryFocus, isFalse);
+      }
+
+      // Keyboard navigation still starts at the first item and activates with Enter.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(Focus.of(tester.element(find.text('Left'))).hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(Focus.of(tester.element(find.text('Right'))).hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(picked, 'right');
+    });
+
+    testWidgets('AppSelect does not pre-focus its selected PopupRow on open, while arrow keys still navigate', (
+      tester,
+    ) async {
+      var value = 'b';
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light, Accent.blue, AppFonts.uiSize, null, null, InterfaceStyle.dew),
+          home: Scaffold(
+            body: Center(
+              child: AppSelect<String>(
+                value: value,
+                options: const [AppOption('a', 'Alpha'), AppOption('b', 'Beta'), AppOption('c', 'Gamma')],
+                onChanged: (v) => value = v,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Beta'));
+      await tester.pumpAndSettle();
+
+      for (final label in ['Alpha', 'Gamma']) {
+        expect(Focus.of(tester.element(find.text(label))).hasPrimaryFocus, isFalse);
+      }
+      expect(
+        Focus.of(tester.element(find.descendant(of: find.byType(PopupRow), matching: find.text('Beta')))).hasPrimaryFocus,
+        isFalse,
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(Focus.of(tester.element(find.text('Alpha'))).hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(value, 'a');
+    });
+
+    testWidgets('SideFilesPanel unifies follow toggle and toolbarActions with RaisedSurface in Dew', (tester) async {
+      final dir = Directory.systemTemp.createTempSync('sshairy-filepane-toolbar-');
+      final cwd = ValueNotifier<String?>(dir.path);
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        cwd.dispose();
+        dir.deleteSync(recursive: true);
+      });
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [dataDirProvider.overrideWithValue(dir.path)],
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: buildTheme(Brightness.light, Accent.blue, AppFonts.uiSize, null, null, InterfaceStyle.dew),
+            home: Scaffold(
+              body: SideFilesPanel(
+                host: null,
+                active: false,
+                directory: cwd,
+                toolbarActions: [
+                  AppMenuButton<String>(
+                    key: const ValueKey('dock-menu'),
+                    icon: Icon(AppIcons.space_dashboard_outlined, size: 16),
+                    items: () => const [AppMenuItem(value: 'bottom', label: 'Bottom', checked: true)],
+                    onSelected: (_) {},
+                  ),
+                  IconButton(
+                    key: const ValueKey('close-pane'),
+                    onPressed: () {},
+                    icon: Icon(AppIcons.close, size: 16),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // AppIconToggle paints its own single RaisedSurface (not wrapped by another RaisedControl).
+      final follow = find.byType(AppIconToggle);
+      expect(follow, findsOneWidget);
+      expect(find.ancestor(of: follow, matching: find.byType(RaisedControl)), findsNothing);
+      expect(find.descendant(of: follow, matching: find.byType(RaisedSurface)), findsOneWidget);
+      // Dock menu and close button are wrapped in RaisedControl like refresh/bookmark/more.
+      expect(
+        find.ancestor(of: find.byKey(const ValueKey('dock-menu')), matching: find.byType(RaisedControl)),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(of: find.byKey(const ValueKey('close-pane')), matching: find.byType(RaisedControl)),
+        findsOneWidget,
+      );
+    });
   });
 }

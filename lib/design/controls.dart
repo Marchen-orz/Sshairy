@@ -443,8 +443,35 @@ class AppIconToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final tokens = StyleTokens.of(context);
+    final dark = theme.brightness == Brightness.dark;
     final enabled = onChanged != null;
+    final radius = tokens.glassRadius(Radii.control);
+    final glyph = value && tokens.layered
+        ? IconTheme.merge(data: IconThemeData(color: scheme.primary), child: icon)
+        : icon;
+    final content = Stack(
+      alignment: Alignment.center,
+      children: [
+        AnimatedOpacity(
+          duration: Motion.of(context, Motion.quick),
+          opacity: value ? 1 : (enabled ? .4 : .2),
+          child: ColorFiltered(colorFilter: value ? _color : _grey, child: glyph),
+        ),
+        if (alert)
+          Positioned(
+            top: tokens.glass ? 6 : 4,
+            right: tokens.glass ? 6 : 4,
+            child: Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: scheme.error, shape: BoxShape.circle),
+            ),
+          ),
+      ],
+    );
     return _tooltip(
       tooltip,
       Semantics(
@@ -452,40 +479,54 @@ class AppIconToggle extends StatelessWidget {
         toggled: value,
         enabled: enabled,
         child: _Pressable(
-          radius: Radii.control,
+          radius: radius,
           onTap: enabled ? () => onChanged!(!value) : null,
-          builder: (context, hovered, focused) => AnimatedContainer(
-            duration: Motion.of(context, Motion.quick),
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              color: value ? scheme.surfaceContainerHighest : scheme.surface,
-              borderRadius: BorderRadius.circular(Radii.control),
-              border: focused
-                  ? Border.all(color: scheme.primary, width: 2)
-                  : Border.all(color: hovered ? scheme.outline : scheme.outlineVariant),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                AnimatedOpacity(
-                  duration: Motion.of(context, Motion.quick),
-                  opacity: value ? 1 : (enabled ? .4 : .2),
-                  child: ColorFiltered(colorFilter: value ? _color : _grey, child: icon),
+          builder: (context, hovered, focused) {
+            if (!tokens.layered) {
+              return AnimatedContainer(
+                duration: Motion.of(context, Motion.quick),
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  color: value ? scheme.surfaceContainerHighest : scheme.surface,
+                  borderRadius: BorderRadius.circular(Radii.control),
+                  border: focused
+                      ? Border.all(color: scheme.primary, width: 2)
+                      : Border.all(color: hovered ? scheme.outline : scheme.outlineVariant),
                 ),
-                if (alert)
-                  Positioned(
-                    top: 4,
-                    right: 4,
-                    child: Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(color: scheme.error, shape: BoxShape.circle),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+                child: content,
+              );
+            }
+            final baseFill = tokens.raisedFill.first;
+            final activeFill = tokens.glass
+                ? Color.lerp(baseFill, scheme.primary.withValues(alpha: baseFill.a), dark ? .38 : .22)!
+                : Color.alphaBlend(scheme.primary.withValues(alpha: dark ? .22 : .11), baseFill);
+            final ring = value && !tokens.glass
+                ? List.filled(2, scheme.primary.withValues(alpha: dark ? .55 : .42))
+                : null;
+            return Container(
+              foregroundDecoration: focused
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(radius),
+                      border: Border.all(color: scheme.primary, width: 2),
+                    )
+                  : null,
+              child: TweenAnimationBuilder<Color?>(
+                duration: Motion.of(context, Motion.quick),
+                tween: ColorTween(end: value ? activeFill : baseFill),
+                builder: (context, color, child) => RaisedSurface(
+                  width: size,
+                  height: size,
+                  radius: Radii.control,
+                  lift: hovered && enabled ? .8 : .45,
+                  fill: color == null ? null : List.filled(2, color),
+                  ring: ring,
+                  child: child,
+                ),
+                child: content,
+              ),
+            );
+          },
         ),
       ),
     );

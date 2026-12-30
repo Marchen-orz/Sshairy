@@ -90,18 +90,18 @@ class _MenuList<T> extends StatelessWidget {
     final scheme = theme.colorScheme;
     final checks = items.any((e) => e is AppMenuItem<T> && e.checked != null);
     final icons = items.any((e) => e is AppMenuItem<T> && (e.icon != null || e.glyph != null));
-    final first = items.indexWhere((e) => e is AppMenuItem<T> && e.enabled);
     return ConstrainedBox(
       constraints: BoxConstraints(minWidth: minWidth, maxWidth: 320),
       child: PopupSurface(
         padding: const EdgeInsets.symmetric(vertical: Space.xs),
         child: PopupKeys(
+          autofocus: true,
           child: SingleChildScrollView(
             child: IntrinsicWidth(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final (i, entry) in items.indexed)
+                  for (final entry in items)
                     switch (entry) {
                       AppMenuDivider() => Padding(
                         padding: const EdgeInsets.symmetric(vertical: Space.xs),
@@ -110,7 +110,6 @@ class _MenuList<T> extends StatelessWidget {
                       AppMenuItem(:final value, :final icon, :final glyph, :final enabled, :final checked) => Opacity(
                         opacity: enabled ? 1 : .4,
                         child: PopupRow(
-                          autofocus: i == first,
                           selected: checked == true && StyleTokens.of(context).layered,
                           onTap: enabled ? () => Navigator.pop(context, (value,)) : null,
                           child: Row(
@@ -211,7 +210,7 @@ class AppMenuButton<T> extends StatelessWidget {
       final button = Material(
         type: MaterialType.transparency,
         child: InkWell(
-          borderRadius: BorderRadius.circular(Radii.control),
+          borderRadius: BorderRadius.circular(StyleTokens.of(context).glass ? Radii.pill : Radii.control),
           onTap: enabled ? () => _open(context) : null,
           child: child,
         ),

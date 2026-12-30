@@ -589,11 +589,13 @@ class _FolderSyncPanelState extends ConsumerState<FolderSyncPanel> {
             Expanded(
               child: Row(
                 children: [
-                  _iconButton(
-                    const ValueKey('sync-recompare'),
-                    l.folderSyncCompare,
-                    AppIcons.refresh,
-                    ready && !_busy ? () => unawaited(_compareNow()) : null,
+                  RaisedControl(
+                    child: _iconButton(
+                      const ValueKey('sync-recompare'),
+                      l.folderSyncCompare,
+                      AppIcons.refresh,
+                      ready && !_busy ? () => unawaited(_compareNow()) : null,
+                    ),
                   ),
                   const SizedBox(width: Space.sm),
                   toggle(_Show.leftOnly, '→', l.folderSyncShowLeftOnly),
@@ -636,7 +638,14 @@ class _FolderSyncPanelState extends ConsumerState<FolderSyncPanel> {
               child: _favoritesMenu(l, favorites, ready),
             ),
             const SizedBox(width: Space.xs),
-            _iconButton(const ValueKey('sync-close'), l.close, AppIcons.close, _running ? null : widget.onClose),
+            RaisedControl(
+              child: _iconButton(
+                const ValueKey('sync-close'),
+                l.close,
+                AppIcons.close,
+                _running ? null : widget.onClose,
+              ),
+            ),
           ],
         ),
       ),
