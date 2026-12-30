@@ -4,7 +4,7 @@
 
 [官网](https://sshairy.marchen.top/zh/) · [使用场景](#使用场景) · [功能](#功能) · [Airy](#airy) · [手机互联](#手机互联) · [主题](#主题) · [性能](#性能) · [初衷](#初衷) · [获取](#获取) · [English](README.md)
 
-![预览版](https://img.shields.io/badge/preview-0.5.4-2E6EF7?style=flat-square&labelColor=1F3A5F)
+![预览版](https://img.shields.io/badge/preview-0.6.0-2E6EF7?style=flat-square&labelColor=1F3A5F)
 ![平台](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS%20%7C%20HarmonyOS%20%28experimental%29-2E6EF7?style=flat-square&labelColor=1F3A5F)
 [![Flutter](https://img.shields.io/badge/Flutter-native-5AB6FF?style=flat-square&labelColor=1F3A5F)](https://flutter.dev)
 ![AI](https://img.shields.io/badge/AI-Airy-3CC9A7?style=flat-square&labelColor=1F3A5F)
@@ -61,7 +61,7 @@
 <table>
 <tr><td><b>连接</b></td><td>主机分组、标签、置顶与搜索；支持密码与密钥认证、内置 Ed25519 密钥生成，支持跳板机与代理</td></tr>
 <tr><td><b>终端</b></td><td>多标签页、拖拽分屏、本地 Shell、终端搜索、断线重连与布局恢复</td></tr>
-<tr><td><b>文件</b></td><td>双栏 SFTP、内置浮动文本编辑器、传输队列、单文件断点续传、冲突处理及外部编辑器联动</td></tr>
+<tr><td><b>文件</b></td><td>双栏 SFTP、双向目录同步、内置浮动文本编辑器、传输队列、单文件断点续传、冲突处理及外部编辑器联动</td></tr>
 <tr><td><b>监控</b></td><td>通过 SSH 实时查看 CPU、内存、磁盘与进程，服务端无需安装任何组件</td></tr>
 <tr><td><b>工具</b></td><td>本地、远程、动态端口转发；命令片段、1,453 套 Shell 命令补全规则与 AI 灰字补全</td></tr>
 <tr><td><b>同步</b></td><td>电脑与手机端均支持端到端加密的 WebDAV 多端同步（坚果云、Nextcloud、群晖等，支持按类同步、三方合并与历史版本回滚，可同目录互通或分目录隔离）；手机端也支持通过电脑互联同步</td></tr>

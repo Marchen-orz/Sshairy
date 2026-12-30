@@ -1,41 +1,34 @@
-# Sshairy 0.5.4
+# Sshairy 0.6.0
 
 <!-- zh -->
-文件面板可以直接预览图片、Markdown 和大文件，也支持拖动移动文件。命令片段可以分组管理，目录书签可以取别名。
+新增目录同步，可以对比并同步本机与服务器、或两台服务器上的文件夹。命令片段支持剪贴板、日期和时间变量，粘贴或运行前可以直接修改内容。
 
-## 文件预览与编辑
+## 目录同步
 
-- 在文件列表选中文件后按空格预览，再按一次关闭。支持图片、Markdown、超过 2 MiB 的文本，以及带颜色的日志（`96bb9e2`、`62f6a97`、`3130324`）。
-- Markdown 打开时先显示排版效果，点编辑进入源码（`d98bc9f`）。
-- 内置编辑器的上限从 512 KiB 提高到 2 MiB，桌面端编辑长文件时输入不再卡顿（`96bb9e2`、`62f6a97`）。
-- 在传输面板双击已下载的文件即可打开，图片和文本优先用内置窗口（`03c04b1`、`57de9e6`）。
-
-## 文件管理
-
-- 可以把文件拖到子文件夹、路径栏或目录树中移动（`c5bd2ed`）。
-- 拖动移动或复制前会先确认，可勾选「不再显示」，也可在设置中重新打开（`2af25d1`、`b085b4e`）。
-- 拖动表头分界可调整列宽，双击恢复默认，重启后保留（`d98bc9f`）。
-- 目录书签可以设置别名，收藏目录时可直接填写（`f87a95d`、`5440cea`、`501bfad`）。
+- 在 SFTP 页面对比并同步两个文件夹，支持双向和单向，两侧可以是本机或任意服务器（`a72eb1c`）。
+- 双栏时，把指针停在分界线上会出现同步按钮；单栏时，按钮在工具栏的「更多」之前（`e3567bd`、`a27bb12`）。
+- 可按大小与时间或仅按大小对比，再逐项选择复制方向、跳过或删除。双向同步的冲突默认跳过，可统一选用一侧（`a72eb1c`、`08d525b`）。
+- 单向同步默认删除目标侧多出的文件，双向同步只删除你选中的项。删除无法恢复，开始前会显示数量并请你确认（`08d525b`）。
+- 可以排除文件夹和文件类型，默认排除 `.git`、`node_modules` 等。常用的同步目录可以收藏（`a72eb1c`）。
 
 ## 命令片段
 
-- 片段按分组以树状显示，支持多级分组、全部展开或折叠，也可切回扁平列表（`6ef63ee`、`ffa8e12`）。
-- 可以新建子分组和解散分组，解散后其中的片段会上移一级（`3c75798`）。
+- 片段中可以使用 `${{clipboard}}`、`${{date}}`、`${{time}}`，插入或运行时会换成剪贴板内容、当前日期和时间。编辑时点击标签即可插入（`c7ac2cd`、`6dea6a9`、`7d80192`）。
+- 新增「默认折叠片段目录」设置，桌面端和手机端都可使用（`69cdbb1`、`72d6899`）。
 
-## 主机与手机端
+## 终端
 
-- 填写密钥文件的位置可以直接粘贴私钥内容，会自动识别是路径还是私钥（`217d420`、`eadbd10`）。
-- 手机端的编辑窗口改为居中显示，不再被键盘遮挡（`1215692`）。
-- 触屏上长按拖动时，终端文字按字符选择，不再按单词（`9edb31a`）。
+- 粘贴或运行前的确认窗口中，点击文字即可修改内容（`b7660a6`、`8507ab1`、`1a90a95`）。
+- 从多行输入框发送时不再重复确认，含有隐藏控制字符时除外（`1a90a95`）。
 
 ## 修复
 
-- 修复部分服务器上文件面板无法跟随终端目录的问题（`8dae892`，#22）。
-- 移动、删除、重命名等操作进行中切换目录，不会再误操作其他目录的同名文件（`2af25d1`、`b085b4e`）。
-- 点击主机列表空白处可清除选中（`aecbabd`）。
-- 使用私钥登录时，不再显示多余的主机密码输入框（`3a48b96`）。
+- 用空格预览纯文本后，可以再按空格关闭（`be0f16f`）。
+- SFTP 页面的路径栏现在会显示悬停效果（`be0f16f`）。
+- 打开菜单和下拉框时，不会再有一行看起来像已选中（`fed37ce`）。
+- 积云和凝露风格下，工具栏按钮的外观保持一致（`fed37ce`）。
 
-感谢 [devil233-ui](https://github.com/devil233-ui) 贡献片段分组、拖动移动、文件预览和书签别名（#23、#24、#25、#26、#27）。
+感谢 [devil233-ui](https://github.com/devil233-ui) 贡献片段变量、可修改的确认窗口和默认折叠设置（#28、#29、#30）。
 
 ## 下载
 
@@ -46,45 +39,38 @@
 - iOS 提供未签名 IPA，需要自行签名后安装
 - HarmonyOS 提供未签名 ARM64 HAP，需要自行签名后安装
 
-[查看自 v0.5.1 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.5.1...v0.5.4)
+[查看自 v0.5.4 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.5.4...v0.6.0)
 <!-- /zh -->
 
 <!-- en -->
-Preview images, Markdown and large files right in the file panel, and move files by dragging them. Snippets can be organized into groups, and folder bookmarks can have aliases.
+Compare and sync folders between your computer and a server, or between two servers. Snippets can use the clipboard, date and time, and you can edit text before it is pasted or run.
 
-## File preview and editing
+## Folder sync
 
-- Select a file and press Space to preview it, then Space again to close. Works with images, Markdown, text over 2 MiB, and colored logs (`96bb9e2`, `62f6a97`, `3130324`).
-- Markdown opens rendered. Choose Edit for the source (`d98bc9f`).
-- The built-in editor now takes files up to 2 MiB instead of 512 KiB, and typing in long files no longer lags on desktop (`96bb9e2`, `62f6a97`).
-- Double-click a finished download in the transfers panel to open it. Images and text use the built-in windows first (`03c04b1`, `57de9e6`).
-
-## File management
-
-- Drag files onto a subfolder, the path bar or the directory tree to move them (`c5bd2ed`).
-- Dragging to move or copy asks first. Check "Don't show again" to skip it, or turn it back on in Settings (`2af25d1`, `b085b4e`).
-- Drag a header border to resize a column, or double-click it for the default width. Widths are kept across restarts (`d98bc9f`).
-- Folder bookmarks can have an alias, which you can enter when adding the bookmark (`f87a95d`, `5440cea`, `501bfad`).
+- Compare and sync two folders on the SFTP page, two-way or one-way. Either side can be this computer or any server (`a72eb1c`).
+- With two panes, rest the pointer on the divider to show the sync button. With one pane, it sits before the More menu in the toolbar (`e3567bd`, `a27bb12`).
+- Compare by size and time or by size only, then choose to copy either way, skip or delete each item. Two-way sync skips conflicts by default, and you can settle them all in favor of one side (`a72eb1c`, `08d525b`).
+- One-way sync deletes extra files on the target by default. Two-way sync deletes only what you choose. Deleted files cannot be recovered, so you see the count and confirm first (`08d525b`).
+- Exclude folders and file types. `.git`, `node_modules` and similar folders are excluded by default. Save the folder pairs you use often as favorites (`a72eb1c`).
 
 ## Snippets
 
-- Snippets appear in a tree of groups with multiple levels. Expand or collapse them all, or switch back to a flat list (`6ef63ee`, `ffa8e12`).
-- Create subgroups or dissolve a group, which moves its snippets up one level (`3c75798`).
+- Use `${{clipboard}}`, `${{date}}` and `${{time}}` in a snippet to fill in the clipboard text, current date or time when it is inserted or run. Click a badge in the editor to add one (`c7ac2cd`, `6dea6a9`, `7d80192`).
+- A new setting keeps snippet folders collapsed by default, on desktop and phones (`69cdbb1`, `72d6899`).
 
-## Hosts and phones
+## Terminal
 
-- Paste a private key where a key file is asked for. The field tells a key from a path by itself (`217d420`, `eadbd10`).
-- Edit windows on phones are centered and stay above the keyboard (`1215692`).
-- Touch and hold, then drag, to select terminal text by character instead of by word (`9edb31a`).
+- Click the text in the paste or run confirmation to edit it before sending (`b7660a6`, `8507ab1`, `1a90a95`).
+- Sending from the multiline composer no longer asks again, unless the text has hidden control characters (`1a90a95`).
 
 ## Fixes
 
-- Fixed the file panel not following the terminal directory on some servers (`8dae892`, #22).
-- Changing folders while a move, delete or rename is in progress no longer affects files with the same name elsewhere (`2af25d1`, `b085b4e`).
-- Click blank space in the host list to clear the selection (`aecbabd`).
-- The host password field is hidden when signing in with a private key (`3a48b96`).
+- Press Space again to close a plain text preview opened with Space (`be0f16f`).
+- The path bar on the SFTP page now shows its hover effect (`be0f16f`).
+- Menus and drop-downs no longer open with a row that looks selected (`fed37ce`).
+- Toolbar buttons look consistent in the Cumulus and Dew styles (`fed37ce`).
 
-Thanks to [devil233-ui](https://github.com/devil233-ui) for snippet groups, drag to move, file previews and bookmark aliases (#23, #24, #25, #26, #27).
+Thanks to [devil233-ui](https://github.com/devil233-ui) for snippet variables, the editable confirmation and the collapse setting (#28, #29, #30).
 
 ## Downloads
 
@@ -95,5 +81,5 @@ Thanks to [devil233-ui](https://github.com/devil233-ui) for snippet groups, drag
 - iOS has an unsigned IPA that you sign yourself before installing
 - HarmonyOS has an unsigned ARM64 HAP that you sign yourself before installing
 
-[View all commits since v0.5.1](https://github.com/Marchen-orz/sshairy/compare/v0.5.1...v0.5.4)
+[View all commits since v0.5.4](https://github.com/Marchen-orz/sshairy/compare/v0.5.4...v0.6.0)
 <!-- /en -->

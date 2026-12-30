@@ -4,7 +4,7 @@
 
 [Website](https://sshairy.marchen.top/) · [Use cases](#use-cases) · [Features](#features) · [Airy](#airy) · [Device Link](#device-link) · [Themes](#themes) · [Performance](#performance) · [Why](#why) · [Get Sshairy](#get-sshairy) · [中文](README.zh.md)
 
-![Preview](https://img.shields.io/badge/preview-0.5.4-2E6EF7?style=flat-square&labelColor=1F3A5F)
+![Preview](https://img.shields.io/badge/preview-0.6.0-2E6EF7?style=flat-square&labelColor=1F3A5F)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS%20%7C%20HarmonyOS%20%28experimental%29-2E6EF7?style=flat-square&labelColor=1F3A5F)
 [![Flutter](https://img.shields.io/badge/Flutter-native-5AB6FF?style=flat-square&labelColor=1F3A5F)](https://flutter.dev)
 ![AI](https://img.shields.io/badge/AI-Airy-3CC9A7?style=flat-square&labelColor=1F3A5F)
@@ -51,7 +51,7 @@ Away from your desk, your phone mirrors the desktop terminal. When Airy asks to 
 <table>
 <tr><td><b>Connect</b></td><td>Hosts in groups with tags, pins and search. Password and key authentication, Ed25519 key generation, jump hosts and proxies.</td></tr>
 <tr><td><b>Work</b></td><td>Tabbed terminals, draggable splits, local shells, search, reconnect and restored layouts.</td></tr>
-<tr><td><b>Move files</b></td><td>Dual-pane SFTP, transfer queues, resumable file transfers, conflict handling and external editing.</td></tr>
+<tr><td><b>Move files</b></td><td>Dual-pane SFTP, two-way folder sync, transfer queues, resumable file transfers, conflict handling and external editing.</td></tr>
 <tr><td><b>Keep watch</b></td><td>CPU, memory, disk and process monitoring over SSH, with nothing to install on the server.</td></tr>
 <tr><td><b>Reach further</b></td><td>Local, remote and dynamic port forwarding. Saved snippets, 1,453 shell completion specs and AI ghost text.</td></tr>
 <tr><td><b>Stay in control</b></td><td>Modern native interface with fluid tabs, splits and panels. Host-key verification, OS-backed credential storage, English and Chinese interfaces, customizable shortcuts.</td></tr>
@@ -149,7 +149,7 @@ Download builds on [GitHub Releases](https://github.com/Marchen-orz/sshairy/rele
 
 | Platform | Download |
 |---|---|
-| Windows x64 | `setup.exe` for the current user or `portable.exe` to run without installing |
+| Windows (x64 / ARM64) | `setup.exe` for the current user or `portable.exe` to run without installing |
 | macOS (Apple silicon and Intel) | Universal DMG or ZIP, early build |
 | Linux x64 | AppImage or `.deb`, early build |
 | Android 8.0+ | Preview APKs for `arm64-v8a`, `armeabi-v7a`, and `x86_64` |
