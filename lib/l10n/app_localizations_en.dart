@@ -2195,15 +2195,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sshConfigPattern => 'Host pattern provides defaults only';
 
   @override
-  String get sshConfigIncludeOutside =>
-      'Include is outside the selected folder';
+  String get sshConfigIncludeUnsupported =>
+      'This Include path is not supported';
 
   @override
   String get sshConfigIncludeLimit =>
       'Include file, depth or size limit reached';
 
   @override
-  String get sshConfigIncludeMissing => 'Included file could not be read';
+  String get sshConfigIncludeMissing => 'Included file not found';
 
   @override
   String get sshConfigIncludeCycle => 'Include cycle';

@@ -11,102 +11,108 @@ class SshConfigFile {
   final SshConfigInput input;
 }
 
-/// Expands only relative Includes inside the selected config's directory tree. No commands or key files are read.
-Future<SshConfigFile> readSshConfig(String path) async {
-  final home = Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'] ?? '';
+/// Expands Includes in place, within the limits of docs/HOST_IMPORT.md. No commands or key files are read.
+Future<SshConfigFile> readSshConfig(String path, {String? homeDirectory}) async {
+  final home = homeDirectory ?? Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'] ?? '';
   final username = Platform.environment['USERNAME'] ?? Platform.environment['USER'] ?? '';
   final lines = <SshConfigLine>[];
   final issues = <SshConfigIssue>[];
   var complete = true, files = 0, bytes = 0;
   final stack = <String>{};
-  late Directory root;
+  final selected = File(path).absolute;
+  final root = selected.parent.path;
 
-  String canonical(String path) => Platform.isWindows ? path.toLowerCase() : path;
+  String slashes(String path) => Platform.isWindows ? path.replaceAll(r'\', '/') : path;
+  String canonical(String path) => Platform.isWindows ? slashes(path).toLowerCase() : path;
   String display(String path) {
-    final relative = File(path).absolute.uri.path.substring(root.absolute.uri.path.length);
-    return Uri.decodeComponent(relative);
+    for (final (base, prefix) in [(root, ''), if (home.isNotEmpty) (home, '~/')]) {
+      if (!canonical(path).startsWith('${canonical(base)}/')) continue;
+      return '$prefix${slashes(path).substring(base.length + 1)}';
+    }
+    return slashes(path);
   }
 
+  void report(SshConfigIssueKind kind, String file, int line) =>
+      issues.add(SshConfigIssue(kind, file, line, 'include'));
+
+  /// Something that exists was left out, so no host here can be trusted to have its full route.
   void problem(SshConfigIssueKind kind, String file, int line) {
     complete = false;
-    issues.add(SshConfigIssue(kind, file, line, 'include'));
-  }
-
-  bool inside(String path) {
-    final base = canonical(root.absolute.path);
-    final candidate = canonical(File(path).absolute.path);
-    return candidate.startsWith('$base${Platform.pathSeparator}');
+    report(kind, file, line);
   }
 
   Future<List<File>> expand(String pattern, String source, int line) async {
-    final normalized = pattern.replaceAll(r'\', '/');
-    final parts = normalized.split('/');
-    if (normalized.startsWith('/') ||
-        normalized.startsWith('~') ||
-        normalized.contains('**') ||
-        normalized.contains(r'$') ||
-        normalized.contains('%') ||
-        normalized.contains(':') ||
-        parts.any((p) => p == '..' || p.isEmpty)) {
-      problem(SshConfigIssueKind.includeOutside, source, line);
+    var rest = slashes(pattern);
+    var base = root;
+    if (rest.startsWith('~/') && home.isNotEmpty) {
+      base = home;
+      rest = rest.substring(2);
+    } else if (Platform.isWindows && RegExp('^[a-zA-Z]:/').hasMatch(rest)) {
+      base = rest.substring(0, 2);
+      rest = rest.substring(3);
+    } else if (!Platform.isWindows && rest.startsWith('/')) {
+      base = '';
+      rest = rest.substring(1);
+    }
+    if (rest.startsWith('/') ||
+        rest.startsWith('~') ||
+        rest.contains('**') ||
+        rest.contains(RegExp(r'[$%\[]')) ||
+        (Platform.isWindows && rest.contains(':'))) {
+      problem(SshConfigIssueKind.includeUnsupported, source, line);
       return [];
     }
-    var directories = [root];
-    final found = <File>[];
-    for (var i = 0; i < parts.length; i++) {
-      if (parts[i] == '.') continue;
-      final last = i == parts.length - 1;
-      final next = <Directory>[];
-      for (final directory in directories) {
-        List<FileSystemEntity> entries;
+    final before = issues.length;
+    var paths = [base];
+    for (final part in rest.split('/')) {
+      if (part.isEmpty || part == '.') continue;
+      if (!part.contains(RegExp('[*?]'))) {
+        // Joined, not looked up in a listing: a parent such as /home may be passable without being listable.
+        paths = [for (final path in paths) '$path/$part'];
+        continue;
+      }
+      final next = <String>[];
+      for (final path in paths) {
+        final directory = Directory('$path/');
+        if (!await directory.exists()) continue;
         try {
-          entries = await directory.list(followLinks: false).toList();
+          await for (final entry in directory.list(followLinks: false)) {
+            final name = entry.uri.pathSegments.lastWhere((p) => p.isNotEmpty);
+            if (name.startsWith('.') && !part.startsWith('.')) continue;
+            if (sshConfigPatternMatches(part, name)) next.add('$path/$name');
+          }
         } on FileSystemException {
-          problem(SshConfigIssueKind.includeMissing, source, line);
-          continue;
+          problem(SshConfigIssueKind.unreadable, source, line);
         }
-        entries.sort((a, b) => a.path.compareTo(b.path));
-        for (final entry in entries) {
-          final name = entry.uri.pathSegments.where((p) => p.isNotEmpty).last;
-          if (!sshConfigPatternMatches(parts[i], name)) continue;
-          try {
-            final resolved = await File(entry.path).resolveSymbolicLinks();
-            if (!inside(resolved)) {
-              problem(SshConfigIssueKind.includeOutside, source, line);
-              continue;
-            }
-            final type = await FileSystemEntity.type(resolved);
-            if (last && type == FileSystemEntityType.file) found.add(File(resolved));
-            if (!last && type == FileSystemEntityType.directory) next.add(Directory(resolved));
-          } on FileSystemException {
-            problem(SshConfigIssueKind.includeMissing, source, line);
-          }
-          if (found.length + next.length > sshConfigMaxFiles) {
-            problem(SshConfigIssueKind.includeLimit, source, line);
-            return [];
-          }
+        if (next.length > sshConfigMaxFiles) {
+          problem(SshConfigIssueKind.includeLimit, source, line);
+          return [];
         }
       }
-      directories = next;
+      paths = next..sort();
     }
+    final found = [
+      for (final path in paths)
+        if (await FileSystemEntity.type(path) == FileSystemEntityType.file) File(path),
+    ];
+    // OpenSSH skips an Include that matches nothing, so this alone does not make the config incomplete.
+    if (found.isEmpty && issues.length == before) report(SshConfigIssueKind.includeMissing, source, line);
     return found;
   }
 
-  Future<void> read(File file, int depth, String source, int line) async {
+  Future<void> read(File file, int depth, String source, int line, SshConfigLine outer) async {
     if (depth > sshConfigMaxIncludeDepth || ++files > sshConfigMaxFiles) {
       problem(SshConfigIssueKind.includeLimit, source, line);
       return;
     }
-    final identity = canonical(file.path);
-    if (!stack.add(identity)) {
-      problem(SshConfigIssueKind.includeCycle, source, line);
-      return;
-    }
+    String? identity;
     try {
-      if (!inside(await file.resolveSymbolicLinks())) {
-        problem(SshConfigIssueKind.includeOutside, source, line);
+      final resolved = canonical(await file.resolveSymbolicLinks());
+      if (stack.contains(resolved)) {
+        problem(SshConfigIssueKind.includeCycle, source, line);
         return;
       }
+      stack.add(identity = resolved);
       final contents = BytesBuilder(copy: false);
       await for (final chunk in file.openRead()) {
         bytes += chunk.length;
@@ -119,6 +125,7 @@ Future<SshConfigFile> readSshConfig(String path) async {
       final text = utf8.decode(contents.takeBytes());
       final name = display(file.path);
       final raw = const LineSplitter().convert(text);
+      var scope = outer;
       for (var i = 0; i < raw.length; i++) {
         SshConfigDirective? directive;
         try {
@@ -127,22 +134,22 @@ Future<SshConfigFile> readSshConfig(String path) async {
           lines.add(SshConfigLine(name, i + 1, raw[i]));
           continue;
         }
+        if (directive?.keyword case 'host' || 'match') {
+          scope = SshConfigLine(name, i + 1, raw[i], resumed: true);
+        }
         if (directive?.keyword != 'include') {
           lines.add(SshConfigLine(name, i + 1, raw[i]));
           continue;
         }
         for (final pattern in directive!.arguments) {
-          final matches = await expand(pattern, name, i + 1);
-          if (matches.isEmpty) {
-            problem(SshConfigIssueKind.includeMissing, name, i + 1);
-          }
-          for (final included in matches) {
-            await read(included, depth + 1, name, i + 1);
+          for (final included in await expand(pattern, name, i + 1)) {
+            await read(included, depth + 1, name, i + 1, scope);
+            lines.add(scope);
           }
         }
       }
     } on FileSystemException {
-      problem(SshConfigIssueKind.includeMissing, source, line);
+      problem(SshConfigIssueKind.unreadable, source, line);
     } on FormatException {
       problem(SshConfigIssueKind.malformed, source, line);
     } finally {
@@ -150,19 +157,7 @@ Future<SshConfigFile> readSshConfig(String path) async {
     }
   }
 
-  final selected = File(path);
-  try {
-    final actual = File(await selected.resolveSymbolicLinks());
-    root = actual.parent.absolute;
-    await read(actual, 0, actual.uri.pathSegments.last, 0);
-  } on FileSystemException {
-    complete = false;
-    issues.add(const SshConfigIssue(SshConfigIssueKind.includeMissing, 'config', 0));
-  }
-  return SshConfigFile(
-    selected.uri.pathSegments.last,
-    SshConfigInput(lines, issues: issues, complete: complete),
-    home,
-    username,
-  );
+  final name = display(selected.path);
+  await read(selected, 0, name, 0, SshConfigLine(name, 0, 'Host *', resumed: true));
+  return SshConfigFile(name, SshConfigInput(lines, issues: issues, complete: complete), home, username);
 }

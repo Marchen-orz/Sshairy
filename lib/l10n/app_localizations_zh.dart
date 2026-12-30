@@ -2100,13 +2100,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sshConfigPattern => '主机模式仅用于默认值';
 
   @override
-  String get sshConfigIncludeOutside => 'Include 超出所选目录';
+  String get sshConfigIncludeUnsupported => '不支持此 Include 路径';
 
   @override
   String get sshConfigIncludeLimit => 'Include 文件数、深度或大小超限';
 
   @override
-  String get sshConfigIncludeMissing => '无法读取 Include 文件';
+  String get sshConfigIncludeMissing => '未找到 Include 文件';
 
   @override
   String get sshConfigIncludeCycle => 'Include 循环';

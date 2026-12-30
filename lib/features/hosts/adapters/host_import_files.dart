@@ -194,7 +194,7 @@ class HostImportFiles {
       SshConfig(const [], [SshConfigIssue(SshConfigIssueKind.unreadable, name, 0)], complete: false);
 
   Future<SshConfig> _openssh(String path) async {
-    final file = await readSshConfig(path);
+    final file = await readSshConfig(path, homeDirectory: _home);
     return parseSshConfig(file.input, defaultUser: file.username, home: file.home);
   }
 

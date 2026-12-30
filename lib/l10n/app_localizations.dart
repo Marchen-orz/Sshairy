@@ -3980,11 +3980,11 @@ abstract class AppLocalizations {
   /// **'Host pattern provides defaults only'**
   String get sshConfigPattern;
 
-  /// No description provided for @sshConfigIncludeOutside.
+  /// No description provided for @sshConfigIncludeUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'Include is outside the selected folder'**
-  String get sshConfigIncludeOutside;
+  /// **'This Include path is not supported'**
+  String get sshConfigIncludeUnsupported;
 
   /// No description provided for @sshConfigIncludeLimit.
   ///
@@ -3995,7 +3995,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshConfigIncludeMissing.
   ///
   /// In en, this message translates to:
-  /// **'Included file could not be read'**
+  /// **'Included file not found'**
   String get sshConfigIncludeMissing;
 
   /// No description provided for @sshConfigIncludeCycle.

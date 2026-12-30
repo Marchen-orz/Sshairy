@@ -9,7 +9,7 @@ enum SshConfigIssueKind {
   unsupported,
   match,
   pattern,
-  includeOutside,
+  includeUnsupported,
   includeLimit,
   includeMissing,
   includeCycle,
@@ -30,10 +30,13 @@ enum SshConfigIssueKind {
 }
 
 class SshConfigLine {
-  const SshConfigLine(this.file, this.number, this.text);
+  const SshConfigLine(this.file, this.number, this.text, {this.resumed = false});
 
   final String file, text;
   final int number;
+
+  /// Repeats the Host or Match line that applies again once an Include ends; it declares nothing new.
+  final bool resumed;
 }
 
 class SshConfigIssue {
@@ -214,6 +217,7 @@ SshConfig parseSshConfig(SshConfigInput input, {required String defaultUser, req
       inMatch = false;
       block = _Block(args);
       blocks.add(block);
+      if (line.resumed) continue;
       for (final alias in args) {
         if (alias.startsWith('!') || alias.contains('*') || alias.contains('?')) {
           issues.add(issue(SshConfigIssueKind.pattern));
@@ -230,7 +234,7 @@ SshConfig parseSshConfig(SshConfigInput input, {required String defaultUser, req
     }
     if (key == 'match') {
       inMatch = true;
-      issues.add(issue(SshConfigIssueKind.match));
+      if (!line.resumed) issues.add(issue(SshConfigIssueKind.match));
       continue;
     }
     if (inMatch) continue;
