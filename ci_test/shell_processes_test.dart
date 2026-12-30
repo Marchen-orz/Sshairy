@@ -178,14 +178,13 @@ void main() {
         ]) {
           process(200, '-bash', parent: 100, tty: 34816, foreground: foreground);
           // cwd is stored as text, since Windows cannot create symlinks.
-          final command = processDirectoryQuery(200)
-              .replaceFirst('cd /proc/200', r'readlink() { cat "$1"; }; cd ./200');
+          final command = processDirectoryQuery(200).replaceFirst('cd /proc', r'readlink() { cat "$1"; }; cd .');
           final result = await Process.run(shell, ['-c', command], workingDirectory: proc.path);
-          expect(result.exitCode, anyOf(0, 1), reason: '${result.stderr}');
-          expect(parseDirectoryQuery(result.stdout as String), expected, reason: 'foreground $foreground');
+          expect(result.exitCode, 0, reason: '${result.stderr}');
+          expect(parseDirectoryQuery(result.stdout as String).path, expected, reason: 'foreground $foreground');
         }
         process(200, 'bash', parent: 100, foreground: 200);
-        final command = processDirectoryQuery(200).replaceFirst('cd /proc/200', r'readlink() { cat "$1"; }; cd ./200');
+        final command = processDirectoryQuery(200).replaceFirst('cd /proc', r'readlink() { cat "$1"; }; cd .');
         final result = await Process.run(shell, ['-c', command], workingDirectory: proc.path);
         expect(result.stdout, isEmpty, reason: 'a process without a terminal is not a login shell');
       }, skip: missing);

@@ -91,7 +91,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
   Timer? _aiTimer;
   CancellationToken? _aiCompletionCancel;
   TerminalAiContext? _aiCompletionContext;
-  (bool, bool, bool, (bool, bool)?, bool)? _aiPresentation;
+  (bool, bool, bool, (bool, bool)?, bool, String?)? _aiPresentation;
   String? _aiCandidate;
 
   /// The ghost came from local history rather than the model; it needs no AI permission and counts no acceptance.
@@ -810,7 +810,9 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
               ),
             if (widget.visible)
               Positioned.fill(
-                child: LayoutBuilder(builder: (context, box) => Stack(children: [_ghostText(), _inlineAiBadge(box)])),
+                child: LayoutBuilder(
+                  builder: (context, box) => Stack(children: [_ghostText(), _inlineAiNote(box), _inlineAiBadge(box)]),
+                ),
               ),
             if (_searching)
               Positioned(

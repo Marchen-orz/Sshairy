@@ -23,6 +23,9 @@ class _AiTask {
   _PendingCommandResult? pending;
   var auto = false, thinking = false, awaiting = false, submitted = false;
 
+  /// The current note inside screen or tmux, which own every line of the terminal, so it floats beside the cursor.
+  String? note;
+
   /// The last note shown, remembered for follow-ups; [streamed] is how much of the current note is on screen.
   String? reply;
   var streamed = '';
@@ -43,6 +46,7 @@ class _AiTask {
     if (!awaiting) return;
     awaiting = false;
     submitted = true;
+    note = null;
     pending = result;
     wake();
   }
@@ -53,10 +57,11 @@ class _AiHandoff {
   _AiHandoff(_AiTask task, this.sequence, this.generation)
     : instruction = task.instruction,
       executed = List.unmodifiable(task.executed),
-      reply = task.reply;
+      reply = task.reply,
+      note = task.note;
   final String instruction;
   final List<String> executed;
-  final String? reply;
+  final String? reply, note;
   final int sequence, generation;
   bool get useful => executed.isNotEmpty || (reply?.isNotEmpty ?? false);
 }
@@ -76,14 +81,25 @@ extension _TerminalAiTask on TerminalSession {
     unawaited(task.changes?.cancel());
     task.wake();
     if (_closed) return;
-    if (restore) _aiReturnLine(task);
+    if (restore) {
+      _aiReturnLine(task);
+      task.note = null;
+    }
     final handoff = _AiHandoff(task, _inputSequence, _shellGeneration);
-    _lastAiHandoff = handoff.useful ? handoff : null;
+    _lastAiHandoff = handoff.useful || handoff.note != null ? handoff : null;
     _aiTaskChanged();
   }
 
+  /// Stays until the next input once the task ended.
+  String? get _aiNote => _terminal.isUsingAltBuffer ? _aiTaskOrLast?.note : null;
+
+  _AiHandoff? get _aiHandoff => switch (_aiTaskOrLast) {
+    final handoff? when _aiTask != null || handoff.useful => handoff,
+    _ => null,
+  };
+
   /// The running task, or the one that just ended while nothing has been typed since, for handing to Airy.
-  _AiHandoff? get _aiHandoff {
+  _AiHandoff? get _aiTaskOrLast {
     if (_aiTask case final task?) return _AiHandoff(task, _inputSequence, _shellGeneration);
     final last = _lastAiHandoff;
     return last != null && last.sequence == _inputSequence && last.generation == _shellGeneration ? last : null;
@@ -132,6 +148,11 @@ extension _TerminalAiTask on TerminalSession {
   }
 
   void _aiEmit(_AiTask task, String text, {required bool start}) {
+    if (_terminal.isUsingAltBuffer) {
+      task.note = start ? text : '${task.note ?? ''}$text';
+      if (identical(_aiTask, task)) _aiTaskChanged();
+      return;
+    }
     final body = text.replaceAll('\n', '\r\n  ');
     final data = start
         ? '${task.lineOpen ? '\r\n' : '\r\x1b[K'}\x1b[35m✦\x1b[0m ${task.sgr}$body\x1b[0m'

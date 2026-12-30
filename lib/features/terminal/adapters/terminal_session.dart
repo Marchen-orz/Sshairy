@@ -262,6 +262,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
   /// Injects raw input bytes from a paired mobile mirror into this active desktop session.
   void sendRemoteInput(Uint8List bytes) {
     if (_closed || _shellEnded || bytes.isEmpty) return;
+    _noteWindowKey(utf8.decode(bytes, allowMalformed: true));
     if (_shell != null) {
       _shell!.write(bytes);
       if (bytes.length == 1 && bytes.single == 13) _entered();
@@ -286,6 +287,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
       _inputPending = true;
       _historyBrowsing = false;
       _invalidateCommandDraft();
+      _noteWindowKey(utf8.decode(data, allowMalformed: true));
       write(data);
       if (data.contains(0x0d)) _entered();
       if (data.contains(0x0d) || data.contains(0x03) || data.contains(0x04)) _pastedPromptLine = null;
@@ -387,6 +389,11 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
   CancellationToken? _completionCancel;
   var _shellGeneration = 0, _draftRevision = 0, _inputSequence = 0;
   var _semanticSeen = false, _semanticInput = false;
+
+  /// Prompt text the server confirmed as a shell inside screen or tmux, and one it did not.
+  String? _innerPrompt, _innerRefused;
+  Timer? _innerCheck;
+  var _windowKey = false;
   int? _promptRow, _promptColumn;
   BufferLine? _submittedLine, _pastedPromptLine;
   String? _submittedText;
@@ -416,7 +423,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     for (var i = _aiHistory.length - 1; i >= 0; i--) {
       final entry = _aiHistory[i];
       if (entry.generation != _shellGeneration || entry.text != command) continue;
-      return terminalAiEntryFailed(entry, semantic: _semanticSeen);
+      return terminalAiEntryFailed(entry, semantic: _semanticPrompts);
     }
     return false;
   }
@@ -457,7 +464,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
           ? TerminalAiPrompt.unavailable
           : draft == null
           ? TerminalAiPrompt.unknown
-          : _semanticSeen
+          : _semanticPrompts
           ? TerminalAiPrompt.semantic
           : TerminalAiPrompt.recognized,
       draft: draft,
@@ -1164,6 +1171,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     _inputSequence++;
     _inputPending = true;
     _invalidateCommandDraft();
+    _noteWindowKey(data);
     write(utf8.encode(data));
     final submitted = data.contains('\r') && !bracketedPaste;
     if (submitted) _entered();
@@ -1192,6 +1200,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     }
     _finishRecognizedCommandResult();
     _syncCommandDraft();
+    _checkInnerPrompt();
     if (!_viewed && !unread) {
       unread = true;
       notifyListeners();
@@ -1273,10 +1282,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
 
   /// Enter may have run a `cd`: look once the shell has had time, and again for a slow one.
   void _entered() {
-    _directoryRevision++;
-    _cancelDirectoryLookup();
-    _reported = null;
-    _directory.value = null;
+    _forgetDirectory();
     (remotePaths ?? _ownedPaths)?.invalidate();
     if (_directory.followed) _lookSoon(const [Duration(milliseconds: 400), Duration(milliseconds: 1500)]);
     // A local shell has no marker to query, so a listing refresh follows the command once its output has settled.
@@ -1286,6 +1292,14 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
         if (!_closed && !_shellEnded) _listingTicks.value++;
       });
     }
+  }
+
+  void _forgetDirectory() {
+    _directoryRevision++;
+    _cancelDirectoryLookup();
+    _forgetInnerPrompt();
+    _reported = null;
+    _directory.value = null;
   }
 
   void _following(bool on) {
@@ -1336,12 +1350,19 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
   }
 
   /// Reads the exact SSH shell's directory for a local follower or its authorized Link mirror.
-  Future<String?> readSshWorkingDirectory(CancellationToken cancel) async {
+  Future<String?> readSshWorkingDirectory(CancellationToken cancel) async => (await _locate(cancel)).path;
+
+  /// [inner] is the visible prompt when a shell inside screen or tmux is showing it.
+  Future<({String? path, String? inner})> _locate(CancellationToken cancel) async {
+    const nowhere = (path: null, inner: null);
     final lease = _lease, shell = _shell, generation = _shellGeneration, revision = _directoryRevision;
-    if (_closed || _shellEnded || lease == null || shell == null || lease.lost || cancel.isCancelled) return null;
-    String? found;
+    if (_closed || _shellEnded || lease == null || shell == null || lease.lost || cancel.isCancelled) {
+      return nowhere;
+    }
+    final prompt = _visibleInnerPrompt;
+    ShellLocation? found;
     try {
-      found = await _sshDirectory.read(lease, shell, cancel);
+      found = await _sshDirectory.locate(lease, shell, cancel);
     } on Object {
       found = null;
     }
@@ -1351,10 +1372,11 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
         generation != _shellGeneration ||
         revision != _directoryRevision ||
         !identical(_lease, lease)) {
-      return null;
+      return nowhere;
     }
+    final path = found?.at(prompt);
     // A server that refused the marker or has no /proc may still report through OSC 7.
-    return found ?? _reported;
+    return (path: path ?? _reported, inner: path != null && found!.whole ? prompt : null);
   }
 
   Future<String?> _look({bool force = false}) async {
@@ -1366,13 +1388,15 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     if (pending != null) return pending;
     final cancel = _directoryCancel = CancellationToken();
     Future<String?> query() async {
-      final found = await readSshWorkingDirectory(cancel);
-      if (cancel.isCancelled) return null;
+      final asked = _visibleInnerPrompt;
+      final (path: found, :inner) = await _locate(cancel);
+      if (cancel.isCancelled || _closed) return null;
       if (found != null) {
         _directory.value = found;
         // The lookup follows a finished command, so what the panel lists for this shell is stale.
         _listingTicks.value++;
       }
+      _settleInnerPrompt(asked, shell: inner != null);
       return found;
     }
 
@@ -1439,6 +1463,7 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     _stopTimer();
     _cancelLookups();
     _cancelDirectoryLookup();
+    _forgetInnerPrompt();
     _localListing?.cancel();
     _directory.dispose();
     _listingTicks.dispose();

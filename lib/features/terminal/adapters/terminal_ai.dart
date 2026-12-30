@@ -157,6 +157,7 @@ extension _TerminalAiPane on _TerminalPaneState {
       inline && terminalInputIntent(context.draft ?? '') == TerminalInputIntent.naturalLanguage,
       task == null ? null : (task.auto, task.thinking),
       widget.onAskAgent != null && _session._aiHandoff != null,
+      _session._aiNote,
     );
     if (_aiPresentation != presentation) _update(() => _aiPresentation = presentation);
     final ghostEligible = _ghostEligible(context);
@@ -480,6 +481,36 @@ extension _TerminalAiPane on _TerminalPaneState {
         );
       }
       return Positioned(left: left, top: top, width: width, height: size, child: child);
+    },
+  );
+
+  /// Below the line being typed in the upper half, above its badge in the lower one.
+  Widget _inlineAiNote(BoxConstraints box) => ValueListenableBuilder<Rect?>(
+    valueListenable: _completionCursor,
+    builder: (context, cursor, _) {
+      final note = _session._aiNote;
+      if (cursor == null || note == null) return const SizedBox.shrink();
+      final width = min(InlineAiPopupSize.width, max(0.0, box.maxWidth - Space.sm * 2));
+      final below = cursor.bottom < box.maxHeight / 2;
+      const badge = 24.0;
+      return Positioned(
+        left: cursor.left.clamp(Space.sm, max(Space.sm, box.maxWidth - width - Space.sm)),
+        top: below ? cursor.bottom + Space.xs : null,
+        bottom: below ? null : box.maxHeight - cursor.top + badge,
+        width: width,
+        child: IgnorePointer(
+          child: Align(
+            alignment: below ? Alignment.topLeft : Alignment.bottomLeft,
+            heightFactor: 1,
+            child: PopupSurface(
+              key: const ValueKey('terminal-ai-note'),
+              radius: Radii.panel,
+              padding: const EdgeInsets.all(Space.sm),
+              child: Text(note, maxLines: 8, overflow: TextOverflow.ellipsis),
+            ),
+          ),
+        ),
+      );
     },
   );
 

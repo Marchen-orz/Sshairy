@@ -33,6 +33,9 @@ class _HistoryTerminal extends Terminal {
         inputHandler: defaultTargetPlatform == TargetPlatform.macOS ? const _MacCursorInput() : defaultInputHandler,
       );
   var resultMutation = 0, cursorMutation = 0;
+
+  /// Bumped when the visible screen is wiped, by either way of doing so.
+  var clears = 0;
   void Function()? onResultStart;
 
   @override
@@ -172,6 +175,7 @@ class _HistoryTerminal extends Terminal {
   @override
   void eraseDisplayBelow() {
     resultMutation++;
+    if (buffer.cursorX == 0 && buffer.cursorY == 0) clears++;
     super.eraseDisplayBelow();
   }
 
@@ -184,6 +188,7 @@ class _HistoryTerminal extends Terminal {
   @override
   void eraseDisplay() {
     resultMutation++;
+    clears++;
     super.eraseDisplay();
   }
 
@@ -201,7 +206,7 @@ class _HistoryTerminal extends Terminal {
 }
 
 class _PendingCommandResult {
-  _PendingCommandResult(this.entry, this.submitted, this.prefix, this.mutation, this.screenGeneration);
+  _PendingCommandResult(this.entry, this.submitted, this.prefix, this.mutation, this.screenGeneration, {this.inner});
   final TerminalAiHistoryEntry entry;
   final CellAnchor submitted;
   final String prefix;
@@ -209,6 +214,9 @@ class _PendingCommandResult {
   int? cursorMutation;
   CellAnchor? start;
   TerminalAiHistoryBoundary? boundary;
+
+  /// Set inside screen or tmux, which redraw at will: the result is then found by its text, not by [submitted].
+  final _InnerSubmission? inner;
   bool sensitive = false;
   String secretTail = '';
 
@@ -220,6 +228,14 @@ class _PendingCommandResult {
     start?.dispose();
     if (!done.isCompleted) done.complete(result);
   }
+}
+
+/// The submitted line as it stood on screen: [rows] below its first one, ending at [column].
+class _InnerSubmission {
+  _InnerSubmission(this.text, this.rows, this.column, this.size, this.clears);
+  final String text;
+  final int rows, column, clears;
+  final (int, int) size;
 }
 
 extension _TerminalHistoryResults on TerminalSession {
@@ -245,8 +261,22 @@ extension _TerminalHistoryResults on TerminalSession {
 
   void _beginCommandResult(TerminalAiHistoryEntry entry) {
     _discardPendingCommandResult();
-    if (pendingOutputBytes != 0 || _echoedCommand() != entry.text || _terminal.isUsingAltBuffer) return;
+    if (pendingOutputBytes != 0 || _echoedCommand() != entry.text) return;
     final buffer = _terminal.mainBuffer;
+    if (_terminal.isUsingAltBuffer) {
+      final screen = _terminal.buffer, row = screen.absoluteCursorY, start = _promptStartRow()!;
+      final text = _joinPromptRows(start, 0, row, screen.cursorX, allowMultiline: false);
+      if (text == null) return;
+      _pendingCommandResult = _PendingCommandResult(
+        entry,
+        buffer.createAnchorFromCursor(),
+        text,
+        _terminal.resultMutation,
+        buffer.screenClearGeneration,
+        inner: _InnerSubmission(text, row - start, screen.cursorX, (cols, rows), _terminal.clears),
+      );
+      return;
+    }
     final pending = _pendingCommandResult = _PendingCommandResult(
       entry,
       buffer.createAnchorFromCursor(),
@@ -311,7 +341,7 @@ extension _TerminalHistoryResults on TerminalSession {
     // Some shells mark execution before sending a line feed.
     if (arguments.first == 'C') _terminal.onResultStart?.call();
     final pending = _pendingCommandResult;
-    if (pending == null) return;
+    if (pending == null || pending.inner != null) return;
     final boundary = code == '133' ? TerminalAiHistoryBoundary.osc133 : TerminalAiHistoryBoundary.osc633;
     final current = _resultBoundaryCurrent(pending);
     if (!current && arguments.first != 'D') {
@@ -351,13 +381,14 @@ extension _TerminalHistoryResults on TerminalSession {
   void _finishRecognizedCommandResult() {
     final pending = _pendingCommandResult;
     if (pending == null || pending.start != null) return;
+    if (pending.inner case final inner?) return _finishInnerResult(pending, inner);
     // A split redraw may temporarily erase the submitted prefix.
     if (pending.cursorMutation == null && pending.mutation == _terminal.resultMutation) return;
     if (!_resultBoundaryCurrent(pending)) {
       _discardPendingCommandResult();
       return;
     }
-    if (_semanticSeen || _echoedCommand() != '') return;
+    if (_semanticPrompts || _echoedCommand() != '') return;
     final buffer = _terminal.mainBuffer;
     if (buffer.absoluteCursorY <= pending.submitted.y) return;
     if (pending.prefix.length < pending.entry.text.length ||
@@ -369,6 +400,23 @@ extension _TerminalHistoryResults on TerminalSession {
     pending.start = buffer.createAnchor(pending.submitted.x, pending.submitted.y);
     pending.boundary = TerminalAiHistoryBoundary.prompt;
     _finishCommandResult(buffer.absoluteCursorY, 0);
+  }
+
+  /// Takes what stands between the submitted line and the new prompt, or all above it once that line scrolled away.
+  void _finishInnerResult(_PendingCommandResult pending, _InnerSubmission inner) {
+    if (!_terminal.isUsingAltBuffer || inner.size != (cols, rows)) return _discardPendingCommandResult();
+    if (_echoedCommand() != '') return;
+    final buffer = _terminal.buffer, end = _promptStartRow()!;
+    var row = end - inner.rows - 1;
+    while (row >= 0 &&
+        _joinPromptRows(row, 0, row + inner.rows, inner.column, allowMultiline: false)?.trimRight() !=
+            inner.text.trimRight()) {
+      row--;
+    }
+    // Without that line a wiped screen may hold what a full-screen program left behind.
+    if (row < 0 && inner.clears != _terminal.clears) return _discardPendingCommandResult();
+    pending.boundary = TerminalAiHistoryBoundary.prompt;
+    _storeCommandResult(pending, buffer, row < 0 ? 0 : row + inner.rows + 1, end, 0, truncated: row < 0);
   }
 
   void _finishCommandResult(int endRow, int endColumn, {int? exitCode}) {
@@ -383,6 +431,20 @@ extension _TerminalHistoryResults on TerminalSession {
       _discardPendingCommandResult();
       return;
     }
+    final firstRow = start.y + (pending.boundary == TerminalAiHistoryBoundary.prompt ? 1 : 0);
+    _storeCommandResult(pending, buffer, firstRow, endRow, endColumn, exitCode: exitCode);
+  }
+
+  void _storeCommandResult(
+    _PendingCommandResult pending,
+    Buffer buffer,
+    int firstRow,
+    int endRow,
+    int endColumn, {
+    int? exitCode,
+    bool truncated = false,
+  }) {
+    final start = pending.start;
     final index = _aiHistory.indexWhere((entry) => identical(entry, pending.entry));
     if (index < 0) {
       _discardPendingCommandResult();
@@ -395,8 +457,7 @@ extension _TerminalHistoryResults on TerminalSession {
       return;
     }
     final text = StringBuffer();
-    var bytes = 0, truncated = false;
-    final firstRow = start.y + (pending.boundary == TerminalAiHistoryBoundary.prompt ? 1 : 0);
+    var bytes = 0;
     rows:
     for (var row = firstRow; row <= endRow; row++) {
       if (row - firstRow == 200) {
@@ -404,7 +465,7 @@ extension _TerminalHistoryResults on TerminalSession {
         break;
       }
       final line = buffer.lines[row];
-      final from = row == start.y ? start.x : 0;
+      final from = start != null && row == start.y ? start.x : 0;
       var to = row == endRow ? endColumn : line.length;
       while (to > from && (line.getCodePoint(to - 1) == 0 || line.getCodePoint(to - 1) == 32)) {
         to--;

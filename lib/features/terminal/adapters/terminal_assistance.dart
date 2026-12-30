@@ -1,5 +1,10 @@
 part of 'terminal_session.dart';
 
+/// Control keys other than common line editing (Tab, Enter, Backspace, Ctrl+C/L/R/U/W), Esc, Alt keys and mouse reports.
+final _windowKeys = RegExp(
+  r'^(?:[\x00-\x02\x04-\x07\x0b\x0e-\x11\x13\x14\x16\x18-\x1a\x1c-\x1f]|\x1b(?:$|[^\[O]$|\[M|\[<))',
+);
+
 class _BrowseFrame {
   const _BrowseFrame(this.draft);
   final String draft;
@@ -59,12 +64,15 @@ extension _CommandAssistance on TerminalSession {
     return text.toString();
   }
 
+  /// Semantic marks come from the shell outside screen or tmux, which swallow those of the shell inside.
+  bool get _semanticPrompts => _semanticSeen && !_terminal.isUsingAltBuffer;
+
   int? _promptStartRow() {
     final buffer = _terminal.buffer;
     final row = buffer.absoluteCursorY;
     if (row < 0 || row >= buffer.lines.length) return null;
     final start = _logicalStartRow(row);
-    if (_semanticSeen) {
+    if (_semanticPrompts) {
       final promptRow = _promptRow;
       if (!_semanticInput || promptRow == null || promptRow > row) return null;
       if (promptRow >= start) return promptRow;
@@ -146,7 +154,14 @@ extension _CommandAssistance on TerminalSession {
   /// Reads the echoed prompt command across soft-wrapped rows, and when [allowMultiline] is set also across hard
   /// newlines inside a verified semantic or bracketed-paste prompt.
   String? _echoedCommand({bool allowMultiline = false}) {
-    if (!canInsert || _inputPending || _terminal.isUsingAltBuffer) return null;
+    if (!canInsert || _inputPending) return null;
+    final line = _promptLine(allowMultiline: allowMultiline);
+    return line == null || _terminal.isUsingAltBuffer && line.prompt != _innerPrompt ? null : line.command;
+  }
+
+  /// The prompt text and command on the cursor's line. In the alternate screen it only looks like a prompt, until the
+  /// server confirms a shell inside screen or tmux (docs/TERMINAL_ASSISTANCE.md).
+  ({String prompt, String command})? _promptLine({bool allowMultiline = false}) {
     final buffer = _terminal.buffer;
     final row = buffer.absoluteCursorY, column = buffer.cursorX;
     if (row < 0 || row >= buffer.lines.length) return null;
@@ -158,16 +173,65 @@ extension _CommandAssistance on TerminalSession {
     if (start == null || identical(buffer.lines[start], _submittedLine)) return null;
     final tail = _rowText(row, column, line.length);
     if (tail.trim().isNotEmpty) return null;
-    if (_semanticSeen) {
+    if (_semanticPrompts) {
       final promptColumn = _promptColumn ?? 0;
       if (start == row && column < promptColumn) return null;
       final command = _joinPromptRows(start, promptColumn, row, column, allowMultiline: allowMultiline);
       if (command == null) return null;
-      return (allowMultiline ? validTerminalAiDraft(command) : commandIsSingleLine(command)) ? command : null;
+      final valid = allowMultiline ? validTerminalAiDraft(command) : commandIsSingleLine(command);
+      return valid ? (prompt: '', command: command) : null;
     }
     final before = _joinPromptRows(start, 0, row, column, allowMultiline: allowMultiline);
     if (before == null) return null;
-    return _visiblePromptCommand(before, tail, allowMultiline: allowMultiline);
+    final command = _visiblePromptCommand(before, tail, allowMultiline: allowMultiline);
+    return command == null ? null : (prompt: before.substring(0, before.length - command.length), command: command);
+  }
+
+  String? get _visibleInnerPrompt => _terminal.isUsingAltBuffer ? _promptLine()?.prompt : null;
+
+  /// Asks the server once about each prompt that shows up in the alternate screen.
+  void _checkInnerPrompt() {
+    if (_lease == null || _innerCheck != null) return;
+    final prompt = _visibleInnerPrompt;
+    if (prompt == null || prompt == _innerPrompt || prompt == _innerRefused) return;
+    _innerCheck = Timer(const Duration(milliseconds: 150), () {
+      _innerCheck = null;
+      unawaited(_look(force: true));
+    });
+  }
+
+  /// What a lookup says about the prompt that was visible when it started.
+  void _settleInnerPrompt(String? asked, {required bool shell}) {
+    if (!_terminal.isUsingAltBuffer) return;
+    if (asked != null && asked == _visibleInnerPrompt) {
+      _innerPrompt = shell ? asked : null;
+      _innerRefused = shell ? null : asked;
+      _finishRecognizedCommandResult();
+      _syncCommandDraft();
+    } else {
+      _checkInnerPrompt();
+    }
+  }
+
+  void _forgetInnerPrompt() {
+    _innerPrompt = _innerRefused = null;
+    _innerCheck?.cancel();
+    _innerCheck = null;
+  }
+
+  /// A key that may show another screen or tmux window makes what is known about the current one stale. Those programs
+  /// take the key after their prefix too.
+  void _noteWindowKey(String data) {
+    if (!_terminal.isUsingAltBuffer) {
+      _windowKey = false;
+      return;
+    }
+    final key = _windowKeys.hasMatch(data);
+    if (!key && !_windowKey) return;
+    _windowKey = key || data.startsWith('\x1b');
+    _discardPendingCommandResult();
+    _forgetDirectory();
+    if (_directory.followed) _lookSoon(const [Duration(milliseconds: 400)]);
   }
 
   void _syncPromptDirectory() {
@@ -498,6 +562,8 @@ extension _CommandAssistance on TerminalSession {
     _directoryRevision++;
     _directoryLookup = null;
     _directory.value = null;
+    _forgetInnerPrompt();
+    _windowKey = false;
     _invalidateCommandDraft();
   }
 

@@ -16,12 +16,15 @@ class SshShellDirectory {
 
   Map<String, String> get environment => {directoryVariable: _marker};
 
-  Future<String?> read(TransportLease lease, ShellChannel shell, CancellationToken cancel) async {
+  Future<String?> read(TransportLease lease, ShellChannel shell, CancellationToken cancel) async =>
+      (await locate(lease, shell, cancel)).path;
+
+  Future<ShellLocation> locate(TransportLease lease, ShellChannel shell, CancellationToken cancel) async {
     const timeout = Duration(seconds: 5);
     var query = directoryQuery(_marker);
     if (shell case final UnmarkedShell unmarked) {
       final pid = await unmarked.processId(timeout: timeout, cancel: cancel);
-      if (pid == null || cancel.isCancelled) return null;
+      if (pid == null || cancel.isCancelled) return const ShellLocation([]);
       query = processDirectoryQuery(pid);
     }
     final result = await lease.exec(query, limit: 4096, timeout: timeout, cancel: cancel);
