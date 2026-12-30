@@ -595,6 +595,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
                 notifier.set(SettingKeys.quickBar, settings.get(SettingKeys.quickBar).copyWith(visible: visible)),
           ),
         ),
+        _Field(l.snippetsCollapsedByDefault, toggle(SettingKeys.snippetsCollapsedByDefault)),
       ]),
       _Section(SettingsSectionId.shortcuts, l.shortcuts, AppIcons.keyboard_outlined, [
         for (final action in AppShortcutAction.values)

@@ -12,8 +12,12 @@ import 'package:sshairy/foundation/data_dir.dart';
 import 'package:sshairy/l10n/app_localizations.dart';
 
 class _MemorySettingsNotifier extends SettingsNotifier {
+  _MemorySettingsNotifier([this._initial = const {}]);
+
+  final Map<String, dynamic> _initial;
+
   @override
-  Settings build() => Settings.fromJson(const {});
+  Settings build() => Settings.fromJson(_initial);
 }
 
 class _MemorySnippets extends Snippets {
@@ -64,10 +68,10 @@ Widget _app(Widget child) => MaterialApp(
   ),
 );
 
-ProviderContainer _container(List<Snippet> items) {
+ProviderContainer _container(List<Snippet> items, {Map<String, dynamic> settings = const {}}) {
   final container = ProviderContainer(
     overrides: [
-      settingsProvider.overrideWith(_MemorySettingsNotifier.new),
+      settingsProvider.overrideWith(() => _MemorySettingsNotifier(settings)),
       snippetsProvider.overrideWith(() => _MemorySnippets(items)),
     ],
   );
@@ -605,4 +609,55 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('snippetsCollapsedByDefault collapses top-level folders until expanded or searched', (tester) async {
+    tester.view.physicalSize = const Size(480, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    expect(SettingKeys.snippetsCollapsedByDefault.defaultValue, isFalse);
+
+    final container = _container(
+      [
+        Snippet(id: 'deep-fish', label: 'Deep fish', text: 'echo deep', tags: const ['鱼', '谨慎']),
+        Snippet(id: 'top-fish', label: 'Top fish', text: 'echo top', tags: const ['鱼']),
+        Snippet(id: 'loose', label: 'Loose', text: 'ls'),
+      ],
+      settings: const {'snippetsCollapsedByDefault': true},
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: _app(const SizedBox(width: 400, height: 600, child: SnippetsPanel())),
+      ),
+    );
+
+    final topFolder = find.byKey(const ValueKey('snippet-folder-鱼'));
+    final subFolder = find.byKey(const ValueKey('snippet-folder-鱼\x00谨慎'));
+    expect(topFolder, findsOneWidget);
+    expect(subFolder, findsNothing);
+    expect(find.text('Top fish'), findsNothing);
+    expect(find.text('Deep fish'), findsNothing);
+    expect(find.text('Loose'), findsOneWidget);
+
+    await tester.tap(topFolder);
+    await tester.pump();
+    expect(subFolder, findsOneWidget);
+    expect(find.text('Top fish'), findsOneWidget);
+    expect(find.text('Deep fish'), findsNothing);
+
+    await tester.tap(topFolder);
+    await tester.pump();
+    expect(subFolder, findsNothing);
+    expect(find.text('Top fish'), findsNothing);
+
+    await tester.enterText(find.byType(TextField).first, 'echo deep');
+    await tester.pump();
+    expect(subFolder, findsOneWidget);
+    expect(find.text('Deep fish'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  });
 }

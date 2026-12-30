@@ -570,6 +570,9 @@ abstract final class SettingKeys {
   static const shortcuts = ShortcutSetting('shortcuts');
   static const quickBar = QuickBarSetting();
 
+  /// Starts snippet tree folders collapsed instead of expanding level-1 folders by default.
+  static const snippetsCollapsedByDefault = BoolSetting('snippetsCollapsedByDefault', false);
+
   static const mcpEnabled = BoolSetting('mcpEnabled', false, agentExposed: false);
   static const mcpPort = IntSetting('mcpPort', 47826, 1024, 65535, agentExposed: false);
   static const mcpMode = EnumSetting('mcpMode', McpApprovalMode.host, McpApprovalMode.values, agentExposed: false);
@@ -684,6 +687,7 @@ abstract final class SettingKeys {
     aiFavoriteModels,
     shortcuts,
     quickBar,
+    snippetsCollapsedByDefault,
   ];
 
   static SettingDef<Object?>? byKey(String key) => all.where((d) => d.key == key).firstOrNull;

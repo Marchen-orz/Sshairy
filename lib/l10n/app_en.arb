@@ -620,6 +620,7 @@
   "snippetsFlatView": "Flat list",
   "snippetsExpandAll": "Expand all",
   "snippetsCollapseAll": "Collapse all",
+  "snippetsCollapsedByDefault": "Collapse snippet folders by default",
   "snippetTagsHint": "Use / for nested groups, e.g. docker/compose",
   "snippetExistingGroups": "Existing groups",
   "snippetNewSubgroup": "New subgroup",

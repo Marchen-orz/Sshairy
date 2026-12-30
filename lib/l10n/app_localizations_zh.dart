@@ -1806,6 +1806,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get snippetsCollapseAll => '全部折叠';
 
   @override
+  String get snippetsCollapsedByDefault => '默认折叠片段目录';
+
+  @override
   String get snippetTagsHint => '用 / 分隔多级分组，例如：docker/compose';
 
   @override

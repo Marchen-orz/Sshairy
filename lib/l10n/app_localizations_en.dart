@@ -1897,6 +1897,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get snippetsCollapseAll => 'Collapse all';
 
   @override
+  String get snippetsCollapsedByDefault => 'Collapse snippet folders by default';
+
+  @override
   String get snippetTagsHint => 'Use / for nested groups, e.g. docker/compose';
 
   @override

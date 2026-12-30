@@ -3434,6 +3434,12 @@ abstract class AppLocalizations {
   /// **'Collapse all'**
   String get snippetsCollapseAll;
 
+  /// No description provided for @snippetsCollapsedByDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse snippet folders by default'**
+  String get snippetsCollapsedByDefault;
+
   /// No description provided for @snippetTagsHint.
   ///
   /// In en, this message translates to:
