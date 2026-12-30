@@ -151,6 +151,7 @@ Map<String, Object?> settingDescription(SettingDef<Object?> d, AppLocalizations 
     'navigationExpanded' => l.navigationExpand,
     'showHidden' => l.hiddenFiles,
     'transferConcurrency' => l.transferConcurrency,
+    'snippetsCollapsedByDefault' => l.snippetsCollapsedByDefault,
     _ => d.key,
   };
   final options = switch (d.key) {

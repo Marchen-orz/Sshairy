@@ -635,11 +635,13 @@ void main() {
 
     final topFolder = find.byKey(const ValueKey('snippet-folder-鱼'));
     final subFolder = find.byKey(const ValueKey('snippet-folder-鱼\x00谨慎'));
+    final expandAll = find.byKey(const ValueKey('snippets-expand-collapse-all'));
     expect(topFolder, findsOneWidget);
     expect(subFolder, findsNothing);
     expect(find.text('Top fish'), findsNothing);
     expect(find.text('Deep fish'), findsNothing);
     expect(find.text('Loose'), findsOneWidget);
+    expect(tester.widget<IconButton>(expandAll).tooltip, 'Expand all');
 
     await tester.tap(topFolder);
     await tester.pump();
@@ -656,6 +658,26 @@ void main() {
     await tester.pump();
     expect(subFolder, findsOneWidget);
     expect(find.text('Deep fish'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '');
+    await tester.pump();
+    expect(subFolder, findsNothing);
+    expect(find.text('Top fish'), findsNothing);
+    expect(find.text('Deep fish'), findsNothing);
+
+    await tester.tap(expandAll);
+    await tester.pump();
+    expect(subFolder, findsOneWidget);
+    expect(find.text('Top fish'), findsOneWidget);
+    expect(find.text('Deep fish'), findsOneWidget);
+    expect(tester.widget<IconButton>(expandAll).tooltip, 'Collapse all');
+
+    await tester.tap(expandAll);
+    await tester.pump();
+    expect(subFolder, findsNothing);
+    expect(find.text('Top fish'), findsNothing);
+    expect(find.text('Deep fish'), findsNothing);
+    expect(tester.widget<IconButton>(expandAll).tooltip, 'Expand all');
 
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);

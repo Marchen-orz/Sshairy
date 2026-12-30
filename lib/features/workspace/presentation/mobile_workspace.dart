@@ -1742,6 +1742,11 @@ class _MobileMeTab extends ConsumerWidget {
             onChanged: (v) => unawaited(writer.set(SettingKeys.confirmFileDrop, v)),
           ),
           _MobileSwitchRow(
+            title: l.snippetsCollapsedByDefault,
+            value: settings.get(SettingKeys.snippetsCollapsedByDefault),
+            onChanged: (v) => unawaited(writer.set(SettingKeys.snippetsCollapsedByDefault, v)),
+          ),
+          _MobileSwitchRow(
             title: l.completionPopupDraggable,
             value: settings.get(SettingKeys.completionPopupDraggable),
             onChanged: (v) => unawaited(writer.set(SettingKeys.completionPopupDraggable, v)),
