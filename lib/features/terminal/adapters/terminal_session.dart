@@ -221,7 +221,8 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
   /// Broadcast stream of terminal output chunks for paired mobile mirroring; zero work when no mirror is attached.
   Stream<Uint8List> get mirrorOutput => _mirrorOut.stream;
 
-  /// Captures a bounded UTF-8 text snapshot of the recent buffer for newly attached mobile mirrors.
+  /// Captures a bounded UTF-8 text snapshot of the recent buffer for newly attached mobile mirrors. One taken in the
+  /// alternate screen opens the mirror's own, with the cursor back where the program left it.
   Uint8List captureMirrorSnapshot({int maxBytes = 65536}) {
     final buffer = _terminal.buffer;
     final total = buffer.lines.length;
@@ -245,6 +246,12 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     }
     while (lines.isNotEmpty && lines.last.isEmpty && lines.length - 1 != cursorOffset) {
       lines.removeLast();
+    }
+    if (_terminal.isUsingAltBuffer) {
+      final up = lines.length - 1 - cursorOffset, right = buffer.cursorX;
+      final text = '\x1b[?1049h\x1b[H\x1b[2J${lines.join('\r\n')}\r';
+      final screen = utf8.encode('$text${up > 0 ? '\x1b[${up}A' : ''}${right > 0 ? '\x1b[${right}C' : ''}');
+      if (screen.length <= maxBytes) return screen;
     }
     if (lines.isEmpty || (lines.length == 1 && lines.single.isEmpty)) return Uint8List(0);
     final onLastLine = lines.length - 1 == cursorOffset;
@@ -1349,22 +1356,20 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     }
   }
 
-  /// Reads the exact SSH shell's directory for a local follower or its authorized Link mirror.
-  Future<String?> readSshWorkingDirectory(CancellationToken cancel) async => (await _locate(cancel)).path;
+  /// Whether the shell can be asked for: over SSH, or through the computer behind a Link terminal.
+  bool get _canLocate => isRemote ? _ownedPaths is LinkedRemotePathSource : _lease?.lost == false;
 
-  /// [inner] is the visible prompt when a shell inside screen or tmux is showing it.
-  Future<({String? path, String? inner})> _locate(CancellationToken cancel) async {
-    const nowhere = (path: null, inner: null);
+  /// Where this terminal's shell is, for itself or an authorized Link peer showing it; null when that is out of date.
+  Future<ShellLocation?> locateShell(CancellationToken cancel) async {
     final lease = _lease, shell = _shell, generation = _shellGeneration, revision = _directoryRevision;
-    if (_closed || _shellEnded || lease == null || shell == null || lease.lost || cancel.isCancelled) {
-      return nowhere;
-    }
-    final prompt = _visibleInnerPrompt;
-    ShellLocation? found;
+    if (_closed || _shellEnded || shell == null || !_canLocate || cancel.isCancelled) return null;
+    var found = const ShellLocation([]);
     try {
-      found = await _sshDirectory.locate(lease, shell, cancel);
+      found = isRemote
+          ? await (_ownedPaths! as LinkedRemotePathSource).locateShell(cancel)
+          : await _sshDirectory.locate(lease!, shell, cancel);
     } on Object {
-      found = null;
+      // Not known this way.
     }
     if (_closed ||
         _shellEnded ||
@@ -1372,16 +1377,26 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
         generation != _shellGeneration ||
         revision != _directoryRevision ||
         !identical(_lease, lease)) {
-      return nowhere;
+      return null;
     }
-    final path = found?.at(prompt);
     // A server that refused the marker or has no /proc may still report through OSC 7.
-    return (path: path ?? _reported, inner: path != null && found!.whole ? prompt : null);
+    final reported = _reported;
+    return found.paths.isEmpty && !found.multiplexed && reported != null ? ShellLocation([reported]) : found;
+  }
+
+  Future<String?> readSshWorkingDirectory(CancellationToken cancel) async => (await _locate(cancel)).path;
+
+  /// [inner] is the visible prompt when a shell inside screen or tmux is showing it.
+  Future<({String? path, String? inner})> _locate(CancellationToken cancel) async {
+    final prompt = _visibleInnerPrompt;
+    final found = await locateShell(cancel);
+    if (found == null) return (path: null, inner: null);
+    final path = found.at(prompt);
+    return (path: path ?? _reported, inner: path != null && found.whole ? prompt : null);
   }
 
   Future<String?> _look({bool force = false}) async {
-    final lease = _lease;
-    if (_closed || _shellEnded || lease == null || lease.lost || (!force && !_directory.followed)) {
+    if (_closed || _shellEnded || !_canLocate || (!force && !_directory.followed)) {
       return _directory.value;
     }
     final pending = _directoryLookup;

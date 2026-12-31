@@ -5,6 +5,10 @@ library;
 
 import 'dart:math';
 
+import '../../../foundation/shell_location.dart';
+
+export '../../../foundation/shell_location.dart';
+
 const directoryVariable = 'LC_SSHAIRY_SESSION';
 
 final _token = RegExp(r'^[0-9a-f]{16}$');
@@ -93,51 +97,6 @@ const _processScript = r'''
 s=$(cat $p/stat 2>/dev/null) || exit 0
 set -- ${s##*) }
 [ "$4" = "$p" ] && [ "$5" != 0 ] && look $p $6''';
-
-/// Where a lookup found the shell the user is typing into.
-class ShellLocation {
-  const ShellLocation(
-    this._paths, {
-    this.multiplexed = false,
-    this.whole = false,
-    this._several = false,
-    this._host,
-    this._home,
-  });
-
-  final List<String> _paths;
-  final String? _host, _home;
-
-  /// Several screen windows, of which only the visible prompt tells the one shown.
-  final bool _several;
-
-  /// Inside screen or tmux.
-  final bool multiplexed;
-
-  /// The shell's lines span the terminal, so its prompt can be read off the screen like an ordinary one.
-  final bool whole;
-
-  /// The directory, as far as the server alone can tell.
-  String? get path => _several ? null : _paths.lastOrNull;
-
-  /// The directory of the shell showing [prompt]: its host and folder must match one window, and no other folder.
-  String? at(String? prompt) {
-    if (!_several) return path;
-    final match = prompt == null ? null : _prompt.firstMatch(prompt);
-    if (match == null || match[1]!.split('.').first != _host?.split('.').first) return null;
-    var dir = match[2]!.trimRight();
-    final home = _home;
-    if (home != null && (dir == '~' || dir.startsWith('~/'))) dir = '$home${dir.substring(1)}';
-    final found = {
-      for (final path in _paths)
-        if (path == dir || !dir.contains('/') && path.split('/').last == dir) path,
-    };
-    return found.length == 1 ? found.single : null;
-  }
-
-  // `user@host:/full/path$ ` or `[user@host folder]$ `.
-  static final _prompt = RegExp(r'[\w.-]+@([\w.-]+)[: ]([^\]\r\n]+?)\]?[#$] $');
-}
 
 ShellLocation parseDirectoryQuery(String output) {
   String? mux, host, home;

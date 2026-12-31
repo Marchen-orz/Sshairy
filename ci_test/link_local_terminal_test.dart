@@ -11,6 +11,7 @@ import 'package:sshairy/features/link/api.dart';
 import 'package:sshairy/foundation/cancellation.dart';
 import 'package:sshairy/foundation/file_system.dart';
 import 'package:sshairy/foundation/secret.dart';
+import 'package:sshairy/foundation/shell_location.dart';
 
 class _MemoryLinkCredentials implements LinkCredentials {
   Secret? _seed;
@@ -74,6 +75,7 @@ class _LocalDesktopBridge implements LinkAgentControls {
   final mirrorInputs = <String>[];
   final mirrorResizes = <(int, int)>[];
   var mirrorDetached = false;
+  ShellLocation? location;
   void Function(Uint8List)? _mirrorSink;
   void Function()? _mirrorOnClosed;
 
@@ -122,7 +124,8 @@ class _LocalDesktopBridge implements LinkAgentControls {
 
   LinkTerminalResources _resources(bool Function() current) => LinkTerminalResources(
     current: current,
-    openFiles: (_) async => LinkFsHandle(const LocalFileSystem(), () async {}, isCurrent: current),
+    openFiles: (_) async =>
+        LinkFsHandle(const LocalFileSystem(), () async {}, isCurrent: current, locateShell: (_) async => location),
   );
 
   @override
@@ -429,6 +432,44 @@ void main() {
     await cancelled;
     expect(desktopBridge.pendingCatalog!.isCancelled, isTrue);
     expect(client.remoteAgent.model, isEmpty);
+  });
+
+  test('a shell inside screen reaches the phone with every window, for a mirror and a proxy', () async {
+    await host.updatePermissions(host.peers.single.deviceId, const LinkPeerPermissions(allowFiles: true));
+    for (final channel in [
+      await client.openMirrorChannel('local-1'),
+      await client.openProxyLocalChannel('cmd', cols: 80, rows: 24),
+    ]) {
+      await _waitUntil(() => client.terminalFilesAvailable(channel));
+      final files = await client.openTerminalFiles(channel);
+      Future<ShellLocation> locate() => (files as ShellLocator).locateShell();
+
+      desktopBridge.location = const ShellLocation(
+        ['/home/u/a', '/srv'],
+        multiplexed: true,
+        whole: true,
+        several: true,
+        host: 'box',
+        home: '/home/u',
+      );
+      var found = await locate();
+      expect((found.path, found.multiplexed, found.whole), (null, true, true));
+      expect((found.at(r'u@box:~/a$ '), found.at(r'u@box:/srv$ ')), ('/home/u/a', '/srv'));
+      expect(found.at(r'u@other:/srv$ '), isNull);
+
+      desktopBridge.location = const ShellLocation(['/srv'], multiplexed: true);
+      found = await locate();
+      expect((found.path, found.multiplexed, found.whole), ('/srv', true, false));
+
+      desktopBridge.location = const ShellLocation(['/srv']);
+      found = await locate();
+      expect((found.path, found.multiplexed), ('/srv', false));
+
+      desktopBridge.location = null;
+      expect((await locate()).path, isNull);
+      await files.close();
+      channel.close();
+    }
   });
 
   test('mirrors desktop local terminal with coalesced output, input, resize, and clean exit', () async {

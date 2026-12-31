@@ -21,6 +21,7 @@ import '../foundation/file_system.dart';
 import '../foundation/ids.dart';
 import '../foundation/result.dart';
 import '../foundation/secret.dart';
+import '../foundation/shell_location.dart';
 import '../l10n/app_localizations.dart';
 import '../platform/desktop_window.dart';
 import '../platform/device_form_factor.dart';
@@ -313,10 +314,10 @@ class AppLinkDesktopBridge implements LinkAgentControls {
               localFiles,
               localFiles.close,
               isCurrent: sameShell,
-              readWorkingDirectory: (_) async => session.directory.value,
+              locateShell: (_) async => ShellLocation([?session.directory.value]),
             );
           }
-          return _linkedTerminalFiles(session.liveSshLease!, cancel, sameShell, session.readSshWorkingDirectory);
+          return _linkedTerminalFiles(session.liveSshLease!, cancel, sameShell, session.locateShell);
         },
       ),
     );
@@ -926,7 +927,7 @@ Future<LinkFsHandle> _linkedTerminalFiles(
   TransportLease lease,
   CancellationToken cancel,
   bool Function() current,
-  Future<String?> Function(CancellationToken cancel) readWorkingDirectory,
+  Future<ShellLocation?> Function(CancellationToken cancel) locateShell,
 ) async {
   if (cancel.isCancelled || !current() || !lease.isCurrent) throw const FsError(FsFailure.lost);
   final fs = await lease.openFiles();
@@ -935,7 +936,7 @@ Future<LinkFsHandle> _linkedTerminalFiles(
     await fs.close();
     throw const FsError(FsFailure.lost);
   }
-  return LinkFsHandle(fs, fs.close, isCurrent: stillCurrent, readWorkingDirectory: readWorkingDirectory);
+  return LinkFsHandle(fs, fs.close, isCurrent: stillCurrent, locateShell: locateShell);
 }
 
 class _LeasedShellChannel implements LinkProxyShell {
@@ -956,7 +957,7 @@ class _LeasedShellChannel implements LinkProxyShell {
       _lease,
       cancel,
       () => _lease.isCurrent,
-      (lookupCancel) => _directory.read(_lease, _inner, lookupCancel),
+      (lookupCancel) => _directory.locate(_lease, _inner, lookupCancel),
     ),
   );
 

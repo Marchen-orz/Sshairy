@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import '../../../foundation/cancellation.dart';
 import '../../../foundation/file_system.dart';
 import '../../../foundation/ids.dart';
+import '../../../foundation/shell_location.dart';
 import '../domain/protocol.dart';
 
 const _chunkSize = 96 * 1024;
@@ -18,13 +19,13 @@ const _readAhead = 8;
 
 /// An authorized file system and the lifetime and path checks of the grant that opened it.
 class LinkFsHandle {
-  const LinkFsHandle(this.fs, this.release, {this.isCurrent, this.checkPath, this.readWorkingDirectory});
+  const LinkFsHandle(this.fs, this.release, {this.isCurrent, this.checkPath, this.locateShell});
 
   final FileSystem fs;
   final Future<void> Function() release;
   final bool Function()? isCurrent;
   final Future<void> Function(String path)? checkPath;
-  final Future<String?> Function(CancellationToken cancel)? readWorkingDirectory;
+  final Future<ShellLocation?> Function(CancellationToken cancel)? locateShell;
 }
 
 /// One file protocol per authenticated connection, in both directions.
@@ -242,15 +243,18 @@ class _Mount {
 
     switch (op) {
       case 'cwd':
-        final cwd = await handle!.readWorkingDirectory?.call(lifetime);
-        if (cwd == null) return const {};
+        final found = await handle!.locateShell?.call(lifetime);
+        if (found == null) return const {};
         try {
-          // POSIX paths keep their old rule, which a Windows mount also accepts for MSYS shells.
-          if (cwd.startsWith('/') && cwd.length <= 4096 && !cwd.contains('\x00')) {
-            await handle!.checkPath?.call(cwd);
-            return {'path': cwd};
+          for (final cwd in found.paths) {
+            // POSIX paths keep their old rule, which a Windows mount also accepts for MSYS shells.
+            if (cwd.startsWith('/') && cwd.length <= 4096 && !cwd.contains('\x00')) {
+              await handle!.checkPath?.call(cwd);
+            } else {
+              await checked(cwd);
+            }
           }
-          return {'path': await checked(cwd)};
+          return found.toJson();
         } on FsError catch (e) {
           // A directory the shell reports in a form this mount cannot address is simply not known.
           if (e.kind == FsFailure.permission) return const {};
@@ -481,7 +485,7 @@ class _Write {
   }
 }
 
-class _RemoteFileSystem implements FileSystem, ShellWorkingDirectory {
+class _RemoteFileSystem implements FileSystem, ShellLocator {
   _RemoteFileSystem(this._link, this._id, this.style, this._home, {required this.canReplace, required this.readAhead});
 
   final LinkFiles _link;
@@ -506,11 +510,11 @@ class _RemoteFileSystem implements FileSystem, ShellWorkingDirectory {
   Future<String> home() async => _home;
 
   @override
-  Future<String?> workingDirectory() async {
+  Future<ShellLocation> locateShell() async {
     try {
-      return (await _rpc('cwd'))['path'] as String?;
+      return ShellLocation.fromJson(await _rpc('cwd'));
     } on FsError catch (e) {
-      if (e.kind == FsFailure.unsupported) return null; // Older peers have no cwd operation.
+      if (e.kind == FsFailure.unsupported) return const ShellLocation([]); // Older peers have no cwd operation.
       rethrow;
     }
   }

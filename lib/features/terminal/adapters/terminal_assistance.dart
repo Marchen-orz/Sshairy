@@ -191,7 +191,7 @@ extension _CommandAssistance on TerminalSession {
 
   /// Asks the server once about each prompt that shows up in the alternate screen.
   void _checkInnerPrompt() {
-    if (_lease == null || _innerCheck != null) return;
+    if (!_canLocate || _innerCheck != null) return;
     final prompt = _visibleInnerPrompt;
     if (prompt == null || prompt == _innerPrompt || prompt == _innerRefused) return;
     _innerCheck = Timer(const Duration(milliseconds: 150), () {
@@ -395,11 +395,7 @@ extension _CommandAssistance on TerminalSession {
           if (directory == null && source != null) {
             if (source is LinkedRemotePathSource) {
               // The desktop may have run a command since the previous draft.
-              try {
-                cwd = await source.workingDirectory(cancel) ?? _reported;
-              } on RemotePathException {
-                cwd = _reported;
-              }
+              cwd = (await _locate(cancel)).path;
             } else if (RemotePaths.absolute(typedDirectory, cwd: cwd, style: pathStyle) == null) {
               cwd = await _look(force: true);
             }

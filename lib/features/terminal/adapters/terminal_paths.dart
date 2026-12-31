@@ -16,9 +16,6 @@ class SshShellDirectory {
 
   Map<String, String> get environment => {directoryVariable: _marker};
 
-  Future<String?> read(TransportLease lease, ShellChannel shell, CancellationToken cancel) async =>
-      (await locate(lease, shell, cancel)).path;
-
   Future<ShellLocation> locate(TransportLease lease, ShellChannel shell, CancellationToken cancel) async {
     const timeout = Duration(seconds: 5);
     var query = directoryQuery(_marker);
@@ -60,9 +57,9 @@ class LinkedRemotePathSource extends RemotePathBrowser {
 
   final SftpDirectoryReader _reader;
 
-  Future<String?> workingDirectory(CancellationToken cancel) => _reader._use(
+  Future<ShellLocation> locateShell(CancellationToken cancel) => _reader._use(
     cancel,
-    (fs, _) async => fs is ShellWorkingDirectory ? (fs as ShellWorkingDirectory).workingDirectory() : null,
+    (fs, _) async => fs is ShellLocator ? (fs as ShellLocator).locateShell() : const ShellLocation([]),
   );
 }
 

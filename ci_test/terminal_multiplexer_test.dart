@@ -94,6 +94,18 @@ class _Transport implements Transport {
   }
 }
 
+/// The files of a terminal reached through a computer, which looks for its shell.
+class _LinkedFiles implements FileSystem, ShellLocator {
+  var answer = const ShellLocation([]);
+  @override
+  Future<ShellLocation> locateShell() async =>
+      ShellLocation.fromJson(jsonDecode(jsonEncode(answer)) as Map<String, dynamic>);
+  @override
+  Future<void> close() async {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
+}
+
 class _NoPrompts implements ConnectPrompts {
   @override
   Future<TrustChoice> hostKey(HostKeyPrompt prompt) async => TrustChoice.reject;
@@ -323,6 +335,81 @@ void main() {
       await close(tester);
     });
   }
+
+  for (final kind in LinkTerminalKind.values) {
+    testWidgets('linked $kind: works inside screen once the computer confirms the shell', (tester) async {
+      final files = _LinkedFiles();
+      var allowed = true, opened = 0;
+      transport = _Transport();
+      manager = ConnectionManager((_, _, _) async => transport, park: Duration.zero);
+      session = TerminalSession.remote(
+        const SessionId('linked'),
+        LinkTerminalTarget(peerId: 'pc', peerName: 'PC', remoteId: 'r', title: 'box', targetLabel: 'box', kind: kind),
+        (_, _) async => transport.shell,
+        completionSpecs: CompletionSpecs(bundle: _Assets()),
+        linkedFiles: () async {
+          opened++;
+          return allowed ? files : throw const FsError(FsFailure.lost);
+        },
+      );
+      unawaited(session.connect());
+      await tester.pump();
+      void follow() {}
+      session.directory.addListener(follow);
+
+      files.answer = parseDirectoryQuery(_windows(['/home/u/mux', '/home/u/mux/a']));
+      await feed(tester, _screenStart);
+      expect(session.directory.value, '/home/u/mux');
+      await feed(tester, 'git st');
+      expect(session.commandAssistance.value.candidates.map((c) => c.text), contains('git status '));
+      await feed(tester, '\x08\x1b[K' * 6);
+      await run(tester, 'cd a', '\r\n$_inA');
+      expect((session.directory.value, session.readAiContext().ready), ('/home/u/mux/a', true));
+
+      // An older computer tells the directory only.
+      files.answer = const ShellLocation(['/home/u/mux']);
+      type('\r');
+      await feed(tester, '\r\n$_prompt');
+      await tester.pump(const Duration(milliseconds: 1600));
+      expect((session.directory.value, session.readAiContext().ready), ('/home/u/mux', false));
+
+      session.directory.removeListener(follow);
+      await tester.pump(const Duration(seconds: 11));
+      allowed = false;
+      opened = 0;
+      type('\r');
+      await feed(tester, '\r\n$_prompt');
+      await feed(tester, 'git st');
+      await tester.pump(const Duration(seconds: 1));
+      await feed(tester, 'a');
+      expect((session.readAiContext().ready, opened), (false, 1), reason: 'files are not shared with this phone');
+      await close(tester);
+    });
+  }
+
+  testWidgets('a mirror opened over tmux starts in its screen, at its cursor', (tester) async {
+    await connect(tester);
+    transport.answer = _windows(['/home/u/mux']);
+    await feed(tester, 'outside\r\n${_tmuxStart}ls\r\nfile\r\n${_prompt}git');
+    final snapshot = session.captureMirrorSnapshot();
+    final text = session.readScreen(session.historySession!)!.text;
+    final desktop = session, desktopManager = manager, desktopTransport = transport;
+
+    await connect(tester);
+    transport.answer = _windows(['/home/u/mux']);
+    await feed(tester, utf8.decode(snapshot));
+    expect(session.readScreen(session.historySession!)!.text, text);
+    expect((session.readAiContext().ready, session.readAiContext().draft), (true, 'git'));
+    await feed(tester, ' st');
+    expect(session.readAiContext().draft, 'git st');
+    await feed(tester, '\x1b[?1049l');
+    expect(session.readScreen(session.historySession!)!.text, isNot(contains('git')));
+    await close(tester);
+    session = desktop;
+    manager = desktopManager;
+    transport = desktopTransport;
+    await close(tester);
+  });
 
   testWidgets('what only looks like a prompt is asked about once and gets nothing', (tester) async {
     await connect(tester);

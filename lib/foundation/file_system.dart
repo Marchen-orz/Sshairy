@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'cancellation.dart';
+import 'shell_location.dart';
 
 enum FileKind { file, directory, link, other }
 
@@ -164,8 +165,8 @@ abstract interface class FileSystem {
 }
 
 /// Optional metadata on a file system bound to a particular live shell.
-abstract interface class ShellWorkingDirectory {
-  Future<String?> workingDirectory();
+abstract interface class ShellLocator {
+  Future<ShellLocation> locateShell();
 }
 
 /// What one bounded scan of a directory saw. [scanned] counts every name read, [entries] only the accepted ones.
