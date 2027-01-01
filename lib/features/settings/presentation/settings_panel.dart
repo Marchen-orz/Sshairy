@@ -554,13 +554,12 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
           ),
         ),
         _Field(
-          l.aiCompletionDelay,
-          _Choice<int>(
-            value: settings.get(SettingKeys.aiCompletionDelay),
-            choices: {300, 500, 800, 1200, 2000, settings.get(SettingKeys.aiCompletionDelay)}.toList()..sort(),
-            label: l.milliseconds,
-            onChanged: (v) => notifier.set(SettingKeys.aiCompletionDelay, v),
-          ),
+          l.aiCompletionSensitivity,
+          segmented(SettingKeys.aiCompletionSensitivity, {
+            AiCompletionSensitivity.low: l.aiReasoningLow,
+            AiCompletionSensitivity.medium: l.aiReasoningMedium,
+            AiCompletionSensitivity.high: l.aiReasoningHigh,
+          }),
         ),
       ]),
       _Section(SettingsSectionId.workspace, l.workspaceSection, AppIcons.space_dashboard_outlined, [

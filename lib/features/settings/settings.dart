@@ -19,6 +19,18 @@ enum RightClick { menu, paste }
 
 enum AiTextStyle { italicFaint, italic, faint, plain }
 
+/// How eagerly AI completion asks the model: the typing pause, the gap between requests and the caps (docs/AI.md §9).
+enum AiCompletionSensitivity {
+  low(Duration(milliseconds: 800), Duration(seconds: 2), 20, 240),
+  medium(Duration(milliseconds: 300), Duration(milliseconds: 500), 40, 600),
+  high(Duration(milliseconds: 120), Duration(milliseconds: 200), 60, 1200);
+
+  const AiCompletionSensitivity(this.pause, this.interval, this.perMinute, this.perHour);
+
+  final Duration pause, interval;
+  final int perMinute, perHour;
+}
+
 enum HostView { grid, list }
 
 enum HostOrder { name, recent }
@@ -467,7 +479,11 @@ abstract final class SettingKeys {
 
   /// How many commands one inline AI task may run; the AI must not raise its own limit.
   static const aiTaskSteps = IntSetting('aiTaskSteps', 12, 1, 100, agentExposed: false);
-  static const aiCompletionDelay = IntSetting('aiCompletionDelay', 500, 200, 3000);
+  static const aiCompletionSensitivity = EnumSetting(
+    'aiCompletionSensitivity',
+    AiCompletionSensitivity.medium,
+    AiCompletionSensitivity.values,
+  );
 
   /// Airy stops for the user's go-ahead after this many model requests; 0 never pauses. The AI must not change it.
   static const aiAgentPauseSteps = IntSetting('aiAgentPauseSteps', 0, 0, 1000, agentExposed: false);
@@ -646,7 +662,7 @@ abstract final class SettingKeys {
     aiSkipApprovals,
     aiSecretFilter,
     aiTaskSteps,
-    aiCompletionDelay,
+    aiCompletionSensitivity,
     aiAgentPauseSteps,
     aiAgentToolBatch,
     historyGhost,
@@ -746,6 +762,14 @@ class Settings {
       } else {
         unreadable[key] = value;
       }
+    }
+    // Up to 0.6.1 this was a pause in milliseconds.
+    if (j['aiCompletionDelay'] case final num delay when !j.containsKey(SettingKeys.aiCompletionSensitivity.key)) {
+      values[SettingKeys.aiCompletionSensitivity.key] = delay <= 300
+          ? AiCompletionSensitivity.high
+          : delay <= 800
+          ? AiCompletionSensitivity.medium
+          : AiCompletionSensitivity.low;
     }
     return Settings(values, unreadable);
   }

@@ -40,9 +40,14 @@ final aiTerminalServiceProvider = Provider<AiTerminalService>((ref) {
     hosts: () => ref.read(aiTerminalHostsProvider),
     language: ref.read(aiResponseLanguageProvider),
     specOffers: CompletionSpecs.shared.offers,
+    sensitivity: () => ref.read(settingsProvider).get(SettingKeys.aiCompletionSensitivity),
   );
   ref.listen(aiConfigurationProvider, (_, _) => service.invalidate());
   ref.listen(settingsProvider.select((s) => s.get(SettingKeys.aiInlineCompatibility)), (_, _) => service.invalidate());
+  ref.listen(
+    settingsProvider.select((s) => s.get(SettingKeys.aiCompletionSensitivity)),
+    (_, _) => service.invalidate(),
+  );
   ref.listen(aiTerminalHostsProvider, (_, _) => service.invalidate());
   final keys = ref.read(aiCredentialsProvider).changes.listen((_) => service.invalidate());
   ref.onDispose(keys.cancel);

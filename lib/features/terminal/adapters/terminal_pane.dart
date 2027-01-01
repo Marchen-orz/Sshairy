@@ -90,6 +90,12 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
   StreamSubscription<void>? _aiChanges;
   Timer? _aiTimer;
   CancellationToken? _aiCompletionCancel;
+
+  /// The completion request on its way to the model, which may outlive the draft it was made for.
+  ({TerminalAiContext context, CancellationToken cancel})? _aiRunning;
+
+  /// The command boundary whose prediction Esc dismissed.
+  int? _dismissedPrediction;
   TerminalAiContext? _aiCompletionContext;
   (bool, bool, bool, (bool, bool)?, bool, String?)? _aiPresentation;
   String? _aiCandidate;

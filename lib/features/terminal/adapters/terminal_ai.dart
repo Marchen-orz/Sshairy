@@ -84,7 +84,7 @@ extension _TerminalAiPane on _TerminalPaneState {
         });
         return;
       }
-      _cancelAiCompletion();
+      _cancelAiCompletion(next: ready ? current : null);
       _scheduleAi();
     }
   }
@@ -116,23 +116,48 @@ extension _TerminalAiPane on _TerminalPaneState {
     });
   }
 
-  void _cancelAiCompletion() {
+  /// Drops what is shown or waiting. A request under way goes on if [next] only types further than it: its answer may
+  /// still fit, and cancelling on every key would never let one finish.
+  void _cancelAiCompletion({TerminalAiContext? next}) {
     _aiTimer?.cancel();
     _aiTimer = null;
-    _aiCompletionCancel?.cancel();
+    final running = _aiRunning;
+    if (running != null && !(next != null && _typesOn(running.context, next))) {
+      running.cancel.cancel();
+      _aiRunning = null;
+    }
+    if (!identical(_aiCompletionCancel, _aiRunning?.cancel)) _aiCompletionCancel?.cancel();
     _aiCompletionCancel = null;
     _aiCompletionContext = null;
     _aiCandidate = null;
     _ghostFromHistory = false;
   }
 
+  /// [next] is [asked] with more typed, or still waiting for the echo of a key.
+  bool _typesOn(TerminalAiContext asked, TerminalAiContext next) => switch (next.draft) {
+    final draft? => sameTerminalAiContext(asked, next, draft: false) && draft.startsWith(asked.draft!),
+    null =>
+      next.prompt == TerminalAiPrompt.unknown &&
+          sameTerminalAiEnvironment(asked, next) &&
+          asked.historyRevision == next.historyRevision,
+  };
+
   bool _historyGhostEnabled() => ref.read(settingsProvider).get(SettingKeys.historyGhost);
 
-  bool _completionEligible(TerminalAiContext context) =>
-      _ghostEligible(context) && (_aiService?.canComplete(context) ?? false);
+  bool _canAskOrShow(TerminalAiContext context) =>
+      _aiService != null && (_aiService!.canComplete(context) || _aiService!.cachedCompletions(context).isNotEmpty);
+
+  bool _completionEligible(TerminalAiContext context) => _ghostEligible(context) && _canAskOrShow(context);
 
   /// Where ghost text of any source may show: an editable, echoed, focused prompt with nothing else open.
   bool _ghostEligible(TerminalAiContext context) =>
+      _promptFocused &&
+      context.ready &&
+      (context.draft!.isEmpty
+          ? _dismissedPrediction != context.historyRevision
+          : !identical(_dismissedCandidateRequest, _session.commandAssistance.value.request));
+
+  bool get _promptFocused =>
       widget.active &&
       widget.visible &&
       _applicationActive &&
@@ -143,9 +168,7 @@ extension _TerminalAiPane on _TerminalPaneState {
       !_composerOpen &&
       !_historyOpen &&
       !_session._historyBrowsing &&
-      context.ready &&
-      _terminalCompositionReady &&
-      (context.draft!.isEmpty || !identical(_dismissedCandidateRequest, _session.commandAssistance.value.request));
+      _terminalCompositionReady;
 
   void _syncAi() {
     final context = _session.readAiContext();
@@ -161,7 +184,7 @@ extension _TerminalAiPane on _TerminalPaneState {
     );
     if (_aiPresentation != presentation) _update(() => _aiPresentation = presentation);
     final ghostEligible = _ghostEligible(context);
-    final eligible = ghostEligible && (_aiService?.canComplete(context) ?? false);
+    final eligible = ghostEligible && _canAskOrShow(context);
     final history = _historyGhostEnabled();
     final observes =
         widget.active &&
@@ -176,7 +199,7 @@ extension _TerminalAiPane on _TerminalPaneState {
     }
     if (!ghostEligible || !eligible && !history) {
       final had = _aiCandidate != null;
-      _cancelAiCompletion();
+      _cancelAiCompletion(next: _promptFocused ? context : null);
       if (had && mounted) _update(() {});
       return;
     }
@@ -186,7 +209,7 @@ extension _TerminalAiPane on _TerminalPaneState {
       return;
     }
     final had = _aiCandidate != null;
-    _cancelAiCompletion();
+    _cancelAiCompletion(next: context);
     _aiCompletionContext = context;
     // Local history answers first, at once and without sending anything; the model only fills what it cannot.
     if (history) {
@@ -209,8 +232,8 @@ extension _TerminalAiPane on _TerminalPaneState {
     }
     if (had) _update(() {});
     final cancel = _aiCompletionCancel = CancellationToken();
-    final delay = Duration(milliseconds: ref.read(settingsProvider).get(SettingKeys.aiCompletionDelay));
-    _aiTimer = Timer(delay, () => _requestAiCompletion(context, cancel));
+    final pause = ref.read(settingsProvider).get(SettingKeys.aiCompletionSensitivity).pause;
+    _aiTimer = Timer(pause, () => _requestAiCompletion(context, cancel));
   }
 
   Future<void> _requestAiCompletion(TerminalAiContext expected, CancellationToken cancel) async {
@@ -228,7 +251,10 @@ extension _TerminalAiPane on _TerminalPaneState {
         expected,
         _session.readAiHistory(expected),
         cancel,
-        onStarted: () => started = true,
+        onStarted: () {
+          started = true;
+          _aiRunning = (context: expected, cancel: cancel);
+        },
         onDeferred: (delay) => deferred = delay,
       );
       if (current() && result == null && !started && deferred != null && deferred! > Duration.zero) {
@@ -236,6 +262,8 @@ extension _TerminalAiPane on _TerminalPaneState {
         _aiTimer = Timer(deferred!, () => _requestAiCompletion(expected, cancel));
         return;
       }
+      if (identical(_aiRunning?.cancel, cancel)) _aiRunning = null;
+      if (!current() && mounted && !cancel.isCancelled) _showCached();
       if (!current() || result == null || !validTerminalAiCommand(result) || !result.startsWith(expected.draft!)) {
         return;
       }
@@ -244,6 +272,21 @@ extension _TerminalAiPane on _TerminalPaneState {
       _update(() => _aiCandidate = result);
     } on Object {
       // Optional AI completion quietly leaves the local candidates available.
+    }
+  }
+
+  /// An answer that arrived after more was typed shows at once if it still fits.
+  void _showCached() {
+    final context = _aiCompletionContext;
+    if (context == null ||
+        _aiCandidate != null ||
+        !_completionEligible(context) ||
+        !sameTerminalAiContext(context, _session.readAiContext())) {
+      return;
+    }
+    if (_aiService!.cachedCompletions(context).firstOrNull case final cached?) {
+      _aiTimer?.cancel();
+      _update(() => _aiCandidate = cached);
     }
   }
 

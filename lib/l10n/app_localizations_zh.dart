@@ -734,12 +734,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiTaskSteps => 'AI 任务步数上限';
 
   @override
-  String get aiCompletionDelay => 'AI 补全触发延迟';
-
-  @override
-  String milliseconds(int n) {
-    return '$n 毫秒';
-  }
+  String get aiCompletionSensitivity => 'AI 补全灵敏度';
 
   @override
   String get completionPopupDraggable => '允许拖动补全弹窗';

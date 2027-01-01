@@ -77,8 +77,10 @@ extension _AssistancePane on _TerminalPaneState {
       return null;
     }
     final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.escape && (_popupAvailable(state) || _aiCompletionCancel != null)) {
+    if (key == LogicalKeyboardKey.escape &&
+        (_popupAvailable(state) || _aiCompletionCancel != null || ghost != null && !_ghostFromHistory)) {
       _cancelAiCompletion();
+      if (state.request?.text.isEmpty ?? false) _dismissedPrediction = _session.readAiContext().historyRevision;
       _update(() {
         _dismissedCandidateRequest = state.request;
         _candidateMode = false;

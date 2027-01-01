@@ -1472,17 +1472,11 @@ abstract class AppLocalizations {
   /// **'AI task step limit'**
   String get aiTaskSteps;
 
-  /// No description provided for @aiCompletionDelay.
+  /// No description provided for @aiCompletionSensitivity.
   ///
   /// In en, this message translates to:
-  /// **'AI completion delay'**
-  String get aiCompletionDelay;
-
-  /// No description provided for @milliseconds.
-  ///
-  /// In en, this message translates to:
-  /// **'{n} ms'**
-  String milliseconds(int n);
+  /// **'AI completion sensitivity'**
+  String get aiCompletionSensitivity;
 
   /// No description provided for @completionPopupDraggable.
   ///
