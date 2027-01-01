@@ -1,34 +1,26 @@
-# Sshairy 0.6.0
+# Sshairy 0.6.1
 
 <!-- zh -->
-新增目录同步，可以对比并同步本机与服务器、或两台服务器上的文件夹。命令片段支持剪贴板、日期和时间变量，粘贴或运行前可以直接修改内容。
+在 `screen` 和 tmux 里也能使用目录跟随、智能补全和行内 AI，手机互联的终端同样支持。修复了带 `Include` 的 SSH 配置无法导入的问题。
 
-## 目录同步
+## screen 与 tmux
 
-- 在 SFTP 页面对比并同步两个文件夹，支持双向和单向，两侧可以是本机或任意服务器（`a72eb1c`）。
-- 双栏时，把指针停在分界线上会出现同步按钮；单栏时，按钮在工具栏的「更多」之前（`e3567bd`、`a27bb12`）。
-- 可按大小与时间或仅按大小对比，再逐项选择复制方向、跳过或删除。双向同步的冲突默认跳过，可统一选用一侧（`a72eb1c`、`08d525b`）。
-- 单向同步默认删除目标侧多出的文件，双向同步只删除你选中的项。删除无法恢复，开始前会显示数量并请你确认（`08d525b`）。
-- 可以排除文件夹和文件类型，默认排除 `.git`、`node_modules` 等。常用的同步目录可以收藏（`a72eb1c`）。
+- 文件面板跟随 `screen`、tmux 内 shell 的当前目录（`6336b27`）。
+- 智能补全、历史建议和行内 AI 可以在其中使用。行内 AI 的说明显示在光标旁的浮层里，不写入终端画面（`6336b27`）。
+- 在 vim 等其他程序里不会启用。tmux 分屏或处于复制模式时只跟随目录（`6336b27`）。
+- 服务器需为 Linux。其中自定义样式的提示符不支持补全和行内 AI，本地终端暂不支持。
 
-## 命令片段
+## 手机互联
 
-- 片段中可以使用 `${{clipboard}}`、`${{date}}`、`${{time}}`，插入或运行时会换成剪贴板内容、当前日期和时间。编辑时点击标签即可插入（`c7ac2cd`、`6dea6a9`、`7d80192`）。
-- 新增「默认折叠片段目录」设置，桌面端和手机端都可使用（`69cdbb1`、`72d6899`）。
-
-## 终端
-
-- 粘贴或运行前的确认窗口中，点击文字即可修改内容（`b7660a6`、`8507ab1`、`1a90a95`）。
-- 从多行输入框发送时不再重复确认，含有隐藏控制字符时除外（`1a90a95`）。
+- 镜像终端和经电脑代理连接的终端同样支持上述功能，手机文件面板也会跟随目录（`88843cb`）。
+- 需要电脑和手机都更新到 0.6.1，并在电脑上给手机开启「文件」权限。
+- 修复电脑正在运行 `screen`、tmux 时打开镜像，手机画面状态与电脑不一致的问题（`88843cb`）。
 
 ## 修复
 
-- 用空格预览纯文本后，可以再按空格关闭（`be0f16f`）。
-- SFTP 页面的路径栏现在会显示悬停效果（`be0f16f`）。
-- 打开菜单和下拉框时，不会再有一行看起来像已选中（`fed37ce`）。
-- 积云和凝露风格下，工具栏按钮的外观保持一致（`fed37ce`）。
+- SSH 配置中的 `Include` 指向配置目录以外时（例如 OrbStack 自动添加的那一行），现在可以正常导入；找不到的 `Include` 只提示，不再阻止导入（`ca08554`，#31）。
 
-感谢 [devil233-ui](https://github.com/devil233-ui) 贡献片段变量、可修改的确认窗口和默认折叠设置（#28、#29、#30）。
+感谢 [woodwm](https://github.com/woodwm) 反馈导入问题。
 
 ## 下载
 
@@ -39,38 +31,30 @@
 - iOS 提供未签名 IPA，需要自行签名后安装
 - HarmonyOS 提供未签名 ARM64 HAP，需要自行签名后安装
 
-[查看自 v0.5.4 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.5.4...v0.6.0)
+[查看自 v0.6.0 起的全部提交](https://github.com/Marchen-orz/sshairy/compare/v0.6.0...v0.6.1)
 <!-- /zh -->
 
 <!-- en -->
-Compare and sync folders between your computer and a server, or between two servers. Snippets can use the clipboard, date and time, and you can edit text before it is pasted or run.
+Directory following, completion and inline AI now work inside `screen` and tmux, including in linked terminals on your phone. SSH config files with an `Include` can be imported again.
 
-## Folder sync
+## screen and tmux
 
-- Compare and sync two folders on the SFTP page, two-way or one-way. Either side can be this computer or any server (`a72eb1c`).
-- With two panes, rest the pointer on the divider to show the sync button. With one pane, it sits before the More menu in the toolbar (`e3567bd`, `a27bb12`).
-- Compare by size and time or by size only, then choose to copy either way, skip or delete each item. Two-way sync skips conflicts by default, and you can settle them all in favor of one side (`a72eb1c`, `08d525b`).
-- One-way sync deletes extra files on the target by default. Two-way sync deletes only what you choose. Deleted files cannot be recovered, so you see the count and confirm first (`08d525b`).
-- Exclude folders and file types. `.git`, `node_modules` and similar folders are excluded by default. Save the folder pairs you use often as favorites (`a72eb1c`).
+- The file panel follows the directory of the shell inside `screen` or tmux (`6336b27`).
+- Completion, history suggestions and inline AI work there. Inline AI notes float beside the cursor instead of being written into the terminal (`6336b27`).
+- They stay off in vim and other programs. A split or copy-mode tmux window follows the directory only (`6336b27`).
+- The server must run Linux. Custom-styled prompts get no completion or inline AI there, and local terminals are not supported yet.
 
-## Snippets
+## Device Link
 
-- Use `${{clipboard}}`, `${{date}}` and `${{time}}` in a snippet to fill in the clipboard text, current date or time when it is inserted or run. Click a badge in the editor to add one (`c7ac2cd`, `6dea6a9`, `7d80192`).
-- A new setting keeps snippet folders collapsed by default, on desktop and phones (`69cdbb1`, `72d6899`).
-
-## Terminal
-
-- Click the text in the paste or run confirmation to edit it before sending (`b7660a6`, `8507ab1`, `1a90a95`).
-- Sending from the multiline composer no longer asks again, unless the text has hidden control characters (`1a90a95`).
+- Mirrored terminals and terminals proxied through your computer support the same, and the phone's file panel follows the directory too (`88843cb`).
+- Update both the computer and the phone to 0.6.1, and turn on the Files permission for the phone on the computer.
+- Fixed a mirror opened while the computer was already running `screen` or tmux not matching its screen (`88843cb`).
 
 ## Fixes
 
-- Press Space again to close a plain text preview opened with Space (`be0f16f`).
-- The path bar on the SFTP page now shows its hover effect (`be0f16f`).
-- Menus and drop-downs no longer open with a row that looks selected (`fed37ce`).
-- Toolbar buttons look consistent in the Cumulus and Dew styles (`fed37ce`).
+- An `Include` that points outside the SSH config folder, such as the line OrbStack adds, now imports. A missing `Include` is reported instead of blocking the import (`ca08554`, #31).
 
-Thanks to [devil233-ui](https://github.com/devil233-ui) for snippet variables, the editable confirmation and the collapse setting (#28, #29, #30).
+Thanks to [woodwm](https://github.com/woodwm) for reporting the import problem.
 
 ## Downloads
 
@@ -81,5 +65,5 @@ Thanks to [devil233-ui](https://github.com/devil233-ui) for snippet variables, t
 - iOS has an unsigned IPA that you sign yourself before installing
 - HarmonyOS has an unsigned ARM64 HAP that you sign yourself before installing
 
-[View all commits since v0.5.4](https://github.com/Marchen-orz/sshairy/compare/v0.5.4...v0.6.0)
+[View all commits since v0.6.0](https://github.com/Marchen-orz/sshairy/compare/v0.6.0...v0.6.1)
 <!-- /en -->
