@@ -429,6 +429,8 @@ class AiTerminalService implements TerminalAiService {
             accepted.contains(command) ||
             !validTerminalAiCommand(command) ||
             !command.startsWith(draft) ||
+            // Up already brings back the command that just ran.
+            predict && command == selected.last.text ||
             command.length <= draft.length ||
             utf8.encode(command.substring(draft.length)).length > 2048 ||
             !await _grounded(command, draft, selected, context)) {
@@ -595,10 +597,11 @@ class AiTerminalService implements TerminalAiService {
 
   static final _optionWord = RegExp(r'^(?:--?[A-Za-z][A-Za-z0-9._-]*(?:=[A-Za-z0-9._/:~+-]+)?|-\d+)$');
   static final _numericWord = RegExp(r'^\d+$');
+  static final _modeWord = RegExp(r'^[ugoa]*[-+=][rwxXst]+(?:,[ugoa]*[-+=][rwxXst]+)*$');
   static const _commonLiterals = {'.', '..', '~', '/', 'HEAD', 'HEAD~1', 'main', 'master', 'origin'};
 
   /// Concrete entity names must already be in the user's input or authorized history. Standard option flags,
-  /// numeric arguments, common literals and static spec words are allowed without appearing in history.
+  /// numeric arguments, permission modes, common literals and static spec words are allowed without appearing in history.
   Future<bool> _grounded(
     String command,
     String draft,
@@ -619,6 +622,10 @@ class AiTerminalService implements TerminalAiService {
       for (final text in [draft, ...history.map((entry) => entry.text)]) ...text.split(' '),
       ...shown,
     };
+    known.addAll([
+      for (final word in known)
+        if (word.startsWith('./')) word.substring(2),
+    ]);
     final words = command.split(' ');
     var prefix = '';
     for (final word in words) {
@@ -632,6 +639,7 @@ class AiTerminalService implements TerminalAiService {
           !shown.contains(word.replaceAll(_outputMarks, '')) &&
           !_optionWord.hasMatch(word) &&
           !_numericWord.hasMatch(word) &&
+          !_modeWord.hasMatch(word) &&
           !_commonLiterals.contains(word) &&
           !await _offers(prefix, word, syntax)) {
         return false;
@@ -829,6 +837,7 @@ class AiTerminalService implements TerminalAiService {
       'unavailable is unknown, truncated is incomplete, and missing exitCode is unknown. '
       'Static commands, flags and numeric arguments may use standard shell syntax. No explanations or confidence scores. '
       'An empty draft asks for the most likely next complete commands based on history; abstain only without any lead. '
+      'Never repeat the latest history entry; suggest the step that follows from its result. '
       'When the latest history entry failed with a nonzero exitCode or clear error output, prioritize the corrected command. '
       'userRules, hostNotes and system are the user\'s preferences and host facts; respect them. '
       'Do not generate command chains, substitutions, redirections, secret arguments or a newline.';

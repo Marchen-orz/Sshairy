@@ -63,7 +63,7 @@ void main() {
       ),
       hosts: () => const [],
       specOffers: (prefix, word, {syntax = CompletionSyntax.posix}) async =>
-          const {'git', 'status', 'stash', 'log'}.contains(word),
+          const {'git', 'status', 'stash', 'log', 'chmod'}.contains(word),
       sensitivity: () => level,
       now: () => now,
     );
@@ -147,6 +147,19 @@ void main() {
     expect(await service.complete(at('', revision: 4), history(), CancellationToken()), 'git status');
     expect(model.requests, hasLength(2));
     expect(service.cachedCompletions(at('', historyRevision: 2)), isEmpty);
+  });
+
+  test('a prediction skips the command that just ran and knows permission modes', () async {
+    TerminalAiHistoryEntry ran(String text) => TerminalAiHistoryEntry(text: text, at: now, generation: 1);
+    model.answer = () => Stream.value(_Model.reply(['git status', 'git log']));
+    expect(await service.complete(at(''), [ran('git status')], CancellationToken()), 'git log');
+
+    now = now.add(const Duration(seconds: 1));
+    model.answer = () => Stream.value(_Model.reply(['chmod +x other.sh', 'chmod +x run.sh']));
+    expect(
+      await service.complete(at('', historyRevision: 2), [ran('./run.sh')], CancellationToken()),
+      'chmod +x run.sh',
+    );
   });
 
   test('a cut-off reply does not pause completion; service errors pause it briefly, then longer', () async {
