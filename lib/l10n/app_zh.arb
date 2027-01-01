@@ -595,6 +595,7 @@
   "allowLegacyAndRetry": "为 {host} 启用旧版算法并重试",
   "errHostSave": "无法保存主机，请检查数据目录和安全存储的访问权限。",
   "snippets": "片段",
+  "addToSnippets": "添加到片段",
   "newSnippet": "新建片段",
   "insertSnippet": "插入",
   "runSnippet": "运行",

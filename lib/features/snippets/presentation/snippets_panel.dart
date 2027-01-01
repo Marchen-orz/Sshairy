@@ -593,8 +593,13 @@ class _SnippetsPanelState extends ConsumerState<SnippetsPanel> {
   }
 }
 
+Future<void> createSnippetFromSelection(BuildContext context, String text) async {
+  await showSideDrawer<Snippet>(context, (_) => SnippetEditor(null, initialText: text));
+}
+
 class SnippetEditor extends ConsumerStatefulWidget {
-  const SnippetEditor(this.snippet, {super.key, this.initialTags = const []});
+  const SnippetEditor(this.snippet, {super.key, this.initialTags = const [], this.initialText});
+  final String? initialText;
   final Snippet? snippet;
   final List<String> initialTags;
   @override
@@ -604,7 +609,7 @@ class SnippetEditor extends ConsumerStatefulWidget {
 class _SnippetEditorState extends ConsumerState<SnippetEditor> {
   late final _id = widget.snippet?.id ?? newId();
   late final _label = TextEditingController(text: widget.snippet?.label);
-  late final _text = TextEditingController(text: widget.snippet?.text);
+  late final _text = TextEditingController(text: widget.snippet?.text ?? widget.initialText);
   late final _tags = TextEditingController(text: formatSnippetGroupPath(widget.snippet?.tags ?? widget.initialTags));
   final _textFocus = FocusNode();
   final _groupFocus = FocusNode();

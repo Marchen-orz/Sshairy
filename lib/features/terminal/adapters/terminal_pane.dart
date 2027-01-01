@@ -21,6 +21,7 @@ class TerminalPane extends ConsumerStatefulWidget {
     this.onAskAgent,
     this.onAttachToAgent,
     this.onOpenSnippets,
+    this.onAddSnippet,
     this.focusNode,
     this.actions = const [],
   });
@@ -40,6 +41,7 @@ class TerminalPane extends ConsumerStatefulWidget {
   /// Puts the selection, or the visible screen, into Airy's draft as an attachment; never sends it.
   final void Function(String name, String text)? onAttachToAgent;
   final VoidCallback? onOpenSnippets;
+  final void Function(BuildContext, String)? onAddSnippet;
 
   /// Lets the owner move focus between panes; the pane makes its own when none is given.
   final FocusNode? focusNode;
@@ -112,6 +114,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
   double? _liveFontSize;
   Timer? _copyNoticeTimer;
   var _copyNoticeVisible = false;
+  String? _copiedSelection;
 
   TerminalSession get _session => widget.session;
   Terminal get _terminal => _session._terminal;
@@ -465,28 +468,45 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
     return range == null ? null : _terminal.buffer.getText(range);
   }
 
-  Future<void> _copyText(String text) async {
+  Future<void> _copyText(String text, {bool selection = false}) async {
     if (text.isEmpty) return;
     try {
       await Clipboard.setData(ClipboardData(text: text));
     } on Object {
       return;
     }
-    if (mounted) _showCopyNotice();
+    if (mounted) _showCopyNotice(selection && widget.onAddSnippet != null ? text : null);
   }
 
-  void _showCopyNotice() {
+  void _showCopyNotice(String? selection) {
     _copyNoticeTimer?.cancel();
-    if (!_copyNoticeVisible) setState(() => _copyNoticeVisible = true);
-    _copyNoticeTimer = Timer(const Duration(milliseconds: 1400), () {
-      if (mounted) setState(() => _copyNoticeVisible = false);
+    setState(() {
+      _copyNoticeVisible = true;
+      _copiedSelection = selection;
     });
+    _copyNoticeTimer = Timer(
+      selection == null ? const Duration(milliseconds: 1400) : const Duration(seconds: 4),
+      _hideCopyNotice,
+    );
+  }
+
+  void _hideCopyNotice() {
+    _copyNoticeTimer?.cancel();
+    setState(() {
+      _copyNoticeVisible = false;
+      _copiedSelection = null;
+    });
+  }
+
+  void _addSnippet(String text) {
+    _hideCopyNotice();
+    widget.onAddSnippet?.call(context, text);
   }
 
   Future<void> _copy() async {
     final text = _selectedText;
     if (text != null && text.isNotEmpty) {
-      await _copyText(text);
+      await _copyText(text, selection: true);
     }
   }
 
@@ -604,7 +624,8 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
     }
     final l = AppLocalizations.of(context);
     final link = cell == null ? null : _linkAt(cell);
-    final hasSelection = _selectedText?.isNotEmpty ?? false;
+    final selection = _selectedText;
+    final hasSelection = selection != null && selection.isNotEmpty;
     AppMenuItem<VoidCallback> item(String label, IconData icon, VoidCallback run, {bool enabled = true}) =>
         AppMenuItem(value: run, label: label, icon: icon, enabled: enabled);
     final run = await showAppMenu<VoidCallback>(
@@ -621,6 +642,8 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
           const AppMenuDivider(),
         ],
         item(l.copy, AppIcons.copy_outlined, _copy, enabled: hasSelection),
+        if (hasSelection && widget.onAddSnippet != null)
+          item(l.addToSnippets, AppIcons.bolt_rounded, () => _addSnippet(selection)),
         item(l.paste, AppIcons.content_paste_outlined, _paste),
         item(l.selectAll, AppIcons.select_all, _selectAll),
         if (!touch) ...[
@@ -929,13 +952,20 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> with WidgetsBinding
                   top: Space.md,
                   left: Space.md,
                   right: Space.md,
-                  child: IgnorePointer(
-                    child: Align(
-                      alignment: Alignment.topCenter,
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: IgnorePointer(
+                      ignoring: _copiedSelection == null,
                       child: Entrance(
                         offset: const Offset(0, -4),
                         duration: Motion.quick,
-                        child: _CopyNotice(label: l.linkCopied),
+                        child: _CopyNotice(
+                          label: l.linkCopied,
+                          onAdd: switch (_copiedSelection) {
+                            final text? => () => _addSnippet(text),
+                            null => null,
+                          },
+                        ),
                       ),
                     ),
                   ),
@@ -1144,7 +1174,9 @@ class _ZModemCard extends StatelessWidget {
 }
 
 class _CopyNotice extends StatelessWidget {
-  const _CopyNotice({required this.label});
+  const _CopyNotice({required this.label, this.onAdd});
+
+  final VoidCallback? onAdd;
 
   final String label;
 
@@ -1170,6 +1202,13 @@ class _CopyNotice extends StatelessWidget {
               Icon(AppIcons.check_rounded, size: 14, color: scheme.primary),
               const SizedBox(width: Space.xs),
               Text(label, style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurface)),
+              if (onAdd != null)
+                Flexible(
+                  child: TextButton(
+                    onPressed: onAdd,
+                    child: Text(AppLocalizations.of(context).addToSnippets, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
             ],
           ),
         ),

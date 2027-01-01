@@ -1967,6 +1967,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get snippets => 'Snippets';
 
   @override
+  String get addToSnippets => 'Add to snippets';
+
+  @override
   String get newSnippet => 'New snippet';
 
   @override

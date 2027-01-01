@@ -573,6 +573,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                           active: state.active == tab.id && focused,
                           visible: state.active == tab.id,
                           onKeyEvent: _onKey,
+                          onAddSnippet: createSnippetFromSelection,
                           onQuickBarKeyEvent: _onQuickBarKey,
                           onAskAgent: (instruction) {
                             final draft = ref.read(agentComposerProvider);

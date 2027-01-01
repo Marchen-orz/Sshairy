@@ -948,6 +948,7 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
         visible: true,
         compact: true,
         focusNode: _paneFocus.putIfAbsent(activeLeaf.pane, FocusNode.new),
+        onAddSnippet: createSnippetFromSelection,
         onOpenSnippets: isTabletWide
             ? () => setState(
                 () => _rightPanel = _rightPanel == _TabletSidePanel.snippets ? null : _TabletSidePanel.snippets,

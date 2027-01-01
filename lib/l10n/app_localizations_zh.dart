@@ -1875,6 +1875,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get snippets => '片段';
 
   @override
+  String get addToSnippets => '添加到片段';
+
+  @override
   String get newSnippet => '新建片段';
 
   @override

@@ -3584,6 +3584,12 @@ abstract class AppLocalizations {
   /// **'Snippets'**
   String get snippets;
 
+  /// No description provided for @addToSnippets.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to snippets'**
+  String get addToSnippets;
+
   /// No description provided for @newSnippet.
   ///
   /// In en, this message translates to:

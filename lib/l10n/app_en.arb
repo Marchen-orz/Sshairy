@@ -638,6 +638,7 @@
   "@allowLegacyAndRetry": {"placeholders": {"host": {"type": "String"}}},
   "errHostSave": "Could not save this host. Check access to the data directory and secure storage.",
   "snippets": "Snippets",
+  "addToSnippets": "Add to snippets",
   "newSnippet": "New snippet",
   "insertSnippet": "Insert",
   "runSnippet": "Run",

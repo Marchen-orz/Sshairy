@@ -14,6 +14,7 @@ import 'package:sshairy/features/connections/api.dart';
 import 'package:sshairy/features/credentials/api.dart';
 import 'package:sshairy/features/link/api.dart';
 import 'package:sshairy/features/settings/api.dart';
+import 'package:sshairy/features/snippets/api.dart';
 import 'package:sshairy/features/terminal/api.dart';
 import 'package:sshairy/foundation/data_dir.dart';
 import 'package:sshairy/foundation/ids.dart';
@@ -224,84 +225,113 @@ void main() {
     expect(colorContrast(foreground, Color(fill)), greaterThanOrEqualTo(4.5));
   });
 
-  testWidgets('TerminalPane shows a lightweight copied notice after copying selected text', (tester) async {
-    late Directory dir;
-    await tester.runAsync(() async {
-      dir = Directory.systemTemp.createTempSync('sshairy-terminal-copy-');
-    });
-    addTearDown(() => tester.runAsync(() async => dir.deleteSync(recursive: true)));
+  for (final compact in [false, true]) {
+    testWidgets('Terminal selection opens a snippet draft (compact: $compact)', (tester) async {
+      if (compact) {
+        await tester.binding.setSurfaceSize(const Size(390, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+      }
+      late Directory dir;
+      await tester.runAsync(() async {
+        dir = Directory.systemTemp.createTempSync('sshairy-terminal-copy-');
+      });
+      addTearDown(() => tester.runAsync(() async => dir.deleteSync(recursive: true)));
 
-    String? clipboardText;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          clipboardText = (call.arguments as Map)['text'] as String?;
-          return null;
-        }
-        return null;
-      },
-    );
-    addTearDown(
-      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      String? clipboardText;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
-        null,
-      ),
-    );
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            clipboardText = (call.arguments as Map)['text'] as String?;
+            return null;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
 
-    final channel = _FakeShellChannel();
-    final session = TerminalSession.remote(
-      const SessionId('s1'),
-      const LinkTerminalTarget(
-        peerId: 'd1',
-        peerName: 'Desk',
-        remoteId: 'r1',
-        title: 'Demo',
-        targetLabel: 'Demo',
-        kind: LinkTerminalKind.mirror,
-      ),
-      (_, _) async => channel,
-    );
-    addTearDown(session.dispose);
+      final channel = _FakeShellChannel();
+      final session = TerminalSession.remote(
+        const SessionId('s1'),
+        const LinkTerminalTarget(
+          peerId: 'd1',
+          peerName: 'Desk',
+          remoteId: 'r1',
+          title: 'Demo',
+          targetLabel: 'Demo',
+          kind: LinkTerminalKind.mirror,
+        ),
+        (_, _) async => channel,
+      );
+      addTearDown(session.dispose);
 
-    final container = ProviderContainer(overrides: [dataDirProvider.overrideWithValue(dir.path)]);
-    addTearDown(container.dispose);
+      final container = ProviderContainer(overrides: [dataDirProvider.overrideWithValue(dir.path)]);
+      addTearDown(container.dispose);
 
-    await tester.pumpWidget(
-      _app(
-        container: container,
-        child: SizedBox(width: 640, height: 360, child: TerminalPane(session, active: true)),
-      ),
-    );
-    await tester.pump();
-    channel.emit('hello sshairy\r\n');
-    await tester.pump();
+      await tester.pumpWidget(
+        _app(
+          container: container,
+          child: SizedBox(
+            width: 640,
+            height: 360,
+            child: TerminalPane(session, active: true, compact: compact, onAddSnippet: createSnippetFromSelection),
+          ),
+        ),
+      );
+      await tester.pump();
+      channel.emit('hello sshairy\r\nsecond line');
+      await tester.pump();
 
-    expect(find.byKey(const ValueKey('terminal-copy-notice')), findsNothing);
+      expect(find.byKey(const ValueKey('terminal-copy-notice')), findsNothing);
 
-    final center = tester.getCenter(find.byType(TerminalPane));
-    // Open context menu -> Select all.
-    await tester.tapAt(center, buttons: 2);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Select all'));
-    await tester.pumpAndSettle();
+      final center = tester.getCenter(find.byType(TerminalPane));
+      // Open context menu -> Select all.
+      await tester.tapAt(center, buttons: 2);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select all'));
+      await tester.pumpAndSettle();
 
-    // Open context menu -> Copy.
-    await tester.tapAt(center, buttons: 2);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Copy'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+      // Open context menu -> Copy.
+      await tester.tapAt(center, buttons: 2);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
-    expect(clipboardText, contains('hello sshairy'));
-    expect(find.byKey(const ValueKey('terminal-copy-notice')), findsOneWidget);
-    expect(
-      find.descendant(of: find.byKey(const ValueKey('terminal-copy-notice')), matching: find.text('Copied')),
-      findsOneWidget,
-    );
+      expect(clipboardText, contains('hello sshairy'));
+      expect(find.byKey(const ValueKey('terminal-copy-notice')), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('terminal-copy-notice')), matching: find.text('Copied')),
+        findsOneWidget,
+      );
 
-    // Notice disappears automatically after its lightweight display duration.
-    await tester.pump(const Duration(milliseconds: 1500));
-    expect(find.byKey(const ValueKey('terminal-copy-notice')), findsNothing);
-  });
+      await tester.pumpAndSettle();
+      final copied = clipboardText!;
+      clipboardText = 'changed elsewhere';
+      if (compact) {
+        await tester.pump(const Duration(seconds: 5));
+        expect(find.byKey(const ValueKey('terminal-copy-notice')), findsNothing);
+        await tester.tapAt(center, buttons: 2);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Add to snippets'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnippetEditor), findsOneWidget);
+      expect(find.text(copied), findsOneWidget);
+      expect(container.read(snippetsProvider), isEmpty);
+      final fields = find.descendant(of: find.byType(SnippetEditor), matching: find.byType(TextField));
+      await tester.enterText(fields.first, 'Demo');
+      await tester.runAsync(() async {
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).onPressed!();
+        await container.read(snippetsProvider.notifier).saved;
+      });
+      await tester.pumpAndSettle();
+      expect(container.read(snippetsProvider).single.text, copied);
+    });
+  }
 }
