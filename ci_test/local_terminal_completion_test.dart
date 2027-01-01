@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sshairy/features/ai/application/configuration.dart';
@@ -31,7 +33,66 @@ class _FakeModel implements ModelProvider {
   void close() {}
 }
 
+class _Pty implements LocalPty, LocalPtyFactory {
+  final _output = StreamController<Uint8List>();
+  final _exit = Completer<int>();
+
+  Future<void> say(String text) async {
+    _output.add(utf8.encode(text));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+
+  @override
+  Future<LocalPty> start(
+    LocalShell shell, {
+    required int cols,
+    required int rows,
+    String? directory,
+    CancellationToken? cancel,
+  }) async => this;
+  @override
+  Stream<Uint8List> get output => _output.stream;
+  @override
+  Future<int> get exitCode => _exit.future;
+  @override
+  void write(Uint8List data) {}
+  @override
+  void resize(int cols, int rows) {}
+  @override
+  void close() {
+    if (!_exit.isCompleted) _exit.complete(0);
+    unawaited(_output.close());
+  }
+}
+
 void main() {
+  for (final (name, output, kept) in [
+    ('keeps output whose blank lines ConPTY writes as jumps ahead', '\x1b[4;1HUntracked files:\x1b[5;9Ha.txt', true),
+    ('keeps a tab as it came', '\r\n\r\nUntracked files:\r\n\ta.txt', true),
+    ('drops output after a jump back', '\x1b[4;1HUntracked files:\x1b[2;1Ha.txt', false),
+    ('drops output after a jump over text', '\x1b[4;1Hold\x1b[2;1H\x1b[5;1Ha.txt', false),
+  ]) {
+    test('a local command result $name', () async {
+      final pty = _Pty();
+      final session = TerminalSession.local(
+        const SessionId('local'),
+        const LocalShell(kind: LocalShellKind.gitBash, executable: 'bash'),
+        pty,
+        autoConnect: false,
+      );
+      unawaited(session.connect(null));
+      await pty.say('\$ git status');
+      session.commandSubmitted();
+      await pty.say('\r\nOn branch master$output\r\n\$ ');
+      final entry = session.readAiHistory(session.readAiContext()).single;
+      expect(
+        entry.output.trimRight(),
+        kept ? 'On branch master\n\nUntracked files:\n${output.contains('\t') ? '\t' : '        '}a.txt' : isEmpty,
+      );
+      session.close();
+    });
+  }
+
   group('local shell prompt and working directory recognition', () {
     test('extracts command draft and directory for PowerShell, CMD, Git Bash and Unix shells', () {
       expect(visibleLocalShellCommand(r'PS C:\Users\Dev\repo> git st', '', powershell: true, bash: false), 'git st');

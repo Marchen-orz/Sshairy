@@ -102,8 +102,21 @@ class _HistoryTerminal extends Terminal {
 
   @override
   void setCursor(int x, int y) {
-    cursorMutation++;
+    if (!_skipsBlank(x, y)) cursorMutation++;
     super.setCursor(x, y);
+  }
+
+  /// ConPTY writes blank lines and indentation as a jump ahead over empty cells.
+  bool _skipsBlank(int x, int y) {
+    final from = buffer.cursorY, top = buffer.absoluteCursorY - from;
+    if (originMode || y < from || y == from && x < buffer.cursorX || top + y >= buffer.lines.length) return false;
+    for (var row = from; row <= y; row++) {
+      final line = buffer.lines[top + row], end = row == y ? min(x, line.length) : line.length;
+      for (var column = row == from ? buffer.cursorX : 0; column < end; column++) {
+        if (!const {0, 32}.contains(line.getCodePoint(column))) return false;
+      }
+    }
+    return true;
   }
 
   @override
@@ -478,9 +491,12 @@ extension _TerminalHistoryResults on TerminalSession {
         text.write('\n');
         bytes++;
       }
+      var tab = false;
       for (var column = from; column < to; column++) {
-        if (line.getWidth(column) == 0) continue;
         final code = line.getCodePoint(column);
+        // The right half of a wide character and the cells a tab spans are not text; a jumped-over cell is a space.
+        if (line.getWidth(column) == 0 && (tab || column > 0 && line.getWidth(column - 1) == 2)) continue;
+        tab = code == 9;
         final value = '${String.fromCharCode(code == 0 ? 32 : code)}${line.getCombiningCharacters(column) ?? ''}';
         final size = utf8.encode(value).length;
         if (bytes + size > 4096) {
