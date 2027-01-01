@@ -293,6 +293,10 @@ Map<String, Object?> _anthropicReasoning(ModelProfile profile) {
   };
 }
 
+// DeepSeek ignores reasoning_effort "none"; its own switch is the thinking object.
+bool _deepSeekOff(ModelProfile profile) =>
+    profile.reasoningEffort == ReasoningEffort.off && profile.model.toLowerCase().contains('deepseek');
+
 String _openAiEffort(ReasoningEffort effort) => effort == ReasoningEffort.off ? 'none' : effort.name;
 
 Map<String, Object?> encodeModelRequest(ModelRequest request) => _prepareModelRequest(request).encoded;
@@ -332,7 +336,10 @@ Map<String, Object?> _encodeModelRequest(ModelRequest request) {
       'model': request.profile.model,
       if (request.profile.reasoningEffort == ReasoningEffort.modelDefault)
         'max_tokens': request.profile.maxOutputTokens
-      else ...{
+      else if (_deepSeekOff(request.profile)) ...{
+        'max_tokens': request.profile.maxOutputTokens,
+        'thinking': {'type': 'disabled'},
+      } else ...{
         'max_completion_tokens': request.profile.maxOutputTokens,
         'reasoning_effort': _openAiEffort(request.profile.reasoningEffort),
       },

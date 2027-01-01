@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sshairy/features/ai/adapters/model_provider.dart';
 import 'package:sshairy/features/ai/application/configuration.dart';
 import 'package:sshairy/features/ai/application/terminal_service.dart';
 import 'package:sshairy/features/ai/domain/model.dart';
@@ -173,6 +174,26 @@ void main() {
     expect(await fail(5, 'modelNetworkError'), const Duration(seconds: 5));
     now = now.add(const Duration(seconds: 5));
     expect(await fail(7, 'modelNetworkError'), const Duration(seconds: 10));
+  });
+
+  test('DeepSeek is asked not to think with its own switch, other models with the standard one', () {
+    Map<String, Object?> body(String model) => encodeModelRequest(
+      ModelRequest(
+        profile: ModelProfile(
+          protocol: ModelProtocol.openai,
+          endpoint: 'http://127.0.0.1/v1',
+          model: model,
+          reasoningEffort: ReasoningEffort.off,
+        ),
+        system: '',
+        messages: [ModelMessage(ModelRole.user, text: 'hi')],
+      ),
+    );
+    final deepSeek = body('vendor/DeepSeek-flash');
+    expect(deepSeek['thinking'], {'type': 'disabled'});
+    expect(deepSeek.keys, isNot(contains('reasoning_effort')));
+    expect(body('gpt-test')['reasoning_effort'], 'none');
+    expect(body('gpt-test').keys, isNot(contains('thinking')));
   });
 
   test('a stored completion delay becomes the nearest sensitivity', () {
