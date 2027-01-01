@@ -141,7 +141,7 @@
   // CNB refuses cross-site fetches, so the version always comes from GitHub.
   const PACKAGES = { win: '-windows-x64-setup.exe', winArm: '-windows-setup-arm64.exe', mac: '-macos-universal.dmg', linux: '-linux-x64.AppImage', android: '-android-arm64-v8a.apk', androidV7: '-android-armeabi-v7a.apk', androidX64: '-android-x86_64.apk', ios: '-ios-unsigned.ipa', ohos: '-ohos-arm64-unsigned.hap' };
   let release = { version: '0.5.4', published: 0, sizes: { win: 24968238, winArm: 24010941, mac: 62010109, linux: 25958904, android: 50433510, androidV7: 47877618, androidX64: 53333460, ios: 25608472, ohos: 99634923 }, at: 0 };
-  try { Object.assign(release, JSON.parse(store('release-v3'))); } catch {}
+  try { Object.assign(release, JSON.parse(store('release-v4'))); } catch {}
   // The package for this device; Linux on ARM has none and gets the release page.
   let pkg = os === 'android' ? (/armv7/i.test(navigator.platform) ? 'androidV7' : /x86|i686/i.test(navigator.platform) ? 'androidX64' : 'android')
     : os === 'linux' && /aarch64|arm/i.test(navigator.platform) ? '' : os;
@@ -231,13 +231,13 @@
   }
 
   function showRelease() {
-    const t = T[lang], latest = link('releases/latest');
-    $('#fine').innerHTML = t.fine.replace('{v}', `<a href="${latest}">${release.version}</a>`);
+    const t = T[lang], zh = lang === 'zh', latest = link('releases/latest');
+    // Mirroring takes about half an hour, so Chinese visitors get the previous release for the first hour.
+    const fresh = zh && Date.now() - release.published < 60 * 60e3, { version, sizes } = (fresh && release.previous) || release;
+    $('#fine').innerHTML = t.fine.replace('{v}', `<a href="${version === release.version ? latest : link('releases/tag/v' + version)}">${version}</a>`);
     $('#dlLabel').textContent = t.dl[os];
-    const size = release.sizes[pkg], zh = lang === 'zh';
-    // Mirroring takes about half an hour, so a brand-new release opens the mirror's release page instead.
-    const ready = size && !(zh && Date.now() - release.published < 60 * 60e3);
-    $('#dl').href = (zh ? MIRROR : REPO) + (ready ? `/releases/download/v${release.version}/sshairy-${release.version}${PACKAGES[pkg]}` : zh ? '/releases' : '/releases/latest');
+    const size = sizes[pkg], ready = size && !(fresh && !release.previous);
+    $('#dl').href = (zh ? MIRROR : REPO) + (ready ? `/releases/download/v${version}/sshairy-${version}${PACKAGES[pkg]}` : zh ? '/releases' : '/releases/latest');
     $('a', primary).textContent = size ? t.sizeB.replace('{s}', `${Math.round(size / 1048576)} MiB`) : t.getB;
   }
 
@@ -350,13 +350,17 @@
   // Browsers report Windows on ARM as x64 unless asked for the architecture.
   if (os === 'win') navigator.userAgentData?.getHighEntropyValues?.(['architecture'])
     .then(({ architecture }) => { if (architecture === 'arm') { pkg = 'winArm'; showRelease(); } }).catch(() => {});
-  if (Date.now() - release.at > 30 * 60e3) fetch(REPO.replace('github.com', 'api.github.com/repos') + '/releases/latest')
+  if (Date.now() - release.at > 30 * 60e3) fetch(REPO.replace('github.com', 'api.github.com/repos') + '/releases?per_page=5')
     .then((response) => (response.ok ? response.json() : Promise.reject()))
     .then((data) => {
-      const asset = (key) => data.assets.find((item) => item.name.endsWith(PACKAGES[key]));
-      const sizes = Object.fromEntries(Object.keys(PACKAGES).map((key) => [key, asset(key)?.size || 0]));
-      release = { version: data.tag_name.replace(/^v/, ''), published: Date.parse(data.published_at), sizes, at: Date.now() };
-      store('release-v3', JSON.stringify(release));
+      const [newest, previous] = data.filter((item) => !item.prerelease).map((item) => ({
+        version: item.tag_name.replace(/^v/, ''),
+        published: Date.parse(item.published_at),
+        sizes: Object.fromEntries(Object.entries(PACKAGES).map(([key, end]) => [key, item.assets.find((asset) => asset.name.endsWith(end))?.size || 0])),
+      }));
+      if (!newest) return;
+      release = { ...newest, previous, at: Date.now() };
+      store('release-v4', JSON.stringify(release));
       showRelease();
     }).catch(() => {});
   $$('#stats [data-n]').forEach(count);
