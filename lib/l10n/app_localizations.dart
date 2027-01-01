@@ -7364,6 +7364,30 @@ abstract class AppLocalizations {
   /// **'Device Link'**
   String get linkTitle;
 
+  /// No description provided for @linkConnectComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to a computer'**
+  String get linkConnectComputer;
+
+  /// No description provided for @linkNoNewComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'No new computers found'**
+  String get linkNoNewComputers;
+
+  /// No description provided for @linkNoPairingUri.
+  ///
+  /// In en, this message translates to:
+  /// **'No pairing link on the clipboard'**
+  String get linkNoPairingUri;
+
+  /// No description provided for @linkPeerFilesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected, files not allowed there'**
+  String get linkPeerFilesOff;
+
   /// No description provided for @linkTab.
   ///
   /// In en, this message translates to:
@@ -8033,7 +8057,7 @@ abstract class AppLocalizations {
   /// No description provided for @linkSharePhoneFiles.
   ///
   /// In en, this message translates to:
-  /// **'Share phone files'**
+  /// **'Share this device\'s files'**
   String get linkSharePhoneFiles;
 
   /// No description provided for @mobileGenerateKey.

@@ -1715,7 +1715,10 @@ class _DragFeedback extends StatelessWidget {
   }
 }
 
-/// This computer or a saved host, for the two-pane page.
+IconData _placeIcon(FileLocation place) =>
+    place.kind == FileLocationKind.computer ? AppIcons.computer : AppIcons.smartphone;
+
+/// This computer, a linked device or a saved host, for the two-pane page.
 class _HostPicker extends ConsumerWidget {
   const _HostPicker({required this.browser, required this.maxWidth});
   final FileBrowser browser;
@@ -1737,7 +1740,7 @@ class _HostPicker extends ConsumerWidget {
           AppMenuItem(
             value: p,
             label: PrivacyScope.mask(context, p.label),
-            icon: AppIcons.smartphone,
+            icon: _placeIcon(p),
             checked: mark ? p.id == location?.id : null,
           ),
         for (final h in hosts)
@@ -1757,7 +1760,7 @@ class _HostPicker extends ConsumerWidget {
             children: [
               Icon(
                 location != null
-                    ? AppIcons.smartphone
+                    ? _placeIcon(location)
                     : current == null && browser.fs != null
                     ? AppIcons.computer
                     : AppIcons.dns_outlined,
@@ -1809,7 +1812,7 @@ class _HostList extends ConsumerWidget {
           ListRowSurface.tile(
             ListTile(
               dense: true,
-              leading: Icon(AppIcons.smartphone),
+              leading: Icon(_placeIcon(p)),
               title: PrivacyText(p.label, maxLines: 1, overflow: TextOverflow.ellipsis),
               onTap: () => browser.openLocation(p),
             ),

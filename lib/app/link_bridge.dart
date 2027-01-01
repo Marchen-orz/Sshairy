@@ -729,6 +729,7 @@ class AppLinkMobileBridge implements LinkMobileBridge {
 
   @override
   Future<LinkFsHandle> openFiles() async {
+    if (isDesktopPlatform) return LinkFsHandle(localFiles, localFiles.close);
     final fs = await openMobileStorage(sharedOnly: true);
     return LinkFsHandle(fs, fs.close);
   }
@@ -1146,26 +1147,25 @@ class _LinkHostLifecycleState extends ConsumerState<LinkHostLifecycle> {
   }
 }
 
-/// The linked devices' folders for file panes: phones sharing theirs on a computer; the computer's folders and the
-/// servers it reaches on a phone. Rebuilt only when that set changes; a reconnect gives new IDs.
+/// The linked devices' folders for file panes: on a computer, the devices sharing theirs with it and the computer it
+/// connected to; on a phone, the computer's folders and the servers it reaches. Rebuilt only when that set changes; a reconnect gives new IDs.
 List<FileLocation> linkFileLocations(Ref ref) {
+  final client = ref.watch(linkClientControllerProvider);
+  final host = isMobilePlatform ? null : ref.watch(linkHostControllerProvider);
   List<FileLocation> places() {
-    if (!isMobilePlatform) {
-      final host = ref.read(linkHostControllerProvider);
-      return [
-        for (final phone in host.sharedPhones)
-          if (host.phoneFilesBinding(phone.id) case final binding?)
-            FileLocation(
-              id: 'link:${phone.id}:${identityHashCode(binding)}',
-              label: phone.name,
-              open: () => host.openPhoneFiles(phone.id, binding),
-              isCurrent: () => identical(host.phoneFilesBinding(phone.id), binding),
-            ),
-      ];
-    }
-    final client = ref.read(linkClientControllerProvider);
-    final local = client.desktopFilesBinding(), proxy = client.desktopFilesBinding(proxy: true);
+    final local = client.desktopFilesBinding();
+    final proxy = host == null ? client.desktopFilesBinding(proxy: true) : null;
     return [
+      if (host != null)
+        for (final device in host.sharedPhones)
+          if (host.phoneFilesBinding(device.id) case final binding?)
+            FileLocation(
+              id: 'link:${device.id}:${identityHashCode(binding)}',
+              label: device.name,
+              open: () => host.openPhoneFiles(device.id, binding),
+              isCurrent: () => identical(host.phoneFilesBinding(device.id), binding),
+              kind: device.computer ? FileLocationKind.computer : FileLocationKind.phone,
+            ),
       if (local != null)
         FileLocation(
           id: 'link:local:${identityHashCode(local)}',
@@ -1187,9 +1187,7 @@ List<FileLocation> linkFileLocations(Ref ref) {
   }
 
   String keyOf(List<FileLocation> all) => [for (final l in all) '${l.id}\u0000${l.label}'].join('\n');
-  final Listenable controller = isMobilePlatform
-      ? ref.watch(linkClientControllerProvider)
-      : ref.watch(linkHostControllerProvider);
+  final controller = Listenable.merge([client, host]);
   final current = places();
   final key = keyOf(current);
   void changed() {

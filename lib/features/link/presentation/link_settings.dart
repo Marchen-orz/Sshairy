@@ -20,6 +20,7 @@ import '../../settings/api.dart';
 import '../adapters/qr_adapter.dart';
 import '../application/link_service.dart';
 import '../domain/protocol.dart';
+import 'link_pairing.dart';
 
 /// Optional item catalog supplied by app composition for the explicit desktop credential push dialog.
 typedef LinkCredentialCatalog = ({
@@ -598,6 +599,7 @@ class _LinkSettingsState extends ConsumerState<LinkSettings> {
                             onRevoke: () => unawaited(host.revokePeer(peer.deviceId)),
                           ),
                         ],
+                      _ComputersSection(onNotice: _showNotice),
                     ],
                   ),
                 ),
@@ -915,7 +917,7 @@ class _PairingCountdownState extends State<_PairingCountdown> {
 
 enum _PeerAction { rename, pushCredentials, offerUpdate, disconnect, revoke }
 
-/// A paired phone: who it is, whether it is here, its menu, and one chip per permission.
+/// A paired device: who it is, whether it is here, its menu, and one chip per permission.
 class _PeerCard extends StatelessWidget {
   const _PeerCard({
     required this.peer,
@@ -959,13 +961,18 @@ class _PeerCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final success = BrandPalette.of(context).success;
     final p = peer.permissions;
+    final phone = !peer.computer;
     final permissions = <(IconData, String, bool, LinkPeerPermissions Function(bool))>[
-      (AppIcons.screen_share_outlined, l.linkPermMirror, p.allowMirror, (v) => p.copyWith(allowMirror: v)),
-      (AppIcons.hub_outlined, l.linkPermProxy, p.allowProxy, (v) => p.copyWith(allowProxy: v)),
+      if (phone) ...[
+        (AppIcons.screen_share_outlined, l.linkPermMirror, p.allowMirror, (v) => p.copyWith(allowMirror: v)),
+        (AppIcons.hub_outlined, l.linkPermProxy, p.allowProxy, (v) => p.copyWith(allowProxy: v)),
+      ],
       (AppIcons.folder_outlined, l.files, p.allowFiles, (v) => p.copyWith(allowFiles: v)),
-      (AppIcons.sync_rounded, l.linkPermSync, p.allowSync, (v) => p.copyWith(allowSync: v)),
-      (AppIcons.verified_user_outlined, l.linkPermApproval, p.allowApproval, (v) => p.copyWith(allowApproval: v)),
-      (AppIcons.auto_awesome_rounded, l.linkPermAgent, p.allowAgent, (v) => p.copyWith(allowAgent: v)),
+      if (phone) ...[
+        (AppIcons.sync_rounded, l.linkPermSync, p.allowSync, (v) => p.copyWith(allowSync: v)),
+        (AppIcons.verified_user_outlined, l.linkPermApproval, p.allowApproval, (v) => p.copyWith(allowApproval: v)),
+        (AppIcons.auto_awesome_rounded, l.linkPermAgent, p.allowAgent, (v) => p.copyWith(allowAgent: v)),
+      ],
     ];
     return _Card(
       padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.sm, Space.md),
@@ -974,7 +981,10 @@ class _PeerCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              AppIconBadge(icon: AppIcons.smartphone_rounded, tone: online ? scheme.primary : null),
+              AppIconBadge(
+                icon: phone ? AppIcons.smartphone_rounded : AppIcons.computer,
+                tone: online ? scheme.primary : null,
+              ),
               const SizedBox(width: Space.md),
               Expanded(
                 child: Column(
@@ -990,7 +1000,7 @@ class _PeerCard extends StatelessWidget {
                 tooltip: l.more,
                 items: () => [
                   AppMenuItem(value: _PeerAction.rename, label: l.rename, icon: AppIcons.drive_file_rename_outline),
-                  if (online)
+                  if (online && phone)
                     AppMenuItem(
                       value: _PeerAction.pushCredentials,
                       label: l.linkPushCredentials,
@@ -1034,6 +1044,237 @@ class _PeerCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The computers this one can connect to for file transfer: saved ones, then those found on the LAN.
+class _ComputersSection extends ConsumerStatefulWidget {
+  const _ComputersSection({required this.onNotice});
+
+  final void Function(String text, {bool error}) onNotice;
+
+  @override
+  ConsumerState<_ComputersSection> createState() => _ComputersSectionState();
+}
+
+class _ComputersSectionState extends ConsumerState<_ComputersSection> {
+  LinkClientController get _client => ref.read(linkClientControllerProvider);
+
+  Future<void> _run(Future<bool> attempt) async {
+    final ok = await attempt;
+    final error = _client.lastError;
+    if (!ok && error != null && mounted) {
+      widget.onNotice(linkErrorText(AppLocalizations.of(context), error), error: true);
+    }
+  }
+
+  /// This computer answers its own probe while its service runs.
+  List<DiscoveredDesktop> _nearby() {
+    final known = {ref.read(linkHostControllerProvider).deviceId, for (final p in _client.savedDesktops) p.deviceId};
+    return [
+      for (final d in _client.discoveredDesktops)
+        if (!known.contains(d.deviceId)) d,
+    ];
+  }
+
+  Future<void> _scan() async {
+    await _client.discoverLan();
+    if (mounted && _nearby().isEmpty) widget.onNotice(AppLocalizations.of(context).linkNoNewComputers);
+  }
+
+  Future<void> _paste() async {
+    final raw = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim() ?? '';
+    if (!mounted) return;
+    if (LinkPairingInfo.parseUri(raw) == null) {
+      widget.onNotice(AppLocalizations.of(context).linkNoPairingUri, error: true);
+      return;
+    }
+    await _run(_client.pairFromUri(raw));
+  }
+
+  Future<void> _pair(DiscoveredDesktop desktop) async {
+    final code = await showAppDialog<String>(
+      context: context,
+      builder: (_) => DiscoveredPairDialog(desktop: desktop),
+    );
+    if (code == null || !mounted) return;
+    await _run(_client.pair(host: desktop.address, port: desktop.port, pairingCode: code));
+  }
+
+  Future<void> _rename(LinkPeer peer) async {
+    final name = await showAppDialog<String>(
+      context: context,
+      builder: (_) =>
+          TextPromptDialog(title: AppLocalizations.of(context).rename, initial: peer.label, hint: peer.name),
+    );
+    if (name != null) await _client.renameDesktop(peer.deviceId, name);
+  }
+
+  void _share(bool on) {
+    final binding = _client.filesBinding;
+    if (binding != null) unawaited(_client.sharePhoneFiles(on, binding));
+  }
+
+  Widget _row({required bool online, required String name, required Widget detail, required List<Widget> actions}) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        AppIconBadge(icon: AppIcons.computer, tone: online ? theme.colorScheme.primary : null),
+        const SizedBox(width: Space.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: theme.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 2),
+              detail,
+            ],
+          ),
+        ),
+        const SizedBox(width: Space.sm),
+        ...actions,
+      ],
+    );
+  }
+
+  Widget _address(String? host, int? port) {
+    final theme = Theme.of(context);
+    return PrivacyText(
+      host == null ? '' : '$host:${port ?? linkDefaultPort}',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: mono(context, theme.textTheme.bodySmall).copyWith(color: theme.colorScheme.onSurfaceVariant),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final client = ref.watch(linkClientControllerProvider);
+    const padding = EdgeInsets.fromLTRB(Space.md, Space.md, Space.sm, Space.md);
+
+    Widget saved(LinkPeer peer, bool idle) {
+      final online = client.connected && client.connectedDesktopId == peer.deviceId;
+      final retrying = client.reconnectingDesktopId == peer.deviceId;
+      return _Card(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _row(
+              online: online,
+              name: peer.label,
+              detail: online
+                  ? AppStatusLabel(
+                      label: client.desktopSharesFiles ? l.linkOnline : l.linkPeerFilesOff,
+                      color: client.desktopSharesFiles ? BrandPalette.of(context).success : null,
+                    )
+                  : retrying
+                  ? AppStatusLabel(label: l.linkReconnecting(peer.label))
+                  : _address(peer.lastAddress, peer.lastPort),
+              actions: [
+                if (online || retrying)
+                  TextButton(
+                    onPressed: online ? () => unawaited(client.disconnect()) : client.cancelReconnect,
+                    child: Text(l.linkDisconnect),
+                  )
+                else
+                  TextButton(
+                    key: ValueKey('link-connect-${peer.deviceId}'),
+                    onPressed: idle ? () => unawaited(_run(client.connectToPeer(peer))) : null,
+                    child: Text(l.linkReconnect),
+                  ),
+                AppMenuButton<_PeerAction>(
+                  tooltip: l.more,
+                  items: () => [
+                    AppMenuItem(value: _PeerAction.rename, label: l.rename, icon: AppIcons.drive_file_rename_outline),
+                    AppMenuItem(
+                      value: _PeerAction.revoke,
+                      label: l.linkRevoke,
+                      icon: AppIcons.delete_outline,
+                      destructive: true,
+                    ),
+                  ],
+                  onSelected: (action) =>
+                      unawaited(action == _PeerAction.rename ? _rename(peer) : client.forgetDesktop(peer.deviceId)),
+                ),
+              ],
+            ),
+            if (online)
+              _SwitchRow(
+                switchKey: const ValueKey('link-share-files-switch'),
+                icon: AppIcons.folder_outlined,
+                title: l.linkSharePhoneFiles,
+                value: client.sharesPhoneFiles,
+                onChanged: _share,
+              ),
+          ],
+        ),
+      );
+    }
+
+    return ListenableBuilder(
+      listenable: client,
+      builder: (context, _) {
+        final idle = client.status != LinkConnectionStatus.connecting;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Space.xs, Space.xl, 0, Space.sm),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l.linkConnectComputer,
+                      style: theme.textTheme.titleSmall,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('link-paste-uri'),
+                    tooltip: l.linkPasteUri,
+                    onPressed: idle ? () => unawaited(_paste()) : null,
+                    icon: Icon(AppIcons.link_rounded, size: 18),
+                  ),
+                  TextButton.icon(
+                    key: const ValueKey('link-scan-lan'),
+                    onPressed: client.discovering ? null : () => unawaited(_scan()),
+                    icon: Icon(AppIcons.wifi_tethering_rounded, size: 16),
+                    label: Text(client.discovering ? l.linkScanning : l.linkScanLan),
+                  ),
+                ],
+              ),
+            ),
+            for (final peer in client.savedDesktops)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.sm),
+                child: saved(peer, idle),
+              ),
+            for (final desktop in _nearby())
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.sm),
+                child: _Card(
+                  padding: padding,
+                  child: _row(
+                    online: false,
+                    name: desktop.name,
+                    detail: _address(desktop.address, desktop.port),
+                    actions: [
+                      TextButton(
+                        key: ValueKey('link-pair-${desktop.deviceId}'),
+                        onPressed: idle ? () => unawaited(_pair(desktop)) : null,
+                        child: Text(l.linkPairNow),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

@@ -13,6 +13,7 @@ import '../../../foundation/data_dir.dart';
 import '../../../foundation/file_system.dart';
 import '../../../foundation/ids.dart';
 import '../../../foundation/secret.dart';
+import '../../../platform/device_form_factor.dart';
 import '../../../platform/mobile_platform.dart';
 import '../../connections/api.dart';
 import '../../credentials/api.dart';
@@ -459,9 +460,10 @@ class LinkHostController extends ChangeNotifier {
   List<String> get addresses => List.unmodifiable(_addresses);
   List<LinkPeer> get peers => List.unmodifiable(_peers);
   Set<String> get connectedDeviceIds => Set.unmodifiable(_connected.keys);
-  List<({String id, String name})> get sharedPhones => [
+  List<({String id, String name, bool computer})> get sharedPhones => [
     for (final peer in _connected.values)
-      if (peer.sharedFilesBinding != null && peer.files.current) (id: peer.deviceId, name: peer.name),
+      if (peer.sharedFilesBinding != null && peer.files.current)
+        (id: peer.deviceId, name: peer.name, computer: _findPeer(peer.deviceId)?.computer == true),
   ];
   Object? phoneFilesBinding(String id) {
     final peer = _connected[id];
@@ -881,6 +883,7 @@ class LinkHostController extends ChangeNotifier {
               required clientPublicKey,
               required transcriptHash,
               required pairProof,
+              required computer,
             }) async {
               if (mode == 'pair') {
                 final p = _pairing;
@@ -911,6 +914,8 @@ class LinkHostController extends ChangeNotifier {
                         publicKey: clientPublicKey,
                         pairedAt: now,
                         lastSeen: now,
+                        computer: computer,
+                        permissions: computer ? LinkPeerPermissions.computer : const LinkPeerPermissions(),
                       )
                     : existing.copyWith(name: clientName, lastSeen: now);
                 _peers = [..._peers.where((x) => x.deviceId != clientDeviceId), updated];
@@ -1644,6 +1649,8 @@ class LinkClientController extends ChangeNotifier {
     bool? acceptAndroidUpdates,
     Future<List<String>> Function()? updateAbis,
     this.autoReconnect = true,
+    this.computer = false,
+    this.localName,
   }) : _acceptAndroidUpdates = acceptAndroidUpdates ?? Platform.isAndroid,
        _updateAbis = updateAbis ?? MobilePlatform.updateAbis {
     _peers = store.load();
@@ -1656,6 +1663,12 @@ class LinkClientController extends ChangeNotifier {
   final bool _acceptAndroidUpdates;
   final Future<List<String>> Function() _updateAbis;
   final bool autoReconnect;
+
+  /// This side is a computer too, so the link carries files only.
+  final bool computer;
+
+  /// The name the user gave this device; null or empty announces the model or hostname.
+  final String? Function()? localName;
   final _updateOffers = StreamController<void>.broadcast();
   final _updatePushes = StreamController<IncomingUpdate>.broadcast();
   final _reconnected = StreamController<void>.broadcast();
@@ -1726,6 +1739,7 @@ class LinkClientController extends ChangeNotifier {
   LinkConnectionStatus get status => _status;
   bool get connected => _status == LinkConnectionStatus.connected && _session != null && !_session!.isClosed;
   bool get reconnecting => _reconnecting;
+  String? get reconnectingDesktopId => _reconnecting ? _reconnectPeerId : null;
   String? get reconnectingDesktopName =>
       _reconnectPeerId == null ? null : _peers.where((p) => p.deviceId == _reconnectPeerId).firstOrNull?.label;
   LinkErrorKind? get lastError => _lastError;
@@ -2117,10 +2131,12 @@ class LinkClientController extends ChangeNotifier {
       final identity = await _ensureIdentity();
       final connect = transportFactory ?? (h, p) => DirectWsLinkTransport.connect(h, p);
       final transport = await connect(host.trim(), port);
+      final name = [deviceName, localName?.call()].map((n) => n?.trim() ?? '').where((n) => n.isNotEmpty).firstOrNull;
       final result = await performLinkClientHandshake(
         transport: transport,
         identity: identity,
-        deviceName: (deviceName?.trim().isNotEmpty ?? false) ? deviceName!.trim() : await _defaultMobileName(),
+        deviceName: name ?? await _defaultMobileName(),
+        computer: computer,
         pairing: pairing,
         pairingCode: pairingCode,
         expectedServerPublicKey: expectedPublicKey,
@@ -2893,6 +2909,8 @@ final linkClientControllerProvider = Provider<LinkClientController>((ref) {
     credentials: ref.read(linkCredentialsProvider),
     store: LinkPeerStore('${ref.read(dataDirProvider)}/link_client'),
     bridge: ref.read(linkMobileBridgeProvider),
+    computer: isDesktopPlatform,
+    localName: isDesktopPlatform ? () => ref.read(settingsProvider).get(SettingKeys.linkDeviceName) : null,
   );
   ref.onDispose(controller.dispose);
   return controller;

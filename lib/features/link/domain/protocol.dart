@@ -21,6 +21,14 @@ class LinkPeerPermissions {
     this.allowAgent = false,
   });
 
+  /// What a newly paired computer gets: nothing, and only [allowFiles] is ever offered for it.
+  static const computer = LinkPeerPermissions(
+    allowMirror: false,
+    allowProxy: false,
+    allowSync: false,
+    allowApproval: false,
+  );
+
   final bool allowMirror;
   final bool allowProxy;
   final bool allowFiles;
@@ -77,6 +85,7 @@ class LinkPeer {
     this.lastPort,
     this.permissions = const LinkPeerPermissions(),
     this.alias = '',
+    this.computer = false,
   });
 
   final String deviceId;
@@ -91,6 +100,9 @@ class LinkPeer {
   final String? lastAddress;
   final int? lastPort;
   final LinkPeerPermissions permissions;
+
+  /// Another computer that connected to this one, rather than a phone.
+  final bool computer;
 
   LinkPeer copyWith({
     String? name,
@@ -109,6 +121,7 @@ class LinkPeer {
     lastAddress: lastAddress ?? this.lastAddress,
     lastPort: lastPort ?? this.lastPort,
     permissions: permissions ?? this.permissions,
+    computer: computer,
   );
 
   Map<String, Object?> toJson() => {
@@ -120,6 +133,7 @@ class LinkPeer {
     if (lastSeen != null) 'lastSeen': lastSeen!.toUtc().toIso8601String(),
     if (lastAddress != null) 'lastAddress': lastAddress,
     if (lastPort != null) 'lastPort': lastPort,
+    if (computer) 'computer': true,
     'permissions': permissions.toJson(),
   };
 
@@ -139,6 +153,7 @@ class LinkPeer {
       permissions: j['permissions'] is Map
           ? LinkPeerPermissions.fromJson((j['permissions'] as Map).cast<String, dynamic>())
           : const LinkPeerPermissions(),
+      computer: j['computer'] == true,
     );
   }
 }

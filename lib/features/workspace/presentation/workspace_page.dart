@@ -1017,9 +1017,10 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
 
     if (!isDesktopPlatform) return rail(linkConnected: false);
     final linkHost = ref.watch(linkHostControllerProvider);
+    final linkClient = ref.watch(linkClientControllerProvider);
     return ListenableBuilder(
-      listenable: linkHost,
-      builder: (context, _) => rail(linkConnected: linkHost.connectedCount > 0),
+      listenable: Listenable.merge([linkHost, linkClient]),
+      builder: (context, _) => rail(linkConnected: linkHost.connectedCount > 0 || linkClient.connected),
     );
   }
 }

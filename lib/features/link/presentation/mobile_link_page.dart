@@ -17,6 +17,7 @@ import '../../../platform/mobile_platform.dart';
 import '../adapters/qr_adapter.dart';
 import '../application/link_service.dart';
 import '../domain/protocol.dart';
+import 'link_pairing.dart';
 
 /// Mobile "Link" hub for pairing with Desktop, live terminal mirroring, desktop-proxied SSH,
 /// config/credential sync, and remote Agent/MCP approvals (docs/MOBILE.md §3-4).
@@ -203,14 +204,6 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
     );
   }
 
-  String _errorText(AppLocalizations l, LinkErrorKind kind) => switch (kind) {
-    LinkErrorKind.invalidPairingCode => l.linkErrorCode,
-    LinkErrorKind.pairingExpired => l.linkErrorExpired,
-    LinkErrorKind.peerRevoked => l.linkErrorRevoked,
-    LinkErrorKind.authFailed || LinkErrorKind.permissionDenied => l.linkErrorAuth,
-    _ => l.linkErrorNetwork,
-  };
-
   Future<void> _pasteUri() async {
     final clip = await Clipboard.getData(Clipboard.kTextPlain);
     final raw = clip?.text?.trim() ?? '';
@@ -267,7 +260,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
     _portController.text = '${desktop.port}';
     final code = await showAppDialog<String>(
       context: context,
-      builder: (_) => _DiscoveredPairDialog(desktop: desktop),
+      builder: (_) => DiscoveredPairDialog(desktop: desktop),
     );
     if (code == null || code.length < 6 || !mounted) return;
     _codeController.text = code;
@@ -327,7 +320,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
       _showNotice(summary.aiSynced ? '$base ${l.mobileSyncAiIncluded}' : base);
     } on LinkException catch (e) {
       if (!mounted) return;
-      _showNotice(_errorText(AppLocalizations.of(context), e.kind));
+      _showNotice(linkErrorText(AppLocalizations.of(context), e.kind));
     } on Object {
       if (!mounted) return;
       _showNotice(AppLocalizations.of(context).linkErrorNetwork);
@@ -458,7 +451,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
               const SizedBox(width: Space.sm),
               Expanded(
                 child: Text(
-                  _errorText(l, client.lastError!),
+                  linkErrorText(l, client.lastError!),
                   style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
                 ),
               ),
@@ -1325,75 +1318,4 @@ class _BadgeSpinner extends StatelessWidget {
     dimension: 36,
     child: Center(child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))),
   );
-}
-
-class _DiscoveredPairDialog extends StatefulWidget {
-  const _DiscoveredPairDialog({required this.desktop});
-
-  final DiscoveredDesktop desktop;
-
-  @override
-  State<_DiscoveredPairDialog> createState() => _DiscoveredPairDialogState();
-}
-
-class _DiscoveredPairDialogState extends State<_DiscoveredPairDialog> {
-  final _code = TextEditingController();
-
-  @override
-  void dispose() {
-    _code.dispose();
-    super.dispose();
-  }
-
-  String get _normalized => _code.text.replaceAll(RegExp(r'\s+'), '');
-
-  void _submit() {
-    final code = _normalized;
-    if (code.length < 6) return;
-    Navigator.of(context).pop(code);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final canSubmit = _normalized.length >= 6;
-    return AnimatedPadding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      duration: Motion.overlay(context, Motion.quick),
-      child: AppDialog(
-        icon: Icon(AppIcons.desktop_windows_outlined, color: scheme.primary),
-        title: Text(widget.desktop.name, overflow: TextOverflow.ellipsis),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              PrivacyScope.mask(context, '${widget.desktop.address}:${widget.desktop.port}'),
-              style: mono(context, Theme.of(context).textTheme.bodySmall),
-            ),
-            const SizedBox(height: Space.md),
-            TextField(
-              key: const ValueKey('link-discovered-code-input'),
-              controller: _code,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(labelText: l.linkPairingCode, isDense: true),
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _submit(),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
-          FilledButton(
-            key: const ValueKey('link-discovered-pair-confirm'),
-            onPressed: canSubmit ? _submit : null,
-            child: Text(l.linkPairNow),
-          ),
-        ],
-      ),
-    );
-  }
 }

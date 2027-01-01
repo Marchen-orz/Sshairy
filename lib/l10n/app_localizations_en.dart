@@ -1752,13 +1752,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get previewImageError => 'Could not decode image.';
 
   @override
-  String get previewImageTooLarge => 'Images larger than 16 MiB cannot be previewed in-app.';
+  String get previewImageTooLarge =>
+      'Images larger than 16 MiB cannot be previewed in-app.';
 
   @override
-  String get previewImageTooManyPixels => 'This image has too many pixels to preview in-app.';
+  String get previewImageTooManyPixels =>
+      'This image has too many pixels to preview in-app.';
 
   @override
-  String get previewMarkdownTooLarge => 'Markdown files larger than 256 KiB cannot be rendered in preview.';
+  String get previewMarkdownTooLarge =>
+      'Markdown files larger than 256 KiB cannot be rendered in preview.';
 
   @override
   String previewLargeReadOnly(String shown, String total) {
@@ -2049,7 +2052,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get snippetsCollapseAll => 'Collapse all';
 
   @override
-  String get snippetsCollapsedByDefault => 'Collapse snippet folders by default';
+  String get snippetsCollapsedByDefault =>
+      'Collapse snippet folders by default';
 
   @override
   String get snippetTagsHint => 'Use / for nested groups, e.g. docker/compose';
@@ -4118,6 +4122,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkTitle => 'Device Link';
 
   @override
+  String get linkConnectComputer => 'Connect to a computer';
+
+  @override
+  String get linkNoNewComputers => 'No new computers found';
+
+  @override
+  String get linkNoPairingUri => 'No pairing link on the clipboard';
+
+  @override
+  String get linkPeerFilesOff => 'Connected, files not allowed there';
+
+  @override
   String get linkTab => 'Link';
 
   @override
@@ -4477,7 +4493,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mobileThisPhone => 'This phone';
 
   @override
-  String get linkSharePhoneFiles => 'Share phone files';
+  String get linkSharePhoneFiles => 'Share this device\'s files';
 
   @override
   String get mobileGenerateKey => 'Generate Ed25519 key';

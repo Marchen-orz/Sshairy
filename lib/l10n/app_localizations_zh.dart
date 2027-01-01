@@ -3922,7 +3922,19 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get linkTitle => '手机互联';
+  String get linkTitle => '设备互联';
+
+  @override
+  String get linkConnectComputer => '连接电脑';
+
+  @override
+  String get linkNoNewComputers => '未发现新的电脑';
+
+  @override
+  String get linkNoPairingUri => '剪贴板中没有配对链接';
+
+  @override
+  String get linkPeerFilesOff => '已连接，对方未开放文件';
 
   @override
   String get linkTab => '互联';
@@ -4183,7 +4195,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobileScanQr => '扫码配对电脑';
 
   @override
-  String get mobileScanQrHint => '对准电脑端 Sshairy 手机互联二维码';
+  String get mobileScanQrHint => '对准电脑端 Sshairy 设备互联二维码';
 
   @override
   String get mobileHandoffToDesktop => '在电脑上继续打开';

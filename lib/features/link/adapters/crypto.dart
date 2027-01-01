@@ -212,6 +212,7 @@ typedef ServerPeerVerifier =
       required String clientPublicKey,
       required Uint8List transcriptHash,
       required Uint8List? pairProof,
+      required bool computer,
     });
 
 /// Runs the authenticated E2EE client handshake over [transport] and returns the active session + remaining stream.
@@ -223,6 +224,7 @@ performLinkClientHandshake({
   required bool pairing,
   String? pairingCode,
   String? expectedServerPublicKey,
+  bool computer = false,
   Duration timeout = const Duration(seconds: 12),
 }) async {
   final mode = pairing ? 'pair' : 'connect';
@@ -333,6 +335,7 @@ performLinkClientHandshake({
       'type': 'auth',
       'signature': sig,
       'pairProof': ?proof,
+      if (computer) 'kind': 'computer',
     });
 
     // 5. Receive encrypted ready frame
@@ -504,6 +507,7 @@ performLinkServerHandshake({
       clientPublicKey: clientPubB64,
       transcriptHash: transcriptHash,
       pairProof: pairProof,
+      computer: auth['kind'] == 'computer',
     );
     if (!verdict.accepted) {
       final err = verdict.error ?? LinkErrorKind.authFailed;
