@@ -98,6 +98,318 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @macMenuAboutApp.
+  ///
+  /// In en, this message translates to:
+  /// **'About Sshairy'**
+  String get macMenuAboutApp;
+
+  /// No description provided for @macMenuPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences…'**
+  String get macMenuPreferences;
+
+  /// No description provided for @macMenuServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Services'**
+  String get macMenuServices;
+
+  /// No description provided for @macMenuHideApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Sshairy'**
+  String get macMenuHideApp;
+
+  /// No description provided for @macMenuHideOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Others'**
+  String get macMenuHideOthers;
+
+  /// No description provided for @macMenuShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show All'**
+  String get macMenuShowAll;
+
+  /// No description provided for @macMenuQuitApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Quit Sshairy'**
+  String get macMenuQuitApp;
+
+  /// No description provided for @macMenuEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get macMenuEdit;
+
+  /// No description provided for @macMenuUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get macMenuUndo;
+
+  /// No description provided for @macMenuRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get macMenuRedo;
+
+  /// No description provided for @macMenuCut.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut'**
+  String get macMenuCut;
+
+  /// No description provided for @macMenuCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get macMenuCopy;
+
+  /// No description provided for @macMenuPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get macMenuPaste;
+
+  /// No description provided for @macMenuPasteAndMatchStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste and Match Style'**
+  String get macMenuPasteAndMatchStyle;
+
+  /// No description provided for @macMenuDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get macMenuDelete;
+
+  /// No description provided for @macMenuSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select All'**
+  String get macMenuSelectAll;
+
+  /// No description provided for @macMenuFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get macMenuFind;
+
+  /// No description provided for @macMenuFindDialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Find…'**
+  String get macMenuFindDialog;
+
+  /// No description provided for @macMenuFindAndReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Find and Replace…'**
+  String get macMenuFindAndReplace;
+
+  /// No description provided for @macMenuFindNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Find Next'**
+  String get macMenuFindNext;
+
+  /// No description provided for @macMenuFindPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Find Previous'**
+  String get macMenuFindPrevious;
+
+  /// No description provided for @macMenuUseSelectionForFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Selection for Find'**
+  String get macMenuUseSelectionForFind;
+
+  /// No description provided for @macMenuJumpToSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to Selection'**
+  String get macMenuJumpToSelection;
+
+  /// No description provided for @macMenuSpellingAndGrammar.
+  ///
+  /// In en, this message translates to:
+  /// **'Spelling and Grammar'**
+  String get macMenuSpellingAndGrammar;
+
+  /// No description provided for @macMenuShowSpellingAndGrammar.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Spelling and Grammar'**
+  String get macMenuShowSpellingAndGrammar;
+
+  /// No description provided for @macMenuCheckDocumentNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Document Now'**
+  String get macMenuCheckDocumentNow;
+
+  /// No description provided for @macMenuCheckSpellingWhileTyping.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Spelling While Typing'**
+  String get macMenuCheckSpellingWhileTyping;
+
+  /// No description provided for @macMenuCheckGrammarWithSpelling.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Grammar With Spelling'**
+  String get macMenuCheckGrammarWithSpelling;
+
+  /// No description provided for @macMenuCorrectSpellingAutomatically.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct Spelling Automatically'**
+  String get macMenuCorrectSpellingAutomatically;
+
+  /// No description provided for @macMenuSubstitutions.
+  ///
+  /// In en, this message translates to:
+  /// **'Substitutions'**
+  String get macMenuSubstitutions;
+
+  /// No description provided for @macMenuShowSubstitutions.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Substitutions'**
+  String get macMenuShowSubstitutions;
+
+  /// No description provided for @macMenuSmartCopyPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Copy/Paste'**
+  String get macMenuSmartCopyPaste;
+
+  /// No description provided for @macMenuSmartQuotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Quotes'**
+  String get macMenuSmartQuotes;
+
+  /// No description provided for @macMenuSmartDashes.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Dashes'**
+  String get macMenuSmartDashes;
+
+  /// No description provided for @macMenuSmartLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Links'**
+  String get macMenuSmartLinks;
+
+  /// No description provided for @macMenuDataDetectors.
+  ///
+  /// In en, this message translates to:
+  /// **'Data Detectors'**
+  String get macMenuDataDetectors;
+
+  /// No description provided for @macMenuTextReplacement.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Replacement'**
+  String get macMenuTextReplacement;
+
+  /// No description provided for @macMenuTransformations.
+  ///
+  /// In en, this message translates to:
+  /// **'Transformations'**
+  String get macMenuTransformations;
+
+  /// No description provided for @macMenuMakeUpperCase.
+  ///
+  /// In en, this message translates to:
+  /// **'Make Upper Case'**
+  String get macMenuMakeUpperCase;
+
+  /// No description provided for @macMenuMakeLowerCase.
+  ///
+  /// In en, this message translates to:
+  /// **'Make Lower Case'**
+  String get macMenuMakeLowerCase;
+
+  /// No description provided for @macMenuCapitalize.
+  ///
+  /// In en, this message translates to:
+  /// **'Capitalize'**
+  String get macMenuCapitalize;
+
+  /// No description provided for @macMenuSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech'**
+  String get macMenuSpeech;
+
+  /// No description provided for @macMenuStartSpeaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Speaking'**
+  String get macMenuStartSpeaking;
+
+  /// No description provided for @macMenuStopSpeaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop Speaking'**
+  String get macMenuStopSpeaking;
+
+  /// No description provided for @macMenuView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get macMenuView;
+
+  /// No description provided for @macMenuEnterFullScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter Full Screen'**
+  String get macMenuEnterFullScreen;
+
+  /// No description provided for @macMenuWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Window'**
+  String get macMenuWindow;
+
+  /// No description provided for @macMenuMinimize.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimize'**
+  String get macMenuMinimize;
+
+  /// No description provided for @macMenuZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get macMenuZoom;
+
+  /// No description provided for @macMenuBringAllToFront.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring All to Front'**
+  String get macMenuBringAllToFront;
+
+  /// No description provided for @macMenuHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get macMenuHelp;
+
+  /// No description provided for @macMenuExitFullScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit Full Screen'**
+  String get macMenuExitFullScreen;
+
   /// No description provided for @aiConfigTitle.
   ///
   /// In en, this message translates to:

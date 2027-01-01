@@ -156,12 +156,13 @@ class UpdateStaging extends Notifier<UpdateStageState> {
     if (portable.isNotEmpty) return _applyPortable(record, relaunch: relaunch);
     // The staged copy of the new exe is the helper: it does not hold a lock on the install directory it replaces.
     final helper = '$staged${Platform.pathSeparator}sshairy.exe';
-    await Process.start(
+    final process = await Process.start(
       helper,
       ['--apply-update', '$pid', staged, executable.parent.path, relaunch ? '1' : '0'],
       workingDirectory: staged,
       mode: ProcessStartMode.detached,
     );
+    if (relaunch) await DesktopWindow.instance.allowForeground(process.pid);
     return true;
   }
 
@@ -187,7 +188,13 @@ class UpdateStaging extends Notifier<UpdateStageState> {
     await _store.clear();
     await _prunePortableUpdates(Directory(cache), keep: target.path);
     if (relaunch) {
-      await Process.start(executable, const [], workingDirectory: target.path, mode: ProcessStartMode.detached);
+      final process = await Process.start(
+        executable,
+        const ['--relaunch'],
+        workingDirectory: target.path,
+        mode: ProcessStartMode.detached,
+      );
+      await DesktopWindow.instance.allowForeground(process.pid);
     }
     return true;
   }

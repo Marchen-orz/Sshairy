@@ -248,6 +248,20 @@ void main() {
     await _awaitWithPumps(tester, env.window.restart());
     expect(events, ['release', 'beforeExit:true']);
     expect(env.calls.where((c) => c.method == 'hideToTray'), isEmpty);
+    final allowIndex = env.calls.indexWhere((c) => c.method == 'allowForeground' && c.arguments == null);
+    final hideIndex = env.calls.indexWhere((c) => c.method == 'hide');
+    expect(allowIndex, isNonNegative);
+    expect(hideIndex, greaterThan(allowIndex));
+    expect(env.exits, [AppExitType.required]);
+  });
+
+  testWidgets('plain quit does not release foreground lock before hide', (tester) async {
+    final env = await mount(tester);
+    await tester.runAsync(() => env.container.read(settingsProvider.notifier).set(SettingKeys.confirmQuit, false));
+
+    await _awaitWithPumps(tester, env.window.quit());
+    expect(env.calls.where((c) => c.method == 'allowForeground'), isEmpty);
+    expect(env.calls.where((c) => c.method == 'hide'), isNotEmpty);
     expect(env.exits, [AppExitType.required]);
   });
 

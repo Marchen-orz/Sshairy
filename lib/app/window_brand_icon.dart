@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../design/brand_palette.dart';
+import '../l10n/app_localizations.dart';
 import '../platform/desktop_window.dart';
+import 'mac_menu.dart';
 
 /// Uses the resolved application theme, including system brightness, for the running window's icon.
 class WindowBrandIcon extends StatefulWidget {
@@ -18,6 +20,7 @@ class WindowBrandIcon extends StatefulWidget {
 
 class _WindowBrandIconState extends State<WindowBrandIcon> {
   var _scheduled = false;
+  String? _menuLocale;
   DesktopWindow get _window => widget.window ?? DesktopWindow.instance;
 
   @override
@@ -29,6 +32,7 @@ class _WindowBrandIconState extends State<WindowBrandIcon> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncMenu();
     _schedule();
   }
 
@@ -38,8 +42,18 @@ class _WindowBrandIconState extends State<WindowBrandIcon> {
     if (oldWidget.window != widget.window) {
       (oldWidget.window ?? DesktopWindow.instance).removeListener(_schedule);
       _window.addListener(_schedule);
+      _menuLocale = null;
+      _syncMenu();
       _schedule();
     }
+  }
+
+  void _syncMenu() {
+    if (!_window.isMacOS || !_window.value.supported) return;
+    final l = AppLocalizations.of(context);
+    if (_menuLocale == l.localeName) return;
+    _menuLocale = l.localeName;
+    unawaited(_window.setMenuTitles(macMenuTitles(l)));
   }
 
   void _schedule() {

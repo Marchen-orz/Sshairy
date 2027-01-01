@@ -104,11 +104,16 @@ static std::optional<int> FinishUpdate() {
 
   SHELLEXECUTEINFOW launch = {};
   launch.cbSize = sizeof(launch);
-  launch.fMask = SEE_MASK_NOASYNC;
+  launch.fMask = SEE_MASK_NOASYNC | SEE_MASK_NOCLOSEPROCESS;
   launch.lpVerb = L"open";
   launch.lpFile = args.get()[3];
   launch.nShow = SW_SHOWNORMAL;
-  return ::ShellExecuteExW(&launch) ? EXIT_SUCCESS : EXIT_FAILURE;
+  if (!::ShellExecuteExW(&launch)) return EXIT_FAILURE;
+  if (launch.hProcess != nullptr) {
+    ::AllowSetForegroundWindow(::GetProcessId(launch.hProcess));
+    ::CloseHandle(launch.hProcess);
+  }
+  return EXIT_SUCCESS;
 }
 
 // The in-app updater unpacks a release beside the installation (docs/DESKTOP_PLATFORMS.md) and quits. This copy of the
@@ -442,14 +447,31 @@ static void RecordFailure(const std::wstring& staged) {
 
 static void StartApp(const std::wstring& install) {
   const std::wstring executable = install + L"\\sshairy.exe";
+  std::wstring command = L"\"" + executable + L"\" --relaunch";
+  STARTUPINFOW startup = {};
+  startup.cb = sizeof(startup);
+  startup.dwFlags = STARTF_USESHOWWINDOW;
+  startup.wShowWindow = SW_SHOWNORMAL;
+  PROCESS_INFORMATION info = {};
+  if (::CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, install.c_str(),
+                       &startup, &info)) {
+    ::AllowSetForegroundWindow(info.dwProcessId);
+    ::CloseHandle(info.hThread);
+    ::CloseHandle(info.hProcess);
+    return;
+  }
   SHELLEXECUTEINFOW launch = {};
   launch.cbSize = sizeof(launch);
-  launch.fMask = SEE_MASK_NOASYNC;
+  launch.fMask = SEE_MASK_NOASYNC | SEE_MASK_NOCLOSEPROCESS;
   launch.lpVerb = L"open";
   launch.lpFile = executable.c_str();
+  launch.lpParameters = L"--relaunch";
   launch.lpDirectory = install.c_str();
   launch.nShow = SW_SHOWNORMAL;
-  ::ShellExecuteExW(&launch);
+  if (::ShellExecuteExW(&launch) && launch.hProcess != nullptr) {
+    ::AllowSetForegroundWindow(::GetProcessId(launch.hProcess));
+    ::CloseHandle(launch.hProcess);
+  }
 }
 
 // sshairy.exe --apply-update <pid of the old process> <unpacked folder> <install folder> <1 to start the app again>
@@ -515,12 +537,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
+  const auto relaunch_arg = std::remove(command_line_arguments.begin(),
+                                        command_line_arguments.end(),
+                                        "--relaunch");
+  const bool relaunch = relaunch_arg != command_line_arguments.end();
+  command_line_arguments.erase(relaunch_arg, command_line_arguments.end());
   command_line_arguments.push_back(impeller ? "--renderer=impeller"
                                             : "--renderer=skia");
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
-  FlutterWindow window(project);
+  FlutterWindow window(project, relaunch);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(L"Sshairy", origin, size)) {

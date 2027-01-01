@@ -10,6 +10,162 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get macMenuAboutApp => '关于 Sshairy';
+
+  @override
+  String get macMenuPreferences => '设置…';
+
+  @override
+  String get macMenuServices => '服务';
+
+  @override
+  String get macMenuHideApp => '隐藏 Sshairy';
+
+  @override
+  String get macMenuHideOthers => '隐藏其他';
+
+  @override
+  String get macMenuShowAll => '全部显示';
+
+  @override
+  String get macMenuQuitApp => '退出 Sshairy';
+
+  @override
+  String get macMenuEdit => '编辑';
+
+  @override
+  String get macMenuUndo => '撤销';
+
+  @override
+  String get macMenuRedo => '重做';
+
+  @override
+  String get macMenuCut => '剪切';
+
+  @override
+  String get macMenuCopy => '拷贝';
+
+  @override
+  String get macMenuPaste => '粘贴';
+
+  @override
+  String get macMenuPasteAndMatchStyle => '粘贴并匹配样式';
+
+  @override
+  String get macMenuDelete => '删除';
+
+  @override
+  String get macMenuSelectAll => '全选';
+
+  @override
+  String get macMenuFind => '查找';
+
+  @override
+  String get macMenuFindDialog => '查找…';
+
+  @override
+  String get macMenuFindAndReplace => '查找和替换…';
+
+  @override
+  String get macMenuFindNext => '查找下一个';
+
+  @override
+  String get macMenuFindPrevious => '查找上一个';
+
+  @override
+  String get macMenuUseSelectionForFind => '使用所选内容查找';
+
+  @override
+  String get macMenuJumpToSelection => '跳到所选内容';
+
+  @override
+  String get macMenuSpellingAndGrammar => '拼写和语法';
+
+  @override
+  String get macMenuShowSpellingAndGrammar => '显示拼写和语法';
+
+  @override
+  String get macMenuCheckDocumentNow => '立即检查文稿';
+
+  @override
+  String get macMenuCheckSpellingWhileTyping => '键入时检查拼写';
+
+  @override
+  String get macMenuCheckGrammarWithSpelling => '随拼写检查语法';
+
+  @override
+  String get macMenuCorrectSpellingAutomatically => '自动纠正拼写';
+
+  @override
+  String get macMenuSubstitutions => '替换';
+
+  @override
+  String get macMenuShowSubstitutions => '显示替换';
+
+  @override
+  String get macMenuSmartCopyPaste => '智能拷贝/粘贴';
+
+  @override
+  String get macMenuSmartQuotes => '智能引号';
+
+  @override
+  String get macMenuSmartDashes => '智能破折号';
+
+  @override
+  String get macMenuSmartLinks => '智能链接';
+
+  @override
+  String get macMenuDataDetectors => '数据检测器';
+
+  @override
+  String get macMenuTextReplacement => '文本替换';
+
+  @override
+  String get macMenuTransformations => '转换';
+
+  @override
+  String get macMenuMakeUpperCase => '转为大写';
+
+  @override
+  String get macMenuMakeLowerCase => '转为小写';
+
+  @override
+  String get macMenuCapitalize => '首字母大写';
+
+  @override
+  String get macMenuSpeech => '语音';
+
+  @override
+  String get macMenuStartSpeaking => '开始朗读';
+
+  @override
+  String get macMenuStopSpeaking => '停止朗读';
+
+  @override
+  String get macMenuView => '显示';
+
+  @override
+  String get macMenuEnterFullScreen => '进入全屏幕';
+
+  @override
+  String get macMenuWindow => '窗口';
+
+  @override
+  String get macMenuMinimize => '最小化';
+
+  @override
+  String get macMenuZoom => '缩放';
+
+  @override
+  String get macMenuBringAllToFront => '全部移到前面';
+
+  @override
+  String get macMenuHelp => '帮助';
+
+  @override
+  String get macMenuExitFullScreen => '退出全屏幕';
+
+  @override
   String get aiConfigTitle => 'AI';
 
   @override

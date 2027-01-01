@@ -29,6 +29,7 @@ class DesktopWindow extends ValueNotifier<DesktopWindowState> {
     TargetPlatform? platform,
     Future<AppExitResponse> Function(AppExitType)? exitApplication,
   }) : _channel = channel ?? const MethodChannel('sshairy/window'),
+       isMacOS = !kIsWeb && (platform ?? defaultTargetPlatform) == TargetPlatform.macOS,
        _traySupported = windows ?? (!kIsWeb && (platform ?? defaultTargetPlatform) == TargetPlatform.windows),
        _exitApplication = exitApplication ?? ServicesBinding.instance.exitApplication,
        _desktop =
@@ -44,6 +45,7 @@ class DesktopWindow extends ValueNotifier<DesktopWindowState> {
   static final instance = DesktopWindow();
 
   final MethodChannel _channel;
+  final bool isMacOS;
   final bool _traySupported;
   final Future<AppExitResponse> Function(AppExitType) _exitApplication;
   final bool _desktop;
@@ -89,6 +91,8 @@ class DesktopWindow extends ValueNotifier<DesktopWindowState> {
     if (value.supported) await _channel.invokeMethod<void>(method, arguments);
   }
 
+  Future<void> setMenuTitles(Map<String, String> titles) => _invoke('menuTitles', titles);
+
   Future<void> minimize() => _invoke('minimize');
   Future<void> toggleMaximize() => _invoke('toggleMaximize');
   Future<void> beginDrag() => _invoke('drag');
@@ -96,7 +100,12 @@ class DesktopWindow extends ValueNotifier<DesktopWindowState> {
 
   /// Quit hides the window before slow cleanup and shows it again only if cleanup needs a decision. Showing also
   /// restores a minimized window and raises it above others, so a dialog is never left waiting out of sight.
-  Future<void> hide() => _invoke('hide');
+  Future<void> hide() async {
+    // Release Windows foreground lock while the window is still active so a restarted copy or installer can surface.
+    if ((_relaunch || _installing) && _traySupported) await allowForeground();
+    await _invoke('hide');
+  }
+
   Future<void> show() => _invoke('show');
 
   /// Hides the window into the Windows notification area; returns false when the runner cannot show a tray icon.
@@ -121,8 +130,14 @@ class DesktopWindow extends ValueNotifier<DesktopWindowState> {
     }
   }
 
-  /// Hands the foreground permission of a new Windows launch to the existing instance.
-  Future<void> allowForeground(int ownerPid) => _invoke('allowForeground', ownerPid);
+  /// Hands Windows foreground permission to [ownerPid], or to any launched process when omitted.
+  Future<void> allowForeground([int? ownerPid]) async {
+    try {
+      await _invoke('allowForeground', ownerPid);
+    } on MissingPluginException {
+      // Older runners or tests without allowForeground still continue cleanly.
+    }
+  }
 
   /// Physical client coordinates let Windows identify the native maximize button for its Snap menu.
   Future<void> setMaximizeRect(Rect? bounds, double pixelRatio) => _invoke(
@@ -149,6 +164,7 @@ class DesktopWindow extends ValueNotifier<DesktopWindowState> {
   Future<AppExitResponse> close() => _exitApplication(AppExitType.cancelable);
 
   var _relaunch = false;
+  var _installing = false;
   var _directQuit = false;
 
   /// True while the current exit request came from an explicit quit, restart or installer rather than the close button.
@@ -200,19 +216,25 @@ class DesktopWindow extends ValueNotifier<DesktopWindowState> {
     if (!await installer.exists()) throw FileSystemException('Update package unavailable', path);
     // On Windows a cancelable System.exitApplication returns before the close observers decide.
     _directQuit = true;
+    _installing = true;
     final AppExitResponse decision;
     try {
       decision = await WidgetsBinding.instance.handleRequestAppExit();
     } finally {
       _directQuit = false;
     }
-    if (decision == AppExitResponse.cancel) return;
+    if (decision == AppExitResponse.cancel) {
+      _installing = false;
+      return;
+    }
     try {
       await _startInstaller(installer);
     } on Object {
+      _installing = false;
       await show();
       rethrow;
     }
+    _installing = false;
     await _exitApplication(AppExitType.required);
   }
 
@@ -230,7 +252,12 @@ class DesktopWindow extends ValueNotifier<DesktopWindowState> {
     if (await beforeExit?.call(relaunch) ?? false) return;
     if (relaunch) {
       try {
-        await Process.start(Platform.resolvedExecutable, const [], mode: ProcessStartMode.detached);
+        final process = await Process.start(
+          Platform.resolvedExecutable,
+          const ['--relaunch'],
+          mode: ProcessStartMode.detached,
+        );
+        if (_traySupported) await allowForeground(process.pid);
       } on ProcessException {
         // The close still goes ahead; the user can start the app again by hand.
       }
@@ -240,12 +267,13 @@ class DesktopWindow extends ValueNotifier<DesktopWindowState> {
   Future<void> _startInstaller(File installer) async {
     final path = installer.path;
     if (Platform.isWindows) {
-      await Process.start(
+      final process = await Process.start(
         Platform.resolvedExecutable,
         ['--finish-update', '$pid', path],
         workingDirectory: installer.parent.path,
         mode: ProcessStartMode.detached,
       );
+      await allowForeground(process.pid);
     } else if (Platform.isMacOS) {
       await Process.start('open', [path], mode: ProcessStartMode.detached);
     } else if (Platform.isLinux) {

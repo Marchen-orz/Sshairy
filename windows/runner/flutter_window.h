@@ -17,7 +17,7 @@
 class FlutterWindow : public Win32Window {
  public:
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
-  explicit FlutterWindow(const flutter::DartProject& project);
+  explicit FlutterWindow(const flutter::DartProject& project, bool relaunch = false);
   virtual ~FlutterWindow();
 
   // Remembers the frame and maximized state of a visible window for the next launch.
@@ -39,7 +39,9 @@ class FlutterWindow : public Win32Window {
       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
   void NotifyWindowState();
   // Restores a hidden or minimized window above the others and takes the tray icon away.
-  void BringToFront();
+  // When |raise_if_denied| is true and Windows blocks SetForegroundWindow, performs a one-shot
+  // topmost/notopmost pulse so a relaunched window still surfaces above other normal windows.
+  void BringToFront(bool raise_if_denied = false);
   void AddTrayIcon();
   void RemoveTrayIcon();
   void ShowTrayMenu();
@@ -62,6 +64,8 @@ class FlutterWindow : public Win32Window {
   std::wstring tray_quit_label_ = L"Quit";
   // Sent to every top-level window when Explorer restarts, which drops all tray icons.
   UINT taskbar_created_ = 0;
+  // True when started by an in-app restart or update so the first frame raises the window back to the front.
+  bool relaunch_ = false;
 
   // The project to run.
   flutter::DartProject project_;

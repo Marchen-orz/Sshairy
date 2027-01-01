@@ -105,11 +105,35 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     if dartHandlesClose { channel?.invokeMethod("state", arguments: windowState()) }
   }
 
+  private var menuTitles: [String: String] = [:]
+
+  private func updateMenuTitles(_ menu: NSMenu?) {
+    guard let menu = menu else { return }
+    for item in menu.items {
+      if let id = item.identifier?.rawValue {
+        let key = id == "macMenuEnterFullScreen" && styleMask.contains(.fullScreen)
+          ? "macMenuExitFullScreen" : id
+        if let title = menuTitles[key] {
+          item.title = title
+          item.submenu?.title = title
+        }
+      }
+      // Traverse the untitled application root, but leave system services alone.
+      if item.submenu !== NSApp.servicesMenu { updateMenuTitles(item.submenu) }
+    }
+  }
+
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "initialize":
       dartHandlesClose = true
       result(windowState())
+    case "menuTitles":
+      if let titles = call.arguments as? [String: String] {
+        menuTitles = titles
+        updateMenuTitles(NSApp.mainMenu)
+      }
+      result(nil)
     case "fonts":
       let manager = NSFontManager.shared
       let families = Set(manager.availableFontFamilies).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
@@ -213,7 +237,11 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     layoutTrafficLights()
     notifyState()
   }
-  func windowDidExitFullScreen(_ notification: Notification) { layoutTrafficLights() }
+  func windowDidEnterFullScreen(_ notification: Notification) { updateMenuTitles(NSApp.mainMenu) }
+  func windowDidExitFullScreen(_ notification: Notification) {
+    layoutTrafficLights()
+    updateMenuTitles(NSApp.mainMenu)
+  }
   func windowDidBecomeKey(_ notification: Notification) {
     layoutTrafficLights()
     notifyState()

@@ -10,6 +10,163 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get macMenuAboutApp => 'About Sshairy';
+
+  @override
+  String get macMenuPreferences => 'Preferences…';
+
+  @override
+  String get macMenuServices => 'Services';
+
+  @override
+  String get macMenuHideApp => 'Hide Sshairy';
+
+  @override
+  String get macMenuHideOthers => 'Hide Others';
+
+  @override
+  String get macMenuShowAll => 'Show All';
+
+  @override
+  String get macMenuQuitApp => 'Quit Sshairy';
+
+  @override
+  String get macMenuEdit => 'Edit';
+
+  @override
+  String get macMenuUndo => 'Undo';
+
+  @override
+  String get macMenuRedo => 'Redo';
+
+  @override
+  String get macMenuCut => 'Cut';
+
+  @override
+  String get macMenuCopy => 'Copy';
+
+  @override
+  String get macMenuPaste => 'Paste';
+
+  @override
+  String get macMenuPasteAndMatchStyle => 'Paste and Match Style';
+
+  @override
+  String get macMenuDelete => 'Delete';
+
+  @override
+  String get macMenuSelectAll => 'Select All';
+
+  @override
+  String get macMenuFind => 'Find';
+
+  @override
+  String get macMenuFindDialog => 'Find…';
+
+  @override
+  String get macMenuFindAndReplace => 'Find and Replace…';
+
+  @override
+  String get macMenuFindNext => 'Find Next';
+
+  @override
+  String get macMenuFindPrevious => 'Find Previous';
+
+  @override
+  String get macMenuUseSelectionForFind => 'Use Selection for Find';
+
+  @override
+  String get macMenuJumpToSelection => 'Jump to Selection';
+
+  @override
+  String get macMenuSpellingAndGrammar => 'Spelling and Grammar';
+
+  @override
+  String get macMenuShowSpellingAndGrammar => 'Show Spelling and Grammar';
+
+  @override
+  String get macMenuCheckDocumentNow => 'Check Document Now';
+
+  @override
+  String get macMenuCheckSpellingWhileTyping => 'Check Spelling While Typing';
+
+  @override
+  String get macMenuCheckGrammarWithSpelling => 'Check Grammar With Spelling';
+
+  @override
+  String get macMenuCorrectSpellingAutomatically =>
+      'Correct Spelling Automatically';
+
+  @override
+  String get macMenuSubstitutions => 'Substitutions';
+
+  @override
+  String get macMenuShowSubstitutions => 'Show Substitutions';
+
+  @override
+  String get macMenuSmartCopyPaste => 'Smart Copy/Paste';
+
+  @override
+  String get macMenuSmartQuotes => 'Smart Quotes';
+
+  @override
+  String get macMenuSmartDashes => 'Smart Dashes';
+
+  @override
+  String get macMenuSmartLinks => 'Smart Links';
+
+  @override
+  String get macMenuDataDetectors => 'Data Detectors';
+
+  @override
+  String get macMenuTextReplacement => 'Text Replacement';
+
+  @override
+  String get macMenuTransformations => 'Transformations';
+
+  @override
+  String get macMenuMakeUpperCase => 'Make Upper Case';
+
+  @override
+  String get macMenuMakeLowerCase => 'Make Lower Case';
+
+  @override
+  String get macMenuCapitalize => 'Capitalize';
+
+  @override
+  String get macMenuSpeech => 'Speech';
+
+  @override
+  String get macMenuStartSpeaking => 'Start Speaking';
+
+  @override
+  String get macMenuStopSpeaking => 'Stop Speaking';
+
+  @override
+  String get macMenuView => 'View';
+
+  @override
+  String get macMenuEnterFullScreen => 'Enter Full Screen';
+
+  @override
+  String get macMenuWindow => 'Window';
+
+  @override
+  String get macMenuMinimize => 'Minimize';
+
+  @override
+  String get macMenuZoom => 'Zoom';
+
+  @override
+  String get macMenuBringAllToFront => 'Bring All to Front';
+
+  @override
+  String get macMenuHelp => 'Help';
+
+  @override
+  String get macMenuExitFullScreen => 'Exit Full Screen';
+
+  @override
   String get aiConfigTitle => 'AI';
 
   @override

@@ -196,8 +196,8 @@ void FlutterWindow::SavePlacement() {
   RegSetKeyValueW(HKEY_CURRENT_USER, kPlacementKey, kPlacementValue, REG_BINARY, &placement, sizeof(placement));
 }
 
-FlutterWindow::FlutterWindow(const flutter::DartProject& project)
-    : project_(project) {}
+FlutterWindow::FlutterWindow(const flutter::DartProject& project, bool relaunch)
+    : relaunch_(relaunch), project_(project) {}
 
 FlutterWindow::~FlutterWindow() {}
 
@@ -236,10 +236,13 @@ bool FlutterWindow::OnCreate() {
   file_drag_out_ = std::make_unique<FileDragOut>(
       flutter_controller_->engine()->messenger(), GetHandle(), content);
 
-  flutter_controller_->engine()->SetNextFrameCallback([&]() {
+  flutter_controller_->engine()->SetNextFrameCallback([this]() {
     if (!RestorePlacement(GetHandle())) {
       CenterOnMonitor(GetHandle());
       this->Show();
+    }
+    if (relaunch_ && !IsolatedTest()) {
+      BringToFront(/*raise_if_denied=*/true);
     }
   });
   flutter_controller_->ForceRedraw();
@@ -292,12 +295,19 @@ flutter::EncodableMap FlutterWindow::WindowState() const {
   };
 }
 
-void FlutterWindow::BringToFront() {
+void FlutterWindow::BringToFront(bool raise_if_denied) {
   const HWND window = GetHandle();
   RemoveTrayIcon();
-  ShowWindow(window, IsIconic(window) ? SW_RESTORE : SW_SHOW);
+  if (!IsWindowVisible(window) || IsIconic(window)) {
+    ShowWindow(window, IsIconic(window) ? SW_RESTORE : SW_SHOW);
+  }
   if (GetForegroundWindow() != window && !SetForegroundWindow(window)) {
-    SetWindowPos(window, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    if (raise_if_denied) {
+      SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+      SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    } else {
+      SetWindowPos(window, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
     FLASHWINFO flash = {sizeof(flash), window, FLASHW_TRAY | FLASHW_TIMERNOFG, 0, 0};
     FlashWindowEx(&flash);
   }
@@ -436,8 +446,12 @@ void FlutterWindow::HandleWindowMethod(
     SavePlacement();
     ShowWindow(window, SW_HIDE);
   } else if (method == "allowForeground") {
-    const auto* pid = call.arguments() ? std::get_if<int32_t>(call.arguments()) : nullptr;
-    if (pid != nullptr && *pid > 0) AllowSetForegroundWindow(static_cast<DWORD>(*pid));
+    if (call.arguments() == nullptr ||
+        std::holds_alternative<std::monostate>(*call.arguments())) {
+      AllowSetForegroundWindow(ASFW_ANY);
+    } else if (const auto* pid = std::get_if<int32_t>(call.arguments()); pid != nullptr && *pid > 0) {
+      AllowSetForegroundWindow(static_cast<DWORD>(*pid));
+    }
   } else if (method == "show") {
     BringToFront();
   } else if (method == "hideToTray") {

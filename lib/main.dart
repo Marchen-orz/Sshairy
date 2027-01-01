@@ -92,6 +92,9 @@ Future<void> main(List<String> args) async {
       child: const SshairyApp(),
     ),
   );
+  if (isDesktopPlatform && !Platform.isWindows && args.contains('--relaunch')) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => DesktopWindow.instance.show());
+  }
 }
 
 class SshairyApp extends ConsumerStatefulWidget {
