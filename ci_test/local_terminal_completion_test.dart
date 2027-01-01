@@ -93,6 +93,55 @@ void main() {
     });
   }
 
+  final key = 'synthetic' * 12;
+  for (final (name, output, shown) in [
+    (
+      'keeps text that only mentions tokens and API keys',
+      [
+        '  --autocompact <auto|tokens>  Auto-compact window size (at least 100k tokens)\r\n',
+        '  strictly ANTHROPIC_API_KEY or\r\n  apiKeyHelper via --settings (OAuth and',
+      ],
+      '  --autocompact <auto|tokens>  Auto-compact window size (at least 100k tokens)\n'
+          '  strictly ANTHROPIC_API_KEY or\n  apiKeyHelper via --settings (OAuth and',
+    ),
+    (
+      'hides only a value that arrives in pieces',
+      ['host=web\r\napi_', 'key=synth', 'etic-1\r\nport=80'],
+      'host=web\napi_key=[REDACTED]\nport=80',
+    ),
+    ('hides a value that wraps over rows', ['API_KEY=$key\r\nport=80'], 'API_KEY=[REDACTED]\nport=80'),
+    (
+      'hides a private key',
+      ['-----BEGIN PRIVATE KEY-----\r\nAAAA\r\nBBBB\r\n-----END PRIVATE KEY-----\r\nend'],
+      '-----BEGIN PRIVATE KEY-----\n[REDACTED]\n-----END PRIVATE KEY-----\nend',
+    ),
+    (
+      'hides a private key whose start is missing',
+      ['AAAA\r\nBBBB\r\n-----END PRIVATE KEY-----\r\nend'],
+      '[REDACTED]\n-----END PRIVATE KEY-----\nend',
+    ),
+  ]) {
+    test('a command result $name', () async {
+      final pty = _Pty();
+      final session = TerminalSession.local(
+        const SessionId('local'),
+        const LocalShell(kind: LocalShellKind.gitBash, executable: 'bash'),
+        pty,
+        autoConnect: false,
+      );
+      unawaited(session.connect(null));
+      await pty.say('\$ cat file');
+      session.commandSubmitted();
+      await pty.say('\r\n');
+      for (final part in output) {
+        await pty.say(part);
+      }
+      await pty.say('\r\n\$ ');
+      expect(session.readAiHistory(session.readAiContext()).single.output.trimRight(), shown);
+      session.close();
+    });
+  }
+
   group('local shell prompt and working directory recognition', () {
     test('extracts command draft and directory for PowerShell, CMD, Git Bash and Unix shells', () {
       expect(visibleLocalShellCommand(r'PS C:\Users\Dev\repo> git st', '', powershell: true, bash: false), 'git st');
@@ -276,6 +325,35 @@ void main() {
       expect(messages.last.text, isNot(contains('instruction')));
       expect(request.system, isNot(contains('"status":"command"')));
       expect(request.tools, isEmpty);
+    });
+
+    test('a step whose command the privacy filter hides is reported as withheld, a lost one as unavailable', () async {
+      const context = TerminalAiContext(
+        sessionId: SessionId('withheld'),
+        target: LocalTerminalAiTarget(LocalShellKind.gitBash),
+        generation: 1,
+        revision: 1,
+        prompt: TerminalAiPrompt.recognized,
+        draft: '',
+      );
+      final model = _FakeModel('ok');
+      final service = AiTerminalService(model: model, configuration: enabledConfig, hosts: () => const []);
+      addTearDown(service.dispose);
+      await service.generate(
+        context,
+        'look',
+        CancellationToken(),
+        steps: [
+          (command: 'cat token.txt', message: '', submittedAt: null, callId: 'a'),
+          (command: 'cat notes.txt', message: '', submittedAt: null, callId: 'b'),
+        ],
+      );
+      final results = [
+        for (final message in model.requests.single.messages)
+          if (message.role == ModelRole.tool) jsonDecode(message.text)['terminalResult']['result']['status'],
+      ];
+      expect(results, ['withheld', 'unavailable']);
+      expect(model.requests.single.messages.map((m) => m.text).join(), isNot(contains('token.txt')));
     });
 
     test('inline compatibility is opt-in and a rejected call never triggers a fallback', () async {

@@ -230,8 +230,6 @@ class _PendingCommandResult {
 
   /// Set inside screen or tmux, which redraw at will: the result is then found by its text, not by [submitted].
   final _InnerSubmission? inner;
-  bool sensitive = false;
-  String secretTail = '';
 
   /// Completes with the finished record, or null when the boundary was lost or the record was dropped.
   final done = Completer<TerminalAiHistoryEntry?>();
@@ -255,11 +253,6 @@ extension _TerminalHistoryResults on TerminalSession {
   void _discardPendingCommandResult() {
     final pending = _pendingCommandResult;
     if (pending == null) return;
-    if (pending.sensitive) {
-      final count = _aiHistory.length;
-      _aiHistory.removeWhere((entry) => identical(entry, pending.entry));
-      if (_aiHistory.length != count) _historyRevision++;
-    }
     _terminal.onResultStart = null;
     pending.dispose();
     _pendingCommandResult = null;
@@ -309,14 +302,6 @@ extension _TerminalHistoryResults on TerminalSession {
     };
   }
 
-  void _scanCommandResult(String data) {
-    final pending = _pendingCommandResult;
-    if (pending == null) return;
-    final text = '${pending.secretTail}$data';
-    pending.sensitive |= terminalAiSensitiveText(text);
-    pending.secretTail = text.substring(max(0, text.length - 128));
-  }
-
   bool _resultBoundaryCurrent(_PendingCommandResult pending) {
     final buffer = _terminal.mainBuffer;
     return pending.entry.generation == _shellGeneration &&
@@ -330,7 +315,7 @@ extension _TerminalHistoryResults on TerminalSession {
 
   void _recordExitCodeOnly(_PendingCommandResult pending, int exitCode, TerminalAiHistoryBoundary boundary) {
     final index = _aiHistory.indexWhere((entry) => identical(entry, pending.entry));
-    if (index < 0 || pending.sensitive) {
+    if (index < 0) {
       _discardPendingCommandResult();
       return;
     }
@@ -463,13 +448,9 @@ extension _TerminalHistoryResults on TerminalSession {
       _discardPendingCommandResult();
       return;
     }
-    if (pending.sensitive) {
-      _aiHistory.removeAt(index);
-      _historyRevision++;
-      _discardPendingCommandResult();
-      return;
-    }
-    final text = StringBuffer();
+    // Read past the 4096 kept, so a secret across that limit is masked before the cut.
+    const readLimit = 8192;
+    final text = StringBuffer(), wrapped = <int>{};
     var bytes = 0;
     rows:
     for (var row = firstRow; row <= endRow; row++) {
@@ -484,12 +465,20 @@ extension _TerminalHistoryResults on TerminalSession {
         to--;
       }
       if (row > firstRow) {
-        if (bytes == 4096) {
+        if (bytes >= readLimit) {
           truncated = true;
           break;
         }
         text.write('\n');
         bytes++;
+        // ConPTY and tmux leave wrapped rows unmarked; a full row may continue, but a key header never does.
+        final previous = buffer.lines[row - 1];
+        if (line.isWrapped ||
+            previous.length > 0 &&
+                previous.getTrimmedLength(previous.length) == previous.length &&
+                !_rowText(row - 1, 0, previous.length).endsWith('-----')) {
+          wrapped.add(row - firstRow);
+        }
       }
       var tab = false;
       for (var column = from; column < to; column++) {
@@ -499,7 +488,7 @@ extension _TerminalHistoryResults on TerminalSession {
         tab = code == 9;
         final value = '${String.fromCharCode(code == 0 ? 32 : code)}${line.getCombiningCharacters(column) ?? ''}';
         final size = utf8.encode(value).length;
-        if (bytes + size > 4096) {
+        if (bytes + size > readLimit) {
           truncated = true;
           break rows;
         }
@@ -507,9 +496,19 @@ extension _TerminalHistoryResults on TerminalSession {
         bytes += size;
       }
     }
+    var output = terminalAiMaskedOutput(text.toString(), wrapped: wrapped);
+    final encoded = utf8.encode(output);
+    if (encoded.length > 4096) {
+      var cut = 4096;
+      while (encoded[cut] & 0xc0 == 0x80) {
+        cut--;
+      }
+      output = utf8.decode(encoded.sublist(0, cut));
+      truncated = true;
+    }
     final result = _aiHistory[index] = pending.entry.withResult(
       status: truncated ? TerminalAiHistoryResultStatus.truncated : TerminalAiHistoryResultStatus.available,
-      output: text.toString(),
+      output: output,
       exitCode: exitCode,
       boundary: pending.boundary,
     );

@@ -209,6 +209,18 @@ bool terminalAiSensitiveText(String text) => _terminalAiSensitive.hasMatch(text)
   return (text: shown.join('\n'), lines: count);
 }
 
+final _keyBegin = RegExp(r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----');
+final _keyEnd = RegExp(r'-----END [A-Z0-9 ]*PRIVATE KEY-----');
+
+/// A command result with secret-like values masked and everything else kept (docs/AI.md §4.3).
+String terminalAiMaskedOutput(String output, {Set<int> wrapped = const {}}) {
+  final text = terminalAiRedactSensitiveLines(output, wrapped: wrapped).text;
+  final end = SecretFilter.enabled ? _keyEnd.firstMatch(text) : null;
+  // The head of a private key may have scrolled away, leaving only its body and end.
+  if (end == null || _keyBegin.hasMatch(text.substring(0, end.start))) return text;
+  return '$redactedMark\n${text.substring(end.start)}';
+}
+
 final _terminalAiErrorOutput = RegExp(
   r'(?:command not found|not recognized as (?:the name of a cmdlet|an internal or external command)|'
   r'no such file or directory|permission denied|operation not permitted|'
@@ -250,14 +262,23 @@ List<TerminalAiHistoryEntry> boundedTerminalAiHistory(
 }) {
   final selected = <TerminalAiHistoryEntry>[], originals = <TerminalAiHistoryEntry>[];
   var bytes = 2;
-  for (final entry in history.toList().reversed) {
+  for (var entry in history.toList().reversed) {
     if (selected.length == maxEntries) break;
     if (!validTerminalAiCommand(entry.text) ||
         entry.text.startsWith(' ') ||
         terminalAiSensitiveText(entry.text) ||
-        terminalAiSensitiveText(entry.output) ||
         !_terminalAiHistoryOutputValid(entry.output)) {
       continue;
+    }
+    // Again here: a secret the app used after the command ran is known only now.
+    final masked = terminalAiMaskedOutput(entry.output);
+    if (masked != entry.output) {
+      entry = entry.withResult(
+        status: entry.resultStatus,
+        output: masked,
+        exitCode: entry.exitCode,
+        boundary: entry.boundary,
+      );
     }
     final empty = entry.resultStatus == TerminalAiHistoryResultStatus.unavailable
         ? entry.output.isEmpty

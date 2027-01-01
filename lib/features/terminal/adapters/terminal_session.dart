@@ -1191,7 +1191,6 @@ class TerminalSession extends ChangeNotifier implements TerminalContextReader, T
     if (_mirrorOut.hasListener && data.isNotEmpty) {
       _mirrorOut.add(Uint8List.fromList(utf8.encode(data)));
     }
-    _scanCommandResult(data);
     _terminal.write(data);
     _inputPending = false;
     final buffer = _terminal.buffer;

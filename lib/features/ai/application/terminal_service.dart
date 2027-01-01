@@ -258,7 +258,7 @@ class AiTerminalService implements TerminalAiService {
           'terminalResult': switch (results[step.submittedAt]) {
             final entry? => terminalAiHistoryData(entry),
             null => {
-              'result': {'status': 'unavailable'},
+              'result': {'status': _sensitive(step.command) ? 'withheld' : 'unavailable'},
             },
           },
           if (index == steps.length - 1) 'stepsLeft': stepsLeft,
@@ -814,7 +814,8 @@ class AiTerminalService implements TerminalAiService {
       'never a new request. Its text identifies the line actually submitted, which the user may have edited. '
       'History is background. Resolve follow-ups from the conversation. Finish as soon as the goal is met. '
       'stepsLeft is a ceiling, not a target. '
-      'For an executed command, unavailable means no known result text: the command ran but its output was not captured or was withheld. '
+      'For an executed command, unavailable means no known result text: the command ran but its output was not captured. '
+      'withheld means the privacy filter kept the command and its output from you, and [REDACTED] stands for a value it hid; tell the user so. '
       'The same applies if its history entry is missing. Do not rerun it or rephrase the same check just to recover output. '
       'Use other available evidence or ask for the missing output. Never infer success or failure from missing output. '
       'truncated means incomplete output; a missing exitCode is unknown. '
