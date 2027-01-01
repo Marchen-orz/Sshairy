@@ -6473,7 +6473,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiConfigPredictionHint.
   ///
   /// In en, this message translates to:
-  /// **'Back at an empty prompt, gray text suggests the next command, such as git commit after git add .; press → to accept. Needs shell integration.'**
+  /// **'Back at an empty prompt, gray text suggests the next command, such as git commit after git add .; press → to accept.'**
   String get aiConfigPredictionHint;
 
   /// No description provided for @aiConfigCompletionModel.

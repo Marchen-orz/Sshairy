@@ -3443,7 +3443,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiConfigPredictionHint =>
-      '命令结束回到空提示符时，灰字给出下一条，如 git add . 之后的 git commit，按 → 接受。需要 shell 集成。';
+      '命令结束回到空提示符时，灰字给出下一条，如 git add . 之后的 git commit，按 → 接受。';
 
   @override
   String get aiConfigCompletionModel => '补全模型';

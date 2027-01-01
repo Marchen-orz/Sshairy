@@ -720,6 +720,32 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
     );
   }
 
+  /// A device setting with its choices beside the name; a menu where the choices would not fit.
+  Widget _choiceRow<T>(SettingDef<T> setting, String title, Map<T, String> labels, bool locked, {bool menu = false}) {
+    final value = ref.watch(settingsProvider).get(setting);
+    final onChanged = locked ? null : (T v) => ref.read(settingsProvider.notifier).set(setting, v);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: Space.xs),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            Expanded(child: Text(title)),
+            const SizedBox(width: Space.md),
+            if (menu || constraints.maxWidth < WorkspaceSize.toolPanel)
+              AppSelect<T>(
+                width: 132,
+                value: value,
+                options: [for (final entry in labels.entries) AppOption(entry.key, entry.value)],
+                onChanged: onChanged,
+              )
+            else
+              AppSegmented<T>(segments: labels, selected: value, onChanged: onChanged),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// Device settings, not part of ai.json: when Airy pauses for a go-ahead and how many tools one reply may run.
   Widget _agentLimits(bool locked) {
     final l = AppLocalizations.of(context);
@@ -761,6 +787,7 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
     ref.listen(aiConfigurationProvider, _configurationChanged);
     final config = ref.watch(aiConfigurationProvider);
     final effective = ref.watch(effectiveAgentProfileProvider);
+    final taskSteps = ref.watch(settingsProvider).get(SettingKeys.aiTaskSteps);
     final agentModel = _agent == _edit ? _model.text : _items[_agent].profile.model;
     final effectiveIndex = effective == null ? -1 : _initial.directory?.indexOf(effective) ?? -1;
     final follow = _reviewModel.isEmpty && effectiveIndex >= 0;
@@ -1177,6 +1204,21 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
                     ? null
                     : (v) => ref.read(settingsProvider.notifier).set(SettingKeys.aiInlineCompatibility, v),
               ),
+              _choiceRow(SettingKeys.aiTextStyle, l.aiTextStyle, {
+                AiTextStyle.italicFaint: l.aiTextItalicFaint,
+                AiTextStyle.italic: l.aiTextItalic,
+                AiTextStyle.faint: l.aiTextFaint,
+                AiTextStyle.plain: l.aiTextPlain,
+              }, locked),
+              _choiceRow(
+                SettingKeys.aiTaskSteps,
+                l.aiTaskSteps,
+                {
+                  for (final n in ({5, 12, 20, 30, 50, 100, taskSteps}.toList()..sort())) n: '$n',
+                },
+                locked,
+                menu: true,
+              ),
               const SizedBox(height: Space.xs),
               _hostFilter(
                 feature: 'inline',
@@ -1226,6 +1268,11 @@ class _AiSettingsState extends ConsumerState<AiSettings> {
             _rolePicker(_ModelRole.completion, l.aiConfigCompletionModel, _completion, _completionModel, locked),
             if (_completionEnabled) ...[
               const SizedBox(height: Space.xs),
+              _choiceRow(SettingKeys.aiCompletionSensitivity, l.aiCompletionSensitivity, {
+                AiCompletionSensitivity.low: l.aiReasoningLow,
+                AiCompletionSensitivity.medium: l.aiReasoningMedium,
+                AiCompletionSensitivity.high: l.aiReasoningHigh,
+              }, locked),
               AppToggleRow(
                 key: const ValueKey('ai-config-prediction'),
                 title: l.aiConfigPrediction,

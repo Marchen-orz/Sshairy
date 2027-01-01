@@ -535,32 +535,6 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
             }, (v) => notifier.set(SettingKeys.completionPopupRememberPosition, v)),
           ),
         _Field.stacked(l.completionPopupOpacity, slider(SettingKeys.completionPopupOpacity, percent: true)),
-        _Field(
-          l.aiTextStyle,
-          segmented(SettingKeys.aiTextStyle, {
-            AiTextStyle.italicFaint: l.aiTextItalicFaint,
-            AiTextStyle.italic: l.aiTextItalic,
-            AiTextStyle.faint: l.aiTextFaint,
-            AiTextStyle.plain: l.aiTextPlain,
-          }),
-        ),
-        _Field(
-          l.aiTaskSteps,
-          _Choice<int>(
-            value: settings.get(SettingKeys.aiTaskSteps),
-            choices: {5, 12, 20, 30, 50, 100, settings.get(SettingKeys.aiTaskSteps)}.toList()..sort(),
-            label: (n) => '$n',
-            onChanged: (v) => notifier.set(SettingKeys.aiTaskSteps, v),
-          ),
-        ),
-        _Field(
-          l.aiCompletionSensitivity,
-          segmented(SettingKeys.aiCompletionSensitivity, {
-            AiCompletionSensitivity.low: l.aiReasoningLow,
-            AiCompletionSensitivity.medium: l.aiReasoningMedium,
-            AiCompletionSensitivity.high: l.aiReasoningHigh,
-          }),
-        ),
       ]),
       _Section(SettingsSectionId.workspace, l.workspaceSection, AppIcons.space_dashboard_outlined, [
         _Field(l.monitor, toggle(SettingKeys.showMonitor)),

@@ -1105,7 +1105,7 @@
   "aiConfigReviewModel": "审批模型",
   "aiConfigInlineModel": "行内任务模型",
   "aiConfigPrediction": "预测下一条命令",
-  "aiConfigPredictionHint": "命令结束回到空提示符时，灰字给出下一条，如 git add . 之后的 git commit，按 → 接受。需要 shell 集成。",
+  "aiConfigPredictionHint": "命令结束回到空提示符时，灰字给出下一条，如 git add . 之后的 git commit，按 → 接受。",
   "aiConfigCompletionModel": "补全模型",
   "aiConfigContextCustom": "自定义",
   "aiConfigApiKeyOptional": "API Key（可选）",

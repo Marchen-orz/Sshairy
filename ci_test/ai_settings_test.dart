@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sshairy/design/controls.dart';
 import 'package:sshairy/design/theme.dart';
 import 'package:sshairy/features/ai/application/configuration.dart';
 import 'package:sshairy/features/ai/domain/model_profile.dart';
@@ -101,6 +102,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SettingsPanel), findsNothing);
     expect(scope.read(aiConfigurationProvider).profile, isNull);
+  });
+
+  testWidgets('inline and completion choices sit under their switches', (tester) async {
+    final scope = await _open(
+      tester,
+      profile: ModelProfile(protocol: ModelProtocol.openai, endpoint: 'https://example.invalid/v1', model: 'demo'),
+    );
+    final l = AppLocalizations.of(tester.element(find.byType(AiSettings)));
+    Future<void> enable(String key) async {
+      final row = find.byKey(ValueKey(key));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+    }
+
+    if (!scope.read(aiConfigurationProvider).inlineEnabled) {
+      expect(find.text(l.aiTaskSteps), findsNothing);
+      await enable('ai-config-inline');
+    }
+    expect(find.text(l.aiTextStyle), findsOneWidget);
+    expect(find.text(l.aiTaskSteps), findsOneWidget);
+    if (!scope.read(aiConfigurationProvider).completionEnabled) {
+      expect(find.text(l.aiCompletionSensitivity), findsNothing);
+      await enable('ai-config-completion');
+    }
+    final low = find.descendant(
+      of: find.byType(AppSegmented<AiCompletionSensitivity>),
+      matching: find.text(l.aiReasoningLow),
+    );
+    await tester.ensureVisible(low);
+    await tester.pumpAndSettle();
+    await tester.tap(low);
+    await tester.pumpAndSettle();
+    // The setting changes once its file is written.
+    AiCompletionSensitivity saved() => scope.read(settingsProvider).get(SettingKeys.aiCompletionSensitivity);
+    for (var i = 0; i < 40 && saved() != AiCompletionSensitivity.low; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    expect(saved(), AiCompletionSensitivity.low);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('endpoint and token errors stay local, reverting to valid settings closes without a prompt', (

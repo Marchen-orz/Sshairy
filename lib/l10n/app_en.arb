@@ -1193,7 +1193,7 @@
   "aiConfigReviewModel": "Approval model",
   "aiConfigInlineModel": "Inline task model",
   "aiConfigPrediction": "Predict the next command",
-  "aiConfigPredictionHint": "Back at an empty prompt, gray text suggests the next command, such as git commit after git add .; press → to accept. Needs shell integration.",
+  "aiConfigPredictionHint": "Back at an empty prompt, gray text suggests the next command, such as git commit after git add .; press → to accept.",
   "aiConfigCompletionModel": "Completion model",
   "aiConfigContextCustom": "Custom",
   "aiConfigApiKeyOptional": "API key (optional)",

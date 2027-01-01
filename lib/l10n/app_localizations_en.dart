@@ -3610,7 +3610,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiConfigPredictionHint =>
-      'Back at an empty prompt, gray text suggests the next command, such as git commit after git add .; press → to accept. Needs shell integration.';
+      'Back at an empty prompt, gray text suggests the next command, such as git commit after git add .; press → to accept.';
 
   @override
   String get aiConfigCompletionModel => 'Completion model';
