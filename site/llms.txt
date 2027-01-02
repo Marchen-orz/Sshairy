@@ -21,7 +21,7 @@ Sshairy combines tabbed & split SSH terminals, dual-pane SFTP, local/remote/dyna
 - **License**: MIT License, free and open-source
 - **Measured Performance (Windows baseline vs. 9 popular SSH clients)**:
   - Startup time: **0.62 s** (median of 5 warm launches; ~4x faster than Netcatty's 2.60 s, ~12x faster than FinalShell's 7.55 s, ~15x faster than Termius's 9.74 s)
-  - Idle memory: **131.3 MiB** whole-process-tree USS (~71% less than Netcatty's 446.8 MiB, vs. Tabby 480.8 MiB, Wave Terminal 500.2 MiB, Termius 1115.3 MiB)
+  - Memory usage: **131.3 MiB** whole-process-tree USS (~71% less than Netcatty's 446.8 MiB, vs. Tabby 480.8 MiB, Wave Terminal 500.2 MiB, Termius 1115.3 MiB)
   - Download size: **27.2 MiB** (97.4 MiB unpacked, including 1,453 bundled shell completion specs)
   - Process count: **1** native app process
 

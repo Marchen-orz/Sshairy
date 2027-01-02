@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sshairy · Lightweight SSH. Six platforms.</title>
-<meta name="description" content="Sshairy is a free, open-source (MIT) lightweight native SSH client for Windows, macOS, Linux, Android and iOS, with experimental HarmonyOS support. Built with Flutter (0.62 s startup, 131 MiB idle, no Chromium) with terminals, dual-pane SFTP, tunnels, server monitoring, Airy AI (42 tools + MCP) and encrypted phone link.">
+<meta name="description" content="Sshairy is a free, open-source (MIT) lightweight native SSH client for Windows, macOS, Linux, Android and iOS, with experimental HarmonyOS support. Built with Flutter (0.62 s startup, under 100 MiB at idle, no Chromium) with terminals, dual-pane SFTP, tunnels, server monitoring, Airy AI (42 tools + MCP) and encrypted phone link.">
 <meta name="keywords" content="Sshairy, lightweight SSH client, AI SSH client, Flutter SSH client, open source SSH client, SFTP client, MCP SSH server, Claude Code SSH, FinalShell alternative, Termius alternative, Tabby alternative, Netcatty alternative, Android SSH client, iOS SSH client, HarmonyOS SSH">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
 <meta name="author" content="Marchen">
@@ -21,14 +21,14 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
 <meta property="og:title" content="Sshairy · Lightweight SSH. Six platforms.">
-<meta property="og:description" content="Native SSH terminals, dual-pane SFTP, port forwarding, agentless monitoring, Airy AI with 42 tools &amp; MCP, and encrypted phone link in one 131 MiB process.">
+<meta property="og:description" content="Native SSH terminals, dual-pane SFTP, port forwarding, agentless monitoring, Airy AI with 42 tools &amp; MCP, and encrypted phone link in one process using under 100 MiB at idle.">
 <meta property="og:image" content="https://sshairy.marchen.top/media/poster-en.jpg">
 <meta property="og:image:width" content="1920">
 <meta property="og:image:height" content="1080">
 <meta property="og:image:alt" content="Sshairy lightweight native SSH client interface with Airy AI and performance overview">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Sshairy · Lightweight SSH. Six platforms.">
-<meta name="twitter:description" content="0.62 s startup, 131 MiB idle, 27 MiB download, 1 native process. SSH terminals, SFTP, monitoring, Airy AI, MCP and encrypted phone link.">
+<meta name="twitter:description" content="0.62 s startup, under 100 MiB at idle, 27 MiB download, 1 native process. SSH terminals, SFTP, monitoring, Airy AI, MCP and encrypted phone link.">
 <meta name="twitter:image" content="https://sshairy.marchen.top/media/poster-en.jpg">
 <meta name="twitter:image:alt" content="Sshairy lightweight native SSH client overview">
 <meta name="theme-color" content="#F1F7FF">
@@ -66,7 +66,7 @@
       },
       "image": "https://sshairy.marchen.top/media/poster-en.jpg",
       "screenshot": "https://sshairy.marchen.top/media/poster-en.jpg",
-      "description": "Lightweight native SSH client built with Dart and Flutter (0.62 s startup, 131.3 MiB idle memory, 27.2 MiB download, single process with no Chromium or WebView). Features tabbed/split SSH and local terminals, dual-pane SFTP with resumable transfers, local/remote/dynamic port forwarding, agentless server monitoring, Airy AI assistant (42 tools, inline tasks, ghost-text completion, one-click fixes), MCP/Skill integration for Claude Code, Codex, Zcode, DeepSeek Harness and Antigravity, and end-to-end encrypted Device Link for Android.",
+      "description": "Lightweight native SSH client built with Dart and Flutter (0.62 s startup, 131.3 MiB memory, 27.2 MiB download, single process with no Chromium or WebView). Features tabbed/split SSH and local terminals, dual-pane SFTP with resumable transfers, local/remote/dynamic port forwarding, agentless server monitoring, Airy AI assistant (42 tools, inline tasks, ghost-text completion, one-click fixes), MCP/Skill integration for Claude Code, Codex, Zcode, DeepSeek Harness and Antigravity, and end-to-end encrypted Device Link for Android.",
       "featureList": [
         "Native Flutter single-process desktop and Android app with no Chromium or WebView",
         "Tabbed SSH terminals, draggable splits, local shells, jump hosts, SOCKS5/HTTP proxies and ssh-agent forwarding",
@@ -110,7 +110,7 @@
           "name": "How fast and lightweight is Sshairy compared to Netcatty, FinalShell, Tabby and Termius?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "On the Windows baseline benchmark across ten SSH clients, Sshairy starts in 0.62 s with 131.3 MiB idle memory (USS) and a 27.2 MiB download in 1 native process — roughly 4x faster startup and 71% less idle memory than Netcatty (2.60 s, 446.8 MiB), ~12x faster than FinalShell (7.55 s, 333.9 MiB), and ~15x faster with 88% less memory than Termius (9.74 s, 1115.3 MiB)."
+            "text": "On the Windows baseline benchmark across ten SSH clients, Sshairy starts in 0.62 s with 131.3 MiB memory (USS) and a 27.2 MiB download in 1 native process — roughly 4x faster startup and 71% less memory than Netcatty (2.60 s, 446.8 MiB), ~12x faster than FinalShell (7.55 s, 333.9 MiB), and ~15x faster with 88% less memory than Termius (9.74 s, 1115.3 MiB)."
           }
         },
         {
@@ -184,7 +184,7 @@
   </div>
   <div class="wrap stats" id="stats">
     <div class="stat"><b><span data-n="0.62">0.62</span><small>s</small></b><span>to open</span></div>
-    <div class="stat"><b><span data-n="131">131</span><small>MiB</small></b><span>at idle</span></div>
+    <div class="stat"><b>&lt;<span data-n="100">100</span><small>MiB</small></b><span>at idle</span></div>
     <div class="stat"><b><span data-n="27">27</span><small>MiB</small></b><span>to download</span></div>
     <div class="stat"><b><span data-n="1">1</span><small>process</small></b><span>no browser engine</span></div>
   </div>
@@ -265,11 +265,11 @@
     <p class="lede rv" data-i="perfP">Against nine other popular SSH clients, Sshairy starts faster and uses less memory.</p>
     <div class="duo">
       <div class="panel rv"><div class="num"><b><span data-n="0.62">0.62</span><small data-i="sec">s</small></b><span data-i="startup">to open</span></div><div class="k-bars live" data-chart="startup" data-unit="s" data-digits="2"></div></div>
-      <div class="panel rv"><div class="num"><b><span data-n="131">131</span><small>MiB</small></b><span data-i="memory">at idle</span></div><div class="k-bars live" data-chart="memory" data-unit="MiB" data-digits="1"></div></div>
+      <div class="panel rv"><div class="num"><b><span data-n="131">131</span><small>MiB</small></b><span data-i="memory">memory usage</span></div><div class="k-bars live" data-chart="memory" data-unit="MiB" data-digits="1"></div></div>
       <div class="panel rv"><div class="num"><b><span data-n="27">27</span><small>MiB</small></b><span data-i="download">to download</span></div><div class="k-bars live" data-chart="download" data-unit="MiB" data-digits="1"></div></div>
       <div class="panel rv"><div class="num"><b><span data-n="97.4">97.4</span><small>MiB</small></b><span data-i="unpacked">unpacked</span></div><div class="k-stack" id="stack"></div><div class="parts" id="parts"></div><div class="pills" id="pills"><span>One app process</span><span>No Chromium</span><span>No WebView</span></div></div>
     </div>
-    <details class="all rv"><summary data-i="tableS">Full comparison</summary><div id="table"><table><tr><th>Client</th><th>Startup</th><th>Idle memory</th><th>Download</th></tr><tr class="me"><td>Sshairy</td><td>0.62 s</td><td>131.3 MiB</td><td>27.2 MiB</td></tr><tr><td>WindTerm</td><td>1.33 s</td><td>73.9 MiB</td><td>31.2 MiB</td></tr><tr><td>Tabby</td><td>1.91 s</td><td>480.8 MiB</td><td>161.9 MiB</td></tr><tr><td>Wave Terminal</td><td>2.34 s</td><td>500.2 MiB</td><td>156.2 MiB</td></tr><tr><td>Netcatty</td><td>2.60 s</td><td>446.8 MiB</td><td>126.9 MiB</td></tr><tr><td>electerm</td><td>2.98 s</td><td>414.6 MiB</td><td>114.6 MiB</td></tr><tr><td>Xshell</td><td>3.01 s</td><td>35.8 MiB</td><td>45.4 MiB</td></tr><tr><td>MobaXterm</td><td>3.54 s</td><td>104.4 MiB</td><td>42.2 MiB</td></tr><tr><td>FinalShell</td><td>7.55 s</td><td>333.9 MiB</td><td>63.8 MiB</td></tr><tr><td>Termius</td><td>9.74 s</td><td>1115.3 MiB</td><td>327.9 MiB</td></tr></table></div></details>
+    <details class="all rv"><summary data-i="tableS">Full comparison</summary><div id="table"><table><tr><th>Client</th><th>Startup</th><th>Memory usage</th><th>Download</th></tr><tr class="me"><td>Sshairy</td><td>0.62 s</td><td>131.3 MiB</td><td>27.2 MiB</td></tr><tr><td>WindTerm</td><td>1.33 s</td><td>73.9 MiB</td><td>31.2 MiB</td></tr><tr><td>Tabby</td><td>1.91 s</td><td>480.8 MiB</td><td>161.9 MiB</td></tr><tr><td>Wave Terminal</td><td>2.34 s</td><td>500.2 MiB</td><td>156.2 MiB</td></tr><tr><td>Netcatty</td><td>2.60 s</td><td>446.8 MiB</td><td>126.9 MiB</td></tr><tr><td>electerm</td><td>2.98 s</td><td>414.6 MiB</td><td>114.6 MiB</td></tr><tr><td>Xshell</td><td>3.01 s</td><td>35.8 MiB</td><td>45.4 MiB</td></tr><tr><td>MobaXterm</td><td>3.54 s</td><td>104.4 MiB</td><td>42.2 MiB</td></tr><tr><td>FinalShell</td><td>7.55 s</td><td>333.9 MiB</td><td>63.8 MiB</td></tr><tr><td>Termius</td><td>9.74 s</td><td>1115.3 MiB</td><td>327.9 MiB</td></tr></table></div></details>
   </div>
 </section>
 

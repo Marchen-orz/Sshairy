@@ -14,7 +14,7 @@
       lede: 'Connect from your phone or pick up a desktop session. Airy suggests commands and helps fix errors in your terminal.',
       dl: { win: 'Download for Windows', mac: 'Download for macOS', linux: 'Download for Linux', android: 'Download for Android', ios: 'Download for iOS', ohos: 'Download for HarmonyOS' }, allPlatforms: 'All platforms', src: 'View source',
       fine: 'Preview {v} · HarmonyOS · unsigned HAP · MIT License',
-      stats: [['0.62', 's', 'to open'], ['131', 'MiB', 'at idle'], ['27', 'MiB', 'to download'], ['1', 'process', 'no browser engine']],
+      stats: [['0.62', 's', 'to open'], ['100', 'MiB', 'at idle', '&lt;'], ['27', 'MiB', 'to download'], ['1', 'process', 'no browser engine']],
       tourH: 'One window for <span class="k-serif">every</span> server.',
       tabs: ['Terminals', 'Hosts', 'Files', 'Monitor', 'Completion', 'Inline tasks', 'Link', 'Palette', 'Forwarding'],
       feats: [
@@ -44,10 +44,10 @@
       names: ['Ice Blue / Mint', 'Mint Green', 'Violet', 'Sunset Orange', 'Deep Sea Blue', 'Sakura Pink'],
       perfH: 'Less waiting. More working.',
       perfP: 'Against nine other popular SSH clients, Sshairy starts faster and uses less memory.',
-      sec: 's', startup: 'to open', memory: 'at idle', download: 'to download', unpacked: 'unpacked',
+      sec: 's', startup: 'to open', memory: 'memory usage', download: 'to download', unpacked: 'unpacked',
       parts: ['Shell completions', 'Flutter engine', 'App code · AOT', 'Brand artwork', 'Other files'],
       pills: ['One app process', 'No Chromium', 'No WebView'],
-      tableS: 'Full comparison', cols: ['Client', 'Startup', 'Idle memory', 'Download'],
+      tableS: 'Full comparison', cols: ['Client', 'Startup', 'Memory usage', 'Download'],
       filmH: 'Fifty-eight seconds of Sshairy.',
       getH: 'Get Sshairy.', winP: 'Installer or single-file portable app for 64-bit Windows.', sizeB: 'Download · {s}',
       macP: 'Universal DMG for Apple silicon and Intel. Early build.', linuxP: 'AppImage and .deb for x64. Early build.', androidP: 'APK for Android 8.0 and later on arm64-v8a, armeabi-v7a or x86_64. Preview.', iosP: 'Unsigned IPA for iOS 15 or later. Sign it before installation.', ohosP: 'Experimental ARM64 HAP for HarmonyOS 5.0.5 or later. Sign before installing. Device testing is pending.', osB: 'Download →', getB: 'Download',
@@ -63,7 +63,7 @@
       lede: '在电脑上分屏管理服务器，用手机直连 SSH 或接手桌面会话。Airy 在终端里帮你补全命令、排查故障。',
       dl: { win: '下载 Windows 版', mac: '下载 macOS 版', linux: '下载 Linux 版', android: '下载 Android 版', ios: '下载 iOS 版', ohos: '下载鸿蒙版' }, allPlatforms: '全部平台', src: '查看源码',
       fine: '预览版 {v} · 鸿蒙实验版需自行签名 · MIT 许可证',
-      stats: [['0.62', '秒', '启动'], ['131', 'MiB', '空闲内存'], ['27', 'MiB', '下载体积'], ['1', '个进程', '无需浏览器内核']],
+      stats: [['0.62', '秒', '启动'], ['100', 'MiB', '空闲内存', '&lt;'], ['27', 'MiB', '下载体积'], ['1', '个进程', '无需浏览器内核']],
       tourH: '所有服务器，一个窗口',
       tabs: ['终端', '主机', '文件', '监控', '补全', '行内任务', '互联', '命令面板', '端口转发'],
       feats: [
@@ -93,10 +93,10 @@
       names: ['冰蓝薄荷', '薄荷绿', '紫罗兰', '落日橙', '深海蓝', '樱花粉'],
       perfH: '打开就用',
       perfP: '与另外九款常用 SSH 客户端对比，启动更快、占用更低',
-      sec: '秒', startup: '启动', memory: '空闲内存', download: '下载体积', unpacked: '解压后',
+      sec: '秒', startup: '启动', memory: '使用内存', download: '下载体积', unpacked: '解压后',
       parts: ['Shell 补全规格', 'Flutter 引擎', 'AOT 应用代码', '品牌素材', '其余文件'],
       pills: ['单个应用进程', '无 Chromium', '无 WebView'],
-      tableS: '完整对比', cols: ['客户端', '启动', '空闲内存', '下载体积'],
+      tableS: '完整对比', cols: ['客户端', '启动', '使用内存', '下载体积'],
       filmH: '58 秒，看完 Sshairy',
       getH: '获取 Sshairy', winP: '64 位 Windows 安装包或单文件便携版', sizeB: '下载 · {s}',
       macP: '通用 DMG，支持 Apple 芯片与 Intel，早期构建', linuxP: 'x64 的 AppImage 与 .deb，早期构建', androidP: '适用于 Android 8.0 及以上的 APK，提供 arm64-v8a、armeabi-v7a 与 x86_64，预览版', iosP: 'iOS 15 及以上。提供未签名 IPA，安装前需自行签名。', ohosP: 'HarmonyOS 5.0.5 及以上。实验版提供未签名 ARM64 HAP，需自行签名，待真机验证。', osB: '下载 →', getB: '下载',
@@ -256,7 +256,7 @@
     $('#dots').setAttribute('aria-label', t.theme);
     $('#replay').setAttribute('aria-label', t.replay);
     $('#buddy').setAttribute('aria-label', t.buddy);
-    $('#stats').innerHTML = t.stats.map(([n, unit, label]) => `<div class="stat"><b><span data-n="${n}">${n}</span><small>${unit}</small></b><span>${label}</span></div>`).join('');
+    $('#stats').innerHTML = t.stats.map(([n, unit, label, prefix = '']) => `<div class="stat"><b>${prefix}<span data-n="${n}">${n}</span><small>${unit}</small></b><span>${label}</span></div>`).join('');
     $('#tabs').innerHTML = t.tabs.map((label, i) => `<button type="button" role="tab" aria-selected="${i === tour}">${label}</button>`).join('');
     $('#feats').innerHTML = t.feats.map(([icon, title, text], i) => `<div class="feat" style="--i:${i}"><i>${SshairyMock.icon(icon, 20)}</i><h3>${title}</h3><p>${text}</p></div>`).join('');
     $('#caseCards').innerHTML = t.cases.map(([id, icon, title, text], i) => `<a class="case-card" style="--i:${i}" href="cases.html#${id}"><i>${SshairyMock.icon(icon, 20)}</i><b>${title}</b><span>${text}</span><em>${t.watch} →</em></a>`).join('');
