@@ -10,10 +10,31 @@ import 'package:sshairy/features/files/application/browser.dart';
 import 'package:sshairy/features/files/application/file_systems.dart';
 import 'package:sshairy/features/files/presentation/file_pane.dart';
 import 'package:sshairy/foundation/data_dir.dart';
+import 'package:sshairy/foundation/ids.dart';
 import 'package:sshairy/foundation/portable_directory.dart';
 import 'package:sshairy/l10n/app_localizations.dart';
 
 void main() {
+  test('linked bookmark keys use host identity even with duplicate or renamed labels', () {
+    FileLocation server(String? id, {String label = 'Ubuntu'}) => FileLocation(
+      id: 'link:terminal:session',
+      label: label,
+      kind: FileLocationKind.server,
+      hostId: id == null ? null : HostId(id),
+      open: () => throw UnimplementedError(),
+    );
+
+    expect(server('a').bookmarkKey, 'a');
+    expect(server('b').bookmarkKey, 'b');
+    expect(server('a', label: 'Renamed').bookmarkKey, 'a');
+    expect(server(null).bookmarkKey, isNull);
+    expect(server('').bookmarkKey, isNull);
+    expect(server(Bookmarks.local).bookmarkKey, isNull);
+    FileLocation phone(String id) => FileLocation(id: id, label: 'Phone', open: () => throw UnimplementedError());
+    expect(phone('phone').bookmarkKey, Bookmarks.local);
+    expect(phone('link:other').bookmarkKey, isNull);
+  });
+
   test('bookmark aliases persist across reload, update, clear, and drop on removal', () async {
     final dir = Directory.systemTemp.createTempSync('sshairy-bookmark-alias-');
     addTearDown(() => dir.deleteSync(recursive: true));

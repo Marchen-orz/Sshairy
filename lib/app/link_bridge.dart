@@ -1179,6 +1179,7 @@ List<FileLocation> linkFileLocations(Ref ref) {
           FileLocation(
             id: 'link:host:${h.hostId}:${identityHashCode(proxy)}',
             label: h.label,
+            hostId: HostId(h.hostId),
             open: () => client.openFiles(proxy, hostId: h.hostId),
             isCurrent: () => identical(client.desktopFilesBinding(proxy: true), proxy),
             kind: FileLocationKind.server,

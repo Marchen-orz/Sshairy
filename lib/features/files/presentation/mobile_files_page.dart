@@ -126,19 +126,6 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
 
   static String _idOf(FileBrowser b) => b.location?.id ?? (b.host == null ? '' : 'host:${b.host!.id.value}');
 
-  static String? _bookmarkKeyOf(FileBrowser b, Iterable<Host> hosts) {
-    if (b.host case final host?) return host.id.value;
-    final location = b.location;
-    if (location == null) return null;
-    if (location.id == 'phone') return Bookmarks.local;
-    if (location.kind == FileLocationKind.server) {
-      for (final h in hosts) {
-        if (h.title == location.label || h.label == location.label) return h.id.value;
-      }
-    }
-    return null;
-  }
-
   static String _labelOf(Object place) => switch (place) {
     FileLocation p => p.label,
     Host h => h.title,
@@ -561,7 +548,7 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
       listenable: b,
       builder: (context, _) {
         final crumbs = b.ready && b.path.isNotEmpty ? b.style.crumbs(b.path) : const <(String, String)>[];
-        final bookmarkKey = _bookmarkKeyOf(b, places.values.whereType<Host>());
+        final bookmarkKey = b.host?.id.value ?? b.location?.bookmarkKey;
         final marked = bookmarkKey != null && (allBookmarks[bookmarkKey]?.contains(b.path) ?? false);
         return DragTarget<FileDrag>(
           onWillAcceptWithDetails: (d) => d.data.from != b && b.ready,
