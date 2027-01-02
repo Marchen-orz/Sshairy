@@ -310,7 +310,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
       builder: (_) => const _InitialSyncDialog(),
     );
     if (includePasswords == null || !mounted) return;
-    unawaited(_syncNow(includePasswords: includePasswords, silentOnDenied: true));
+    unawaited(_syncNow(includePasswords: includePasswords));
   }
 
   Future<void> _pushClipboard() async {
@@ -330,7 +330,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
     await client.sharePhoneFiles(on, binding);
   }
 
-  Future<void> _syncNow({bool includePasswords = true, bool silentOnDenied = false}) async {
+  Future<void> _syncNow({bool includePasswords = true}) async {
     if (_syncing) return;
     setState(() => _syncing = true);
     try {
@@ -347,8 +347,9 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
       );
       _showNotice(summary.aiSynced ? '$base ${l.mobileSyncAiIncluded}' : base);
     } on LinkException catch (e) {
-      if (!mounted || (silentOnDenied && e.kind == LinkErrorKind.permissionDenied)) return;
-      _showNotice(linkErrorText(AppLocalizations.of(context), e.kind));
+      if (!mounted) return;
+      final l = AppLocalizations.of(context);
+      _showNotice(e.kind == LinkErrorKind.permissionDenied ? l.linkSyncDenied : linkErrorText(l, e.kind));
     } on Object {
       if (!mounted) return;
       _showNotice(AppLocalizations.of(context).linkErrorNetwork);

@@ -107,6 +107,7 @@ final updateRequestProvider = Provider<Future<bool> Function()?>((_) => null);
 final updateOffersProvider = Provider<Stream<void>?>((_) => null);
 final updatePushesProvider = Provider<Stream<IncomingUpdate>?>((_) => null);
 final updateSuggestionsProvider = Provider<Stream<PeerUpdate>?>((_) => null);
+final currentUpdatePeerProvider = Provider<PeerUpdate? Function(String)>((_) => (_) => null);
 final updatePushProvider = Provider<PushPeerUpdate?>((_) => null);
 
 /// Published, non-prerelease entries in the order the API returned them; anything malformed is skipped.

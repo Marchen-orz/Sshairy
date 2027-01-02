@@ -1118,6 +1118,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get updatePhoneUpToDate => '手机端已更新，无需推送。';
+
+  @override
   String updatePhoneAvailable(String version) {
     return '手机端可更新到 $version';
   }
@@ -4075,7 +4078,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linkInitialSyncTitle => '立即同步电脑配置？';
 
   @override
-  String get linkInitialSyncBody => '将合并这台电脑的主机、片段、书签、信任密钥和 AI 配置；取消会保留配对且不改动手机现有配置。';
+  String get linkInitialSyncBody =>
+      '将合并主机、片段、书签和信任密钥。电脑上的同 ID 主机和片段会覆盖手机上的对应项，书签别名和 AI 配置也可能被替换。取消仅保留配对。';
+
+  @override
+  String get linkSyncDenied => '未获同步权限，请在电脑的设备互联中为这台手机开启“配置同步”。';
 
   @override
   String get linkInitialSyncPasswords => '同时请求同步已保存密码（需在电脑端确认）';

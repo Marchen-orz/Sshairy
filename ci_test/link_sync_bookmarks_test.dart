@@ -346,6 +346,13 @@ void main() {
     final pairing = (await host.startPairing())!;
     expect(await client.pair(host: '127.0.0.1', port: host.port, pairingCode: pairing.code), isTrue);
 
+    final id = host.peers.single.deviceId;
+    await host.updatePermissions(id, const LinkPeerPermissions(allowSync: false));
+    await expectLater(
+      client.pullConfigSync(),
+      throwsA(isA<LinkException>().having((e) => e.kind, 'kind', LinkErrorKind.permissionDenied)),
+    );
+    await host.updatePermissions(id, const LinkPeerPermissions());
     final summary = await client.pullConfigSync(includePasswords: true);
     expect(summary.bookmarksSynced, 2);
     expect(summary.awaitingPasswordApproval, isTrue);

@@ -530,16 +530,23 @@ class LinkHostController extends ChangeNotifier {
   }
 
   bool _suggestPeerUpdate(_ConnectedPeer peer, {bool requested = false}) {
-    if (!canOfferUpdate(peer.deviceId) || _updateSuggestions.isClosed) return false;
-    _updateSuggestions.add((
+    final current = currentUpdatePeer(peer.deviceId, requested: requested);
+    if (current == null || !identical(current.lifetime, peer.updateLifetime) || _updateSuggestions.isClosed) return false;
+    _updateSuggestions.add(current);
+    return true;
+  }
+
+  PeerUpdate? currentUpdatePeer(String id, {bool requested = false}) {
+    if (!canOfferUpdate(id)) return null;
+    final peer = _connected[id]!;
+    return (
       deviceId: peer.deviceId,
       name: peer.name,
       version: peer.version!,
       abis: peer.updateAbis,
       lifetime: peer.updateLifetime,
       requested: requested,
-    ));
-    return true;
+    );
   }
 
   int get connectedCount => _connected.length;

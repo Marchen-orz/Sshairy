@@ -54,15 +54,39 @@ Widget _app(ProviderContainer container) => UncontrolledProviderScope(
   ),
 );
 
+const _androidReleases = [
+  ReleaseNote(
+    version: appVersion,
+    title: 'Update',
+    notes: '',
+    url: '',
+    assets: [
+      ReleaseAsset(name: 'sshairy-$appVersion-android-arm64-v8a.apk', url: '', size: 100),
+      ReleaseAsset(name: 'SHA256SUMS', url: '', size: 90),
+    ],
+  ),
+];
+
+PeerUpdate _phone([String version = '0.0.1']) => (
+  deviceId: 'phone',
+  name: 'Phone',
+  version: version,
+  abis: const ['arm64-v8a', 'armeabi-v7a'],
+  lifetime: CancellationToken(),
+  requested: false,
+);
+
 void main() {
   testWidgets('desktop waits for the release feed and displays progress for the phone APK', (tester) async {
     final feed = _Feed();
     final updates = StreamController<PeerUpdate>();
     final downloader = _ControlledDownloader();
+    final phone = _phone();
     final container = ProviderContainer(
       overrides: [
         releaseSourceProvider.overrideWithValue(feed),
         updateSuggestionsProvider.overrideWithValue(updates.stream),
+        currentUpdatePeerProvider.overrideWithValue((_) => phone),
         updatePushProvider.overrideWithValue((_, _, _, _, _) async => true),
         updateDownloaderProvider.overrideWithValue(() => downloader),
       ],
@@ -70,14 +94,7 @@ void main() {
     addTearDown(container.dispose);
     addTearDown(updates.close);
     await tester.pumpWidget(_app(container));
-    updates.add((
-      deviceId: 'phone',
-      name: 'Phone',
-      version: '0.0.1',
-      abis: const ['arm64-v8a', 'armeabi-v7a'],
-      lifetime: CancellationToken(),
-      requested: false,
-    ));
+    updates.add(phone);
     await tester.pump();
     expect(downloader.selected, isNull);
     const arm64 = ReleaseAsset(name: 'sshairy-$appVersion-android-arm64-v8a.apk', url: '', size: 100);
@@ -105,34 +122,49 @@ void main() {
     expect(find.text('Update sent. Confirm installation on your phone.'), findsOneWidget);
   });
 
+  for (final version in [appVersion, '999.0.0']) {
+    testWidgets('an open prompt skips download after the phone reconnects on $version', (tester) async {
+      final feed = _Feed();
+      final updates = StreamController<PeerUpdate>();
+      final downloader = _ControlledDownloader();
+      PeerUpdate? current = _phone();
+      final container = ProviderContainer(
+        overrides: [
+          releaseSourceProvider.overrideWithValue(feed),
+          updateSuggestionsProvider.overrideWithValue(updates.stream),
+          currentUpdatePeerProvider.overrideWithValue((id) => id == 'phone' ? current : null),
+          updatePushProvider.overrideWithValue((_, _, _, _, _) async => true),
+          updateDownloaderProvider.overrideWithValue(() => downloader),
+        ],
+      );
+      addTearDown(container.dispose);
+      addTearDown(updates.close);
+      feed.releases.complete(_androidReleases);
+      await tester.pumpWidget(_app(container));
+      updates.add(current);
+      await tester.pumpAndSettle();
+      current.lifetime.cancel();
+      current = null;
+      await tester.tap(find.text('Download and push'));
+      await tester.pumpAndSettle();
+      expect(downloader.selected, isNull);
+      expect(find.text('Download and push'), findsOneWidget);
+
+      current = _phone(version);
+      updates.add(current);
+      await tester.pump();
+      await tester.tap(find.text('Download and push'));
+      await tester.pumpAndSettle();
+      expect(downloader.selected, isNull);
+      expect(find.text('Download and push'), findsNothing);
+      expect(find.text('Your phone is already up to date. No push needed.'), findsOneWidget);
+    });
+  }
+
   testWidgets('a phone request reaching an open prompt for that phone starts the push', (tester) async {
     final feed = _Feed();
     final updates = StreamController<PeerUpdate>();
     final downloader = _ControlledDownloader();
-    final container = ProviderContainer(
-      overrides: [
-        releaseSourceProvider.overrideWithValue(feed),
-        updateSuggestionsProvider.overrideWithValue(updates.stream),
-        updatePushProvider.overrideWithValue((_, _, _, _, _) async => true),
-        updateDownloaderProvider.overrideWithValue(() => downloader),
-      ],
-    );
-    addTearDown(container.dispose);
-    addTearDown(updates.close);
-    feed.releases.complete(const [
-      ReleaseNote(
-        version: appVersion,
-        title: 'Update',
-        notes: '',
-        url: '',
-        assets: [
-          ReleaseAsset(name: 'sshairy-$appVersion-android-arm64-v8a.apk', url: '', size: 100),
-          ReleaseAsset(name: 'SHA256SUMS', url: '', size: 90),
-        ],
-      ),
-    ]);
-    await tester.pumpWidget(_app(container));
-    await tester.pumpAndSettle();
     final lifetime = CancellationToken();
     PeerUpdate peer({required bool requested}) => (
       deviceId: 'phone',
@@ -142,6 +174,20 @@ void main() {
       lifetime: lifetime,
       requested: requested,
     );
+    final container = ProviderContainer(
+      overrides: [
+        releaseSourceProvider.overrideWithValue(feed),
+        updateSuggestionsProvider.overrideWithValue(updates.stream),
+        currentUpdatePeerProvider.overrideWithValue((_) => peer(requested: true)),
+        updatePushProvider.overrideWithValue((_, _, _, _, _) async => true),
+        updateDownloaderProvider.overrideWithValue(() => downloader),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(updates.close);
+    feed.releases.complete(_androidReleases);
+    await tester.pumpWidget(_app(container));
+    await tester.pumpAndSettle();
     updates.add(peer(requested: false));
     await tester.pumpAndSettle();
     expect(find.text('Download and push'), findsOneWidget);

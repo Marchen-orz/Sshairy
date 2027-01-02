@@ -370,6 +370,7 @@
   "updateSending": "Sending update to phone…",
   "updateReadyToInstall": "Version {version} is ready to install",
   "@updateReadyToInstall": {"placeholders": {"version": {"type": "String"}}},
+  "updatePhoneUpToDate": "Your phone is already up to date. No push needed.",
   "updatePhoneAvailable": "Phone update {version} available",
   "@updatePhoneAvailable": {"placeholders": {"version": {"type": "String"}}},
   "updatePhonePrompt": "{name} runs Sshairy {current}; the latest is {latest}.",
@@ -1454,7 +1455,8 @@
   },
   "linkSyncConfig": "Sync config",
   "linkInitialSyncTitle": "Sync configuration now?",
-  "linkInitialSyncBody": "Merge hosts, snippets, bookmarks, known hosts, and AI settings from this computer. Cancelling keeps the pairing without changing your config.",
+  "linkInitialSyncBody": "Hosts, snippets, bookmarks and trusted keys will be merged. Hosts and snippets with matching IDs will be overwritten. Bookmark aliases and AI settings may also be replaced. Cancel to keep the pairing without syncing.",
+  "linkSyncDenied": "Sync permission denied. Enable configuration sync for this phone in Device Link on your computer.",
   "linkInitialSyncPasswords": "Also request saved passwords (requires desktop confirmation)",
   "linkSyncDone": "Synced {hosts} hosts, {snippets} snippets, {bookmarks} bookmarks, +{keys} keys",
   "@linkSyncDone": {

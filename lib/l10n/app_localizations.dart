@@ -2222,6 +2222,12 @@ abstract class AppLocalizations {
   /// **'Version {version} is ready to install'**
   String updateReadyToInstall(String version);
 
+  /// No description provided for @updatePhoneUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone is already up to date. No push needed.'**
+  String get updatePhoneUpToDate;
+
   /// No description provided for @updatePhoneAvailable.
   ///
   /// In en, this message translates to:
@@ -7649,8 +7655,14 @@ abstract class AppLocalizations {
   /// No description provided for @linkInitialSyncBody.
   ///
   /// In en, this message translates to:
-  /// **'Merge hosts, snippets, bookmarks, known hosts, and AI settings from this computer. Cancelling keeps the pairing without changing your config.'**
+  /// **'Hosts, snippets, bookmarks and trusted keys will be merged. Hosts and snippets with matching IDs will be overwritten. Bookmark aliases and AI settings may also be replaced. Cancel to keep the pairing without syncing.'**
   String get linkInitialSyncBody;
+
+  /// No description provided for @linkSyncDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync permission denied. Enable configuration sync for this phone in Device Link on your computer.'**
+  String get linkSyncDenied;
 
   /// No description provided for @linkInitialSyncPasswords.
   ///

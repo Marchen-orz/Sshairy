@@ -164,10 +164,14 @@ class _StartupUpdatePromptState extends ConsumerState<StartupUpdatePrompt> {
         return;
       }
       _prompted.add(key);
-      await showAppDialog<void>(
+      final upToDate = await showAppDialog<bool>(
         context: context,
         builder: (_) => _PeerUpdateDialog(peer: peer, update: latest, push: push, requests: _pendingRequest),
       );
+      if (mounted && upToDate == true) {
+        final message = AppLocalizations.of(context).updatePhoneUpToDate;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+      }
     } finally {
       _showingPeerUpdate = false;
       final pending = _pendingRequest.value;
@@ -675,7 +679,21 @@ class _PeerUpdateDialogState extends ConsumerState<_PeerUpdateDialog> {
   }
 
   Future<void> _start() async {
-    if (_cancel != null || widget.peer.lifetime.isCancelled) return;
+    if (_cancel != null) return;
+    final peer = ref.read(currentUpdatePeerProvider)(widget.peer.deviceId);
+    if (peer == null || peer.lifetime.isCancelled) {
+      setState(() => _sent = false);
+      return;
+    }
+    final target = widget.update.release.version;
+    if (peer.version == target || isNewerVersion(peer.version, target)) {
+      Navigator.pop(context, true);
+      return;
+    }
+    if (!isNewerVersion(target, peer.version) || !peer.abis.contains(widget.update.abi)) {
+      setState(() => _sent = false);
+      return;
+    }
     final cancel = CancellationToken();
     setState(() {
       _cancel = cancel;
@@ -686,7 +704,7 @@ class _PeerUpdateDialogState extends ConsumerState<_PeerUpdateDialog> {
       final sent = await ref
           .read(updateDownloaderProvider)()
           .downloadAndPush(
-            widget.peer,
+            peer,
             widget.update,
             push: widget.push,
             cancellation: cancel,
@@ -741,7 +759,7 @@ class _PeerUpdateDialogState extends ConsumerState<_PeerUpdateDialog> {
                 : l.later,
           ),
         ),
-        if (!busy && _sent != true && !widget.peer.lifetime.isCancelled)
+        if (!busy && _sent != true)
           FilledButton(onPressed: _start, child: Text(l.updatePush)),
       ],
     );

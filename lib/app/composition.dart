@@ -251,6 +251,7 @@ List<Override> appOverrides() => [
   updateSuggestionsProvider.overrideWith(
     (ref) => isDesktopPlatform ? ref.watch(linkHostControllerProvider).updateSuggestions : null,
   ),
+  currentUpdatePeerProvider.overrideWith((ref) => ref.watch(linkHostControllerProvider).currentUpdatePeer),
   updatePushProvider.overrideWith((ref) => isDesktopPlatform ? ref.watch(linkHostControllerProvider).pushUpdate : null),
   updateRelayProvider.overrideWith((ref) {
     if (!isAndroidPlatform) return null;

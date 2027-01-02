@@ -21,6 +21,7 @@ export 'application/updates.dart'
         isNewerVersion,
         updateOffersProvider,
         updatePushesProvider,
+        currentUpdatePeerProvider,
         updatePushProvider,
         updateRelayProvider,
         updateRequestProvider,

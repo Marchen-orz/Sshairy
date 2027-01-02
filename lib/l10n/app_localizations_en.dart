@@ -1173,6 +1173,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get updatePhoneUpToDate =>
+      'Your phone is already up to date. No push needed.';
+
+  @override
   String updatePhoneAvailable(String version) {
     return 'Phone update $version available';
   }
@@ -4274,10 +4278,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get linkInitialSyncBody =>
-      'Merge hosts, snippets, bookmarks, known hosts, and AI settings from this computer. Cancelling keeps the pairing without changing your config.';
+      'Hosts, snippets, bookmarks and trusted keys will be merged. Hosts and snippets with matching IDs will be overwritten. Bookmark aliases and AI settings may also be replaced. Cancel to keep the pairing without syncing.';
 
   @override
-  String get linkInitialSyncPasswords => 'Also request saved passwords (requires desktop confirmation)';
+  String get linkSyncDenied =>
+      'Sync permission denied. Enable configuration sync for this phone in Device Link on your computer.';
+
+  @override
+  String get linkInitialSyncPasswords =>
+      'Also request saved passwords (requires desktop confirmation)';
 
   @override
   String linkSyncDone(int hosts, int snippets, int bookmarks, int keys) {
