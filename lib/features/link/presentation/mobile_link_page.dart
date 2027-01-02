@@ -269,12 +269,14 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
     );
     if (code == null || code.length < 6 || !mounted) return;
     _codeController.text = code;
+    var paired = false;
     setState(() => _connectingDiscoveredId = desktop.deviceId);
     try {
-      await _pairAndSync(() => client.pair(host: desktop.address, port: desktop.port, pairingCode: code));
+      paired = await client.pair(host: desktop.address, port: desktop.port, pairingCode: code);
     } finally {
       if (mounted) setState(() => _connectingDiscoveredId = null);
     }
+    if (paired && mounted) await _promptInitialSync();
   }
 
   Future<void> _scanQr() async {
@@ -298,8 +300,11 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
   }
 
   Future<void> _pairAndSync(Future<bool> Function() runPair) async {
-    final ok = await runPair();
-    if (!ok || !mounted) return;
+    if (await runPair() && mounted) await _promptInitialSync();
+  }
+
+  Future<void> _promptInitialSync() async {
+    if (!mounted) return;
     final includePasswords = await showAppDialog<bool>(
       context: context,
       builder: (_) => const _InitialSyncDialog(),
