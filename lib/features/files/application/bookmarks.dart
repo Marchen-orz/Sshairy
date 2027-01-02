@@ -219,6 +219,54 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
     return next;
   }
 
+  /// Moves a bookmark from [from] to [to] within [key], preserving aliases and unmapped local entries.
+  Future<void> reorder(String key, int from, int to) {
+    if (from == to || from < 0 || to < 0) return Future.value();
+    if (key == local) {
+      final next = _pending.then((_) async {
+        final entries = Map.of(_portable), mapped = Map.of(_mapped);
+        final visibleEntries = <MapEntry<String, PortableDirectory>>[];
+        final hiddenEntries = <MapEntry<String, PortableDirectory>>[];
+        final seen = <String>{};
+        for (final entry in entries.entries) {
+          final resolved = mapped[entry.key] ?? resolvePortableDirectory(entry.value);
+          if (resolved != null && seen.add(resolved)) {
+            visibleEntries.add(entry);
+          } else {
+            hiddenEntries.add(entry);
+          }
+        }
+        if (from >= visibleEntries.length || to >= visibleEntries.length) return;
+        visibleEntries.insert(to, visibleEntries.removeAt(from));
+        entries
+          ..clear()
+          ..addEntries(visibleEntries)
+          ..addEntries(hiddenEntries);
+        final aliases = _cloneAliases();
+        final visible = _visible(entries, mapped);
+        if (aliases[local] case final localAliases?) {
+          final kept = visible.toSet();
+          localAliases.removeWhere((p, _) => !kept.contains(p));
+          if (localAliases.isEmpty) aliases.remove(local);
+        }
+        final items = {...state, local: visible}..removeWhere((_, paths) => paths.isEmpty);
+        await _write(items, entries, mapped, aliases);
+      });
+      _pending = next.catchError((Object _) {});
+      return next;
+    }
+    final next = _pending.then((_) async {
+      final existing = state[key];
+      if (existing == null || from >= existing.length || to >= existing.length) return;
+      final paths = List<String>.of(existing);
+      paths.insert(to, paths.removeAt(from));
+      final items = {...state, key: List<String>.unmodifiable(paths)};
+      await _write(items, Map.of(_portable), Map.of(_mapped), _cloneAliases());
+    });
+    _pending = next.catchError((Object _) {});
+    return next;
+  }
+
   /// Replaces host bookmarks with a WebDAV merge result (docs/WEBDAV_SYNC.md §1); [local] stays on this computer.
   Future<void> replaceSynced(Map<String, List<String>> hosts) {
     final next = _pending.then((_) async {

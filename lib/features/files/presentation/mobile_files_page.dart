@@ -6,10 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../design/dialog.dart';
 import '../../../design/format.dart';
 import '../../../design/popup.dart';
 import '../../../design/privacy.dart';
 import '../../../design/select.dart';
+import '../../../design/text_prompt.dart';
 import '../../../design/theme.dart';
 import '../../../foundation/file_system.dart';
 import '../../../l10n/app_localizations.dart';
@@ -18,6 +20,7 @@ import '../../hosts/api.dart';
 import '../../settings/api.dart';
 import '../adapters/desktop.dart';
 import '../adapters/mobile_files.dart';
+import '../application/bookmarks.dart';
 import '../application/browser.dart';
 import '../application/file_ops.dart';
 import '../application/file_systems.dart';
@@ -122,6 +125,19 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
   }
 
   static String _idOf(FileBrowser b) => b.location?.id ?? (b.host == null ? '' : 'host:${b.host!.id.value}');
+
+  static String? _bookmarkKeyOf(FileBrowser b, Iterable<Host> hosts) {
+    if (b.host case final host?) return host.id.value;
+    final location = b.location;
+    if (location == null) return null;
+    if (location.id == 'phone') return Bookmarks.local;
+    if (location.kind == FileLocationKind.server) {
+      for (final h in hosts) {
+        if (h.title == location.label || h.label == location.label) return h.id.value;
+      }
+    }
+    return null;
+  }
 
   static String _labelOf(Object place) => switch (place) {
     FileLocation p => p.label,
@@ -349,6 +365,21 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
     );
   }
 
+  void _showBookmarksSheet(FileBrowser b, String bookmarkKey) {
+    unawaited(
+      showAppBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => _MobileBookmarksSheet(
+          browser: b,
+          bookmarkKey: bookmarkKey,
+          onNotice: _flash,
+          onError: _report,
+        ),
+      ),
+    );
+  }
+
   void _showAddSheet(FileBrowser b) {
     final l = AppLocalizations.of(context);
     unawaited(
@@ -525,10 +556,13 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
     final l = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final palette = BrandPalette.of(context);
+    final allBookmarks = ref.watch(bookmarksProvider);
     return ListenableBuilder(
       listenable: b,
       builder: (context, _) {
         final crumbs = b.ready && b.path.isNotEmpty ? b.style.crumbs(b.path) : const <(String, String)>[];
+        final bookmarkKey = _bookmarkKeyOf(b, places.values.whereType<Host>());
+        final marked = bookmarkKey != null && (allBookmarks[bookmarkKey]?.contains(b.path) ?? false);
         return DragTarget<FileDrag>(
           onWillAcceptWithDetails: (d) => d.data.from != b && b.ready,
           onAcceptWithDetails: (d) => _copy(d.data, b),
@@ -560,6 +594,14 @@ class _MobileFilesPageState extends ConsumerState<MobileFilesPage> {
                           onChanged: (id) => _go(b, places[id]!),
                         ),
                       ),
+                      if (bookmarkKey != null)
+                        IconButton(
+                          key: ValueKey('mobile-files-bookmarks-$index'),
+                          tooltip: l.bookmarks,
+                          visualDensity: compact ? VisualDensity.compact : null,
+                          icon: Icon(marked ? AppIcons.bookmark : AppIcons.bookmark_border),
+                          onPressed: b.ready ? () => _showBookmarksSheet(b, bookmarkKey) : null,
+                        ),
                       if (!narrow)
                         IconButton(
                           tooltip: l.refresh,
@@ -975,6 +1017,149 @@ class _MobileFileEditorPageState extends State<_MobileFileEditorPage> {
                 },
               ),
             ),
+    );
+  }
+}
+
+class _MobileBookmarksSheet extends ConsumerWidget {
+  const _MobileBookmarksSheet({
+    required this.browser,
+    required this.bookmarkKey,
+    required this.onNotice,
+    required this.onError,
+  });
+
+  final FileBrowser browser;
+  final String bookmarkKey;
+  final void Function(String message) onNotice;
+  final void Function(Object? error) onError;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final paths = ref.watch(bookmarksProvider)[bookmarkKey] ?? const [];
+    final bookmarks = ref.read(bookmarksProvider.notifier);
+    final currentPath = browser.path;
+    final marked = currentPath.isNotEmpty && paths.contains(currentPath);
+    final maxListHeight = MediaQuery.sizeOf(context).height * 0.5;
+    final listHeight = (paths.length * 60.0).clamp(60.0, maxListHeight < 60.0 ? 60.0 : maxListHeight);
+
+    Future<void> addCurrent() async {
+      final name = await showAppDialog<String>(
+        context: context,
+        builder: (_) => TextPromptDialog(title: l.addBookmark, hint: l.bookmarkAliasHint),
+      );
+      if (name == null) return;
+      try {
+        final added = await bookmarks.add(bookmarkKey, currentPath, alias: name);
+        if (!added) onNotice(l.errTooMany(Bookmarks.maxPerHost));
+      } on Object catch (error) {
+        onError(error);
+      }
+    }
+
+    Future<void> editAlias() async {
+      final name = await showAppDialog<String>(
+        context: context,
+        builder: (_) => TextPromptDialog(
+          title: l.bookmarkAlias,
+          initial: bookmarks.aliasOf(bookmarkKey, currentPath) ?? '',
+          hint: l.bookmarkAliasHint,
+        ),
+      );
+      if (name == null) return;
+      try {
+        await bookmarks.setAlias(bookmarkKey, currentPath, name);
+      } on Object catch (error) {
+        onError(error);
+      }
+    }
+
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (currentPath.isNotEmpty)
+            ListTile(
+              leading: Icon(marked ? AppIcons.bookmark_remove_outlined : AppIcons.bookmark_add_outlined),
+              title: Text(marked ? l.removeBookmark : l.addBookmark),
+              enabled: marked || paths.length < Bookmarks.maxPerHost,
+              onTap: () {
+                if (marked) {
+                  unawaited(
+                    bookmarks.toggle(bookmarkKey, currentPath).catchError((Object error) {
+                      onError(error);
+                    }),
+                  );
+                } else {
+                  unawaited(addCurrent());
+                }
+              },
+            ),
+          if (marked)
+            ListTile(
+              leading: Icon(AppIcons.drive_file_rename_outline),
+              title: Text(l.bookmarkAlias),
+              onTap: () => unawaited(editAlias()),
+            ),
+          const Divider(height: 1),
+          if (paths.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(Space.xl),
+              child: Text(l.none, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+            )
+          else
+            SizedBox(
+              height: listHeight,
+              child: ReorderableListView.builder(
+                buildDefaultDragHandles: false,
+                itemCount: paths.length,
+                onReorderItem: (from, to) {
+                  unawaited(() async {
+                    try {
+                      await bookmarks.reorder(bookmarkKey, from, to);
+                    } on Object catch (error) {
+                      onError(error);
+                    }
+                  }());
+                },
+                itemBuilder: (context, index) {
+                  final path = paths[index];
+                  final alias = bookmarks.aliasOf(bookmarkKey, path);
+                  final maskedPath = bookmarkKey == Bookmarks.local
+                      ? PrivacyScope.mask(context, path, maskAll: true)
+                      : PrivacyScope.mask(context, path);
+                  final maskedAlias = alias == null || alias.isEmpty ? null : PrivacyScope.mask(context, alias);
+                  final current = path == currentPath;
+                  return Material(
+                    key: ValueKey(path),
+                    color: Colors.transparent,
+                    child: ListTile(
+                      leading: ReorderableDragStartListener(
+                        index: index,
+                        child: Padding(
+                          padding: const EdgeInsets.all(Space.xs),
+                          child: Icon(AppIcons.drag_indicator, size: 20, color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                      title: Text(maskedAlias ?? maskedPath, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: maskedAlias == null
+                          ? null
+                          : Text(maskedPath, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      trailing: current ? Icon(AppIcons.check, size: 18, color: scheme.primary) : null,
+                      onTap: () {
+                        Navigator.pop(context);
+                        unawaited(browser.go(path));
+                      },
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

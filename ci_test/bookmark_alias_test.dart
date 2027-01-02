@@ -226,4 +226,63 @@ void main() {
     expect(scope.read(bookmarksProvider)[Bookmarks.local], [b.path]);
     expect(bookmarks.aliasOf(Bookmarks.local, b.path), 'work');
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  test('reorder persists host and local bookmark order while keeping aliases intact', () async {
+    final dir = Directory.systemTemp.createTempSync('sshairy-bookmark-reorder-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final localA = Directory('${dir.path}/a')..createSync();
+    final localB = Directory('${dir.path}/b')..createSync();
+    final localC = Directory('${dir.path}/c')..createSync();
+
+    final initial = ProviderContainer(overrides: [dataDirProvider.overrideWithValue(dir.path)]);
+    initial.read(bookmarksProvider);
+    final bookmarks = initial.read(bookmarksProvider.notifier);
+
+    await bookmarks.add('host-a', '/one', alias: '第一');
+    await bookmarks.add('host-a', '/two', alias: '第二');
+    await bookmarks.add('host-a', '/three', alias: '第三');
+
+    await bookmarks.reorder('host-a', 0, 2);
+    expect(initial.read(bookmarksProvider)['host-a'], ['/two', '/three', '/one']);
+    expect(bookmarks.aliasOf('host-a', '/one'), '第一');
+    expect(bookmarks.aliasOf('host-a', '/two'), '第二');
+    expect(bookmarks.aliasOf('host-a', '/three'), '第三');
+
+    // Same-index and out-of-range moves are no-ops.
+    var emissions = 0;
+    initial.listen(bookmarksProvider, (_, _) => emissions++);
+    await bookmarks.reorder('host-a', 1, 1);
+    await bookmarks.reorder('host-a', -1, 1);
+    await bookmarks.reorder('host-a', 0, 9);
+    await bookmarks.reorder('missing-host', 0, 1);
+    expect(emissions, 0);
+
+    await bookmarks.add(Bookmarks.local, localA.path, alias: 'A');
+    await bookmarks.add(Bookmarks.local, localB.path, alias: 'B');
+    await bookmarks.add(Bookmarks.local, localC.path, alias: 'C');
+    await bookmarks.reorder(Bookmarks.local, 2, 0);
+    expect(initial.read(bookmarksProvider)[Bookmarks.local], [localC.path, localA.path, localB.path]);
+    expect(bookmarks.aliasOf(Bookmarks.local, localC.path), 'C');
+
+    // Local same-index and out-of-range moves skip writing bookmarks.json and emit no state update.
+    final bookmarksFile = File('${dir.path}/bookmarks.json');
+    final beforeLocalJson = bookmarksFile.readAsStringSync();
+    var localEmissions = 0;
+    final sub = initial.listen(bookmarksProvider, (_, _) => localEmissions++);
+    await bookmarks.reorder(Bookmarks.local, 1, 1);
+    await bookmarks.reorder(Bookmarks.local, -1, 0);
+    await bookmarks.reorder(Bookmarks.local, 0, 9);
+    await bookmarks.reorder(Bookmarks.local, 9, 0);
+    sub.close();
+    expect(localEmissions, 0);
+    expect(bookmarksFile.readAsStringSync(), beforeLocalJson);
+    initial.dispose();
+
+    final reloaded = ProviderContainer(overrides: [dataDirProvider.overrideWithValue(dir.path)]);
+    addTearDown(reloaded.dispose);
+    expect(reloaded.read(bookmarksProvider)['host-a'], ['/two', '/three', '/one']);
+    expect(reloaded.read(bookmarksProvider)[Bookmarks.local], [localC.path, localA.path, localB.path]);
+    expect(reloaded.read(bookmarksProvider.notifier).aliasOf('host-a', '/one'), '第一');
+    expect(reloaded.read(bookmarksProvider.notifier).aliasOf(Bookmarks.local, localC.path), 'C');
+  });
 }

@@ -2738,6 +2738,12 @@ abstract class AppLocalizations {
   /// **'Set bookmark alias'**
   String get bookmarkAlias;
 
+  /// No description provided for @reorderBookmarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder bookmarks'**
+  String get reorderBookmarks;
+
   /// No description provided for @bookmarkAliasHint.
   ///
   /// In en, this message translates to:
