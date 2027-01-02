@@ -61,9 +61,9 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
       if (_resolve(e.value) == null) e.key: e.value,
   };
   String? aliasOf(String key, String path) => _aliases[key]?[path];
-  Map<String, Map<String, String>> get hostAliases => Map.unmodifiable({
+  Map<String, Map<String, String>> get hostAliases => Map<String, Map<String, String>>.unmodifiable({
     for (final MapEntry(:key, :value) in _aliases.entries)
-      if (key != local && value.isNotEmpty) key: Map.unmodifiable(value),
+      if (key != local && value.isNotEmpty) key: Map<String, String>.unmodifiable(value),
   });
 
   @override

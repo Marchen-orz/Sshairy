@@ -45,6 +45,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
   var _syncing = false;
   String? _notice;
   String? _lastNotice;
+  Timer? _noticeTimer;
   String? _connectingSessionId;
   String? _connectingHostId;
   String? _connectingDiscoveredId;
@@ -80,6 +81,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
 
   @override
   void dispose() {
+    _noticeTimer?.cancel();
     _hostController.dispose();
     _portController.dispose();
     _codeController.dispose();
@@ -89,11 +91,12 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
 
   void _showNotice(String text) {
     if (!mounted) return;
+    _noticeTimer?.cancel();
     setState(() {
       _notice = text;
       _lastNotice = text;
     });
-    Future<void>.delayed(const Duration(seconds: 4), () {
+    _noticeTimer = Timer(const Duration(seconds: 4), () {
       if (mounted && _notice == text) setState(() => _notice = null);
     });
   }
