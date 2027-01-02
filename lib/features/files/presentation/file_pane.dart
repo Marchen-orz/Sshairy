@@ -1934,10 +1934,7 @@ class _ReorderBookmarksDialog extends ConsumerWidget {
         child: ReorderableListView.builder(
           buildDefaultDragHandles: false,
           itemCount: paths.length,
-          onReorder: (oldIndex, newIndex) {
-            final to = newIndex > oldIndex ? newIndex - 1 : newIndex;
-            unawaited(bookmarks.reorder(bookmarkKey, oldIndex, to));
-          },
+          onReorderItem: (from, to) => unawaited(bookmarks.reorder(bookmarkKey, from, to)),
           itemBuilder: (context, index) {
             final path = paths[index];
             final alias = bookmarks.aliasOf(bookmarkKey, path);
