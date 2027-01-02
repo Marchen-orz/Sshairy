@@ -8,6 +8,7 @@ import '../../../foundation/ids.dart';
 import '../../connections/api.dart';
 import '../../hosts/api.dart';
 import '../adapters/local_fs.dart';
+import 'bookmarks.dart';
 
 const localFiles = LocalFileSystem();
 
@@ -20,6 +21,7 @@ class FileLocation {
     required this.label,
     required this.open,
     this.isCurrent,
+    this.hostId,
     this.kind = FileLocationKind.phone,
   });
 
@@ -27,6 +29,15 @@ class FileLocation {
   final Future<FileSystem> Function() open;
   final bool Function()? isCurrent;
   final FileLocationKind kind;
+  final HostId? hostId;
+
+  /// Display names can collide or change. Only the phone itself owns the local namespace.
+  String? get bookmarkKey {
+    if (kind == FileLocationKind.phone && id == 'phone') return Bookmarks.local;
+    final key = hostId?.value;
+    if (kind != FileLocationKind.server || key == null || key.isEmpty || key == Bookmarks.local) return null;
+    return key;
+  }
 
   bool get current => isCurrent?.call() ?? true;
 

@@ -352,14 +352,16 @@ class _MobileTerminalScreenState extends ConsumerState<MobileTerminalScreen> {
     final channel = session.linkShellChannel;
     final target = session.linkTarget;
     if (channel == null || target == null || !link.terminalFilesAvailable(channel)) return null;
-    final local =
-        target.isLocal ||
-        (target.kind == LinkTerminalKind.mirror &&
-            link.desktopSessions.any((entry) => entry.sessionId == target.remoteId && entry.isLocal));
+    final mirror = target.kind == LinkTerminalKind.mirror
+        ? link.desktopSessions.where((entry) => entry.sessionId == target.remoteId).firstOrNull
+        : null;
+    final local = target.isLocal || (mirror?.isLocal ?? false);
+    final hostId = target.kind == LinkTerminalKind.proxy ? target.remoteId : mirror?.hostId;
     return FileLocation(
       id: 'link:terminal:${session.id.value}:${session.shellGeneration}',
       label: local ? target.peerName : session.title,
       kind: local ? FileLocationKind.computer : FileLocationKind.server,
+      hostId: local || hostId == null ? null : HostId(hostId),
       open: () => link.openTerminalFiles(channel),
       isCurrent: () => identical(session.linkShellChannel, channel) && link.terminalFilesAvailable(channel),
     );
