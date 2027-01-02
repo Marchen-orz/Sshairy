@@ -4069,6 +4069,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linkSyncConfig => '同步配置';
 
   @override
+  String get linkInitialSyncTitle => '立即同步电脑配置？';
+
+  @override
+  String get linkInitialSyncBody => '将合并这台电脑的主机、片段、书签、信任密钥和 AI 配置；取消会保留配对且不改动手机现有配置。';
+
+  @override
+  String get linkInitialSyncPasswords => '同时请求同步已保存密码（需在电脑端确认）';
+
+  @override
   String linkSyncDone(int hosts, int snippets, int bookmarks, int keys) {
     return '已同步 $hosts 台主机、$snippets 条片段、$bookmarks 个书签、+$keys 条信任密钥';
   }

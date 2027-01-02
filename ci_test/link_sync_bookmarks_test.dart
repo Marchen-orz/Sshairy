@@ -200,6 +200,19 @@ void main() {
     });
     expect(legacy.bookmarks, isEmpty);
     expect(legacy.bookmarkAliases, isEmpty);
+    expect(legacy.hasBookmarkAliases, isFalse);
+
+    final cleared = LinkSyncBundle.fromJson(
+      LinkSyncBundle(
+        hostsLibrary: const {},
+        snippets: const [],
+        knownHosts: const {},
+        exportedAt: DateTime.utc(2027, 1, 2),
+        hasBookmarkAliases: true,
+      ).toJson(),
+    );
+    expect(cleared.hasBookmarkAliases, isTrue);
+    expect(cleared.bookmarkAliases, isEmpty);
   });
 
   test('Bookmarks.mergeSynced merges remote folders and aliases safely', () async {
@@ -260,6 +273,28 @@ void main() {
     );
     expect(third, 1);
     expect(bookmarks.aliasOf('host-a', '/var/log'), '新日志别名');
+
+    // Legacy payload without bookmarkAliases preserves existing aliases.
+    final legacyKeep = await bookmarks.mergeSynced(
+      const {
+        'host-a': ['/var/log'],
+      },
+      clearMissingAliases: false,
+    );
+    expect(legacyKeep, 0);
+    expect(bookmarks.aliasOf('host-a', '/var/log'), '新日志别名');
+
+    // Explicit bookmarkAliases map clears omitted aliases only for synced entries.
+    final fourth = await bookmarks.mergeSynced(
+      const {
+        'host-a': ['/var/log'],
+      },
+      aliases: const {},
+      clearMissingAliases: true,
+    );
+    expect(fourth, 1);
+    expect(bookmarks.aliasOf('host-a', '/var/log'), isNull);
+    expect(bookmarks.aliasOf('host-a', '/existing'), '已存在别名');
   });
 
   test('pullConfigSync(includePasswords: true) syncs bookmarks and queues password approval on desktop', () async {

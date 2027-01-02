@@ -525,6 +525,7 @@ class LinkSyncBundle {
     required this.exportedAt,
     this.bookmarks = const {},
     this.bookmarkAliases = const {},
+    this.hasBookmarkAliases = false,
     this.aiConfig,
   });
 
@@ -535,6 +536,9 @@ class LinkSyncBundle {
   final Map<String, List<String>> bookmarks;
   final Map<String, Map<String, String>> bookmarkAliases;
 
+  /// True when the sender explicitly included `bookmarkAliases` (even if empty) so cleared aliases propagate.
+  final bool hasBookmarkAliases;
+
   /// Non-secret Airy AI profile/endpoint configuration (never includes API keys).
   final Map<String, dynamic>? aiConfig;
 
@@ -544,14 +548,15 @@ class LinkSyncBundle {
     'knownHosts': knownHosts,
     'exportedAt': exportedAt.toUtc().toIso8601String(),
     if (bookmarks.isNotEmpty) 'bookmarks': bookmarks,
-    if (bookmarkAliases.isNotEmpty) 'bookmarkAliases': bookmarkAliases,
+    if (hasBookmarkAliases || bookmarkAliases.isNotEmpty) 'bookmarkAliases': bookmarkAliases,
     if (aiConfig != null) 'aiConfig': aiConfig,
   };
 
   factory LinkSyncBundle.fromJson(Map<String, dynamic> j) {
     final rawKnown = j['knownHosts'] as Map? ?? const {};
     final rawBookmarks = j['bookmarks'] as Map? ?? const {};
-    final rawBookmarkAliases = j['bookmarkAliases'] as Map? ?? const {};
+    final hasAliases = j.containsKey('bookmarkAliases') && j['bookmarkAliases'] is Map;
+    final rawBookmarkAliases = hasAliases ? j['bookmarkAliases'] as Map : const {};
     final rawAi = j['aiConfig'];
     return LinkSyncBundle(
       hostsLibrary: (j['hostsLibrary'] as Map? ?? const {}).cast<String, dynamic>(),
@@ -581,6 +586,7 @@ class LinkSyncBundle {
                   a.key as String: a.value as String,
             },
       },
+      hasBookmarkAliases: hasAliases,
       aiConfig: rawAi is Map ? rawAi.cast<String, dynamic>() : null,
     );
   }

@@ -299,9 +299,13 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
 
   Future<void> _pairAndSync(Future<bool> Function() runPair) async {
     final ok = await runPair();
-    if (ok && mounted) {
-      unawaited(_syncNow(silentOnDenied: true));
-    }
+    if (!ok || !mounted) return;
+    final includePasswords = await showAppDialog<bool>(
+      context: context,
+      builder: (_) => const _InitialSyncDialog(),
+    );
+    if (includePasswords == null || !mounted) return;
+    unawaited(_syncNow(includePasswords: includePasswords, silentOnDenied: true));
   }
 
   Future<void> _pushClipboard() async {
@@ -321,11 +325,13 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
     await client.sharePhoneFiles(on, binding);
   }
 
-  Future<void> _syncNow({bool silentOnDenied = false}) async {
+  Future<void> _syncNow({bool includePasswords = true, bool silentOnDenied = false}) async {
     if (_syncing) return;
     setState(() => _syncing = true);
     try {
-      final summary = await ref.read(linkClientControllerProvider).pullConfigSync(includePasswords: true);
+      final summary = await ref
+          .read(linkClientControllerProvider)
+          .pullConfigSync(includePasswords: includePasswords);
       if (!mounted) return;
       final l = AppLocalizations.of(context);
       final base = l.linkSyncDone(
@@ -1335,4 +1341,53 @@ class _BadgeSpinner extends StatelessWidget {
     dimension: 36,
     child: Center(child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))),
   );
+}
+
+class _InitialSyncDialog extends StatefulWidget {
+  const _InitialSyncDialog();
+
+  @override
+  State<_InitialSyncDialog> createState() => _InitialSyncDialogState();
+}
+
+class _InitialSyncDialogState extends State<_InitialSyncDialog> {
+  var _includePasswords = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return AppDialog(
+      title: Text(l.linkInitialSyncTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.linkInitialSyncBody, style: theme.textTheme.bodyMedium),
+          const SizedBox(height: Space.md),
+          InkWell(
+            borderRadius: BorderRadius.circular(Radii.control),
+            onTap: () => setState(() => _includePasswords = !_includePasswords),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Space.xs),
+              child: Row(
+                children: [
+                  AppCheckbox(
+                    value: _includePasswords,
+                    onChanged: (value) => setState(() => _includePasswords = value),
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Expanded(child: Text(l.linkInitialSyncPasswords, style: theme.textTheme.bodySmall)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(context, _includePasswords), child: Text(l.linkSyncConfig)),
+      ],
+    );
+  }
 }

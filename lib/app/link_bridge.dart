@@ -454,6 +454,7 @@ class AppLinkDesktopBridge implements LinkAgentControls {
       exportedAt: DateTime.now().toUtc(),
       bookmarks: bookmarks,
       bookmarkAliases: bookmarkAliases,
+      hasBookmarkAliases: true,
       aiConfig: aiMap,
     );
   }
@@ -757,10 +758,14 @@ class AppLinkMobileBridge implements LinkMobileBridge {
       snippetsSynced = await _ref.read(snippetsProvider.notifier).mergeSynced(incomingSnippets);
     }
     var bookmarksSynced = 0;
-    if (bundle.bookmarks.isNotEmpty || bundle.bookmarkAliases.isNotEmpty) {
+    if (bundle.bookmarks.isNotEmpty || bundle.bookmarkAliases.isNotEmpty || bundle.hasBookmarkAliases) {
       bookmarksSynced = await _ref
           .read(bookmarksProvider.notifier)
-          .mergeSynced(bundle.bookmarks, aliases: bundle.bookmarkAliases);
+          .mergeSynced(
+            bundle.bookmarks,
+            aliases: bundle.bookmarkAliases,
+            clearMissingAliases: bundle.hasBookmarkAliases,
+          );
     }
     final trustResult = bundle.knownHosts.isEmpty
         ? const TrustImportResult()

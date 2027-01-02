@@ -225,7 +225,11 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
 
   /// Merges remote host bookmarks and aliases from Device Link; [local] and unrelated hosts stay intact.
   /// Returns the number of added paths or updated aliases.
-  Future<int> mergeSynced(Map<String, List<String>> incoming, {Map<String, Map<String, String>> aliases = const {}}) {
+  Future<int> mergeSynced(
+    Map<String, List<String>> incoming, {
+    Map<String, Map<String, String>> aliases = const {},
+    bool clearMissingAliases = false,
+  }) {
     var changed = 0;
     final next = _pending.then((_) async {
       final items = <String, List<String>>{
@@ -258,6 +262,21 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
           if (normalized == currentAlias) continue;
           nextAliases.putIfAbsent(key, () => {})[path] = normalized;
           changedEntries.add((key, path));
+        }
+      }
+
+      if (clearMissingAliases) {
+        for (final MapEntry(:key, :value) in incoming.entries) {
+          if (key.isEmpty || key == local) continue;
+          final hostMap = nextAliases[key];
+          if (hostMap == null || hostMap.isEmpty) continue;
+          for (final path in value) {
+            if (path.isEmpty) continue;
+            if (_normalizeAlias(aliases[key]?[path]).isEmpty && hostMap.remove(path) != null) {
+              changedEntries.add((key, path));
+            }
+          }
+          if (hostMap.isEmpty) nextAliases.remove(key);
         }
       }
 

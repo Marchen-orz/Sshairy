@@ -4267,6 +4267,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkSyncConfig => 'Sync config';
 
   @override
+  String get linkInitialSyncTitle => 'Sync configuration now?';
+
+  @override
+  String get linkInitialSyncBody =>
+      'Merge hosts, snippets, bookmarks, known hosts, and AI settings from this computer. Cancelling keeps the pairing without changing your config.';
+
+  @override
+  String get linkInitialSyncPasswords => 'Also request saved passwords (requires desktop confirmation)';
+
+  @override
   String linkSyncDone(int hosts, int snippets, int bookmarks, int keys) {
     return 'Synced $hosts hosts, $snippets snippets, $bookmarks bookmarks, +$keys keys';
   }
