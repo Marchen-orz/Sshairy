@@ -453,7 +453,6 @@
   "addBookmark": "收藏当前目录",
   "removeBookmark": "移除书签",
   "bookmarkAlias": "设置书签别名",
-  "reorderBookmarks": "调整书签顺序",
   "bookmarkAliasHint": "书签别名（可选，留空则显示文件夹路径）",
   "zmodemUnsupported": "暂不支持 ZMODEM（sz/rz），已取消本次传输，请改用文件面板。",
   "zmodemReceiving": "正在接收 {name}",

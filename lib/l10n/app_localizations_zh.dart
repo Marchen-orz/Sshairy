@@ -1400,9 +1400,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bookmarkAlias => '设置书签别名';
 
   @override
-  String get reorderBookmarks => '调整书签顺序';
-
-  @override
   String get bookmarkAliasHint => '书签别名（可选，留空则显示文件夹路径）';
 
   @override

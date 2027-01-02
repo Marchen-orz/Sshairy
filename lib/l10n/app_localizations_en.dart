@@ -1465,9 +1465,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bookmarkAlias => 'Set bookmark alias';
 
   @override
-  String get reorderBookmarks => 'Reorder bookmarks';
-
-  @override
   String get bookmarkAliasHint => 'Alias (optional, empty shows the path)';
 
   @override

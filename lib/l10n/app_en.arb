@@ -470,7 +470,6 @@
   "addBookmark": "Bookmark this folder",
   "removeBookmark": "Remove bookmark",
   "bookmarkAlias": "Set bookmark alias",
-  "reorderBookmarks": "Reorder bookmarks",
   "bookmarkAliasHint": "Alias (optional, empty shows the path)",
   "zmodemUnsupported": "ZMODEM (sz/rz) is not supported yet, so the transfer was cancelled. Use the file panel instead.",
   "zmodemReceiving": "Receiving {name}",
