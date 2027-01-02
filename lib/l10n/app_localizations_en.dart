@@ -4267,8 +4267,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkSyncConfig => 'Sync config';
 
   @override
-  String linkSyncDone(int hosts, int snippets, int keys) {
-    return 'Synced $hosts hosts, $snippets snippets, +$keys keys';
+  String linkSyncDone(int hosts, int snippets, int bookmarks, int keys) {
+    return 'Synced $hosts hosts, $snippets snippets, $bookmarks bookmarks, +$keys keys';
   }
 
   @override

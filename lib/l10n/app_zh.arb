@@ -1300,7 +1300,7 @@
   "linkReconnect": "连接",
   "linkConnectedTo": "已互联：{desktop}",
   "linkSyncConfig": "同步配置",
-  "linkSyncDone": "已同步 {hosts} 台主机、{snippets} 条片段、+{keys} 条信任密钥",
+  "linkSyncDone": "已同步 {hosts} 台主机、{snippets} 条片段、{bookmarks} 个书签、+{keys} 条信任密钥",
   "linkPendingApprovals": "待审批请求",
   "linkDesktopOnlyAction": "请在电脑端完成",
   "linkAllow": "批准",

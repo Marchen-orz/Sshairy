@@ -1452,13 +1452,16 @@
     }
   },
   "linkSyncConfig": "Sync config",
-  "linkSyncDone": "Synced {hosts} hosts, {snippets} snippets, +{keys} keys",
+  "linkSyncDone": "Synced {hosts} hosts, {snippets} snippets, {bookmarks} bookmarks, +{keys} keys",
   "@linkSyncDone": {
     "placeholders": {
       "hosts": {
         "type": "int"
       },
       "snippets": {
+        "type": "int"
+      },
+      "bookmarks": {
         "type": "int"
       },
       "keys": {

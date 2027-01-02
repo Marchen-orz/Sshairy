@@ -7637,8 +7637,8 @@ abstract class AppLocalizations {
   /// No description provided for @linkSyncDone.
   ///
   /// In en, this message translates to:
-  /// **'Synced {hosts} hosts, {snippets} snippets, +{keys} keys'**
-  String linkSyncDone(int hosts, int snippets, int keys);
+  /// **'Synced {hosts} hosts, {snippets} snippets, {bookmarks} bookmarks, +{keys} keys'**
+  String linkSyncDone(int hosts, int snippets, int bookmarks, int keys);
 
   /// No description provided for @linkPendingApprovals.
   ///

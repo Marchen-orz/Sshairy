@@ -213,7 +213,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
       _hostController.text = parsed.host;
       _portController.text = '${parsed.port}';
       _codeController.text = parsed.code;
-      await ref.read(linkClientControllerProvider).pairFromUri(raw);
+      await _pairAndSync(() => ref.read(linkClientControllerProvider).pairFromUri(raw));
       return;
     }
     // Also allow pasting plain "host:port"
@@ -232,7 +232,9 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
     final port = int.tryParse(_portController.text.trim()) ?? linkDefaultPort;
     final code = _codeController.text.replaceAll(RegExp(r'\s+'), '');
     if (host.isEmpty || code.length < 6) return;
-    await ref.read(linkClientControllerProvider).pair(host: host, port: port, pairingCode: code);
+    await _pairAndSync(
+      () => ref.read(linkClientControllerProvider).pair(host: host, port: port, pairingCode: code),
+    );
   }
 
   Future<void> _renameDesktop(LinkClientController client, LinkPeer peer) async {
@@ -266,7 +268,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
     _codeController.text = code;
     setState(() => _connectingDiscoveredId = desktop.deviceId);
     try {
-      await client.pair(host: desktop.address, port: desktop.port, pairingCode: code);
+      await _pairAndSync(() => client.pair(host: desktop.address, port: desktop.port, pairingCode: code));
     } finally {
       if (mounted) setState(() => _connectingDiscoveredId = null);
     }
@@ -289,7 +291,14 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
       _portController.text = '${parsed.port}';
       _codeController.text = parsed.code;
     }
-    await ref.read(linkClientControllerProvider).pairFromUri(raw);
+    await _pairAndSync(() => ref.read(linkClientControllerProvider).pairFromUri(raw));
+  }
+
+  Future<void> _pairAndSync(Future<bool> Function() runPair) async {
+    final ok = await runPair();
+    if (ok && mounted) {
+      unawaited(_syncNow(silentOnDenied: true));
+    }
   }
 
   Future<void> _pushClipboard() async {
@@ -309,17 +318,22 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
     await client.sharePhoneFiles(on, binding);
   }
 
-  Future<void> _syncNow() async {
+  Future<void> _syncNow({bool silentOnDenied = false}) async {
     if (_syncing) return;
     setState(() => _syncing = true);
     try {
       final summary = await ref.read(linkClientControllerProvider).pullConfigSync(includePasswords: true);
       if (!mounted) return;
       final l = AppLocalizations.of(context);
-      final base = l.linkSyncDone(summary.hostsSynced, summary.snippetsSynced, summary.knownHostsAdded);
+      final base = l.linkSyncDone(
+        summary.hostsSynced,
+        summary.snippetsSynced,
+        summary.bookmarksSynced,
+        summary.knownHostsAdded,
+      );
       _showNotice(summary.aiSynced ? '$base ${l.mobileSyncAiIncluded}' : base);
     } on LinkException catch (e) {
-      if (!mounted) return;
+      if (!mounted || (silentOnDenied && e.kind == LinkErrorKind.permissionDenied)) return;
       _showNotice(linkErrorText(AppLocalizations.of(context), e.kind));
     } on Object {
       if (!mounted) return;

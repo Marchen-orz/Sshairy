@@ -4069,8 +4069,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linkSyncConfig => '同步配置';
 
   @override
-  String linkSyncDone(int hosts, int snippets, int keys) {
-    return '已同步 $hosts 台主机、$snippets 条片段、+$keys 条信任密钥';
+  String linkSyncDone(int hosts, int snippets, int bookmarks, int keys) {
+    return '已同步 $hosts 台主机、$snippets 条片段、$bookmarks 个书签、+$keys 条信任密钥';
   }
 
   @override
