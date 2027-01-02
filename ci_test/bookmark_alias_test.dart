@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sshairy/design/theme.dart';
 import 'package:sshairy/features/connections/api.dart';
 import 'package:sshairy/features/files/application/bookmarks.dart';
 import 'package:sshairy/features/files/application/browser.dart';
@@ -329,6 +331,7 @@ void main() {
       UncontrolledProviderScope(
         container: scope,
         child: MaterialApp(
+          theme: buildTheme(Brightness.light, Accent.blue, AppFonts.uiSize, null, null, InterfaceStyle.dew),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: FilePane(browser: b)),
@@ -343,7 +346,9 @@ void main() {
     expect(find.text('SecondBookmark'), findsOneWidget);
     expect(find.text('Reorder bookmarks'), findsNothing);
 
-    await t.drag(find.text('FirstBookmark'), const Offset(0, 48));
+    // Dragging a bookmark row vertically with a mouse reorders inline and keeps the popover open.
+    await t.dragFrom(t.getCenter(find.text('FirstBookmark')), const Offset(0, 48), kind: PointerDeviceKind.mouse);
+    await t.pumpAndSettle();
     for (var i = 0; i < 50 && scope.read(bookmarksProvider)[Bookmarks.local]?.first != dirB.path; i++) {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await t.pump();
@@ -353,7 +358,30 @@ void main() {
     expect(find.text('FirstBookmark'), findsOneWidget);
     expect(find.text('SecondBookmark'), findsOneWidget);
 
-    await t.tap(find.text('FirstBookmark'));
+    // Tapping the drag handle neither navigates nor closes the popover.
+    final handles = find.byIcon(AppIcons.drag_indicator);
+    expect(handles, findsNWidgets(2));
+    await t.tap(handles.first);
+    await t.pumpAndSettle();
+    expect(b.path, dir.path);
+    expect(find.text('SecondBookmark'), findsOneWidget);
+
+    // Dragging the trailing handle reorders back without closing.
+    await t.drag(handles.first, const Offset(0, 48));
+    await t.pumpAndSettle();
+    for (var i = 0; i < 50 && scope.read(bookmarksProvider)[Bookmarks.local]?.first != dirA.path; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+    expect(scope.read(bookmarksProvider)[Bookmarks.local], [dirA.path, dirB.path]);
+    expect(find.text('SecondBookmark'), findsOneWidget);
+
+    // A mouse click with minor vertical jitter (< 6 px slop) still navigates instead of starting a drag.
+    final jitterClick = await t.startGesture(t.getCenter(find.text('FirstBookmark')), kind: PointerDeviceKind.mouse);
+    await jitterClick.moveBy(const Offset(0, 3));
+    await t.pump();
+    await jitterClick.up();
     for (var i = 0; i < 50 && b.path != dirA.path; i++) {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await t.pump();
@@ -361,5 +389,53 @@ void main() {
     await t.pumpAndSettle();
     expect(b.path, dirA.path);
     expect(find.text('SecondBookmark'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('bookmark popover scrolls long touch lists and unmapped entries without overflow', (t) async {
+    final dir = Directory.systemTemp.createTempSync('sshairy-bookmark-scroll-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    Directory('${dir.path}/data').createSync();
+    final folders = [for (var i = 0; i < 16; i++) Directory('${dir.path}/f$i')..createSync()];
+
+    final scope = ProviderContainer(overrides: [dataDirProvider.overrideWithValue('${dir.path}/data')]);
+    addTearDown(scope.dispose);
+    final bookmarks = scope.read(bookmarksProvider.notifier);
+    await t.runAsync(() async {
+      await bookmarks.replacePortable({
+        for (var i = 0; i < 12; i++)
+          for (final entry in [PortableDirectory('/nonexistent/sshairy-missing-$i', platform: 'linux')]) entry.id: entry,
+      });
+      for (var i = 0; i < folders.length; i++) {
+        await bookmarks.add(Bookmarks.local, folders[i].path, alias: 'Folder$i');
+      }
+    });
+
+    final b = FileBrowser(scope.read(connectionManagerProvider));
+    addTearDown(b.dispose);
+    await t.runAsync(() => b.open(null, const NoPrompts(), at: dir.path));
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: scope,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: FilePane(browser: b)),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    await t.tap(find.byTooltip('Bookmarks'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+
+    // Touch-swiping vertically scrolls the combined unmapped + bookmark list instead of hijacking into reorder.
+    final beforeOrder = List<String>.of(scope.read(bookmarksProvider)[Bookmarks.local]!);
+    final scrollable = find.byType(CustomScrollView).last;
+    await t.drag(scrollable, const Offset(0, -320));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(scope.read(bookmarksProvider)[Bookmarks.local], beforeOrder);
+    expect(find.text('Folder0'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }
