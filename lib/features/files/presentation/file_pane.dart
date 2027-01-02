@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -998,74 +999,45 @@ class _FilePaneState extends ConsumerState<FilePane> {
     }
   }
 
-  Future<void> _reorderBookmarks(String key) => showAppDialog<void>(
-    context: context,
-    builder: (_) => _ReorderBookmarksDialog(bookmarkKey: key, onError: _report),
-  );
+  Future<void> _toggleRemoveBookmark(String key, String path) async {
+    try {
+      await ref.read(bookmarksProvider.notifier).toggle(key, path);
+    } on Object catch (error) {
+      if (mounted) _report(error);
+    }
+  }
 
   Widget _bookmarkMenu(String key, bool ready) {
     final paths = ref.watch(bookmarksProvider)[key] ?? const [];
     final marked = paths.contains(b.path);
-    final bookmarks = ref.read(bookmarksProvider.notifier);
-    final unmapped = key == Bookmarks.local ? bookmarks.unmappedLocal.entries : bookmarks.unmappedLocal.entries.take(0);
-    final bookmarkItems = <AppMenuEntry<VoidCallback>>[
-      for (final path in paths)
-        () {
-          final alias = bookmarks.aliasOf(key, path);
-          final maskedPath = key == Bookmarks.local
-              ? PrivacyScope.mask(context, path, maskAll: true)
-              : PrivacyScope.mask(context, path);
-          final maskedAlias = alias == null || alias.isEmpty ? null : PrivacyScope.mask(context, alias);
-          return AppMenuItem<VoidCallback>(
-            value: () => b.go(path),
-            label: maskedAlias ?? maskedPath,
-            tooltip: maskedAlias != null ? '$maskedAlias — $maskedPath' : maskedPath,
-            glyph: path == b.path
-                ? Semantics(
-                    selected: true,
-                    child: Icon(AppIcons.check, size: 15, color: Theme.of(context).colorScheme.primary),
-                  )
-                : null,
-          );
-        }(),
-    ];
-    return AppMenuButton<VoidCallback>(
-      tooltip: l.bookmarks,
-      enabled: ready,
-      icon: Icon(marked ? AppIcons.bookmark : AppIcons.bookmark_border, size: 16),
-      onSelected: (run) => run(),
-      items: () => [
-        AppMenuItem(
-          value: () => unawaited(marked ? bookmarks.toggle(key, b.path) : _addBookmark(key, b.path)),
-          label: marked ? l.removeBookmark : l.addBookmark,
-          icon: marked ? AppIcons.bookmark_remove_outlined : AppIcons.bookmark_add_outlined,
-          enabled: marked || paths.length < Bookmarks.maxPerHost,
-        ),
-        if (marked)
-          AppMenuItem(
-            value: () => unawaited(_editBookmarkAlias(key, b.path)),
-            label: l.bookmarkAlias,
-            icon: AppIcons.drive_file_rename_outline,
-          ),
-        if (paths.length > 1)
-          AppMenuItem(
-            value: () => unawaited(_reorderBookmarks(key)),
-            label: l.reorderBookmarks,
-            icon: AppIcons.swap_vert,
-          ),
-        if (paths.isNotEmpty || unmapped.isNotEmpty) const AppMenuDivider(),
-        for (final entry in unmapped)
-          AppMenuItem(
-            value: () async {
-              final folder = await pickDirectory();
-              if (folder != null && mounted) await bookmarks.mapLocal(entry.key, folder);
-            },
-            label: PrivacyScope.mask(context, entry.value.path),
-            tooltip: l.syncLocalFolderUnavailable,
-            icon: AppIcons.edit_outlined,
-          ),
-        ...bookmarkItems,
-      ],
+    return Builder(
+      builder: (buttonContext) => IconButton(
+        tooltip: l.bookmarks,
+        icon: Icon(marked ? AppIcons.bookmark : AppIcons.bookmark_border, size: 16),
+        onPressed: ready
+            ? () => unawaited(
+                showAnchoredPopup<void>(
+                  context: buttonContext,
+                  anchor: anchorOf(buttonContext),
+                  width: 264,
+                  maxHeight: 440,
+                  builder: (_) => _BookmarksPopover(
+                    bookmarkKey: key,
+                    currentPath: b.path,
+                    onSelect: (path) => unawaited(b.go(path)),
+                    onAdd: () => unawaited(_addBookmark(key, b.path)),
+                    onRemove: () => unawaited(_toggleRemoveBookmark(key, b.path)),
+                    onEditAlias: () => unawaited(_editBookmarkAlias(key, b.path)),
+                    onMapLocal: (id) async {
+                      final folder = await pickDirectory();
+                      if (folder != null && mounted) await ref.read(bookmarksProvider.notifier).mapLocal(id, folder);
+                    },
+                    onError: _report,
+                  ),
+                ),
+              )
+            : null,
+      ),
     );
   }
 
@@ -1913,91 +1885,224 @@ class _ModeDialogState extends State<_ModeDialog> {
   }
 }
 
-class _ReorderBookmarksDialog extends ConsumerWidget {
-  const _ReorderBookmarksDialog({required this.bookmarkKey, required this.onError});
+class _BookmarkRowDragListener extends ReorderableDragStartListener {
+  const _BookmarkRowDragListener({required super.index, required super.enabled, required super.child});
+
+  @override
+  MultiDragGestureRecognizer createRecognizer() => VerticalMultiDragGestureRecognizer(debugOwner: this);
+}
+
+class _BookmarksPopover extends ConsumerWidget {
+  const _BookmarksPopover({
+    required this.bookmarkKey,
+    required this.currentPath,
+    required this.onSelect,
+    required this.onAdd,
+    required this.onRemove,
+    required this.onEditAlias,
+    required this.onMapLocal,
+    required this.onError,
+  });
 
   final String bookmarkKey;
+  final String currentPath;
+  final ValueChanged<String> onSelect;
+  final VoidCallback onAdd;
+  final VoidCallback onRemove;
+  final VoidCallback onEditAlias;
+  final Future<void> Function(String id) onMapLocal;
   final void Function(Object error) onError;
+
+  Widget _actionRow(BuildContext context, {required IconData icon, required String label, required VoidCallback? onTap}) {
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = onTap != null;
+    return Opacity(
+      opacity: enabled ? 1 : .4,
+      child: PopupRow(
+        onTap: onTap,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 24,
+              child: Icon(icon, size: 16, color: enabled ? scheme.onSurfaceVariant : BrandPalette.of(context).textMuted),
+            ),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: enabled ? null : TextStyle(color: BrandPalette.of(context).textMuted),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final scheme = Theme.of(context).colorScheme;
     final paths = ref.watch(bookmarksProvider)[bookmarkKey] ?? const [];
     final bookmarks = ref.read(bookmarksProvider.notifier);
-    final height = (paths.length * 48.0).clamp(48.0, 320.0);
-    return AppDialog(
-      title: Text(l.reorderBookmarks),
-      content: SizedBox(
-        width: 352,
-        height: height,
-        child: ReorderableListView.builder(
-          buildDefaultDragHandles: false,
-          itemCount: paths.length,
-          onReorderItem: (from, to) {
-            unawaited(() async {
-              try {
-                await bookmarks.reorder(bookmarkKey, from, to);
-              } on Object catch (error) {
-                if (context.mounted) onError(error);
-              }
-            }());
-          },
-          itemBuilder: (context, index) {
-            final path = paths[index];
-            final alias = bookmarks.aliasOf(bookmarkKey, path);
-            final maskedPath = bookmarkKey == Bookmarks.local
-                ? PrivacyScope.mask(context, path, maskAll: true)
-                : PrivacyScope.mask(context, path);
-            final maskedAlias = alias == null || alias.isEmpty ? null : PrivacyScope.mask(context, alias);
-            return Material(
-              key: ValueKey(path),
-              color: Colors.transparent,
-              child: ReorderableDragStartListener(
-                index: index,
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.grab,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(Space.xs),
-                          child: Icon(AppIcons.drag_indicator, size: 16, color: scheme.onSurfaceVariant),
+    final marked = paths.contains(currentPath);
+    final canReorder = paths.length > 1;
+    final canToggle = marked || paths.length < Bookmarks.maxPerHost;
+    final unmapped = bookmarkKey == Bookmarks.local
+        ? bookmarks.unmappedLocal.entries
+        : bookmarks.unmappedLocal.entries.take(0);
+
+    return PopupSurface(
+      padding: const EdgeInsets.symmetric(vertical: Space.xs),
+      child: PopupKeys(
+        autofocus: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _actionRow(
+              context,
+              icon: marked ? AppIcons.bookmark_remove_outlined : AppIcons.bookmark_add_outlined,
+              label: marked ? l.removeBookmark : l.addBookmark,
+              onTap: canToggle
+                  ? () {
+                      Navigator.pop(context);
+                      marked ? onRemove() : onAdd();
+                    }
+                  : null,
+            ),
+            if (marked)
+              _actionRow(
+                context,
+                icon: AppIcons.drive_file_rename_outline,
+                label: l.bookmarkAlias,
+                onTap: () {
+                  Navigator.pop(context);
+                  onEditAlias();
+                },
+              ),
+            if (paths.isNotEmpty || unmapped.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                child: Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: .7)),
+              ),
+            for (final entry in unmapped)
+              PopupRow(
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(onMapLocal(entry.key));
+                },
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 24,
+                      child: Icon(AppIcons.edit_outlined, size: 16, color: scheme.onSurfaceVariant),
+                    ),
+                    Expanded(
+                      child: Tooltip(
+                        message: l.syncLocalFolderUnavailable,
+                        excludeFromSemantics: true,
+                        child: Text(
+                          PrivacyScope.mask(context, entry.value.path),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(width: Space.xs),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                maskedAlias ?? maskedPath,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium,
-                              ),
-                              if (maskedAlias != null)
-                                Text(
-                                  maskedPath,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (paths.isNotEmpty)
+              Flexible(
+                child: SizedBox(
+                  height: paths.length * 34.0,
+                  child: ReorderableListView.builder(
+                    buildDefaultDragHandles: false,
+                    itemCount: paths.length,
+                    proxyDecorator: (child, index, animation) => Material(
+                      elevation: 4,
+                      borderRadius: BorderRadius.circular(6),
+                      color: scheme.surfaceContainerHigh,
+                      child: child,
+                    ),
+                    onReorderItem: (from, to) {
+                      unawaited(() async {
+                        try {
+                          await bookmarks.reorder(bookmarkKey, from, to);
+                        } on Object catch (error) {
+                          if (context.mounted) onError(error);
+                        }
+                      }());
+                    },
+                    itemBuilder: (context, index) {
+                      final path = paths[index];
+                      final alias = bookmarks.aliasOf(bookmarkKey, path);
+                      final maskedPath = bookmarkKey == Bookmarks.local
+                          ? PrivacyScope.mask(context, path, maskAll: true)
+                          : PrivacyScope.mask(context, path);
+                      final maskedAlias = alias == null || alias.isEmpty ? null : PrivacyScope.mask(context, alias);
+                      return Material(
+                        key: ValueKey(path),
+                        color: Colors.transparent,
+                        child: _BookmarkRowDragListener(
+                          index: index,
+                          enabled: canReorder,
+                          child: PopupRow(
+                            height: 34,
+                            onTap: () {
+                              Navigator.pop(context);
+                              onSelect(path);
+                            },
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 24,
+                                  child: path == currentPath
+                                      ? Semantics(
+                                          selected: true,
+                                          child: Icon(AppIcons.check, size: 15, color: scheme.primary),
+                                        )
+                                      : null,
                                 ),
-                            ],
+                                Expanded(
+                                  child: Tooltip(
+                                    message: maskedAlias != null ? '$maskedAlias — $maskedPath' : maskedPath,
+                                    excludeFromSemantics: true,
+                                    child: Text(
+                                      maskedAlias ?? maskedPath,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
+                                if (canReorder)
+                                  ReorderableDragStartListener(
+                                    index: index,
+                                    child: MouseRegion(
+                                      cursor: SystemMouseCursors.grab,
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(left: Space.xs),
+                                        child: Icon(
+                                          AppIcons.drag_indicator,
+                                          size: 15,
+                                          color: scheme.onSurfaceVariant.withValues(alpha: 0.55),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 ),
               ),
-            );
-          },
+          ],
         ),
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l.close))],
     );
   }
 }

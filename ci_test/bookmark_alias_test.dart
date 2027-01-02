@@ -306,4 +306,60 @@ void main() {
     expect(reloaded.read(bookmarksProvider.notifier).aliasOf('host-a', '/one'), '第一');
     expect(reloaded.read(bookmarksProvider.notifier).aliasOf(Bookmarks.local, localC.path), 'C');
   });
+
+  testWidgets('bookmark popover reorders inline without closing and taps navigate', (t) async {
+    final dir = Directory.systemTemp.createTempSync('sshairy-bookmark-inline-reorder-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    Directory('${dir.path}/data').createSync();
+    final dirA = Directory('${dir.path}/one')..createSync();
+    final dirB = Directory('${dir.path}/two')..createSync();
+
+    final scope = ProviderContainer(overrides: [dataDirProvider.overrideWithValue('${dir.path}/data')]);
+    addTearDown(scope.dispose);
+    final bookmarks = scope.read(bookmarksProvider.notifier);
+    await t.runAsync(() async {
+      await bookmarks.add(Bookmarks.local, dirA.path, alias: 'FirstBookmark');
+      await bookmarks.add(Bookmarks.local, dirB.path, alias: 'SecondBookmark');
+    });
+
+    final b = FileBrowser(scope.read(connectionManagerProvider));
+    addTearDown(b.dispose);
+    await t.runAsync(() => b.open(null, const NoPrompts(), at: dir.path));
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: scope,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: FilePane(browser: b)),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    await t.tap(find.byTooltip('Bookmarks'));
+    await t.pumpAndSettle();
+    expect(find.text('FirstBookmark'), findsOneWidget);
+    expect(find.text('SecondBookmark'), findsOneWidget);
+    expect(find.text('Reorder bookmarks'), findsNothing);
+
+    await t.drag(find.text('FirstBookmark'), const Offset(0, 48));
+    for (var i = 0; i < 50 && scope.read(bookmarksProvider)[Bookmarks.local]?.first != dirB.path; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+    expect(scope.read(bookmarksProvider)[Bookmarks.local], [dirB.path, dirA.path]);
+    expect(find.text('FirstBookmark'), findsOneWidget);
+    expect(find.text('SecondBookmark'), findsOneWidget);
+
+    await t.tap(find.text('FirstBookmark'));
+    for (var i = 0; i < 50 && b.path != dirA.path; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+    expect(b.path, dirA.path);
+    expect(find.text('SecondBookmark'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }
