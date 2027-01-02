@@ -998,6 +998,11 @@ class _FilePaneState extends ConsumerState<FilePane> {
     }
   }
 
+  Future<void> _reorderBookmarks(String key) => showAppDialog<void>(
+    context: context,
+    builder: (_) => _ReorderBookmarksDialog(bookmarkKey: key),
+  );
+
   Widget _bookmarkMenu(String key, bool ready) {
     final paths = ref.watch(bookmarksProvider)[key] ?? const [];
     final marked = paths.contains(b.path);
@@ -1041,6 +1046,12 @@ class _FilePaneState extends ConsumerState<FilePane> {
             value: () => unawaited(_editBookmarkAlias(key, b.path)),
             label: l.bookmarkAlias,
             icon: AppIcons.drive_file_rename_outline,
+          ),
+        if (paths.length > 1)
+          AppMenuItem(
+            value: () => unawaited(_reorderBookmarks(key)),
+            label: l.reorderBookmarks,
+            icon: AppIcons.swap_vert,
           ),
         if (paths.isNotEmpty || unmapped.isNotEmpty) const AppMenuDivider(),
         for (final entry in unmapped)
@@ -1898,6 +1909,89 @@ class _ModeDialogState extends State<_ModeDialog> {
         TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
         FilledButton(onPressed: () => Navigator.pop(context, _mode), child: Text(l.save)),
       ],
+    );
+  }
+}
+
+class _ReorderBookmarksDialog extends ConsumerWidget {
+  const _ReorderBookmarksDialog({required this.bookmarkKey});
+
+  final String bookmarkKey;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final paths = ref.watch(bookmarksProvider)[bookmarkKey] ?? const [];
+    final bookmarks = ref.read(bookmarksProvider.notifier);
+    final height = (paths.length * 48.0).clamp(48.0, 320.0);
+    return AppDialog(
+      title: Text(l.reorderBookmarks),
+      content: SizedBox(
+        width: 352,
+        height: height,
+        child: ReorderableListView.builder(
+          buildDefaultDragHandles: false,
+          itemCount: paths.length,
+          onReorder: (oldIndex, newIndex) {
+            final to = newIndex > oldIndex ? newIndex - 1 : newIndex;
+            unawaited(bookmarks.reorder(bookmarkKey, oldIndex, to));
+          },
+          itemBuilder: (context, index) {
+            final path = paths[index];
+            final alias = bookmarks.aliasOf(bookmarkKey, path);
+            final maskedPath = bookmarkKey == Bookmarks.local
+                ? PrivacyScope.mask(context, path, maskAll: true)
+                : PrivacyScope.mask(context, path);
+            final maskedAlias = alias == null || alias.isEmpty ? null : PrivacyScope.mask(context, alias);
+            return Material(
+              key: ValueKey(path),
+              color: Colors.transparent,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    ReorderableDragStartListener(
+                      index: index,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.grab,
+                        child: Padding(
+                          padding: const EdgeInsets.all(Space.xs),
+                          child: Icon(AppIcons.drag_indicator, size: 16, color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: Space.xs),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            maskedAlias ?? maskedPath,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                          if (maskedAlias != null)
+                            Text(
+                              maskedPath,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l.close))],
     );
   }
 }
