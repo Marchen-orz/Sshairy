@@ -223,7 +223,8 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
   Future<void> reorder(String key, int from, int to) {
     if (from == to || from < 0 || to < 0) return Future.value();
     if (key == local) {
-      return _localChange((entries, mapped) {
+      final next = _pending.then((_) async {
+        final entries = Map.of(_portable), mapped = Map.of(_mapped);
         final visibleEntries = <MapEntry<String, PortableDirectory>>[];
         final hiddenEntries = <MapEntry<String, PortableDirectory>>[];
         final seen = <String>{};
@@ -241,7 +242,18 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
           ..clear()
           ..addEntries(visibleEntries)
           ..addEntries(hiddenEntries);
+        final aliases = _cloneAliases();
+        final visible = _visible(entries, mapped);
+        if (aliases[local] case final localAliases?) {
+          final kept = visible.toSet();
+          localAliases.removeWhere((p, _) => !kept.contains(p));
+          if (localAliases.isEmpty) aliases.remove(local);
+        }
+        final items = {...state, local: visible}..removeWhere((_, paths) => paths.isEmpty);
+        await _write(items, entries, mapped, aliases);
       });
+      _pending = next.catchError((Object _) {});
+      return next;
     }
     final next = _pending.then((_) async {
       final existing = state[key];

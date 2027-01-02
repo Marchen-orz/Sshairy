@@ -263,6 +263,19 @@ void main() {
     await bookmarks.reorder(Bookmarks.local, 2, 0);
     expect(initial.read(bookmarksProvider)[Bookmarks.local], [localC.path, localA.path, localB.path]);
     expect(bookmarks.aliasOf(Bookmarks.local, localC.path), 'C');
+
+    // Local same-index and out-of-range moves skip writing bookmarks.json and emit no state update.
+    final bookmarksFile = File('${dir.path}/bookmarks.json');
+    final beforeLocalJson = bookmarksFile.readAsStringSync();
+    var localEmissions = 0;
+    final sub = initial.listen(bookmarksProvider, (_, _) => localEmissions++);
+    await bookmarks.reorder(Bookmarks.local, 1, 1);
+    await bookmarks.reorder(Bookmarks.local, -1, 0);
+    await bookmarks.reorder(Bookmarks.local, 0, 9);
+    await bookmarks.reorder(Bookmarks.local, 9, 0);
+    sub.close();
+    expect(localEmissions, 0);
+    expect(bookmarksFile.readAsStringSync(), beforeLocalJson);
     initial.dispose();
 
     final reloaded = ProviderContainer(overrides: [dataDirProvider.overrideWithValue(dir.path)]);

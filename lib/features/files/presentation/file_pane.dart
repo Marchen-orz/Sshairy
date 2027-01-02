@@ -1000,7 +1000,7 @@ class _FilePaneState extends ConsumerState<FilePane> {
 
   Future<void> _reorderBookmarks(String key) => showAppDialog<void>(
     context: context,
-    builder: (_) => _ReorderBookmarksDialog(bookmarkKey: key),
+    builder: (_) => _ReorderBookmarksDialog(bookmarkKey: key, onError: _report),
   );
 
   Widget _bookmarkMenu(String key, bool ready) {
@@ -1914,9 +1914,10 @@ class _ModeDialogState extends State<_ModeDialog> {
 }
 
 class _ReorderBookmarksDialog extends ConsumerWidget {
-  const _ReorderBookmarksDialog({required this.bookmarkKey});
+  const _ReorderBookmarksDialog({required this.bookmarkKey, required this.onError});
 
   final String bookmarkKey;
+  final void Function(Object error) onError;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1934,7 +1935,15 @@ class _ReorderBookmarksDialog extends ConsumerWidget {
         child: ReorderableListView.builder(
           buildDefaultDragHandles: false,
           itemCount: paths.length,
-          onReorderItem: (from, to) => unawaited(bookmarks.reorder(bookmarkKey, from, to)),
+          onReorderItem: (from, to) {
+            unawaited(() async {
+              try {
+                await bookmarks.reorder(bookmarkKey, from, to);
+              } on Object catch (error) {
+                if (context.mounted) onError(error);
+              }
+            }());
+          },
           itemBuilder: (context, index) {
             final path = paths[index];
             final alias = bookmarks.aliasOf(bookmarkKey, path);

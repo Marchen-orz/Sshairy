@@ -1116,7 +1116,15 @@ class _MobileBookmarksSheet extends ConsumerWidget {
               child: ReorderableListView.builder(
                 buildDefaultDragHandles: false,
                 itemCount: paths.length,
-                onReorderItem: (from, to) => unawaited(bookmarks.reorder(bookmarkKey, from, to)),
+                onReorderItem: (from, to) {
+                  unawaited(() async {
+                    try {
+                      await bookmarks.reorder(bookmarkKey, from, to);
+                    } on Object catch (error) {
+                      onError(error);
+                    }
+                  }());
+                },
                 itemBuilder: (context, index) {
                   final path = paths[index];
                   final alias = bookmarks.aliasOf(bookmarkKey, path);
