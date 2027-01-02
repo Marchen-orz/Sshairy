@@ -45,6 +45,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
   var _syncing = false;
   String? _notice;
   String? _lastNotice;
+  Timer? _noticeTimer;
   String? _connectingSessionId;
   String? _connectingHostId;
   String? _connectingDiscoveredId;
@@ -80,6 +81,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
 
   @override
   void dispose() {
+    _noticeTimer?.cancel();
     _hostController.dispose();
     _portController.dispose();
     _codeController.dispose();
@@ -89,11 +91,12 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
 
   void _showNotice(String text) {
     if (!mounted) return;
+    _noticeTimer?.cancel();
     setState(() {
       _notice = text;
       _lastNotice = text;
     });
-    Future<void>.delayed(const Duration(seconds: 4), () {
+    _noticeTimer = Timer(const Duration(seconds: 4), () {
       if (mounted && _notice == text) setState(() => _notice = null);
     });
   }
@@ -213,7 +216,7 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
       _hostController.text = parsed.host;
       _portController.text = '${parsed.port}';
       _codeController.text = parsed.code;
-      await ref.read(linkClientControllerProvider).pairFromUri(raw);
+      await _pairAndSync(() => ref.read(linkClientControllerProvider).pairFromUri(raw));
       return;
     }
     // Also allow pasting plain "host:port"
@@ -232,7 +235,9 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
     final port = int.tryParse(_portController.text.trim()) ?? linkDefaultPort;
     final code = _codeController.text.replaceAll(RegExp(r'\s+'), '');
     if (host.isEmpty || code.length < 6) return;
-    await ref.read(linkClientControllerProvider).pair(host: host, port: port, pairingCode: code);
+    await _pairAndSync(
+      () => ref.read(linkClientControllerProvider).pair(host: host, port: port, pairingCode: code),
+    );
   }
 
   Future<void> _renameDesktop(LinkClientController client, LinkPeer peer) async {
@@ -264,12 +269,14 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
     );
     if (code == null || code.length < 6 || !mounted) return;
     _codeController.text = code;
+    var paired = false;
     setState(() => _connectingDiscoveredId = desktop.deviceId);
     try {
-      await client.pair(host: desktop.address, port: desktop.port, pairingCode: code);
+      paired = await client.pair(host: desktop.address, port: desktop.port, pairingCode: code);
     } finally {
       if (mounted) setState(() => _connectingDiscoveredId = null);
     }
+    if (paired && mounted) await _promptInitialSync();
   }
 
   Future<void> _scanQr() async {
@@ -289,7 +296,21 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
       _portController.text = '${parsed.port}';
       _codeController.text = parsed.code;
     }
-    await ref.read(linkClientControllerProvider).pairFromUri(raw);
+    await _pairAndSync(() => ref.read(linkClientControllerProvider).pairFromUri(raw));
+  }
+
+  Future<void> _pairAndSync(Future<bool> Function() runPair) async {
+    if (await runPair() && mounted) await _promptInitialSync();
+  }
+
+  Future<void> _promptInitialSync() async {
+    if (!mounted) return;
+    final includePasswords = await showAppDialog<bool>(
+      context: context,
+      builder: (_) => const _InitialSyncDialog(),
+    );
+    if (includePasswords == null || !mounted) return;
+    unawaited(_syncNow(includePasswords: includePasswords, silentOnDenied: true));
   }
 
   Future<void> _pushClipboard() async {
@@ -309,17 +330,24 @@ class _MobileLinkPageState extends ConsumerState<MobileLinkPage> {
     await client.sharePhoneFiles(on, binding);
   }
 
-  Future<void> _syncNow() async {
+  Future<void> _syncNow({bool includePasswords = true, bool silentOnDenied = false}) async {
     if (_syncing) return;
     setState(() => _syncing = true);
     try {
-      final summary = await ref.read(linkClientControllerProvider).pullConfigSync(includePasswords: true);
+      final summary = await ref
+          .read(linkClientControllerProvider)
+          .pullConfigSync(includePasswords: includePasswords);
       if (!mounted) return;
       final l = AppLocalizations.of(context);
-      final base = l.linkSyncDone(summary.hostsSynced, summary.snippetsSynced, summary.knownHostsAdded);
+      final base = l.linkSyncDone(
+        summary.hostsSynced,
+        summary.snippetsSynced,
+        summary.bookmarksSynced,
+        summary.knownHostsAdded,
+      );
       _showNotice(summary.aiSynced ? '$base ${l.mobileSyncAiIncluded}' : base);
     } on LinkException catch (e) {
-      if (!mounted) return;
+      if (!mounted || (silentOnDenied && e.kind == LinkErrorKind.permissionDenied)) return;
       _showNotice(linkErrorText(AppLocalizations.of(context), e.kind));
     } on Object {
       if (!mounted) return;
@@ -1318,4 +1346,53 @@ class _BadgeSpinner extends StatelessWidget {
     dimension: 36,
     child: Center(child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))),
   );
+}
+
+class _InitialSyncDialog extends StatefulWidget {
+  const _InitialSyncDialog();
+
+  @override
+  State<_InitialSyncDialog> createState() => _InitialSyncDialogState();
+}
+
+class _InitialSyncDialogState extends State<_InitialSyncDialog> {
+  var _includePasswords = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return AppDialog(
+      title: Text(l.linkInitialSyncTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.linkInitialSyncBody, style: theme.textTheme.bodyMedium),
+          const SizedBox(height: Space.md),
+          InkWell(
+            borderRadius: BorderRadius.circular(Radii.control),
+            onTap: () => setState(() => _includePasswords = !_includePasswords),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Space.xs),
+              child: Row(
+                children: [
+                  AppCheckbox(
+                    value: _includePasswords,
+                    onChanged: (value) => setState(() => _includePasswords = value),
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Expanded(child: Text(l.linkInitialSyncPasswords, style: theme.textTheme.bodySmall)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(context, _includePasswords), child: Text(l.linkSyncConfig)),
+      ],
+    );
+  }
 }

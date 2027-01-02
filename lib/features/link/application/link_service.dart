@@ -2472,6 +2472,7 @@ class LinkClientController extends ChangeNotifier {
         snippetsSynced: applied.snippetsSynced,
         knownHostsAdded: applied.knownHostsAdded,
         knownHostsConflicts: applied.knownHostsConflicts,
+        bookmarksSynced: applied.bookmarksSynced,
         credentialsImported: applied.credentialsImported,
         aiSynced: applied.aiSynced,
         awaitingPasswordApproval: awaiting,
@@ -2498,6 +2499,7 @@ class LinkClientController extends ChangeNotifier {
         snippetsSynced: _lastSync!.snippetsSynced,
         knownHostsAdded: _lastSync!.knownHostsAdded,
         knownHostsConflicts: _lastSync!.knownHostsConflicts,
+        bookmarksSynced: _lastSync!.bookmarksSynced,
         credentialsImported: count,
         aiSynced: _lastSync!.aiSynced,
         awaitingPasswordApproval: false,
@@ -2518,6 +2520,7 @@ class LinkClientController extends ChangeNotifier {
         snippetsSynced: _lastSync!.snippetsSynced,
         knownHostsAdded: _lastSync!.knownHostsAdded,
         knownHostsConflicts: _lastSync!.knownHostsConflicts,
+        bookmarksSynced: _lastSync!.bookmarksSynced,
         credentialsImported: count,
       );
       _notify();

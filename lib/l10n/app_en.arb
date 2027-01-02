@@ -1453,13 +1453,19 @@
     }
   },
   "linkSyncConfig": "Sync config",
-  "linkSyncDone": "Synced {hosts} hosts, {snippets} snippets, +{keys} keys",
+  "linkInitialSyncTitle": "Sync configuration now?",
+  "linkInitialSyncBody": "Merge hosts, snippets, bookmarks, known hosts, and AI settings from this computer. Cancelling keeps the pairing without changing your config.",
+  "linkInitialSyncPasswords": "Also request saved passwords (requires desktop confirmation)",
+  "linkSyncDone": "Synced {hosts} hosts, {snippets} snippets, {bookmarks} bookmarks, +{keys} keys",
   "@linkSyncDone": {
     "placeholders": {
       "hosts": {
         "type": "int"
       },
       "snippets": {
+        "type": "int"
+      },
+      "bookmarks": {
         "type": "int"
       },
       "keys": {

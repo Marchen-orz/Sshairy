@@ -425,6 +425,14 @@ class AppLinkDesktopBridge implements LinkAgentControls {
   LinkSyncBundle exportSyncBundle() {
     final library = _ref.read(hostsProvider.notifier).library;
     final snippets = _ref.read(snippetsProvider);
+    final bookmarks = {
+      for (final MapEntry(:key, :value) in _ref.read(bookmarksProvider).entries)
+        if (key != Bookmarks.local && value.isNotEmpty) key: value,
+    };
+    final bookmarkAliases = {
+      for (final MapEntry(:key, :value) in _ref.read(bookmarksProvider.notifier).hostAliases.entries)
+        if (bookmarks.containsKey(key) && value.isNotEmpty) key: value,
+    };
     final trust = _ref.read(hostTrustProvider);
     final ai = _ref.read(aiConfigurationProvider);
     final aiMap = ai.profile == null
@@ -444,6 +452,9 @@ class AppLinkDesktopBridge implements LinkAgentControls {
       snippets: [for (final s in snippets) s.toJson()],
       knownHosts: trust.entries,
       exportedAt: DateTime.now().toUtc(),
+      bookmarks: bookmarks,
+      bookmarkAliases: bookmarkAliases,
+      hasBookmarkAliases: true,
       aiConfig: aiMap,
     );
   }
@@ -746,6 +757,16 @@ class AppLinkMobileBridge implements LinkMobileBridge {
       final incomingSnippets = [for (final j in bundle.snippets) Snippet.fromJson(j)];
       snippetsSynced = await _ref.read(snippetsProvider.notifier).mergeSynced(incomingSnippets);
     }
+    var bookmarksSynced = 0;
+    if (bundle.bookmarks.isNotEmpty || bundle.bookmarkAliases.isNotEmpty || bundle.hasBookmarkAliases) {
+      bookmarksSynced = await _ref
+          .read(bookmarksProvider.notifier)
+          .mergeSynced(
+            bundle.bookmarks,
+            aliases: bundle.bookmarkAliases,
+            clearMissingAliases: bundle.hasBookmarkAliases,
+          );
+    }
     final trustResult = bundle.knownHosts.isEmpty
         ? const TrustImportResult()
         : await _ref.read(hostTrustProvider).importKeys(bundle.knownHosts);
@@ -776,6 +797,7 @@ class AppLinkMobileBridge implements LinkMobileBridge {
       snippetsSynced: snippetsSynced,
       knownHostsAdded: trustResult.added,
       knownHostsConflicts: trustResult.conflicts.length,
+      bookmarksSynced: bookmarksSynced,
       aiSynced: aiSynced,
     );
   }

@@ -61,6 +61,10 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
       if (_resolve(e.value) == null) e.key: e.value,
   };
   String? aliasOf(String key, String path) => _aliases[key]?[path];
+  Map<String, Map<String, String>> get hostAliases => Map<String, Map<String, String>>.unmodifiable({
+    for (final MapEntry(:key, :value) in _aliases.entries)
+      if (key != local && value.isNotEmpty) key: Map<String, String>.unmodifiable(value),
+  });
 
   @override
   Map<String, List<String>> build() {
@@ -217,6 +221,75 @@ class Bookmarks extends Notifier<Map<String, List<String>>> {
     });
     _pending = next.catchError((Object _) {});
     return next;
+  }
+
+  /// Merges remote host bookmarks and aliases from Device Link; [local] and unrelated hosts stay intact.
+  /// Returns the number of added paths or updated aliases.
+  Future<int> mergeSynced(
+    Map<String, List<String>> incoming, {
+    Map<String, Map<String, String>> aliases = const {},
+    bool clearMissingAliases = false,
+  }) {
+    var changed = 0;
+    final next = _pending.then((_) async {
+      final items = <String, List<String>>{
+        for (final MapEntry(:key, :value) in state.entries) key: List<String>.of(value),
+      };
+      final nextAliases = _cloneAliases();
+      final changedEntries = <(String, String)>{};
+
+      for (final MapEntry(:key, :value) in incoming.entries) {
+        if (key.isEmpty || key == local) continue;
+        final paths = items.putIfAbsent(key, () => []);
+        for (final rawPath in value) {
+          if (rawPath.isEmpty || paths.contains(rawPath)) continue;
+          if (paths.length >= maxPerHost) break;
+          paths.add(rawPath);
+          changedEntries.add((key, rawPath));
+        }
+        if (paths.isEmpty) items.remove(key);
+      }
+
+      for (final MapEntry(:key, :value) in aliases.entries) {
+        if (key.isEmpty || key == local) continue;
+        final paths = items[key];
+        if (paths == null || paths.isEmpty) continue;
+        for (final MapEntry(key: path, value: rawAlias) in value.entries) {
+          if (path.isEmpty || !paths.contains(path)) continue;
+          final normalized = _normalizeAlias(rawAlias);
+          if (normalized.isEmpty) continue;
+          final currentAlias = nextAliases[key]?[path] ?? '';
+          if (normalized == currentAlias) continue;
+          nextAliases.putIfAbsent(key, () => {})[path] = normalized;
+          changedEntries.add((key, path));
+        }
+      }
+
+      if (clearMissingAliases) {
+        for (final MapEntry(:key, :value) in incoming.entries) {
+          if (key.isEmpty || key == local) continue;
+          final hostMap = nextAliases[key];
+          if (hostMap == null || hostMap.isEmpty) continue;
+          for (final path in value) {
+            if (path.isEmpty) continue;
+            if (_normalizeAlias(aliases[key]?[path]).isEmpty && hostMap.remove(path) != null) {
+              changedEntries.add((key, path));
+            }
+          }
+          if (hostMap.isEmpty) nextAliases.remove(key);
+        }
+      }
+
+      changed = changedEntries.length;
+      if (changed == 0) return;
+      final normalizedItems = <String, List<String>>{
+        for (final MapEntry(:key, :value) in items.entries)
+          if (value.isNotEmpty) key: List<String>.unmodifiable(value),
+      };
+      await _write(normalizedItems, Map.of(_portable), Map.of(_mapped), nextAliases);
+    });
+    _pending = next.catchError((Object _) {});
+    return next.then((_) => changed);
   }
 
   /// Moves a bookmark from [from] to [to] within [key], preserving aliases and unmapped local entries.

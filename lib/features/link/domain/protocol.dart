@@ -523,6 +523,9 @@ class LinkSyncBundle {
     required this.snippets,
     required this.knownHosts,
     required this.exportedAt,
+    this.bookmarks = const {},
+    this.bookmarkAliases = const {},
+    this.hasBookmarkAliases = false,
     this.aiConfig,
   });
 
@@ -530,6 +533,11 @@ class LinkSyncBundle {
   final List<Map<String, dynamic>> snippets;
   final Map<String, Map<String, String>> knownHosts;
   final DateTime exportedAt;
+  final Map<String, List<String>> bookmarks;
+  final Map<String, Map<String, String>> bookmarkAliases;
+
+  /// True when the sender explicitly included `bookmarkAliases` (even if empty) so cleared aliases propagate.
+  final bool hasBookmarkAliases;
 
   /// Non-secret Airy AI profile/endpoint configuration (never includes API keys).
   final Map<String, dynamic>? aiConfig;
@@ -539,11 +547,16 @@ class LinkSyncBundle {
     'snippets': snippets,
     'knownHosts': knownHosts,
     'exportedAt': exportedAt.toUtc().toIso8601String(),
+    if (bookmarks.isNotEmpty) 'bookmarks': bookmarks,
+    if (hasBookmarkAliases || bookmarkAliases.isNotEmpty) 'bookmarkAliases': bookmarkAliases,
     if (aiConfig != null) 'aiConfig': aiConfig,
   };
 
   factory LinkSyncBundle.fromJson(Map<String, dynamic> j) {
     final rawKnown = j['knownHosts'] as Map? ?? const {};
+    final rawBookmarks = j['bookmarks'] as Map? ?? const {};
+    final hasAliases = j.containsKey('bookmarkAliases') && j['bookmarkAliases'] is Map;
+    final rawBookmarkAliases = hasAliases ? j['bookmarkAliases'] as Map : const {};
     final rawAi = j['aiConfig'];
     return LinkSyncBundle(
       hostsLibrary: (j['hostsLibrary'] as Map? ?? const {}).cast<String, dynamic>(),
@@ -556,6 +569,24 @@ class LinkSyncBundle {
           if (e.key is String && e.value is Map) e.key as String: (e.value as Map).cast<String, String>(),
       },
       exportedAt: DateTime.tryParse(j['exportedAt'] as String? ?? '') ?? DateTime.now().toUtc(),
+      bookmarks: {
+        for (final e in rawBookmarks.entries)
+          if (e.key is String && e.value is List)
+            e.key as String: [
+              for (final p in e.value as List)
+                if (p is String && p.isNotEmpty) p,
+            ],
+      },
+      bookmarkAliases: {
+        for (final e in rawBookmarkAliases.entries)
+          if (e.key is String && e.value is Map)
+            e.key as String: {
+              for (final a in (e.value as Map).entries)
+                if (a.key is String && a.key.isNotEmpty && a.value is String && a.value.isNotEmpty)
+                  a.key as String: a.value as String,
+            },
+      },
+      hasBookmarkAliases: hasAliases,
       aiConfig: rawAi is Map ? rawAi.cast<String, dynamic>() : null,
     );
   }
@@ -567,6 +598,7 @@ class LinkSyncSummary {
     required this.snippetsSynced,
     required this.knownHostsAdded,
     required this.knownHostsConflicts,
+    this.bookmarksSynced = 0,
     this.credentialsImported = 0,
     this.aiSynced = false,
     this.awaitingPasswordApproval = false,
@@ -576,6 +608,7 @@ class LinkSyncSummary {
   final int snippetsSynced;
   final int knownHostsAdded;
   final int knownHostsConflicts;
+  final int bookmarksSynced;
   final int credentialsImported;
   final bool aiSynced;
   final bool awaitingPasswordApproval;

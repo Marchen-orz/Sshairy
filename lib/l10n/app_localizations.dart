@@ -7640,11 +7640,29 @@ abstract class AppLocalizations {
   /// **'Sync config'**
   String get linkSyncConfig;
 
+  /// No description provided for @linkInitialSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync configuration now?'**
+  String get linkInitialSyncTitle;
+
+  /// No description provided for @linkInitialSyncBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge hosts, snippets, bookmarks, known hosts, and AI settings from this computer. Cancelling keeps the pairing without changing your config.'**
+  String get linkInitialSyncBody;
+
+  /// No description provided for @linkInitialSyncPasswords.
+  ///
+  /// In en, this message translates to:
+  /// **'Also request saved passwords (requires desktop confirmation)'**
+  String get linkInitialSyncPasswords;
+
   /// No description provided for @linkSyncDone.
   ///
   /// In en, this message translates to:
-  /// **'Synced {hosts} hosts, {snippets} snippets, +{keys} keys'**
-  String linkSyncDone(int hosts, int snippets, int keys);
+  /// **'Synced {hosts} hosts, {snippets} snippets, {bookmarks} bookmarks, +{keys} keys'**
+  String linkSyncDone(int hosts, int snippets, int bookmarks, int keys);
 
   /// No description provided for @linkPendingApprovals.
   ///
